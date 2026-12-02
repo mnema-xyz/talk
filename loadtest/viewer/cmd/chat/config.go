@@ -33,10 +33,11 @@ type config struct {
 	th        thresholds
 }
 
-// The server allows one account 600 API requests a minute, and one address
-// 120 WebSocket upgrades a minute.
+// The server allows one account 600 API requests a minute, 120 of them
+// message posts, and one address 120 WebSocket upgrades a minute.
 const (
 	apiPerMinute        = 600
+	postsPerMinute      = 120
 	upgradesPerMinute   = 120
 	defaultRampPerMin   = 100
 	defaultMessageBytes = 80
@@ -90,6 +91,9 @@ func writerCount(sessions int, pct float64) int {
 func (c config) validate() error {
 	if c.writers > 0 && c.rate <= 0 {
 		return errors.New("RATE must be above zero")
+	}
+	if c.rate*60 > postsPerMinute*0.9 {
+		return fmt.Errorf("a writer would post about %.0f messages a minute; the server allows %d per account (lower RATE)", c.rate*60, postsPerMinute)
 	}
 	perMinute := c.rate * 60 * (1 + float64(c.reactPct+c.editPct)/100)
 	if perMinute > apiPerMinute*0.9 {

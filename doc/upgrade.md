@@ -9,6 +9,15 @@ Database migrations are embedded in the binary and run automatically at
 startup, in order, and are **forward-only**: an older version cannot use a
 schema a newer one migrated. Take a backup before every update.
 
+## Posting limit, known devices forget a sign-out
+
+A member may post 120 messages a minute (`POST /api/channels/{id}/messages`;
+more answers `429` with `Retry-After`, which the web app waits out). Bots keep
+their own limits. Signing out (also "log out everywhere") clears the browser's
+known-device cookie, and a new one lasts 90 days from the last sign-in instead
+of a year: a browser that signed out counts as a new device for the sign-in
+lockout until it signs in again. Nothing to do.
+
 ## Messages with a lifetime, auto-delete in hours (migration 0106)
 
 Members can send messages that the server deletes after a lifetime they

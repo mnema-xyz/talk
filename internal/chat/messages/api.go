@@ -43,12 +43,24 @@ type API struct {
 	FollowLimit *httpx.RateLimiter
 	// ForwardLimit caps forwarding per member; nil means no cap.
 	ForwardLimit *httpx.RateLimiter
+	// PostLimit caps posting messages per member; nil means no cap.
+	PostLimit *httpx.RateLimiter
 }
+
+// PostsPerMinute is how many messages one member may post per minute through
+// POST /channels/{channelID}/messages: far above anyone typing, low enough
+// that one account cannot flood a channel (and every reader's socket) at the
+// general write budget.
+const PostsPerMinute = 120
 
 // Mount registers the message routes (RequireUser must already apply).
 func (a *API) Mount(r chi.Router) {
 	r.Get("/channels/{channelID}/messages", httpx.Handle(a.ListMessages))
-	r.Post("/channels/{channelID}/messages", httpx.Handle(a.ServeCreateMessage))
+	post := r
+	if a.PostLimit != nil {
+		post = r.With(a.PostLimit.By(auth.UserKey))
+	}
+	post.Post("/channels/{channelID}/messages", httpx.Handle(a.ServeCreateMessage))
 	r.Put("/channels/{channelID}/messages/{messageID}", httpx.Handle(a.ServeEditMessage))
 	r.Delete("/channels/{channelID}/messages/{messageID}", httpx.Handle(a.DeleteMessage))
 	a.mountModeration(r)

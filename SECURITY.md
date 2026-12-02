@@ -312,6 +312,20 @@ details and the limits.
   rate limits and says only whether the link exists, the community name and
   whether it takes sign-ups; the name is never reflected into a page unescaped
   and an unknown name gets the generic page.
+- **What the server says before sign-in.** Three reads besides the invite
+  preview need no session, each with only what a signed-out client needs:
+  `GET /api/health` (version, `web_client_api`, the optional features, the
+  community name and icon, `PUBLIC_URL`: the desktop client checks its contract
+  against them before anyone signs in, and the feature list is fixed per release,
+  so it says nothing the version does not), `GET /api/auth/options` (whether
+  password reset by mail is offered, the community name and icon) and
+  `GET /api/legal` (the operator details and privacy-policy facts the operator
+  set in `LEGAL_*`: they must be readable before sign-up, Art. 13 GDPR, and the
+  sign-in page links them). None names an account or a member.
+- **API reference.** `/api/docs` and `/api/openapi.json` are off by default
+  (`API_DOCS_ENABLED`) and then served to signed-in members only. The document
+  is the one published in this repository (`api/openapi.json`); it grants
+  nothing, every route enforces its own permissions.
 - **Invite preview (the one public read).** `GET /api/invites/{code}` needs no
   session so an invite link can show the community's name before sign-up. It
   answers `{"valid": true, "community_name", "expires_at"?}` or exactly
@@ -875,7 +889,9 @@ details and the limits.
   files included, and uploads pause when `MEDIA_MAX_TOTAL_MB` (default off) is
   reached or the volume at `MEDIA_DISK_PATH` has less than `MEDIA_MIN_FREE_MB`
   (default 1024) free.
-- **Abuse protection.** Per-client rate limiting, plus an escalating login
+- **Abuse protection.** Per-client rate limiting (a signed-in member has 600
+  writes and 3000 reads a minute, and narrower budgets on the routes that cost
+  more: posting messages 120, link cards 120 and uploads 60 a minute), plus an escalating login
   lockout per client address and username after repeated failures (1, 5, then
   30 minutes; the tier is forgotten after an hour without failures). A device
   with a valid known-device cookie for the account (see below) counts its
@@ -883,7 +899,8 @@ details and the limits.
   (a shared NAT or /64) cannot lock the owner's own browsers out. A much
   higher per-account cap guards against guessing from many addresses: once it
   trips, devices that signed in to that account before (a signed HttpOnly
-  cookie set at login, valid a year, an HMAC under a key derived from the
+  cookie set at login, valid 90 days from the last sign-in on that device and
+  cleared when the device signs out, an HMAC under a key derived from the
   session secret, bound to the user id and the account's token_version, so it survives restarts
   and address changes but not a password change or reset, "log out
   everywhere", an administrator revoking sessions or disabling the account) are checked as

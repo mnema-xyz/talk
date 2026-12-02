@@ -1771,7 +1771,8 @@ each affected account so it can enrol again. See
 Repeated wrong passwords lock a client address (1, 5, then 30 minutes). Many
 wrong guesses on one account from many addresses switch on an account-wide
 cap: while it is on, browsers that signed in to the account before (they hold
-a signed `mnema_dev_*` cookie, valid a year, independent of the IP) sign in
+a signed `mnema_dev_*` cookie, valid 90 days from their last sign-in and
+cleared when they sign out, independent of the IP) sign in
 normally, and every other device together gets about one password check per
 minute per client address, and about ten per minute for the whole account
 (refused attempts are not charged to that shared ceiling, so one hostile

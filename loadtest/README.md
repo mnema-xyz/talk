@@ -264,8 +264,9 @@ protocol: the WebSocket at `/api/ws` for everything pushed and for typing, REST
 for send, edit and react, and loads the channel history on connect.
 
 Rate limits are respected, not circumvented: the server allows 600 API requests
-a minute per account, 120 WebSocket upgrades a minute per address and 30 per
-account; the tool refuses a `RATE` that would exceed the first and paces the
+a minute per account (120 of them message posts), 120 WebSocket upgrades a
+minute per address and 30 per account; the tool refuses a `RATE` that would
+exceed the first two and paces the
 connects (`RAMP_PER_MIN`, default 100). To connect faster, run the tool where
 the server sees a trusted proxy address and set `SPOOF_XFF=1`, which gives every
 session its own `X-Forwarded-For`; that only works if the sender is in

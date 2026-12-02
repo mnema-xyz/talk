@@ -67,6 +67,8 @@ type Handler struct {
 	SavedLimit *httpx.RateLimiter
 	// ForwardLimit caps forwarding per member; nil means no cap.
 	ForwardLimit *httpx.RateLimiter
+	// PostLimit caps posting messages per member; nil means no cap.
+	PostLimit *httpx.RateLimiter
 	// DMLimit caps starting direct messages and adding members to them per
 	// member; nil means no cap.
 	DMLimit *httpx.RateLimiter
@@ -93,7 +95,7 @@ func (h *Handler) messages() *messages.API {
 	return &messages.API{
 		DB: h.DB, Events: h.Events, Posts: h.Posts(), Guard: h.guard(), Objects: h.Objects, Online: h.Online, Audit: h.Audit, Recount: h.Recount,
 		Views: &h.historyViews, EditHistoryLimit: h.EditHistoryLimit, PinLimit: h.PinLimit,
-		FollowLimit: h.FollowLimit, ForwardLimit: h.ForwardLimit,
+		FollowLimit: h.FollowLimit, ForwardLimit: h.ForwardLimit, PostLimit: h.PostLimit,
 	}
 }
 
