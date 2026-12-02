@@ -104,7 +104,7 @@ func (c *components) mountAuthenticated(authed chi.Router) {
 		c.authH.MountAuthenticated(j)
 		c.members.MountAuthenticated(j)
 		c.account.MountAuthenticated(j)
-		j.Get("/webrtc/config", webrtcConfig(c.cfg, c.d.TURN))
+		j.Get("/webrtc/config", webrtcConfig(c.cfg, c.d.TURN, c.sessions))
 		j.Post("/webrtc/probe", httpx.Handle(c.systemH.connectionProbe))
 		j.Get("/webrtc/speedtest", httpx.Handle(c.systemH.downloadSpeedTest))
 		if c.cfg.APIDocs {

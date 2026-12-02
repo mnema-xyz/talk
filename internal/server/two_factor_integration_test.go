@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -200,6 +201,44 @@ func TestAChallengeIsSingleUseShortLivedAndBoundToTheSignIn(t *testing.T) {
 	a.freshStep()
 	if res := secondStep(c, ch3, e.auth.code(0)); res.status != http.StatusUnauthorized {
 		t.Fatalf("an expired challenge: %d", res.status)
+	}
+}
+
+func TestANewSignInEndsTheEarlierChallenge(t *testing.T) {
+	a := newApp(t, false)
+	alice := a.register(a.seedAdmin(), "alice")
+	e := a.enroll(alice, memberPassword)
+	a.freshStep()
+
+	older := a.startLogin(a.anon(), "alice", memberPassword).Challenge
+	c := a.anon()
+	newer := a.startLogin(c, "alice", memberPassword).Challenge
+	if res := secondStep(a.anon(), older, e.auth.code(0)); res.status != http.StatusUnauthorized {
+		t.Fatalf("a code for the earlier challenge was accepted: %d", res.status)
+	}
+	if n := a.countRows(`SELECT count(*) FROM login_challenges WHERE user_id = $1`, alice.user.ID); n != 1 {
+		t.Fatalf("%d open challenges, want only the newest", n)
+	}
+	if res := secondStep(c, newer, e.auth.code(0)); res.status != http.StatusOK {
+		t.Fatalf("the newest challenge: %d", res.status)
+	}
+}
+
+func TestParallelSignInsLeaveOneOpenChallenge(t *testing.T) {
+	a := newApp(t, false)
+	alice := a.register(a.seedAdmin(), "alice")
+	a.enroll(alice, memberPassword)
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			a.password(a.anon(), "alice", memberPassword)
+		}()
+	}
+	wg.Wait()
+	if n := a.countRows(`SELECT count(*) FROM login_challenges WHERE user_id = $1`, alice.user.ID); n != 1 {
+		t.Fatalf("%d open challenges after parallel sign-ins, want 1", n)
 	}
 }
 
