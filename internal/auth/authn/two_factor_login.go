@@ -21,8 +21,6 @@ const (
 	challengeTTL = 5 * time.Minute
 	// challengeAttempts is how many codes one challenge accepts in total.
 	challengeAttempts = 5
-	// challengesPerUser bounds the open challenges of one account.
-	challengesPerUser = 5
 )
 
 // secondFactorNeeded reports whether the account has two-factor sign-in on.
@@ -46,9 +44,9 @@ func (h *Handler) openChallenge(ctx context.Context, id uuid.UUID, tokenVersion 
 	if _, err := db.Exec(ctx, `DELETE FROM login_challenges WHERE expires_at < NOW()`); err != nil {
 		return auth.TwoFactorChallenge{}, err
 	}
-	// Only the newest few stay open per account.
-	if _, err := db.Exec(ctx, `DELETE FROM login_challenges WHERE user_id = $1 AND token_hash IN (
-		SELECT token_hash FROM login_challenges WHERE user_id = $1 ORDER BY created_at DESC OFFSET $2)`, id, challengesPerUser-1); err != nil {
+	// Only the newest challenge stays open: a new password check ends every
+	// earlier one, so a code typed into an older sign-in no longer counts.
+	if _, err := db.Exec(ctx, `DELETE FROM login_challenges WHERE user_id = $1`, id); err != nil {
 		return auth.TwoFactorChallenge{}, err
 	}
 	_, err := db.Exec(ctx, `INSERT INTO login_challenges (token_hash, user_id, token_version, expires_at)
