@@ -140,9 +140,7 @@ func (c *components) newCore() {
 	hub.Version = d.Version
 	hub.UpgradeSeen = func(upgraded bool) { d.Setup.RecordWebSocket(upgraded, time.Now()) }
 	c.hub = hub
-	if d.TURN != nil {
-		d.TURN.SetRelayCheck(c.mayJoinVoice)
-	}
+	c.wireTURN(d.TURN)
 	c.pub = hub
 	if d.Events != nil {
 		c.pub = d.Events
