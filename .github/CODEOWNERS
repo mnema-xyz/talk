@@ -42,6 +42,7 @@
 /scripts/release-checks.py  @msch128
 /scripts/security-floor.sh  @msch128
 /.github/workflows/         @msch128
+/.trivyignore.yaml          @msch128
 /scripts/backup.sh          @msch128
 /scripts/restore.sh         @msch128
 /AGENTS.md                  @msch128
