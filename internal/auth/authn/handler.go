@@ -219,9 +219,9 @@ func validateUsername(username string) error {
 	return nil
 }
 
-func (h *Handler) isUnknownDeviceThrottled(r *http.Request, account string) (time.Duration, bool) {
+func (h *Handler) isUnknownDeviceThrottled(r *http.Request, account string, known bool) (time.Duration, bool) {
 	locked, retry := h.accountFailures.IsLockedOut(account)
-	if !locked || h.isKnownDevice(r, account) {
+	if !locked || known {
 		return 0, false
 	}
 	// Own address first: a client that keeps asking only exhausts itself, and
@@ -263,7 +263,8 @@ func (h *Handler) verifyLogin(r *http.Request, req auth.LoginRequest) (*auth.Use
 		return nil, 0, 0, err
 	}
 	account := strings.ToLower(username)
-	key := httpx.ClientIPKey(r) + "|" + account
+	known := h.isKnownDevice(r, account)
+	key := failureKey(r, account, known)
 	if locked, retry := h.loginFailures.IsLockedOut(key); locked {
 		h.auditLoginFailure(r.Context(), account, "auth.login_locked")
 		return nil, 0, retry, nil
@@ -273,7 +274,7 @@ func (h *Handler) verifyLogin(r *http.Request, req auth.LoginRequest) (*auth.Use
 	// devices that signed in to this account before; anyone else is turned
 	// away without a password check, so guessing from many addresses stops
 	// being useful while the real owner keeps signing in from their devices.
-	if retry, throttled := h.isUnknownDeviceThrottled(r, account); throttled {
+	if retry, throttled := h.isUnknownDeviceThrottled(r, account, known); throttled {
 		return nil, 0, retry, nil
 	}
 
@@ -288,6 +289,20 @@ func (h *Handler) verifyLogin(r *http.Request, req auth.LoginRequest) (*auth.Use
 	h.loginFailures.ResetFailures(key)
 	h.accountFailures.ResetFailures(account)
 	return u, tv, 0, nil
+}
+
+// failureKey is the per-address lockout key of a login attempt. A device that
+// signed in to this account before (a valid known-device cookie, which only a
+// successful sign-in sets) counts its failures under a key of its own, so
+// wrong guesses from someone else at the same address (a shared NAT, a /64)
+// cannot lock the owner's own browsers out; the account-wide cap already
+// lets them through for the same reason.
+func failureKey(r *http.Request, account string, known bool) string {
+	key := httpx.ClientIPKey(r) + "|" + account
+	if known {
+		return "known:" + key
+	}
+	return key
 }
 
 // verifyCredentials checks a login; tests replace it via h.verify.
