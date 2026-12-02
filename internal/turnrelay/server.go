@@ -60,6 +60,7 @@ func Start(opts Options) (*Server, error) {
 	s.failLimit = newRateLimiter(s.limits.FailuresPerMinute, s.limits.FailureBurst, 4096)
 	s.tgt.Store(&t)
 	s.SetMayRelay(opts.MayRelay)
+	s.SetSessionCheck(nil)
 	s.probe.Store("unknown")
 	s.status.Port = opts.Port
 

@@ -684,10 +684,14 @@ nothing else:
 - It only relays UDP. TCP allocations (RFC 6062) are refused.
 - Credentials are minted by `GET /api/webrtc/config` for the signed-in member
   and only for members who may join a Talk. They are TURN REST style
-  (`<expiry>:<member id>` plus an HMAC), signed with a random secret generated
-  at every start, so they stop working at a restart and are not
-  `WEBRTC_TURN_SECRET`. They are valid for 12 hours (a running call cannot
-  renew them, so this is deliberately longer than a long call). Starting or
+  (`<expiry>:<member id>:<token version>:<session id>` plus an HMAC), signed
+  with a random secret generated at every start, so they stop working at a
+  restart and are not `WEBRTC_TURN_SECRET`. They are valid for 12 hours (a
+  running call cannot renew them, so this is deliberately longer than a long
+  call), never past the sign-in session that asked for them, and they are
+  bound to that session: once it is signed out (or "log out everywhere", a
+  password change or a disable moves the token version on) the relay refuses
+  them and closes their sessions at the next refresh. Starting or
   refreshing a session re-checks that the account is neither disabled nor
   banned and that the member may still join voice (only for requests that
   passed the integrity check, never for forged ones; answers are reused for a
@@ -773,8 +777,10 @@ range `49152-49200`, raise `--total-quota` with it. The credential's lifetime
 every allocation refresh and a running call cannot renew its credential, so a
 shorter lifetime would cut relayed calls. The web app fetches a fresh
 credential on a voice join when its copy is older than an hour. A credential
-therefore outlives a sign-out for up to 12 hours but can only use the relay,
-within the quotas above.
+never outlives the session it was handed to, but coturn cannot be told about
+a sign-out, so it outlives a sign-out for up to 12 hours; it can only use the
+relay, within the quotas above. The built-in relay (`WEBRTC_BUILTIN_TURN`)
+does not have this gap: it refuses a signed-out session's credential.
 Configured TURN servers are listed in the privacy policy by their address; the
 policy describes the operator of such a server as a recipient of the member's
 IP address and port, so list the provider in your own records if it is not you.

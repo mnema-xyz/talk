@@ -132,3 +132,56 @@ func TestOwnerPasswordNeedsMoreCharactersThanMembers(t *testing.T) {
 		t.Fatalf("member 12 characters: %v", err)
 	}
 }
+
+// A credential bound to a session (TURN) follows it: alive while signed in,
+// dead after logout of that session or a token version bump, and the other
+// sessions of the member are not affected.
+func TestSessionBindingFollowsLogoutAndTokenVersion(t *testing.T) {
+	p, admin, _ := authFixture(t)
+	ctx := context.Background()
+	s := &Sessions{DB: p, Secret: strings.Repeat("k", 32), TTL: time.Hour}
+	first, _ := IssueToken(admin.ID, 0, s.Secret, s.TTL)
+	second, _ := IssueToken(admin.ID, 0, s.Secret, s.TTL)
+	bind := func(token string) (string, int) {
+		t.Helper()
+		id, tv, expires, ok := s.SessionBinding(requestWithToken(s, token))
+		if !ok || id == "" || expires.IsZero() {
+			t.Fatalf("binding of a valid cookie = %q %d %v %v", id, tv, expires, ok)
+		}
+		return id, tv
+	}
+	firstID, tv := bind(first)
+	secondID, _ := bind(second)
+	alive := func(id string, tv int) bool {
+		t.Helper()
+		ok, err := s.SessionAlive(ctx, admin.ID, id, tv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if !alive(firstID, tv) || !alive(secondID, tv) {
+		t.Fatal("a signed-in session is not alive")
+	}
+	if err := s.Revoke(requestWithToken(s, first)); err != nil {
+		t.Fatal(err)
+	}
+	if alive(firstID, tv) {
+		t.Fatal("a signed-out session is still alive")
+	}
+	if !alive(secondID, tv) {
+		t.Fatal("logout of one session killed another")
+	}
+	if _, err := p.Exec(ctx, `UPDATE users SET token_version = token_version + 1 WHERE id = $1`, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if alive(secondID, tv) {
+		t.Fatal("a session of an older token version is still alive")
+	}
+	if alive(secondID, tv) || func() bool { ok, _ := s.SessionAlive(ctx, uuid.New(), secondID, tv); return ok }() {
+		t.Fatal("an unknown member's session is alive")
+	}
+	if _, _, _, ok := s.SessionBinding(httptest.NewRequest(http.MethodGet, "/", nil)); ok {
+		t.Fatal("a request without a cookie has a session binding")
+	}
+}

@@ -61,9 +61,13 @@ func TestDenyUsesDefaultResolverForLocalhost(t *testing.T) {
 func TestProductionDialGuardBlocksLoopbackAndExplicitlyDeniedPublicAddress(t *testing.T) {
 	f := New()
 	// Both default-port URLs pass the URL policy, but the native dialer's
-	// resolved-address guard must refuse them before any connection is made.
+	// resolved-address guard must refuse them before any connection is made:
+	// also a name that resolves to loopback and the cloud metadata address.
 	f.Deny(context.Background(), "93.184.216.34")
-	for _, raw := range []string{"http://127.0.0.1/", "http://[::1]/", "http://93.184.216.34/"} {
+	for _, raw := range []string{
+		"http://127.0.0.1/", "http://[::1]/", "http://93.184.216.34/", "http://localhost/",
+		"http://169.254.169.254/latest/meta-data/", "http://10.0.0.1/", "http://[fd00::1]/",
+	} {
 		if _, err := f.Preview(context.Background(), raw); !errors.Is(err, ErrBlocked) {
 			t.Fatalf("native resolved-address guard did not reject %q: %v", raw, err)
 		}

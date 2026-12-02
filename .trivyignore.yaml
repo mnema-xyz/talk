@@ -1,0 +1,42 @@
+# Temporary, dated ignores for the CI image scan (ci.yml "Scan image").
+#
+# Each entry names the exact package versions it covers (purls) and expires on
+# its own: after expired_at trivy reports the CVE again and the build fails,
+# so an entry can never silently outlive its reason or hide another package.
+# Add one only for a CVE whose fix is not in any published base image yet, and
+# remove it in the change that bumps the base image. The file is under
+# CODEOWNERS: every change to it needs the independent review of AGENTS.md
+# rule 9.
+#
+# TODO: drop all three entries in the PR that bumps the alpine:3.24.4 pin in
+# the Dockerfile to an image shipping busybox 1.37.0-r32 and openssl 3.5.10-r0.
+# If no such image is published by 2026-12-14, renew the dates in a reviewed
+# PR that records why, instead of letting every pull request fail at once.
+vulnerabilities:
+  - id: CVE-2026-140044
+    purls:
+      - pkg:apk/alpine/busybox@1.37.0-r31
+      - pkg:apk/alpine/busybox-binsh@1.37.0-r31
+      - pkg:apk/alpine/ssl_client@1.37.0-r31
+    statement: >-
+      busybox and ssl_client in alpine:3.24.4; fixed in 1.37.0-r32, which is
+      only in the Alpine package repository, not yet in a published
+      alpine:3.24 image. The runtime stage runs no apk on purpose (multi-arch
+      without emulation).
+    expired_at: 2026-12-16
+  - id: CVE-2026-107494
+    purls:
+      - pkg:apk/alpine/libssl3@3.5.9-r0
+      - pkg:apk/alpine/libcrypto3@3.5.9-r0
+    statement: >-
+      libssl3 and libcrypto3 in alpine:3.24.4; fixed in 3.5.10-r0, not yet in
+      a published alpine:3.24 image.
+    expired_at: 2026-12-16
+  - id: CVE-2026-124709
+    purls:
+      - pkg:apk/alpine/libssl3@3.5.9-r0
+      - pkg:apk/alpine/libcrypto3@3.5.9-r0
+    statement: >-
+      libssl3 and libcrypto3 in alpine:3.24.4; fixed in 3.5.9-r2, not yet in
+      a published alpine:3.24 image.
+    expired_at: 2026-12-16
