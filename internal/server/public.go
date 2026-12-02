@@ -56,7 +56,9 @@ type IceServer struct {
 	URLs []string `json:"urls"`
 	// Username is set for TURN only.
 	Username string `json:"username,omitempty" binding:"optional"`
-	// Credential is set for TURN only and valid for 12 hours.
+	// Credential is set for TURN only. It is valid for 12 hours at most and
+	// never past the session that asked for it; the built-in relay's also stops
+	// working as soon as that session is signed out.
 	Credential string `json:"credential,omitempty" binding:"optional"`
 }
 
@@ -130,7 +132,7 @@ func turnCredentials(secret string, userID uuid.UUID, now time.Time, ttl time.Du
 // @Header 429 {integer} Retry-After "Seconds until the client may retry."
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
 // @Router /api/webrtc/config [get]
-func webrtcConfig(cfg *config.Config, relay *turnrelay.Server) http.HandlerFunc {
+func webrtcConfig(cfg *config.Config, relay *turnrelay.Server, sessions sessionBinder) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ice := []IceServer{}
 		if len(cfg.WebRTCSTUNURLs) > 0 {
@@ -138,12 +140,15 @@ func webrtcConfig(cfg *config.Config, relay *turnrelay.Server) http.HandlerFunc 
 		}
 		// The route is behind RequireUser; without a member there is no
 		// credential to mint.
-		if member := auth.UserFrom(r.Context()); member != nil {
+		member := auth.UserFrom(r.Context())
+		sess, bound := bindTURNSession(sessions, r)
+		if member != nil && bound {
+			now := time.Now()
 			if len(cfg.WebRTCTURNURLs) > 0 {
-				user, cred := turnCredentials(cfg.WebRTCTURNSecret, member.ID, time.Now(), turnCredentialTTL)
+				user, cred := turnCredentials(cfg.WebRTCTURNSecret, member.ID, now, externalTURNTTL(now, sess.Expires))
 				ice = append(ice, IceServer{URLs: cfg.WebRTCTURNURLs, Username: user, Credential: cred})
 			}
-			if s := builtinTURN(cfg, relay, member.ID); s != nil {
+			if s := builtinTURN(cfg, relay, member.ID, sess); s != nil {
 				ice = append(ice, *s)
 			}
 		}
@@ -152,10 +157,36 @@ func webrtcConfig(cfg *config.Config, relay *turnrelay.Server) http.HandlerFunc 
 	}
 }
 
+// sessionBinder names the sign-in session of a request (*auth.Sessions).
+type sessionBinder interface {
+	SessionBinding(r *http.Request) (id string, tokenVersion int, expires time.Time, ok bool)
+}
+
+// bindTURNSession is the session TURN credentials are bound to; false when the
+// request carries none, and then no TURN credential is handed out.
+func bindTURNSession(sessions sessionBinder, r *http.Request) (turnrelay.Session, bool) {
+	if sessions == nil {
+		return turnrelay.Session{}, false
+	}
+	id, tv, expires, ok := sessions.SessionBinding(r)
+	return turnrelay.Session{ID: id, TokenVersion: tv, Expires: expires}, ok
+}
+
+// externalTURNTTL is the lifetime of an external (coturn) credential: coturn
+// cannot be told that a session ended, so the credential never outlives the
+// session it was handed to.
+func externalTURNTTL(now, sessionExpires time.Time) time.Duration {
+	if left := sessionExpires.Sub(now); !sessionExpires.IsZero() && left < turnCredentialTTL {
+		return max(left, 0)
+	}
+	return turnCredentialTTL
+}
+
 // builtinTURN is the ICE entry of the TURN relay built into the server, or nil
 // when it is not running, listens nowhere reachable by name, or the member may
-// not join voice: credentials are minted only for members who could use them.
-func builtinTURN(cfg *config.Config, relay *turnrelay.Server, userID uuid.UUID) *IceServer {
+// not join voice: credentials are minted only for members who could use them,
+// bound to the session that asked, so signing out ends them.
+func builtinTURN(cfg *config.Config, relay *turnrelay.Server, userID uuid.UUID, sess turnrelay.Session) *IceServer {
 	if relay == nil || !relay.MayRelay(userID) {
 		return nil
 	}
@@ -167,7 +198,7 @@ func builtinTURN(cfg *config.Config, relay *turnrelay.Server, userID uuid.UUID) 
 	if len(urls) == 0 {
 		return nil
 	}
-	user, cred, _ := relay.Credentials(userID)
+	user, cred, _ := relay.SessionCredentials(userID, sess)
 	return &IceServer{URLs: urls, Username: user, Credential: cred}
 }
 
