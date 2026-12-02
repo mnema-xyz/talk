@@ -30,7 +30,7 @@ func (s *Server) authenticate(ra *turn.RequestAttributes) (string, []byte, bool)
 		metrics.TURNEvents.With("rate_limited").Inc()
 		return "", nil, false
 	}
-	if _, _, err := s.auth.check(ra.Username, now); err != nil {
+	if _, err := s.auth.check(ra.Username, now); err != nil {
 		s.failLimit.allow(key, now)
 		metrics.TURNEvents.With("auth_failed").Inc()
 		s.debug("turn: refused credentials", "from", ip, "err", err)
@@ -105,11 +105,11 @@ func (s *Server) mayJoin(user uuid.UUID) (bool, error) {
 // a definite "no" ends their allocations, an error keeps them. It runs in the
 // background so it never blocks the server loop; concurrent asks share one
 // lookup with mayJoin.
-func (s *Server) revalidate(user uuid.UUID) {
+func (s *Server) revalidate(c credential) {
 	safego.Go("turn_revalidate", safego.Crash, func() {
-		if ok, err := s.mayJoin(user); err == nil && !ok {
+		if ok, err := s.mayUse(c); err == nil && !ok {
 			metrics.TURNEvents.With("forbidden").Inc()
-			s.debug("turn: member may no longer join voice, closing", "user", user)
+			s.debug("turn: member may no longer join voice or signed out, closing", "user", c.user)
 		}
 	})
 }
@@ -124,11 +124,12 @@ func (s *Server) revalidate(user uuid.UUID) {
 // here, before it can draw on the limiter. The check is the cached, shared
 // lookup the generator asks again.
 func (s *Server) allowAllocation(username, _ string, src net.Addr) bool {
-	user, _, err := parseUsername(username)
+	cred, err := parseUsername(username)
 	if err != nil {
 		return false
 	}
-	if ok, err := s.mayJoin(user); err != nil || !ok {
+	user := cred.user
+	if ok, err := s.mayUse(cred); err != nil || !ok {
 		metrics.TURNEvents.With("forbidden").Inc()
 		s.debug("turn: member may not join voice", "user", user, "from", hostOf(src), "err", err)
 		return false
@@ -173,8 +174,8 @@ func (s *Server) events() turn.EventHandler {
 			if !verdict {
 				return
 			}
-			if user, _, err := parseUsername(username); err == nil {
-				s.revalidate(user)
+			if cred, err := parseUsername(username); err == nil {
+				s.revalidate(cred)
 			}
 		},
 		OnAllocationCreated: func(src, _ net.Addr, _, _, _ string, relay net.Addr, _ int) {

@@ -120,6 +120,7 @@ type Server struct {
 	perUser  map[uuid.UUID]int
 
 	check    atomic.Pointer[RelayCheck]
+	sessions sessionVerdicts
 	verdicts map[uuid.UUID]verdict
 	flights  map[uuid.UUID]*flight
 	total    int // live and in-flight allocations, under mu
