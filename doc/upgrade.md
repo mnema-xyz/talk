@@ -11,7 +11,8 @@ schema a newer one migrated. Take a backup before every update.
 
 ## Posting limit, known devices forget a sign-out
 
-A member may post 120 messages a minute (`POST /api/channels/{id}/messages`;
+A member may post 120 messages a minute (`POST /api/channels/{id}/messages`
+and new forum posts together;
 more answers `429` with `Retry-After`, which the web app waits out). Bots keep
 their own limits. Signing out (also "log out everywhere") clears the browser's
 known-device cookie, and a new one lasts 90 days from the last sign-in instead

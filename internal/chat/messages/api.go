@@ -48,19 +48,26 @@ type API struct {
 }
 
 // PostsPerMinute is how many messages one member may post per minute through
-// POST /channels/{channelID}/messages: far above anyone typing, low enough
+// POST /channels/{channelID}/messages and POST /channels/{channelID}/posts
+// (forum posts) together: far above anyone typing, low enough
 // that one account cannot flood a channel (and every reader's socket) at the
 // general write budget.
 const PostsPerMinute = 120
 
+// LimitPosts returns r with the posting budget applied (PostLimit), for every
+// route that posts a new message for a member: the channel message route and
+// a forum's new post share one budget.
+func (a *API) LimitPosts(r chi.Router) chi.Router {
+	if a.PostLimit == nil {
+		return r
+	}
+	return r.With(a.PostLimit.By(auth.UserKey))
+}
+
 // Mount registers the message routes (RequireUser must already apply).
 func (a *API) Mount(r chi.Router) {
 	r.Get("/channels/{channelID}/messages", httpx.Handle(a.ListMessages))
-	post := r
-	if a.PostLimit != nil {
-		post = r.With(a.PostLimit.By(auth.UserKey))
-	}
-	post.Post("/channels/{channelID}/messages", httpx.Handle(a.ServeCreateMessage))
+	a.LimitPosts(r).Post("/channels/{channelID}/messages", httpx.Handle(a.ServeCreateMessage))
 	r.Put("/channels/{channelID}/messages/{messageID}", httpx.Handle(a.ServeEditMessage))
 	r.Delete("/channels/{channelID}/messages/{messageID}", httpx.Handle(a.DeleteMessage))
 	a.mountModeration(r)

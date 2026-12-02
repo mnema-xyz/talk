@@ -206,6 +206,12 @@ func TestPostingMessagesIsLimitedPerMember(t *testing.T) {
 	if res.status != http.StatusTooManyRequests || res.code(t) != "RATE_LIMITED" || res.header.Get("Retry-After") == "" {
 		t.Fatalf("a flood of posts was not stopped: %d %s", res.status, res.body)
 	}
+	// A forum post is a new message too and shares the budget.
+	forum := a.createChannel(admin, "ideas", "forum")
+	post := bert.post("/api/channels/"+forum.String()+"/posts", map[string]any{"title": "flood", "content": "more"})
+	if post.status != http.StatusTooManyRequests {
+		t.Fatalf("a forum post went around the posting budget: %d %s", post.status, post.body)
+	}
 	// The budget is the member's own: others keep posting.
 	a.send(admin, ch, "still here")
 	// And it covers posting only: the member can still edit what they wrote.

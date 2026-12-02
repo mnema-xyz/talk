@@ -28995,7 +28995,7 @@
         ]
       },
       "post": {
-        "description": "Works in text and voice channels (a voice channel's chat). Resolves mentions and broadcasts message_create. With attachment_ids the message carries those staged files (up to 10, at most 100 MB together); the text may then be empty. With lifetime_seconds the server deletes the message (as its author's delete would) that long after storing it; the message carries expires_at. A lifetime is refused (400) when lifetimes are off, beyond the community's ceiling, and for the root of a forum post. Extra rate limit (120 per minute per member).",
+        "description": "Works in text and voice channels (a voice channel's chat). Resolves mentions and broadcasts message_create. With attachment_ids the message carries those staged files (up to 10, at most 100 MB together); the text may then be empty. With lifetime_seconds the server deletes the message (as its author's delete would) that long after storing it; the message carries expires_at. A lifetime is refused (400) when lifetimes are off, beyond the community's ceiling, and for the root of a forum post. Extra rate limit (120 per minute per member, shared with new forum posts).",
         "operationId": "createMessage",
         "parameters": [
           {
@@ -30949,7 +30949,7 @@
         ]
       },
       "post": {
-        "description": "Creates a new post (thread root) with title, content and optional tags. Requires Send messages.",
+        "description": "Creates a new post (thread root) with title, content and optional tags. Requires Send messages. Shares the member's posting budget with POST /api/channels/{channelID}/messages (120 per minute).",
         "operationId": "createForumPost",
         "parameters": [
           {

@@ -79,7 +79,7 @@ func (a *API) ListMessages(w http.ResponseWriter, r *http.Request) error {
 // ServeCreateMessage handles POST /api/channels/{channelID}/messages.
 //
 // @Summary Post a message
-// @Description Works in text and voice channels (a voice channel's chat). Resolves mentions and broadcasts message_create. With attachment_ids the message carries those staged files (up to 10, at most 100 MB together); the text may then be empty. With lifetime_seconds the server deletes the message (as its author's delete would) that long after storing it; the message carries expires_at. A lifetime is refused (400) when lifetimes are off, beyond the community's ceiling, and for the root of a forum post. Extra rate limit (120 per minute per member).
+// @Description Works in text and voice channels (a voice channel's chat). Resolves mentions and broadcasts message_create. With attachment_ids the message carries those staged files (up to 10, at most 100 MB together); the text may then be empty. With lifetime_seconds the server deletes the message (as its author's delete would) that long after storing it; the message carries expires_at. A lifetime is refused (400) when lifetimes are off, beyond the community's ceiling, and for the root of a forum post. Extra rate limit (120 per minute per member, shared with new forum posts).
 // @ID createMessage
 // @Tags Messages
 // @Accept json

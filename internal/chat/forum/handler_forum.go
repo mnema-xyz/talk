@@ -56,7 +56,7 @@ func (a *API) Mount(r chi.Router) {
 	r.Patch("/channels/{channelID}/tags/{tagID}", httpx.Handle(a.ServeUpdateForumTag))
 	r.Delete("/channels/{channelID}/tags/{tagID}", httpx.Handle(a.ServeDeleteForumTag))
 	r.Get("/channels/{channelID}/posts", httpx.Handle(a.ServeListForumPosts))
-	r.Post("/channels/{channelID}/posts", httpx.Handle(a.ServeCreateForumPost))
+	a.Messages.LimitPosts(r).Post("/channels/{channelID}/posts", httpx.Handle(a.ServeCreateForumPost))
 	r.Patch("/channels/{channelID}/posts/{messageID}", httpx.Handle(a.ServeUpdateForumPost))
 	a.MountExtras(r)
 }
@@ -140,7 +140,7 @@ func (a *API) ServeListForumPosts(w http.ResponseWriter, r *http.Request) error 
 // ServeCreateForumPost handles POST /api/channels/{channelID}/posts.
 //
 // @Summary Create a forum post
-// @Description Creates a new post (thread root) with title, content and optional tags. Requires Send messages.
+// @Description Creates a new post (thread root) with title, content and optional tags. Requires Send messages. Shares the member's posting budget with POST /api/channels/{channelID}/messages (120 per minute).
 // @ID createForumPost
 // @Tags Messages
 // @Accept json
