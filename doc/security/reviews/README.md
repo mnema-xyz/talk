@@ -125,3 +125,4 @@ rounds for #771 and the second round for #779.
 | Report | Change | Subject |
 |---|---|---|
 | [955](2026-12/955.md), [955-delta](2026-12/955-delta.md) | #955 | a dated, package-scoped ignore of three base-image CVEs in the CI image scan until a fixed alpine image is published |
+| [954](2026-12/954.md) | #954 | TURN credentials bound to the session, the known-device lockout key, one open two-factor challenge per account |

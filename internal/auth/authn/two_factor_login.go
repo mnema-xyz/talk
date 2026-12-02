@@ -45,12 +45,20 @@ func (h *Handler) openChallenge(ctx context.Context, id uuid.UUID, tokenVersion 
 		return auth.TwoFactorChallenge{}, err
 	}
 	// Only the newest challenge stays open: a new password check ends every
-	// earlier one, so a code typed into an older sign-in no longer counts.
-	if _, err := db.Exec(ctx, `DELETE FROM login_challenges WHERE user_id = $1`, id); err != nil {
-		return auth.TwoFactorChallenge{}, err
-	}
-	_, err := db.Exec(ctx, `INSERT INTO login_challenges (token_hash, user_id, token_version, expires_at)
-		VALUES ($1, $2, $3, NOW() + $4 * INTERVAL '1 second')`, auth.HashToken(plain), id, tokenVersion, int64(challengeTTL.Seconds()))
+	// earlier one, so a code typed into an older sign-in no longer counts. The
+	// account's sign-ins are serialised here, so two at once cannot both keep
+	// a challenge.
+	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('login_challenge:' || $1::text, 0))`, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM login_challenges WHERE user_id = $1`, id); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO login_challenges (token_hash, user_id, token_version, expires_at)
+			VALUES ($1, $2, $3, NOW() + $4 * INTERVAL '1 second')`, auth.HashToken(plain), id, tokenVersion, int64(challengeTTL.Seconds()))
+		return err
+	})
 	return auth.TwoFactorChallenge{TwoFactorRequired: true, Challenge: plain, ExpiresIn: int(challengeTTL.Seconds())}, err
 }
 

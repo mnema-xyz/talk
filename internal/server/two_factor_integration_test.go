@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -220,6 +221,24 @@ func TestANewSignInEndsTheEarlierChallenge(t *testing.T) {
 	}
 	if res := secondStep(c, newer, e.auth.code(0)); res.status != http.StatusOK {
 		t.Fatalf("the newest challenge: %d", res.status)
+	}
+}
+
+func TestParallelSignInsLeaveOneOpenChallenge(t *testing.T) {
+	a := newApp(t, false)
+	alice := a.register(a.seedAdmin(), "alice")
+	a.enroll(alice, memberPassword)
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			a.password(a.anon(), "alice", memberPassword)
+		}()
+	}
+	wg.Wait()
+	if n := a.countRows(`SELECT count(*) FROM login_challenges WHERE user_id = $1`, alice.user.ID); n != 1 {
+		t.Fatalf("%d open challenges after parallel sign-ins, want 1", n)
 	}
 }
 
