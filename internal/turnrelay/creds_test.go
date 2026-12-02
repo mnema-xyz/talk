@@ -22,15 +22,15 @@ func TestAuthorityMintAndCheck(t *testing.T) {
 	if pass != a.password(user) {
 		t.Fatal("password is not derived from the username")
 	}
-	got, e, err := a.check(user, now.Add(59*time.Minute))
-	if err != nil || got != id || !e.Equal(exp) {
-		t.Fatalf("check = %v %v %v", got, e, err)
+	got, err := a.check(user, now.Add(59*time.Minute))
+	if err != nil || got.user != id || !got.expires.Equal(exp) || got.session != nil {
+		t.Fatalf("check = %+v %v", got, err)
 	}
-	if _, _, err := a.check(user, now.Add(time.Hour)); err != errExpired {
+	if _, err := a.check(user, now.Add(time.Hour)); err != errExpired {
 		t.Fatalf("at the expiry: %v, want expired", err)
 	}
-	for _, bad := range []string{"", "x", "1:2", "abc:" + id.String(), "0:" + id.String()} {
-		if _, _, err := a.check(bad, now); err != errMalformed {
+	for _, bad := range []string{"", "x", "1:2", "abc:" + id.String(), "0:" + id.String(), "5:" + id.String() + ":1"} {
+		if _, err := a.check(bad, now); err != errMalformed {
 			t.Errorf("check(%q) = %v, want malformed", bad, err)
 		}
 	}
