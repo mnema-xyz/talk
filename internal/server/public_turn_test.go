@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/internal/auth"
@@ -43,6 +44,7 @@ func startTestRelay(t *testing.T, mayRelay func(uuid.UUID) bool) *turnrelay.Serv
 		// A port that was free a moment ago can be taken before TCP binds.
 		// The relay then stays up on UDP only, which is not this test.
 		if st := relay.Status(); st.UDP && st.TCP {
+			relay.SetSessionCheck(testSessions.alive)
 			t.Cleanup(func() { _ = relay.Close() })
 			return relay
 		}
@@ -94,12 +96,35 @@ func allocateOn(t *testing.T, relay *turnrelay.Server, username, password string
 	return err
 }
 
+// fakeSessions binds every request to one session id and knows which ids
+// were signed out.
+type fakeSessions struct {
+	id      string
+	revoked sync.Map
+}
+
+var testSessions = &fakeSessions{}
+
+func (f *fakeSessions) SessionBinding(*http.Request) (string, int, time.Time, bool) {
+	return f.id, 1, time.Now().Add(time.Hour), true
+}
+
+func (f *fakeSessions) alive(_ uuid.UUID, sess turnrelay.Session) (bool, error) {
+	_, gone := f.revoked.Load(sess.ID)
+	return !gone && sess.TokenVersion == 1, nil
+}
+
 func iceFor(t *testing.T, cfg *config.Config, relay *turnrelay.Server, member uuid.UUID) []IceServer {
+	t.Helper()
+	return iceForSession(t, cfg, relay, member, &fakeSessions{id: uuid.NewString()})
+}
+
+func iceForSession(t *testing.T, cfg *config.Config, relay *turnrelay.Server, member uuid.UUID, sessions sessionBinder) []IceServer {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/webrtc/config", nil)
 	req = req.WithContext(auth.WithUser(req.Context(), &auth.User{ID: member}))
 	rec := httptest.NewRecorder()
-	webrtcConfig(cfg, relay).ServeHTTP(rec, req)
+	webrtcConfig(cfg, relay, sessions).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
@@ -127,7 +152,7 @@ func TestICEConfigOffersTheBuiltinRelayToMembersWhoMayJoinVoice(t *testing.T) {
 		!strings.HasSuffix(s.URLs[0], "?transport=udp") || !strings.HasSuffix(s.URLs[1], "?transport=tcp") {
 		t.Fatalf("urls = %v", s.URLs)
 	}
-	if !strings.HasSuffix(s.Username, ":"+member.String()) || s.Credential == "" {
+	if !strings.Contains(s.Username, ":"+member.String()+":") || s.Credential == "" {
 		t.Fatalf("credential = %q / %q, want one bound to the member", s.Username, s.Credential)
 	}
 	// Signed by the relay's own secret, never by the external one: the relay
@@ -145,6 +170,47 @@ func TestICEConfigOffersTheBuiltinRelayToMembersWhoMayJoinVoice(t *testing.T) {
 	}
 	if got := iceFor(t, cfg, nil, member); len(got) != 0 {
 		t.Fatalf("no relay running, yet %+v", got)
+	}
+}
+
+func TestBuiltinRelayCredentialEndsWithItsSession(t *testing.T) {
+	relay := startTestRelay(t, func(uuid.UUID) bool { return true })
+	cfg := &config.Config{PublicURL: "https://talk.example.test", WebRTCBuiltinTURN: config.BuiltinTURNAuto}
+	member := uuid.New()
+	signedOut, other := &fakeSessions{id: uuid.NewString()}, &fakeSessions{id: uuid.NewString()}
+	gone := iceForSession(t, cfg, relay, member, signedOut)[0]
+	kept := iceForSession(t, cfg, relay, member, other)[0]
+	// The relay caches a session's answer briefly, so the signed-out one is
+	// not used before; turnrelay's tests cover a running allocation.
+	testSessions.revoked.Store(signedOut.id, true)
+	t.Cleanup(func() { testSessions.revoked.Delete(signedOut.id) })
+	if gone.Username == kept.Username {
+		t.Fatal("two sessions were handed the same credential")
+	}
+	if err := allocateOn(t, relay, gone.Username, gone.Credential); err == nil {
+		t.Fatal("the credential still allocates after its session signed out")
+	}
+	if err := allocateOn(t, relay, kept.Username, kept.Credential); err != nil {
+		t.Fatalf("another session's credential was refused: %v", err)
+	}
+	if got := iceForSession(t, cfg, relay, member, nil); len(got) != 0 {
+		t.Fatalf("a request without a session was handed %+v", got)
+	}
+}
+
+func TestExternalTURNCredentialNeverOutlivesTheSession(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	if got := externalTURNTTL(now, now.Add(time.Hour)); got != time.Hour {
+		t.Fatalf("ttl %v, want the session's remaining hour", got)
+	}
+	if got := externalTURNTTL(now, now.Add(48*time.Hour)); got != turnCredentialTTL {
+		t.Fatalf("ttl %v, want the default", got)
+	}
+	if got := externalTURNTTL(now, time.Time{}); got != turnCredentialTTL {
+		t.Fatalf("ttl %v without a session expiry", got)
+	}
+	if got := externalTURNTTL(now, now.Add(-time.Minute)); got != 0 {
+		t.Fatalf("ttl %v for an expired session", got)
 	}
 }
 

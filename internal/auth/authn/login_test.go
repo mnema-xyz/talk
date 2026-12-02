@@ -307,3 +307,43 @@ func TestPerAddressLockoutGroupsIPv6Slash64(t *testing.T) {
 		t.Fatalf("another /64 must not be locked: %d", code)
 	}
 }
+
+// Wrong guesses from someone sharing the owner's address (a NAT, a /64) lock
+// that address out for unknown devices only: the owner's browser that signed
+// in before keeps its own counter and signs in.
+func TestSharedAddressLockoutSparesTheOwnersKnownDevice(t *testing.T) {
+	h := newLoginHandler()
+	first := postLoginWith(h, "203.0.113.5", "cool_guy", testPassword)
+	var device *http.Cookie
+	for _, c := range first.Result().Cookies() {
+		if strings.HasPrefix(c.Name, "mnema_dev_") {
+			device = c
+		}
+	}
+	if device == nil {
+		t.Fatal("no known-device cookie after sign-in")
+	}
+	for i := 0; i < 30; i++ {
+		postLogin(h, "203.0.113.5", "cool_guy", "wrong-guess")
+	}
+	if code := postLogin(h, "203.0.113.5", "cool_guy", testPassword); code != http.StatusTooManyRequests {
+		t.Fatalf("an unknown device at the guessing address: got %d, want 429", code)
+	}
+	if code := postLoginWith(h, "203.0.113.5", "cool_guy", testPassword, device).Code; code != http.StatusOK {
+		t.Fatalf("the owner's known device at the same address: got %d, want 200", code)
+	}
+	// The known device still has a lockout of its own for wrong guesses.
+	for i := 0; i < 10; i++ {
+		postLoginWith(h, "203.0.113.5", "cool_guy", "wrong-guess", device)
+	}
+	if code := postLoginWith(h, "203.0.113.5", "cool_guy", testPassword, device).Code; code != http.StatusTooManyRequests {
+		t.Fatalf("a known device guessing: got %d, want 429", code)
+	}
+	if !h.LockedAccounts()["cool_guy"] {
+		t.Fatal("the account is not reported as locked")
+	}
+	h.ClearLoginLockout("cool_guy", loginTestUID)
+	if code := postLoginWith(h, "203.0.113.5", "cool_guy", testPassword, device).Code; code != http.StatusOK {
+		t.Fatalf("after clearing the lockout: got %d, want 200", code)
+	}
+}
