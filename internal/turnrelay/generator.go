@@ -28,14 +28,15 @@ func (g *generator) AllocatePacketConn(conf turn.AllocateListenerConfig) (net.Pa
 		return nil, nil, errRefused
 	}
 	s := g.s
-	user, expires, err := parseUsername(conf.UserID)
+	cred, err := parseUsername(conf.UserID)
 	if err != nil {
 		return nil, nil, err
 	}
+	user := cred.user
 	// The request has passed the integrity check by now, so the lookup is not
 	// spent on a forger. A failed lookup refuses the new allocation. The quota
 	// handler asked the same a moment ago, so this is normally its cached answer.
-	if ok, err := s.mayJoin(user); err != nil || !ok {
+	if ok, err := s.mayUse(cred); err != nil || !ok {
 		metrics.TURNEvents.With("forbidden").Inc()
 		s.debug("turn: member may not join voice", "user", user, "err", err)
 		return nil, nil, errors.New("turn: not allowed")
@@ -74,7 +75,7 @@ func (g *generator) AllocatePacketConn(conf turn.AllocateListenerConfig) (net.Pa
 	_ = conn.SetWriteBuffer(relaySocketBuffer)
 	port := conn.LocalAddr().(*net.UDPAddr).Port
 	gd := &guard{
-		PacketConn: conn, srv: s, user: user, expires: expires, bind: bind, port: port,
+		PacketConn: conn, srv: s, user: user, session: cred.session, expires: cred.expires, bind: bind, port: port,
 		budget: newByteBudget(s.limits.BytesPerSecond, s.limits.BurstBytes, s.now()),
 	}
 	gd.touch()

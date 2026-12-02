@@ -19,6 +19,7 @@ type guard struct {
 	net.PacketConn
 	srv     *Server
 	user    uuid.UUID
+	session *Session // nil for credentials not bound to a session
 	expires time.Time
 	bind    net.IP
 	port    int
