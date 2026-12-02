@@ -15,7 +15,8 @@ import (
 
 // authority mints and checks TURN credentials in the TURN REST style
 // (draft-uberti-behave-turn-rest): the username is "<expiry unix>:<member
-// id>" and the password the HMAC of the username under a secret only this
+// id>", or "<expiry unix>:<member id>:<token version>:<session id>" for
+// credentials bound to a sign-in session (see Session), and the password the HMAC of the username under a secret only this
 // process knows. The secret is random per start, so credentials never
 // outlive a restart (browsers fetch a new set on every join) and nothing is
 // stored or shared; it is deliberately not WEBRTC_TURN_SECRET, which belongs
@@ -43,38 +44,85 @@ func (a *authority) mint(user uuid.UUID, now time.Time, ttl time.Duration) (user
 	return username, a.password(username), expires
 }
 
+// mintForSession returns credentials bound to one sign-in session: valid
+// until now+ttl or the session's own expiry, whichever comes first, and only
+// while the session is alive (see SessionCheck).
+func (a *authority) mintForSession(user uuid.UUID, sess Session, now time.Time, ttl time.Duration) (username, password string, expires time.Time) {
+	expires = now.Add(ttl)
+	if !sess.Expires.IsZero() && sess.Expires.Before(expires) {
+		expires = sess.Expires
+	}
+	expires = expires.Truncate(time.Second)
+	username = strconv.FormatInt(expires.Unix(), 10) + ":" + user.String() + ":" +
+		strconv.Itoa(sess.TokenVersion) + ":" + sess.ID
+	return username, a.password(username), expires
+}
+
 var (
 	errMalformed = errors.New("malformed username")
 	errExpired   = errors.New("credential expired")
 )
 
-// parseUsername splits "<expiry>:<member id>".
-func parseUsername(username string) (user uuid.UUID, expires time.Time, err error) {
-	exp, id, ok := strings.Cut(username, ":")
-	if !ok {
-		return uuid.Nil, time.Time{}, errMalformed
+// credential is a parsed username: the member, the expiry and, for bound
+// credentials, the session.
+type credential struct {
+	user    uuid.UUID
+	expires time.Time
+	session *Session
+}
+
+// parseUsername splits "<expiry>:<member id>" or
+// "<expiry>:<member id>:<token version>:<session id>".
+func parseUsername(username string) (credential, error) {
+	parts := strings.Split(username, ":")
+	if len(parts) != 2 && len(parts) != 4 {
+		return credential{}, errMalformed
 	}
-	secs, err := strconv.ParseInt(exp, 10, 64)
+	secs, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil || secs <= 0 {
-		return uuid.Nil, time.Time{}, errMalformed
+		return credential{}, errMalformed
 	}
-	user, err = uuid.Parse(id)
-	if err != nil {
-		return uuid.Nil, time.Time{}, errMalformed
+	user, err := uuid.Parse(parts[1])
+	if err != nil || len(parts[1]) != 36 {
+		return credential{}, errMalformed
 	}
-	return user, time.Unix(secs, 0), nil
+	c := credential{user: user, expires: time.Unix(secs, 0)}
+	if len(parts) == 4 {
+		sess, ok := parseSession(parts[2], parts[3])
+		if !ok {
+			return credential{}, errMalformed
+		}
+		c.session = sess
+	}
+	return c, nil
+}
+
+// parseSession reads the token version and the session id (a UUID, or empty
+// for sessions issued before session ids existed) in their canonical form.
+func parseSession(version, id string) (*Session, bool) {
+	tv, err := strconv.Atoi(version)
+	if err != nil || tv < 0 || strconv.Itoa(tv) != version {
+		return nil, false
+	}
+	if id != "" {
+		u, err := uuid.Parse(id)
+		if err != nil || u.String() != id {
+			return nil, false
+		}
+	}
+	return &Session{ID: id, TokenVersion: tv}, true
 }
 
 // check validates a username: well formed and not expired. The password is not
 // compared here: the TURN exchange proves knowledge of it through the message
 // integrity of the request, which is verified against the key derived from it.
-func (a *authority) check(username string, now time.Time) (uuid.UUID, time.Time, error) {
-	user, expires, err := parseUsername(username)
+func (a *authority) check(username string, now time.Time) (credential, error) {
+	c, err := parseUsername(username)
 	if err != nil {
-		return uuid.Nil, time.Time{}, err
+		return credential{}, err
 	}
-	if !expires.After(now) {
-		return uuid.Nil, time.Time{}, errExpired
+	if !c.expires.After(now) {
+		return credential{}, errExpired
 	}
-	return user, expires, nil
+	return c, nil
 }
