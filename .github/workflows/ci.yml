@@ -842,11 +842,15 @@ jobs:
 
       # Fixable HIGH/CRITICAL vulnerabilities in the OS packages and the Go
       # binary fail the build (and so the release, which waits for CI).
+      # .trivyignore.yaml holds only dated entries, scoped to exact package
+      # versions, for fixes no published base image carries yet; each expires
+      # by itself. A missing or malformed file fails the step.
       - if: ${{ needs.changes.outputs.code == 'true' }}
         name: Scan image
         run: |
           "$RUNNER_TEMP/trivy" image --scanners vuln --severity HIGH,CRITICAL \
-            --ignore-unfixed --exit-code 1 --no-progress mnema-talk:ci
+            --ignore-unfixed --ignorefile .trivyignore.yaml \
+            --exit-code 1 --no-progress mnema-talk:ci
 
   # -- Upgrade drill: released versions -> this build, with data in between --
   # One parallel leg per supported source version (keep the matrix and

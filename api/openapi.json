@@ -9478,7 +9478,7 @@
       "server.IceServer": {
         "properties": {
           "credential": {
-            "description": "Credential is set for TURN only and valid for 12 hours.",
+            "description": "Credential is set for TURN only. It is valid for 12 hours at most and\nnever past the session that asked for it; the built-in relay's also stops\nworking as soon as that session is signed out.",
             "type": "string"
           },
           "urls": {

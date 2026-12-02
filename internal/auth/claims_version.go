@@ -1,10 +1,12 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -50,4 +52,34 @@ func (s *Sessions) SessionClaims(r *http.Request) (string, time.Time) {
 		return "", time.Time{}
 	}
 	return claims.ID, claims.ExpiresAt.Time
+}
+
+// SessionBinding is SessionClaims plus the token version the cookie was
+// issued with, for credentials handed to another service that must stop
+// working with this session (TURN): signed out, a newer token version or
+// expired. ok is false without a valid cookie.
+func (s *Sessions) SessionBinding(r *http.Request) (id string, tokenVersion int, expires time.Time, ok bool) {
+	c, err := r.Cookie(s.CookieName())
+	if err != nil || c.Value == "" {
+		return "", 0, time.Time{}, false
+	}
+	claims, err := s.parseToken(c.Value)
+	if err != nil || claims.ExpiresAt == nil {
+		return "", 0, time.Time{}, false
+	}
+	return claims.ID, claims.TokenVersion, claims.ExpiresAt.Time, true
+}
+
+// SessionAlive reports whether the session jti of the user, issued with token
+// version tv, is still signed in: the account is active, its token version is
+// still tv and the session was not signed out. An unknown user is not alive.
+func (s *Sessions) SessionAlive(ctx context.Context, userID uuid.UUID, jti string, tv int) (bool, error) {
+	_, current, err := sessionUser(ctx, s.DB, userID, jti)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return current == tv, nil
 }
