@@ -119,3 +119,10 @@ with its later rounds appended.
 Not kept from the hardening run (lost with a temporary directory before they were copied): the
 review of #768 (permission checks refuse without a service), the first two
 rounds for #771 and the second round for #779.
+
+## 2026-12: findings of an external pentest
+
+| Report | Change | Subject |
+|---|---|---|
+| [955](2026-12/955.md), [955-delta](2026-12/955-delta.md) | #955 | a dated, package-scoped ignore of three base-image CVEs in the CI image scan until a fixed alpine image is published |
+| [954](2026-12/954.md), [954-delta](2026-12/954-delta.md) | #954 | TURN credentials bound to the session, the known-device lockout key, one open two-factor challenge per account |

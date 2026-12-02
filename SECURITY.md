@@ -431,8 +431,9 @@ details and the limits.
   the password is right). The challenge is 256 random bits (only its hash is
   stored), lives five minutes, is bound to the account and to its token version
   at that moment (a password change, "log out everywhere" or a disable in
-  between kills it), is spent by a successful sign-in and takes five code
-  attempts in total, counted atomically. An authenticator code works once (the
+  between kills it), is spent by a successful sign-in, is closed by the next
+  correct password for the account (only the newest challenge stays open) and
+  takes five code attempts in total, counted atomically. An authenticator code works once (the
   newest accepted step is stored, so a replay of the same or an older code is
   refused); a recovery code works once. Wrong, expired, replayed, used and
   unknown all answer the same `401`. The known-device cookie and the session are
@@ -876,7 +877,10 @@ details and the limits.
   (default 1024) free.
 - **Abuse protection.** Per-client rate limiting, plus an escalating login
   lockout per client address and username after repeated failures (1, 5, then
-  30 minutes; the tier is forgotten after an hour without failures). A much
+  30 minutes; the tier is forgotten after an hour without failures). A device
+  with a valid known-device cookie for the account (see below) counts its
+  failures under a key of its own, so somebody guessing from the same address
+  (a shared NAT or /64) cannot lock the owner's own browsers out. A much
   higher per-account cap guards against guessing from many addresses: once it
   trips, devices that signed in to that account before (a signed HttpOnly
   cookie set at login, valid a year, an HMAC under a key derived from the
