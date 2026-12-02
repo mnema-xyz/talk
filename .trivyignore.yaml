@@ -1,0 +1,27 @@
+# Temporary, dated ignores for the CI image scan (ci.yml "Scan image").
+#
+# Each entry expires on its own: after expired_at trivy reports the CVE again
+# and the build fails, so an entry can never silently outlive its reason.
+# Add one only for a CVE whose fix is not in any published base image yet, and
+# remove it in the change that bumps the base image.
+#
+# TODO: drop all three entries in the PR that bumps the alpine:3.24.4 pin in
+# the Dockerfile to an image shipping busybox 1.37.0-r32 and openssl 3.5.10-r0.
+vulnerabilities:
+  - id: CVE-2026-140044
+    statement: >-
+      busybox and ssl_client in alpine:3.24.4; fixed in 1.37.0-r32, which is
+      only in the Alpine package repository, not yet in a published
+      alpine:3.24 image. The runtime stage runs no apk on purpose (multi-arch
+      without emulation).
+    expired_at: 2026-12-16
+  - id: CVE-2026-107494
+    statement: >-
+      libssl3 and libcrypto3 in alpine:3.24.4; fixed in 3.5.10-r0, not yet in
+      a published alpine:3.24 image.
+    expired_at: 2026-12-16
+  - id: CVE-2026-124709
+    statement: >-
+      libssl3 and libcrypto3 in alpine:3.24.4; fixed in 3.5.9-r2, not yet in
+      a published alpine:3.24 image.
+    expired_at: 2026-12-16
