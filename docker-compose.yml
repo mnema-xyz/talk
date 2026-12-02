@@ -204,7 +204,7 @@ services:
   # 2. Database: PostgreSQL 18
   # ==========================================================
   postgres:
-    image: postgres:18-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395
+    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     container_name: mnema-postgres
     restart: unless-stopped
     environment:
@@ -265,7 +265,7 @@ services:
   # 3. Object Storage: SeaweedFS (S3-compatible)
   # ==========================================================
   seaweedfs:
-    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     container_name: mnema-seaweedfs
     restart: unless-stopped
     environment:
@@ -484,7 +484,7 @@ services:
       - mnema-updater-egress
 
   recreator:
-    image: nickfedor/watchtower:1.24.1@sha256:617a7d5523280cb73adac4d7977604afbe66b7ea86211f2ae0cbfa2043041d61
+    image: nickfedor/watchtower:1.24.2@sha256:2d4f5c528311959333d57ff4630e695aa4df297806d3a5ff213ce4964f22d813
     container_name: mnema-recreator
     restart: unless-stopped
     profiles:
