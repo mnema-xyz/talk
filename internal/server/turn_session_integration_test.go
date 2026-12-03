@@ -82,3 +82,18 @@ func TestBuiltinTURNCredentialsDieWithLogoutEverywhere(t *testing.T) {
 		t.Fatalf("a new sign-in's TURN credential was refused: %v", err)
 	}
 }
+
+// Ending another session from the session list ends its relay credential too.
+func TestBuiltinTURNCredentialDiesWithASessionEndedFromTheList(t *testing.T) {
+	a, relay := newRelayApp(t)
+	laptop := a.login("cool_guy", "admin-password-123")
+	phone := a.login("cool_guy", "admin-password-123")
+	gone, kept := relayEntry(t, laptop), relayEntry(t, phone)
+	if res := phone.post("/api/auth/sessions/revoke-others", nil); res.status != http.StatusOK {
+		t.Fatalf("revoke-others: %d", res.status)
+	}
+	refusedUnauthorized(t, allocateOn(t, relay, gone.Username, gone.Credential), "the ended session")
+	if err := allocateOn(t, relay, kept.Username, kept.Credential); err != nil {
+		t.Fatalf("the session that ended the others was refused: %v", err)
+	}
+}

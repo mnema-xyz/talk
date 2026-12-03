@@ -8,8 +8,9 @@ import (
 )
 
 // maxEnded bounds the remembered sign-outs. Past it the expired entries are
-// pruned; if that is not enough the oldest knowledge is dropped and the
-// session check after the integrity check refuses those credentials instead.
+// pruned; if that is not enough, arbitrary live entries are dropped as well,
+// and the session check after the integrity check refuses those credentials
+// instead (with 486 rather than 401; never an allocation).
 const maxEnded = 1 << 16
 
 // ended is what the server was told about sign-outs: session ids that were
