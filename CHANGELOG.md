@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.3.18](https://github.com/mnema-xyz/talk/compare/v3.3.17...v3.3.18) (2026-12-03)
+
+
+### Bug Fixes
+
+* **security:** address the ARTEX pentest findings (TURN after logout, shared-address lockout, stale 2FA challenges) ([#954](https://github.com/mnema-xyz/talk/issues/954)) ([538bd96](https://github.com/mnema-xyz/talk/commit/538bd9682b516d07668d009781c2a50cfeff4301))
+* **security:** posting limit and known-device cookie cleared on sign-out (ARTEX follow-ups) ([#957](https://github.com/mnema-xyz/talk/issues/957)) ([1259c2f](https://github.com/mnema-xyz/talk/commit/1259c2fa8ea2a6f6ebe652d61bb491feaf2eba70))
+
 ## [3.3.17](https://github.com/mnema-xyz/talk/compare/v3.3.16...v3.3.17) (2026-11-27)
 
 
