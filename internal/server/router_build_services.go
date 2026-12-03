@@ -150,7 +150,7 @@ func (c *components) newEvents() {
 // status expiry, the session sweep and the unlock worker.
 func (c *components) newAuth(hub *ws.Hub) {
 	c.authH = authn.NewHandler(c.sessions, c.permSvc, c.pub)
-	c.authH.Live = hub
+	c.authH.Live = c.liveControl(hub)
 	c.authH.Names = c.d.Names
 	c.authH.HiddenMessages = c.hiddenMessageCount
 	c.authH.Audit = c.auditLog

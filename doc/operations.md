@@ -780,7 +780,12 @@ credential on a voice join when its copy is older than an hour. A credential
 never outlives the session it was handed to, but coturn cannot be told about
 a sign-out, so it outlives a sign-out for up to 12 hours; it can only use the
 relay, within the quotas above. The built-in relay (`WEBRTC_BUILTIN_TURN`)
-does not have this gap: it refuses a signed-out session's credential.
+does not have this gap: it refuses a signed-out session's credential with
+401 Unauthorized, and so it does for every credential handed out before a
+sign-out everywhere, a password change, a disabled account or a deletion. A
+credential the relay was not told about (a ban, until its delayed disconnect,
+or an expired session) is refused once the request is proven genuine, with
+486 (allocation quota); no allocation is made either way.
 Configured TURN servers are listed in the privacy policy by their address; the
 policy describes the operator of such a server as a recipient of the member's
 IP address and port, so list the provider in your own records if it is not you.
