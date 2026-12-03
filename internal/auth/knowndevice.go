@@ -19,18 +19,26 @@ import (
 // derived from JWT_SECRET, so it survives restarts and address changes and
 // nothing about it is stored on the server. A cookie under the previous
 // secret (JWT_SECRET_PREVIOUS) still counts; the next sign-in sets one under
-// the current secret. Unknown devices get one password
+// the current secret. The cookie lasts knownDeviceTTL from the last sign-in on
+// the device and is cleared when the device signs out (ForgetDevices), so a
+// shared browser does not stay known after its member left. Unknown devices get one password
 // check per minute per client address while the cap is on (see verifyLogin),
 // so a botnet learns next to nothing and the owner on a new phone still gets in.
 const (
-	knownDeviceTTL     = 365 * 24 * time.Hour
+	knownDeviceTTL     = 90 * 24 * time.Hour
 	knownDeviceContext = "mnema-known-device|"
 )
+
+// deviceCookiePrefix starts the name of every known-device cookie.
+const deviceCookiePrefix = "mnema_dev_"
+
+// deviceCookiePath scopes the cookie to the sign-in routes.
+const deviceCookiePath = "/api/auth"
 
 func deviceCookieName(key []byte, account string) string {
 	m := hmac.New(sha256.New, key)
 	m.Write([]byte("name|" + account))
-	return "mnema_dev_" + hex.EncodeToString(m.Sum(nil)[:6])
+	return deviceCookiePrefix + hex.EncodeToString(m.Sum(nil)[:6])
 }
 
 // deviceKey derives the cookie key from a session secret, so the secret
@@ -104,10 +112,31 @@ func (s *Sessions) MarkDevice(w http.ResponseWriter, account string, uid uuid.UU
 		Name: deviceCookieName(deviceKey(s.Secret), account),
 		Value: uid.String() + "." + strconv.Itoa(gen) + "." + strconv.FormatInt(exp, 10) +
 			"." + s.DeviceMAC(account, uid, gen, exp),
-		Path:     "/api/auth",
+		Path:     deviceCookiePath,
 		HttpOnly: true,
 		Secure:   s.Secure,
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   int(knownDeviceTTL.Seconds()),
 	})
+}
+
+// ForgetDevices expires every known-device cookie the request carries, for
+// whichever account and under whichever secret it was set: a device that
+// signs out is no longer known for the lockout. The browser sends them on the
+// sign-out request because it is under the cookies' path.
+func (s *Sessions) ForgetDevices(w http.ResponseWriter, r *http.Request) {
+	for _, c := range r.Cookies() {
+		if !strings.HasPrefix(c.Name, deviceCookiePrefix) {
+			continue
+		}
+		http.SetCookie(w, &http.Cookie{
+			Name:     c.Name,
+			Value:    "",
+			Path:     deviceCookiePath,
+			HttpOnly: true,
+			Secure:   s.Secure,
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   -1,
+		})
+	}
 }

@@ -53,6 +53,7 @@ func (c *components) newChat() {
 		ReportLimit:      httpx.NewRateLimiter(reports.ReportsPerHour, time.Hour).Named("report"),
 		SavedLimit:       httpx.NewRateLimiter(saved.SavedChangesPerMinute, time.Minute).Named("saved"),
 		ForwardLimit:     httpx.NewRateLimiter(messages.ForwardsPerMinute, time.Minute).Named("forward"),
+		PostLimit:        httpx.NewRateLimiter(messages.PostsPerMinute, time.Minute).Named("message_post"),
 		DMLimit:          httpx.NewRateLimiter(dm.NewDMsPerMinute, time.Minute).Named("dm_start"),
 	}
 	safego.Go("edit_history", safego.Crash, func() { messages.RunEditHistoryRetention(c.ctx, d.DB, cfg.EditHistoryRetentionDays, 6*time.Hour) })

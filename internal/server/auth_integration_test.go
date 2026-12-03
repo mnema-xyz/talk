@@ -54,6 +54,34 @@ func TestSessionCookieIsHttpOnlyAndBodyHasNoToken(t *testing.T) {
 	}
 }
 
+func TestSignOutClearsTheSessionAndKnownDeviceCookies(t *testing.T) {
+	a := newApp(t, false)
+	a.seedAdmin()
+	for _, path := range []string{"/api/auth/logout", "/api/auth/logout-all"} {
+		c := a.login("cool_guy", "admin-password-123")
+		known := c.http.Jar.Cookies(mustURL(a.srv.URL + "/api/auth/logout"))
+		if !hasCookiePrefix(known, "mnema_dev_") {
+			t.Fatalf("sign-in set no known-device cookie: %v", known)
+		}
+		res := c.post(path, nil)
+		if res.status != http.StatusNoContent {
+			t.Fatalf("%s: %d %s", path, res.status, res.body)
+		}
+		if left := c.http.Jar.Cookies(mustURL(a.srv.URL + "/api/auth/logout")); len(left) != 0 {
+			t.Fatalf("%s left cookies behind: %v", path, left)
+		}
+	}
+}
+
+func hasCookiePrefix(cookies []*http.Cookie, prefix string) bool {
+	for _, c := range cookies {
+		if strings.HasPrefix(c.Name, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestLoginFailuresDoNotRevealAccounts(t *testing.T) {
 	a := newApp(t, false)
 	a.seedAdmin()

@@ -61,12 +61,12 @@ func (h *Handler) announceRegistered(u *auth.User) {
 // logout handles POST /api/auth/logout.
 //
 // @Summary Sign out
-// @Description Clears the session cookie and revokes this session, so a copied cookie stops working, and closes the WebSockets opened with it. Needs no session.
+// @Description Clears the session cookie and the browser's known-device cookies, revokes this session, so a copied cookie stops working, and closes the WebSockets opened with it. Needs no session.
 // @ID logout
 // @Tags Auth
 // @Produce json
 // @Success 204 "Cookie cleared."
-// @Header 204 {string} Set-Cookie "Expired session cookie that clears the session."
+// @Header 204 {string} Set-Cookie "Expired session cookie that clears the session, and expired known-device cookies."
 // @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: cross-origin request rejected by the CSRF check."
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
 // @Router /api/auth/logout [post]
@@ -80,6 +80,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) error {
 		h.Live.DisconnectSession(jti)
 	}
 	h.Sessions.End(w)
+	h.Sessions.ForgetDevices(w, r)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -87,13 +88,13 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) error {
 // logoutAll ends every session of the user, including copied cookies.
 //
 // @Summary Sign out everywhere
-// @Description Invalidates every session of the caller, including copied cookies, and closes their open WebSockets.
+// @Description Invalidates every session of the caller, including copied cookies, and closes their open WebSockets. Clears this browser's known-device cookies; the new token version retires those of every other device.
 // @ID logoutAll
 // @Tags Auth
 // @Produce json
 // @Security cookieAuth
 // @Success 204 "All sessions revoked."
-// @Header 204 {string} Set-Cookie "Expired session cookie that clears the session."
+// @Header 204 {string} Set-Cookie "Expired session cookie that clears the session, and expired known-device cookies."
 // @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
 // @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: cross-origin request rejected by the CSRF check."
 // @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
@@ -111,6 +112,7 @@ func (h *Handler) logoutAll(w http.ResponseWriter, r *http.Request) error {
 		h.Live.DisconnectUser(u.ID)
 	}
 	h.Sessions.End(w)
+	h.Sessions.ForgetDevices(w, r)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

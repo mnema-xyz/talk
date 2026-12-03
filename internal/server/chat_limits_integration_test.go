@@ -190,3 +190,33 @@ func TestDeleteMessageErrors(t *testing.T) {
 		t.Fatalf("delete twice: %d", res.status)
 	}
 }
+
+func TestPostingMessagesIsLimitedPerMember(t *testing.T) {
+	a := newApp(t, false)
+	admin := a.seedAdmin()
+	ch := a.createChannel(admin, "general", "text")
+	bert := a.register(admin, "bert")
+	path := "/api/channels/" + ch.String() + "/messages"
+
+	var last uuid.UUID
+	for i := 0; i < messages.PostsPerMinute; i++ {
+		last = a.send(bert, ch, fmt.Sprintf("message %d", i))
+	}
+	res := bert.post(path, map[string]any{"content": "one too many"})
+	if res.status != http.StatusTooManyRequests || res.code(t) != "RATE_LIMITED" || res.header.Get("Retry-After") == "" {
+		t.Fatalf("a flood of posts was not stopped: %d %s", res.status, res.body)
+	}
+	// A forum post is a new message too and shares the budget.
+	forum := a.createChannel(admin, "ideas", "forum")
+	post := bert.post("/api/channels/"+forum.String()+"/posts", map[string]any{"title": "flood", "content": "more"})
+	if post.status != http.StatusTooManyRequests {
+		t.Fatalf("a forum post went around the posting budget: %d %s", post.status, post.body)
+	}
+	// The budget is the member's own: others keep posting.
+	a.send(admin, ch, "still here")
+	// And it covers posting only: the member can still edit what they wrote.
+	edit := bert.put(path+"/"+last.String(), map[string]any{"content": "edited"})
+	if edit.status != http.StatusOK {
+		t.Fatalf("an edit was refused by the posting limit: %d %s", edit.status, edit.body)
+	}
+}

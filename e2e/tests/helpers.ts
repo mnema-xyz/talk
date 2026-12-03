@@ -27,12 +27,14 @@ export function apiFetch(page: Page, method: 'GET', path: '/api/channels', body?
 export function apiFetch(page: Page, method: string, path: string, body?: unknown): Promise<ApiResponse>
 export async function apiFetch(page: Page, method: string, path: string, body?: unknown): Promise<ApiResponse> {
   // Every spec signs in as the same administrator, so they share one request
-  // budget (600 a minute); a spec that starts inside an exhausted window waits
-  // it out instead of failing.
+  // budget (600 a minute) and the narrower budgets of single routes (posting
+  // messages: 120 a minute); a spec that starts inside an exhausted window
+  // waits it out instead of failing.
   let result = await fetchOnce(page, method, path, body)
   for (let attempt = 0; attempt < 4 && result.status === 429; attempt++) {
-    // The window is fixed: ask again until the budget is back.
-    await expectBudgetBack(page)
+    // The window is fixed: ask again once it has ended.
+    if (result.retryAfter > 0) await expectWindowOver(Date.now() + Math.min(result.retryAfter, 65) * 1000)
+    else await expectBudgetBack(page)
     result = await fetchOnce(page, method, path, body)
   }
   if (method === 'GET' && path === '/api/channels') {
@@ -42,14 +44,14 @@ export async function apiFetch(page: Page, method: string, path: string, body?: 
   return result
 }
 
-function fetchOnce(page: Page, method: string, path: string, body: unknown): Promise<ApiResponse> {
+function fetchOnce(page: Page, method: string, path: string, body: unknown): Promise<ApiResponse & { retryAfter: number }> {
   return page.evaluate(async ({ method, path, body }) => {
     const response = await fetch(path, {
       method, credentials: 'same-origin',
       ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     })
     const json: unknown = await response.json().catch(() => null)
-    return { status: response.status, json }
+    return { status: response.status, json, retryAfter: Number(response.headers.get('Retry-After')) || 0 }
   }, { method, path, body })
 }
 
@@ -69,6 +71,12 @@ export async function awaitApiBudget(page: Page): Promise<boolean> {
 
 async function meStatus(page: Page): Promise<number> {
   return page.evaluate(async () => (await fetch('/api/auth/me', { credentials: 'same-origin' })).status)
+}
+
+// A route's own budget (posting messages) is not visible from /api/auth/me;
+// its 429 says in Retry-After when the window ends.
+async function expectWindowOver(until: number) {
+  await expect.poll(() => Date.now() >= until, { timeout: 70_000, intervals: [1_000], message: 'the window of a route budget did not end' }).toBe(true)
 }
 
 // The request budget is a fixed one-minute window, so it is back within 65 s.

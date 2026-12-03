@@ -23,9 +23,9 @@ func TestConfigRefusesWhatTheServerWouldRateLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	fast := ok
-	fast.rate = 9.5 // 570 requests a minute for messages alone
+	fast.rate = 2 // 120 posts a minute, the whole per-account posting budget
 	if fast.validate() == nil {
-		t.Error("a rate near the per-account API limit was accepted")
+		t.Error("a rate near the per-account posting limit was accepted")
 	}
 	burst := ok
 	burst.rampPerMn = 500
@@ -44,11 +44,11 @@ func TestConfigRefusesWhatTheServerWouldRateLimit(t *testing.T) {
 }
 
 func TestReactionsAndEditsCountAgainstTheRequestBudget(t *testing.T) {
-	c := config{rate: 8.5, writers: 1, rampPerMn: 100, msgBytes: 80}
+	c := config{rate: 1.8, writers: 1, rampPerMn: 100, msgBytes: 80}
 	if err := c.validate(); err != nil {
 		t.Fatalf("messages alone fit: %v", err)
 	}
-	c.reactPct, c.editPct = 50, 50
+	c.reactPct, c.editPct = 250, 250
 	if c.validate() == nil {
 		t.Error("messages plus edits and reactions exceed the budget but were accepted")
 	}

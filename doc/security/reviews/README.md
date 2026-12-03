@@ -124,5 +124,6 @@ rounds for #771 and the second round for #779.
 
 | Report | Change | Subject |
 |---|---|---|
+| [957](2026-12/957.md), [957-delta](2026-12/957-delta.md) | #957 | a per-member posting budget shared by messages and forum posts, known-device cookies cleared on sign-out and limited to 90 days; the public reads and the API reference left as they are, with the reasons |
 | [955](2026-12/955.md), [955-delta](2026-12/955-delta.md) | #955 | a dated, package-scoped ignore of three base-image CVEs in the CI image scan until a fixed alpine image is published |
 | [954](2026-12/954.md), [954-delta](2026-12/954-delta.md) | #954 | TURN credentials bound to the session, the known-device lockout key, one open two-factor challenge per account |
