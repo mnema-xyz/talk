@@ -4,7 +4,8 @@
 #   1. web:     build the Vue 3 SPA (npm ci, reproducible from package-lock.json)
 #   2. builder: compile the static Go binary with the SPA embedded (go:embed)
 #   3. rootfs:  CA bundle, tzdata and the app user, prepared on the build machine
-#   4. runtime: minimal Alpine, non-root, no shell tools beyond busybox
+#   4. patched: the base image's vulnerable packages upgraded, still without emulation
+#   5. runtime: minimal Alpine, non-root, no shell tools beyond busybox
 # Database migrations are embedded in the binary (internal/db/migrations).
 # Base images are pinned by tag and digest; Dependabot refreshes both weekly.
 #
@@ -72,8 +73,23 @@ RUN apk add --no-cache ca-certificates tzdata
 # multipart upload temp files in /tmp; media lives in S3, data in PostgreSQL.
 RUN adduser -D -H -u 10001 app
 
-# --- Stage 4: runtime ---
+# --- Stage 4: security patches for the base image's own packages ---
+# The pinned base can lag behind Alpine's package repository. The target
+# platform's base image root is copied in (a plain COPY, no emulation) and the
+# build machine's apk upgrades only the named packages inside it, with
+# --no-scripts (nothing of the target architecture runs). Drop a package from
+# the list once the pinned base ships its fixed version.
+FROM --platform=$TARGETPLATFORM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS targetbase
+FROM --platform=$BUILDPLATFORM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS patched
+ARG TARGETARCH
+COPY --from=targetbase / /newroot/
+RUN case "${TARGETARCH}" in amd64) a=x86_64;; arm64) a=aarch64;; *) echo "unsupported ${TARGETARCH}" >&2; exit 1;; esac && \
+    apk --root /newroot --arch "$a" --no-scripts --no-cache upgrade \
+      busybox busybox-binsh ssl_client libssl3 libcrypto3
+
+# --- Stage 5: runtime ---
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+COPY --from=patched /newroot/ /
 COPY --from=rootfs /etc/passwd /etc/group /etc/shadow /etc/
 COPY --from=rootfs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=rootfs /usr/share/zoneinfo /usr/share/zoneinfo
