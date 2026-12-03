@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.20](https://github.com/mnema-xyz/talk/compare/v3.3.19...v3.3.20) (2026-12-03)
+
+
+### Bug Fixes
+
+* **security:** refuse a signed-out session's TURN credential with 401 (ARTEX recheck) ([#962](https://github.com/mnema-xyz/talk/issues/962)) ([8696ace](https://github.com/mnema-xyz/talk/commit/8696acec1085ca8048ff0b614a856a3430ec928b))
+
 ## [3.3.19](https://github.com/mnema-xyz/talk/compare/v3.3.18...v3.3.19) (2026-12-03)
 
 
