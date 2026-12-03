@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.19](https://github.com/mnema-xyz/talk/compare/v3.3.18...v3.3.19) (2026-12-03)
+
+
+### Bug Fixes
+
+* **docker:** upgrade busybox and openssl in the runtime image, drop the trivy ignore bridge ([#960](https://github.com/mnema-xyz/talk/issues/960)) ([c47adb6](https://github.com/mnema-xyz/talk/commit/c47adb6c255adc457940b6e969d5d3d86fac2221))
+
 ## [3.3.18](https://github.com/mnema-xyz/talk/compare/v3.3.17...v3.3.18) (2026-12-03)
 
 
