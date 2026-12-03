@@ -4,16 +4,16 @@ package server
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/mnema-xyz/talk/internal/config"
 	"github.com/mnema-xyz/talk/internal/turnrelay"
 )
 
-// The built-in relay's credential is bound to the session that fetched it:
-// after that session signs out the relay refuses it, while the member's other
-// session keeps its own.
-func TestBuiltinTURNCredentialDiesWithLogout(t *testing.T) {
+// newRelayApp starts the app with the built-in relay wired by the router.
+func newRelayApp(t *testing.T) (*app, *turnrelay.Server) {
+	t.Helper()
 	var relay *turnrelay.Server
 	a := newAppWithDeps(t, false, func(c *config.Config) {
 		c.WebRTCBuiltinTURN = config.BuiltinTURNOn
@@ -22,25 +22,63 @@ func TestBuiltinTURNCredentialDiesWithLogout(t *testing.T) {
 		d.TURN = relay
 	})
 	a.seedAdmin()
+	return a, relay
+}
+
+// relayEntry fetches the built-in relay's ICE server entry for a session.
+func relayEntry(t *testing.T, c *client) IceServer {
+	t.Helper()
+	var cfg ICEConfig
+	c.get("/api/webrtc/config").decode(t, &cfg)
+	if len(cfg.ICEServers) != 1 || cfg.ICEServers[0].Username == "" {
+		t.Fatalf("ice servers = %+v, want the built-in relay", cfg.ICEServers)
+	}
+	return cfg.ICEServers[0]
+}
+
+// refusedUnauthorized requires a refused allocation answered with 401, the
+// answer for a credential that no longer authenticates.
+func refusedUnauthorized(t *testing.T, err error, what string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("%s: the TURN credential still allocates", what)
+	}
+	if !strings.Contains(err.Error(), "401") {
+		t.Fatalf("%s: refused with %v, want 401 Unauthorized", what, err)
+	}
+}
+
+// The built-in relay's credential is bound to the session that fetched it:
+// after that session signs out the relay refuses it with 401, while the
+// member's other session keeps its own.
+func TestBuiltinTURNCredentialDiesWithLogout(t *testing.T) {
+	a, relay := newRelayApp(t)
 	laptop := a.login("cool_guy", "admin-password-123")
 	phone := a.login("cool_guy", "admin-password-123")
-	relayEntry := func(c *client) IceServer {
-		t.Helper()
-		var cfg ICEConfig
-		c.get("/api/webrtc/config").decode(t, &cfg)
-		if len(cfg.ICEServers) != 1 || cfg.ICEServers[0].Username == "" {
-			t.Fatalf("ice servers = %+v, want the built-in relay", cfg.ICEServers)
-		}
-		return cfg.ICEServers[0]
-	}
-	gone, kept := relayEntry(laptop), relayEntry(phone)
+	gone, kept := relayEntry(t, laptop), relayEntry(t, phone)
 	if res := laptop.post("/api/auth/logout", nil); res.status != http.StatusNoContent {
 		t.Fatalf("logout: %d", res.status)
 	}
-	if err := allocateOn(t, relay, gone.Username, gone.Credential); err == nil {
-		t.Fatal("the signed-out session's TURN credential still allocates")
-	}
+	refusedUnauthorized(t, allocateOn(t, relay, gone.Username, gone.Credential), "after logout")
 	if err := allocateOn(t, relay, kept.Username, kept.Credential); err != nil {
 		t.Fatalf("the other session's TURN credential was refused: %v", err)
+	}
+}
+
+// Signing out everywhere retires every credential handed out before it; a new
+// sign-in gets one that works.
+func TestBuiltinTURNCredentialsDieWithLogoutEverywhere(t *testing.T) {
+	a, relay := newRelayApp(t)
+	laptop := a.login("cool_guy", "admin-password-123")
+	phone := a.login("cool_guy", "admin-password-123")
+	first, second := relayEntry(t, laptop), relayEntry(t, phone)
+	if res := laptop.post("/api/auth/logout-all", nil); res.status != http.StatusNoContent {
+		t.Fatalf("logout-all: %d", res.status)
+	}
+	refusedUnauthorized(t, allocateOn(t, relay, first.Username, first.Credential), "this session")
+	refusedUnauthorized(t, allocateOn(t, relay, second.Username, second.Credential), "the other session")
+	fresh := relayEntry(t, a.login("cool_guy", "admin-password-123"))
+	if err := allocateOn(t, relay, fresh.Username, fresh.Credential); err != nil {
+		t.Fatalf("a new sign-in's TURN credential was refused: %v", err)
 	}
 }

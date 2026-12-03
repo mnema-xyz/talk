@@ -13,7 +13,8 @@ import (
 
 // authenticate is the TURN auth handler. Pion calls it before it verifies
 // the request's message integrity, so it does nothing a forger could abuse:
-// parse the username, check its expiry and derive the key. Whether the member
+// parse the username, check its expiry, refuse a session the server reported
+// as signed out (in memory, see EndSession) and derive the key. Whether the member
 // may still join voice is decided later, once the request is proven genuine
 // (generator.AllocatePacketConn for a new allocation, OnAuth for running ones).
 func (s *Server) authenticate(ra *turn.RequestAttributes) (string, []byte, bool) {
@@ -30,10 +31,18 @@ func (s *Server) authenticate(ra *turn.RequestAttributes) (string, []byte, bool)
 		metrics.TURNEvents.With("rate_limited").Inc()
 		return "", nil, false
 	}
-	if _, err := s.auth.check(ra.Username, now); err != nil {
+	cred, err := s.auth.check(ra.Username, now)
+	if err != nil {
 		s.failLimit.allow(key, now)
 		metrics.TURNEvents.With("auth_failed").Inc()
 		s.debug("turn: refused credentials", "from", ip, "err", err)
+		return "", nil, false
+	}
+	// A session the server reported as signed out is refused here, with 401,
+	// from memory alone. Not counted as a failure: anyone can name it.
+	if s.sessionEnded(cred) {
+		metrics.TURNEvents.With("forbidden").Inc()
+		s.debug("turn: refused a signed-out session's credentials", "from", ip, "user", cred.user)
 		return "", nil, false
 	}
 	// The credential's username doubles as the allocation's identity: it

@@ -61,6 +61,9 @@ func (s *Server) sessionAlive(c credential) (bool, error) {
 	if c.session == nil {
 		return true, nil
 	}
+	if s.sessionEnded(c) {
+		return false, nil
+	}
 	key := sessionKey{user: c.user, id: c.session.ID, tv: c.session.TokenVersion}
 	now := s.now()
 	v := &s.sessions
@@ -88,17 +91,9 @@ func (s *Server) dropSession(c credential) {
 	if c.session == nil {
 		return
 	}
-	s.mu.Lock()
-	var drop []*guard
-	for g := range s.guards {
-		if g.user == c.user && g.session != nil && *g.session == *c.session {
-			drop = append(drop, g)
-		}
-	}
-	s.mu.Unlock()
-	for _, g := range drop {
-		_ = g.Close()
-	}
+	s.dropMatching(func(g *guard) bool {
+		return g.user == c.user && g.session != nil && *g.session == *c.session
+	})
 }
 
 // mayUse is the full answer for a credential whose request passed the
