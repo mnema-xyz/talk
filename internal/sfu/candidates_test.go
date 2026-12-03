@@ -260,7 +260,7 @@ func TestEarlyCandidateRejectedWhenApplied(t *testing.T) {
 	}
 	_ = peer.PC.Close()
 	peer.applyEarlyCandidates()
-	if !strings.Contains(logs.String(), "level=WARN msg=\"sfu remote candidate dropped\" user="+peer.ID.String()+" reason=\"no remote description\"") {
+	if !strings.Contains(logs.String(), "level=WARN msg=\"sfu remote candidate dropped\" user="+peer.ID.String()+" reason=\"connection closed\"") {
 		t.Fatalf("dropped early candidate not logged: %s", logs.String())
 	}
 }
