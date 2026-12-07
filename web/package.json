@@ -22,19 +22,19 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
-    "@lucide/vue": "^1.80.0",
+    "@lucide/vue": "^1.86.0",
     "@noble/ciphers": "2.1.1",
     "@noble/curves": "2.0.1",
     "@noble/hashes": "2.4.0",
     "@sapphi-red/web-noise-suppressor": "^0.4.2",
-    "@tauri-apps/api": "2.12.5",
+    "@tauri-apps/api": "2.13.0",
     "emoji-picker-element": "1.29.1",
-    "emoji-picker-element-data": "^1.8.0",
+    "emoji-picker-element-data": "^1.9.0",
     "highlight.js": "11.12.0",
     "pinia": "^4.1.0",
     "qrcode-generator": "2.0.4",
     "swagger-ui-dist": "^5.36.0",
-    "ts-mls": "1.6.4",
+    "ts-mls": "2.0.0",
     "vue": "^3.5.46"
   },
   "devDependencies": {
