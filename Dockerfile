@@ -67,7 +67,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # --- Stage 3: runtime files, prepared on the build machine ---
 # CA bundle, time zone data and /etc/passwd are the same on every
 # architecture, so they are assembled here and copied into the target image.
-FROM --platform=$BUILDPLATFORM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS rootfs
+FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS rootfs
 RUN apk add --no-cache ca-certificates tzdata
 # Least-privilege runtime user. The binary writes nothing to disk except
 # multipart upload temp files in /tmp; media lives in S3, data in PostgreSQL.
@@ -79,8 +79,8 @@ RUN adduser -D -H -u 10001 app
 # build machine's apk upgrades only the named packages inside it, with
 # --no-scripts (nothing of the target architecture runs). Drop a package from
 # the list once the pinned base ships its fixed version.
-FROM --platform=$TARGETPLATFORM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS targetbase
-FROM --platform=$BUILDPLATFORM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS patched
+FROM --platform=$TARGETPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS targetbase
+FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS patched
 ARG TARGETARCH
 COPY --from=targetbase / /newroot/
 RUN case "${TARGETARCH}" in amd64) a=x86_64;; arm64) a=aarch64;; *) echo "unsupported ${TARGETARCH}" >&2; exit 1;; esac && \
@@ -88,7 +88,7 @@ RUN case "${TARGETARCH}" in amd64) a=x86_64;; arm64) a=aarch64;; *) echo "unsupp
       busybox busybox-binsh ssl_client libssl3 libcrypto3
 
 # --- Stage 5: runtime ---
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 COPY --from=patched /newroot/ /
 COPY --from=rootfs /etc/passwd /etc/group /etc/shadow /etc/
 COPY --from=rootfs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
