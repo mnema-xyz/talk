@@ -265,7 +265,7 @@ services:
   # 3. Object Storage: SeaweedFS (S3-compatible)
   # ==========================================================
   seaweedfs:
-    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
     container_name: mnema-seaweedfs
     restart: unless-stopped
     environment:
@@ -484,7 +484,7 @@ services:
       - mnema-updater-egress
 
   recreator:
-    image: nickfedor/watchtower:1.24.2@sha256:2d4f5c528311959333d57ff4630e695aa4df297806d3a5ff213ce4964f22d813
+    image: nickfedor/watchtower:1.24.3@sha256:849df619799241d19611336404e47d6a1c38373b1da5210aaaa1c3abd70d4187
     container_name: mnema-recreator
     restart: unless-stopped
     profiles:
