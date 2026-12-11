@@ -122,9 +122,9 @@ modules are compiled into `mnema-talk`:
 | `github.com/pion/turn/v5` | v5.1.4 | MIT |
 | `github.com/pion/webrtc/v4` | v4.2.29 | MIT |
 | `github.com/wlynxg/anet` | v0.0.5 | BSD-3-Clause |
-| `golang.org/x/crypto` | v0.59.0 | BSD-3-Clause |
+| `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause |
 | `golang.org/x/image` | v0.48.0 | BSD-3-Clause |
-| `golang.org/x/net` | v0.63.0 | BSD-3-Clause |
+| `golang.org/x/net` | v0.64.0 | BSD-3-Clause |
 | `golang.org/x/sync` | v0.25.0 | BSD-3-Clause |
 | `golang.org/x/sys` | v0.50.0 | BSD-3-Clause |
 | `golang.org/x/text` | v0.44.0 | BSD-3-Clause |
