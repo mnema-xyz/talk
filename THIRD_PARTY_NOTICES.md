@@ -95,7 +95,7 @@ modules are compiled into `mnema-talk`:
 | `github.com/aws/aws-sdk-go-v2/service/ssooidc` | v1.44.8 | Apache-2.0 |
 | `github.com/aws/aws-sdk-go-v2/service/sts` | v1.54.0 | Apache-2.0 |
 | `github.com/aws/aws-sdk-go-v2` | v1.49.0 | Apache-2.0 |
-| `github.com/aws/smithy-go` | v1.28.11 | Apache-2.0 |
+| `github.com/aws/smithy-go` | v1.28.13 | Apache-2.0 |
 | `github.com/go-chi/chi/v5` | v5.5.0 | MIT |
 | `github.com/golang-jwt/jwt/v5` | v5.4.0 | MIT |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause |
@@ -108,7 +108,7 @@ modules are compiled into `mnema-talk`:
 | `github.com/pion/datachannel` | v1.6.4 | MIT |
 | `github.com/pion/dtls/v3` | v3.1.16 | MIT |
 | `github.com/pion/ice/v4` | v4.4.10 | MIT |
-| `github.com/pion/interceptor` | v0.1.52 | MIT |
+| `github.com/pion/interceptor` | v0.1.53 | MIT |
 | `github.com/pion/logging` | v0.2.4 | MIT |
 | `github.com/pion/mdns/v2` | v2.2.2 | MIT |
 | `github.com/pion/randutil` | v0.1.0 | MIT |
