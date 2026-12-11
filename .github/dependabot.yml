@@ -92,6 +92,13 @@ updates:
       # ts-mls imports it without declaring it, so it stays a direct dependency.
       - dependency-name: "@noble/curves"
       - dependency-name: "@noble/ciphers"
+      # ts-mls 2.0.0 (2026-12) is a breaking rewrite of the API (MLSMessage ->
+      # MlsMessage, encodeMlsMessage/decodeMlsMessage/getCiphersuiteFromName gone,
+      # numeric enums became strings, several signatures changed) and peers exact
+      # @noble/curves + @noble/ciphers 2.4.0. It needs a planned migration of
+      # web/src/lib/media/group*.ts and a fresh review of the MLS audit notes.
+      - dependency-name: ts-mls
+        update-types: ["version-update:semver-major"]
       # The CSP build patch (web/scripts/emojiPickerCsp.ts) depends on the
       # exact 1.29.1 build.
       - dependency-name: emoji-picker-element

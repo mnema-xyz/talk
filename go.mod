@@ -2,7 +2,7 @@ module github.com/mnema-xyz/talk
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/SherClockHolmes/webpush-go v1.4.0
@@ -31,9 +31,9 @@ require (
 	github.com/pion/turn/v5 v5.1.4
 	github.com/pion/webrtc/v4 v4.2.29
 	github.com/sigstore/sigstore-go v1.4.1
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/term v0.48.0
 	golang.org/x/text v0.44.0
 )
