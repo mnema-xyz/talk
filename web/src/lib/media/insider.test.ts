@@ -65,9 +65,14 @@ interface Inside {
 
 /** The context of a member that builds what ts-mls itself would refuse to build: it takes every key package for a new member. */
 function forgingContext(cs: mls.CiphersuiteImpl): mls.MlsContext {
-  const context = mlsContext(cs)
   const keyPackageEqualityConfig = { compareKeyPackages: () => false, compareKeyPackageToLeafNode: () => false }
-  return { ...context, clientConfig: { ...(context.clientConfig as mls.ClientConfig), keyPackageEqualityConfig } }
+  const clientConfig: mls.ClientConfig = {
+    keyRetentionConfig: mls.defaultKeyRetentionConfig,
+    lifetimeConfig: { ...mls.defaultLifetimeConfig, maximumTotalLifetime: 2n ** 63n - 1n },
+    keyPackageEqualityConfig,
+    paddingConfig: mls.defaultPaddingConfig,
+  }
+  return { ...mlsContext(cs), clientConfig }
 }
 
 /** A commit exactly as a member's own, modified browser would send it, whatever the rules say. */

@@ -6,9 +6,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as mls from 'ts-mls'
 import { fixtureId } from '../../test-fixtures.fixture'
 import { MediaGroup } from './group'
-import { mlsContext, suite } from './groupTree'
-import { decodeMls } from './groupWire.fixture'
-import { V1 } from './groupV1.fixture'
+import { mlsContext, newKeyPackage, suite } from './groupTree'
+import { decodeMls, encodeMls } from './groupWire.fixture'
+import { V1, V2 } from './groupV1.fixture'
 
 const previous = globalThis.crypto
 beforeAll(() => { vi.stubGlobal('crypto', webcrypto) })
@@ -78,5 +78,38 @@ describe('wires written by ts-mls 1.x', () => {
     const add = [{ proposalType: mls.defaultProposalTypes.add, add: { keyPackage: bob } }]
     await expect(mls.createCommit({ context: { cipherSuite: cs, authService: context.authService }, state: founded, extraProposals: add })).rejects.toThrow(/lifetime/i)
     await expect(mls.createCommit({ context, state: founded, extraProposals: add })).resolves.toBeDefined()
+  })
+
+  it('are written again byte for byte by this release, so a 1.x client keeps reading what 2.x sends', async () => {
+    const context = mlsContext(await suite())
+    const welcome = decodeMls(bytes(V2.welcome))
+    if (welcome?.wireformat !== mls.wireformats.mls_welcome) throw new Error('expected a welcome')
+    const keyPackage = keyPackageOf(V2.bob.keyPackage)
+    let state = await mls.joinGroup({ context, welcome: welcome.welcome, keyPackage, privateKeys: privateKeys(V2.bob.private) })
+    expect(await exporter(state)).toBe(V2.epoch1Exporter)
+    for (const wire of [V2.welcome, V2.addCommit, V2.removeCommit, V2.bob.keyPackage]) {
+      const message = decodeMls(bytes(wire))
+      expect(Buffer.from(encodeMls(message as mls.MlsMessage)).toString('hex')).toBe(wire)
+    }
+    const removal = decodeMls(bytes(V2.removeCommit))
+    if (removal?.wireformat !== mls.wireformats.mls_public_message) throw new Error('expected a public message')
+    state = (await mls.processPublicMessage({ context, state, publicMessage: removal.publicMessage, callback: mls.acceptAll })).newState
+    expect(state.groupActiveState.kind).toBe('removedFromGroup')
+  })
+
+  it('are refused when a credential is no member id, for every way a credential enters a group', async () => {
+    const cs = await suite()
+    const context = mlsContext(cs)
+    const founder = await newKeyPackage({ credentialType: mls.defaultCredentialTypes.basic, identity: new TextEncoder().encode(aliceId) }, cs)
+    const state = await mls.createGroup({ context, groupId: bytes(V1.groupId), keyPackage: founder.publicPackage, privateKeyPackage: founder.privatePackage })
+    const strangers = [
+      { credentialType: mls.defaultCredentialTypes.basic, identity: new TextEncoder().encode('not-a-member') },
+      { credentialType: mls.defaultCredentialTypes.x509, certificates: [new Uint8Array([1, 2, 3])] },
+    ]
+    for (const credential of strangers) {
+      const stranger = await newKeyPackage(credential, cs)
+      const add = [{ proposalType: mls.defaultProposalTypes.add, add: { keyPackage: stranger.publicPackage } }]
+      await expect(mls.createCommit({ context, state, extraProposals: add })).rejects.toThrow()
+    }
   })
 })

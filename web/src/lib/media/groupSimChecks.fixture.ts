@@ -23,7 +23,6 @@ import { isHeartbeat, openHeartbeat } from './heartbeat'
 import { mediaGroupId } from './bounds'
 import type { MediaVerification } from './verify'
 import { epochKey, memberNumber, SIM_CHANNEL, type GroupSim, type SimHooks, type SimMember } from './groupSim.fixture'
-import {  } from './groupWire.fixture'
 
 const GROUP_ID = mediaGroupId(SIM_CHANNEL) as Uint8Array
 

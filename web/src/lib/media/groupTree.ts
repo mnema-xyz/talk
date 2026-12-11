@@ -60,6 +60,7 @@ const authService: AuthenticationService = {
  * has a 1.x member (a tab that has not reloaded since the update) must be able
  * to add or join it, so the length of a lifetime is not limited. Receivers do
  * not check the lifetime's dates either (`validateLifetimeOnReceive` stays off).
+ * Remove this, and OPEN_LIFETIME, once no 1.x client is left in calls.
  */
 const MAX_LIFETIME = 2n ** 63n - 1n
 
