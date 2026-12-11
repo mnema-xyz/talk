@@ -33,13 +33,13 @@ repository (see [Desktop client](#desktop-client) below).
 | [highlight.js](https://highlightjs.org) (syntax highlighting of code blocks in messages; core build with a fixed language list) | 11.12.0 | BSD-3-Clause |
 | [Swagger UI](https://github.com/swagger-api/swagger-ui) (`swagger-ui-dist`, only on the API reference page `/api/docs`; NOTICE: "swagger-ui, Copyright 2020-2021 SmartBear Software Inc.") | 5.35.1 | Apache-2.0 |
 | [Tailwind CSS](https://tailwindcss.com) (only the generated CSS is shipped) | 4.3.5 | MIT |
-| [ts-mls](https://github.com/LukaJCB/ts-mls) | 1.6.4 | MIT |
-| [@noble/ciphers](https://github.com/paulmillr/noble-ciphers) | 2.1.1 | MIT |
+| [ts-mls](https://github.com/LukaJCB/ts-mls) | 2.0.0 | MIT |
+| [@noble/ciphers](https://github.com/paulmillr/noble-ciphers) | 2.4.0 | MIT |
 | [@noble/hashes](https://github.com/paulmillr/noble-hashes) | 2.4.0 | MIT |
-| [@noble/curves](https://github.com/paulmillr/noble-curves) | 2.0.1 | MIT |
+| [@noble/curves](https://github.com/paulmillr/noble-curves) | 2.4.0 | MIT |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (draws the QR code of the two-factor setup in the browser) | 2.0.4 | MIT |
 
-`ts-mls@1.6.4` depends on `@hpke/core@1.9.0` (MIT). That package is not a direct dependency.
+`ts-mls@2.0.0` depends on `@hpke/core@1.10.1` (MIT). That package is not a direct dependency.
 
 ### Bundled inside Swagger UI
 

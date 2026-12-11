@@ -1,4 +1,4 @@
-import { decodeMlsMessage, type IncomingMessageCallback, type KeyPackage, type MLSMessage } from 'ts-mls'
+import { decode, defaultProposalTypes, isDefaultProposal, mlsMessageDecoder, type IncomingMessageCallback, type KeyPackage, type MlsMessage } from 'ts-mls'
 import { HANDSHAKE_MAX_BYTES, type MediaTiming } from './bounds'
 import { CAP_FRAME_V3 } from './capability'
 import { credentialIdentity, sameBytes } from './groupTree'
@@ -20,7 +20,7 @@ function isValidAddIdentity(id: string | null, from: string, added: ReadonlySet<
 }
 
 function processAddProposal(
-  addProposal: Extract<CommitProposals[number]['proposal'], { proposalType: 'add' }>['add'],
+  addProposal: Extract<CommitProposals[number]['proposal'], { proposalType: typeof defaultProposalTypes.add }>['add'],
   from: string,
   roomOrLast: ReadonlySet<string>,
   wasRelayed: (id: string, keyPackage: KeyPackage) => boolean,
@@ -34,7 +34,7 @@ function processAddProposal(
 }
 
 function processRemoveProposal(
-  removeProposal: Extract<CommitProposals[number]['proposal'], { proposalType: 'remove' }>['remove'],
+  removeProposal: Extract<CommitProposals[number]['proposal'], { proposalType: typeof defaultProposalTypes.remove }>['remove'],
   identityOf: ReadonlyMap<number, string>,
   removed: Set<string>,
   removedAt: Set<number>
@@ -63,9 +63,10 @@ export function scanCommitProposals(
   const added = new Set<string>()
   const removedAt = new Set<number>()
   for (const { proposal } of proposals) {
-    if (proposal.proposalType === 'remove') {
+    if (!isDefaultProposal(proposal)) return null
+    if (proposal.proposalType === defaultProposalTypes.remove) {
       if (!processRemoveProposal(proposal.remove, identityOf, removed, removedAt)) return null
-    } else if (proposal.proposalType === 'add') {
+    } else if (proposal.proposalType === defaultProposalTypes.add) {
       if (!processAddProposal(proposal.add, from, roomOrLast, wasRelayed, added)) return null
     } else {
       return null
@@ -116,9 +117,9 @@ export function invalidHandshakeSender(from: string | null, userId: string): boo
 }
 
 /** The MLS message in a handshake wire; null for bytes that are none (the decoder throws on some). */
-export function decodeHandshake(wire: Uint8Array): MLSMessage | null {
+export function decodeHandshake(wire: Uint8Array): MlsMessage | null {
   try {
-    return decodeMlsMessage(wire, 0)?.[0] ?? null
+    return decode(mlsMessageDecoder, wire) ?? null
   } catch {
     return null
   }

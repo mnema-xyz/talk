@@ -1,4 +1,6 @@
 import {
+  defaultProposalTypes,
+  wireformats,
   type Proposal,
   type createCommit,
 } from 'ts-mls'
@@ -15,24 +17,24 @@ export type SealedCommit = {
   soft: boolean
 }
 
-export type AddProposal = Extract<Proposal, { proposalType: 'add' }>
+export type AddProposal = Extract<Proposal, { proposalType: typeof defaultProposalTypes.add }>
 
 type IdBag = { keys(): Iterable<string>, delete(id: string): boolean }
 
 /** The wires a created commit goes out as: the welcome for new members, if any, and the public commit. */
 function commitWires(result: CommitResult): { welcome: Uint8Array | null, commit: Uint8Array | null } {
   const welcome = result.welcome
-    ? encodeWire({ version: 'mls10', wireformat: 'mls_welcome', welcome: result.welcome })
+    ? encodeWire(result.welcome)
     : null
-  const commit = result.commit.wireformat === 'mls_public_message' ? encodeWire(result.commit) : null
+  const commit = result.commit.wireformat === wireformats.mls_public_message ? encodeWire(result.commit) : null
   return { welcome, commit }
 }
 
 export function commitMessage(result: CommitResult, extraProposals: readonly Proposal[]): SealedCommit | null {
-  const adding = extraProposals.some(proposal => proposal.proposalType === 'add')
+  const adding = extraProposals.some(proposal => proposal.proposalType === defaultProposalTypes.add)
   const { welcome, commit } = commitWires(result)
   if (!commit || (adding && !welcome)) return null
-  const soft = !extraProposals.some(proposal => proposal.proposalType === 'remove')
+  const soft = !extraProposals.some(proposal => proposal.proposalType === defaultProposalTypes.remove)
   return { welcome, commit, soft }
 }
 

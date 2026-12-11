@@ -29,7 +29,7 @@ Contents:
 | Previous releases | 3.0 to 3.2 (bot platform with manifests and interactions, timed messages, finer auto-delete), 2.x (built-in TURN relay, wiki, events, raid protection), 1.2 (the large feature release described below), 1.1.0 (direct messages, blocks, reports, forwarding), 1.0.x (first stable line) |
 | Repository | <https://github.com/mnema-xyz/talk> (public, source available to the reviewers) |
 | Server | Go (module `go 1.27`), chi 5.5, pgx 5.13, Pion WebRTC 4.2, `golang.org/x/crypto`, `webpush-go` 1.4 |
-| Web app | Vue 3 single-page app (TypeScript), `ts-mls` 1.6.4 for MLS, Vite build, embedded in the server binary |
+| Web app | Vue 3 single-page app (TypeScript), `ts-mls` 2.0.0 for MLS, Vite build, embedded in the server binary |
 | Data stores | PostgreSQL 18, S3-compatible object storage (SeaweedFS in the compose stack) |
 | Optional services | coturn (TURN), update sidecars (`updater`, `recreator`, off by default) |
 | Desktop client | Separate repository (<https://github.com/mnema-xyz/talk-desktop>, a Tauri shell on Windows and macOS and an Electron client on Linux, **Beta**, installers unsigned at OS level) running a signed web bundle built from this repository |
@@ -150,10 +150,18 @@ and release images.
 
 ### 4.2 Media encryption
 
-* **Group protocol.** MLS (RFC 9420) in the browser with `ts-mls` 1.6.4, one
+* **Group protocol.** MLS (RFC 9420) in the browser with `ts-mls` 2.0.0, one
   cipher suite: `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519`. One group per
   voice channel; the group id is the channel's UUID. The server relays
   handshakes as opaque messages and checks only framing and size.
+  Every group operation passes the same credential check to the library (basic
+  credentials that name a valid member id; `web/src/lib/media/groupTree.ts`).
+  The wire is the same as with `ts-mls` 1.x, so a tab that has not reloaded
+  after an update still joins and commits in the same call. Our key packages
+  keep the 1.x lifetime (0 to 2^63-1) and the group does not limit the length
+  of a key package lifetime, because 1.x packages have that lifetime and 2.x
+  would refuse them; calls are not stored, so no saved state needs converting
+  (`web/src/lib/media/groupV1.test.ts` keeps 1.x bytes).
 * **Key derivation.** Every epoch, the media key is `MLS-Exporter("mnema-media-v1", groupId, 16)`,
   an AES-128-GCM key held in a non-extractable `CryptoKey`. The safety code is a
   hash (domain `mnema-safety-v1`) of the epoch authenticator, shown as 20 digits

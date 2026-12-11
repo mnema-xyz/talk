@@ -9,6 +9,7 @@ import { openFrame, ReplayWindow, sealFrame, type EpochKeys } from './frame'
 import { MediaGroup, type MediaStep } from './group'
 import { mediaGroupId } from './bounds'
 import { sealHeartbeat } from './heartbeat'
+import { decodeMls, formatOf } from './groupWire.fixture'
 
 const previous = globalThis.crypto
 const aliceId = fixtureId(1)
@@ -81,7 +82,7 @@ async function roundTrip(sealer: EpochKeys | null, keys: Map<number, EpochKeys>,
 
 function kinds(step: MediaStep) {
   // A member's capability message rides beside its heartbeat; the lifecycle tests look past it.
-  return step.wires.filter(wire => wire[1] !== 0x43).map(wire => wire[0] === 0x4d ? 'heartbeat' : mls.decodeMlsMessage(wire, 0)?.[0].wireformat)
+  return step.wires.filter(wire => wire[1] !== 0x43).map(wire => wire[0] === 0x4d ? 'heartbeat' : formatOf(wire))
 }
 
 describe('timing hook', () => {
@@ -110,9 +111,9 @@ describe('rotation', () => {
     const rotated = await alice.maintain()
     expect(kinds(rotated)).toEqual(['mls_public_message'])
     expect(rotated.epoch).toBe(2)
-    const decoded = mls.decodeMlsMessage(rotated.wires[0] as Uint8Array, 0)?.[0]
-    const content = decoded?.wireformat === 'mls_public_message' ? decoded.publicMessage.content : null
-    expect(content?.contentType === 'commit' && content.commit.path).toBeTruthy()
+    const decoded = decodeMls(rotated.wires[0] as Uint8Array)
+    const content = decoded?.wireformat === mls.wireformats.mls_public_message ? decoded.publicMessage.content : null
+    expect(content?.contentType === mls.contentTypes.commit && content.commit.path).toBeTruthy()
     await deliver(groups, aliceId, rotated.wires, roster)
     const bobNow = await bob.sync(roster)
     expect(bobNow.epoch).toBe(2)

@@ -8,10 +8,10 @@
 // newest member came in.
 import { webcrypto } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import * as mls from 'ts-mls'
 import { fixtureId } from '../../test-fixtures.fixture'
 import type { MediaTiming } from './bounds'
 import { MediaGroup, type MediaStep } from './group'
+import { formatOf } from './groupWire.fixture'
 
 const previous = globalThis.crypto
 const aliceId = fixtureId(1)
@@ -34,13 +34,13 @@ async function open(userId: string) {
 }
 
 function only(step: MediaStep, kind: 'mls_key_package' | 'mls_welcome' | 'mls_public_message'): Uint8Array {
-  const found = step.wires.filter(wire => wire[0] !== 0x4d && wire[1] !== 0x43).filter(wire => mls.decodeMlsMessage(wire, 0)?.[0].wireformat === kind)
+  const found = step.wires.filter(wire => wire[0] !== 0x4d && wire[1] !== 0x43).filter(wire => formatOf(wire) === kind)
   if (found.length !== 1 || !found[0]) throw new Error(`expected one ${kind}, got ${found.length}`)
   return found[0]
 }
 
 function commits(step: MediaStep): Uint8Array[] {
-  return step.wires.filter(wire => wire[0] !== 0x4d && wire[1] !== 0x43 && mls.decodeMlsMessage(wire, 0)?.[0].wireformat === 'mls_public_message')
+  return step.wires.filter(wire => wire[0] !== 0x4d && wire[1] !== 0x43 && formatOf(wire) === 'mls_public_message')
 }
 
 /** What happens in a room of Alice and Bob: who comes in or reloads at which second, and who stays heard. */
@@ -234,7 +234,7 @@ describe('a member that starts over into a group with the same members', () => {
     vi.setSystemTime(START + 100_000)
     ;(bob as unknown as { discard(): void }).discard()
     const offered = await bob.sync(roster)
-    const offer = offered.wires.some(wire => mls.decodeMlsMessage(wire, 0)?.[0].wireformat === 'mls_key_package') ? offered : await bob.sync([bobId, aliceId])
+    const offer = offered.wires.some(wire => formatOf(wire) === 'mls_key_package') ? offered : await bob.sync([bobId, aliceId])
     const again = await alice.receive(bobId, only(offer, 'mls_key_package'))
     await bob.receive(aliceId, only(again, 'mls_welcome'))
     // A removal of Carol would be refused by Alice, who came in a moment ago for Bob: he waits for her, and not for 100 s.

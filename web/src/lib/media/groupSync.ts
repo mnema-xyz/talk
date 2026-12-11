@@ -1,14 +1,10 @@
 import {
   createGroup,
-  defaultCapabilities,
-  defaultLifetime,
-  generateKeyPackage,
-  generateKeyPackageWithKey,
   type ClientState,
 } from 'ts-mls'
 import { clock } from './clock'
 import { ALL_OFFERED_WAIT_MS, OFFER_WAIT_MS, FOUND_WAIT_MS, TAKEOVER_MS, type MediaStep, type OwnPackage } from './groupParams'
-import { clientConfig, wipeBytes, treeMembers, treeLeafSigner, lowest, encodeWire } from './groupTree'
+import { wipeBytes, treeMembers, treeLeafSigner, lowest, keyPackageWire, mlsContext, newKeyPackage, newKeyPackageWithKey } from './groupTree'
 import { GroupCommits } from './groupCommits'
 
 function roomKey(others: readonly string[]): string {
@@ -245,7 +241,7 @@ export abstract class GroupSync extends GroupCommits {
   protected async rekey() {
     const old = this.own
     // Jobs run one at a time, so the group cannot be closed meanwhile.
-    this.own = await generateKeyPackage(this.credential, defaultCapabilities(), defaultLifetime, [], this.cs)
+    this.own = await newKeyPackage(this.credential, this.cs)
     this.offeredFor = null
     wipeBytes(old.privatePackage.initPrivateKey)
     wipeBytes(old.privatePackage.hpkePrivateKey)
@@ -267,7 +263,7 @@ export abstract class GroupSync extends GroupCommits {
     // Callers hold a group, and a group I hold has exactly one leaf of mine.
     const state = this.state as ClientState
     const keys = { signKey: state.signaturePrivateKey.slice(), publicKey: treeLeafSigner(state, this.userId) as Uint8Array }
-    this.own = await generateKeyPackageWithKey(this.credential, defaultCapabilities(), defaultLifetime, [], keys, this.cs)
+    this.own = await newKeyPackageWithKey(this.credential, keys, this.cs)
     this.offeredFor = null
     wipeBytes(old.initPrivateKey)
     const unused = state.signaturePrivateKey !== old.signaturePrivateKey
@@ -289,7 +285,7 @@ export abstract class GroupSync extends GroupCommits {
     if (!state || state.groupContext.epoch === 0n || treeMembers(state).size !== 1) return
     if (this.lone?.own === this.own && this.lone.epoch === state.groupContext.epoch) return
     const old = this.own.privatePackage
-    this.own = await generateKeyPackage(this.credential, defaultCapabilities(), defaultLifetime, [], this.cs)
+    this.own = await newKeyPackage(this.credential, this.cs)
     this.offeredFor = null
     wipeBytes(old.initPrivateKey)
     if (state.signaturePrivateKey === old.signaturePrivateKey) this.leafKeys.push(old.hpkePrivateKey, old.signaturePrivateKey)
@@ -304,7 +300,7 @@ export abstract class GroupSync extends GroupCommits {
   }
 
   protected hello(): Uint8Array | null {
-    return encodeWire({ version: 'mls10', wireformat: 'mls_key_package', keyPackage: this.own.publicPackage })
+    return keyPackageWire(this.own.publicPackage)
   }
 
   /** The key package for the room, unless this room already has it. */
@@ -320,7 +316,7 @@ export abstract class GroupSync extends GroupCommits {
   }
 
   protected async createOwn(): Promise<Uint8Array[] | null> {
-    const state = await createGroup(this.groupId, this.own.publicPackage, this.own.privatePackage, [], this.cs, clientConfig())
+    const state = await createGroup({ context: mlsContext(this.cs), groupId: this.groupId, keyPackage: this.own.publicPackage, privateKeyPackage: this.own.privatePackage })
     if (!await this.adopt(state)) return null
     this.offeredFor = null
     return []

@@ -4,6 +4,8 @@ import * as mls from 'ts-mls'
 import { fixtureId } from '../../test-fixtures.fixture'
 import { type MediaTiming } from './bounds'
 import { MediaGroup, onlyRenewsLeaf } from './group'
+import { decodeMls, encodeMls } from './groupWire.fixture'
+import { mlsContext } from './groupTree'
 
 const previous = globalThis.crypto
 const aliceId = fixtureId(1)
@@ -61,25 +63,37 @@ interface Inside {
   commit(proposals: mls.Proposal[]): Promise<Uint8Array[]>
 }
 
+/** The context of a member that builds what ts-mls itself would refuse to build: it takes every key package for a new member. */
+function forgingContext(cs: mls.CiphersuiteImpl): mls.MlsContext {
+  const keyPackageEqualityConfig = { compareKeyPackages: () => false, compareKeyPackageToLeafNode: () => false }
+  const clientConfig: mls.ClientConfig = {
+    keyRetentionConfig: mls.defaultKeyRetentionConfig,
+    lifetimeConfig: { ...mls.defaultLifetimeConfig, maximumTotalLifetime: 2n ** 63n - 1n },
+    keyPackageEqualityConfig,
+    paddingConfig: mls.defaultPaddingConfig,
+  }
+  return { ...mlsContext(cs), clientConfig }
+}
+
 /** A commit exactly as a member's own, modified browser would send it, whatever the rules say. */
 async function forged(group: MediaGroup, extraProposals: mls.Proposal[]): Promise<Uint8Array> {
   const inside = group as unknown as Inside
-  const result = await mls.createCommit({ state: inside.state, cipherSuite: inside.cs }, { extraProposals, wireAsPublicMessage: true, ratchetTreeExtension: true })
-  return mls.encodeMlsMessage(result.commit)
+  const result = await mls.createCommit({ context: forgingContext(inside.cs), state: inside.state, extraProposals, wireAsPublicMessage: true, ratchetTreeExtension: true })
+  return encodeMls(result.commit)
 }
 
 function leafOf(group: MediaGroup, id: string): number {
   const inside = group as unknown as Inside
-  const index = inside.state.ratchetTree.findIndex((node, i) => i % 2 === 0 && node?.nodeType === 'leaf' && node.leaf.credential.credentialType === 'basic' && new TextDecoder().decode(node.leaf.credential.identity) === id)
+  const index = inside.state.ratchetTree.findIndex((node, i) => i % 2 === 0 && node?.nodeType === mls.nodeTypes.leaf && mls.isDefaultCredential(node.leaf.credential) && node.leaf.credential.credentialType === mls.defaultCredentialTypes.basic && new TextDecoder().decode(node.leaf.credential.identity) === id)
   return index / 2
 }
 
 async function packageFor(id: string) {
   const fresh = await open(id)
   const offer = (await fresh.sync([...new Set([...roster, id])])).wires[0] as Uint8Array
-  const decoded = mls.decodeMlsMessage(offer, 0)
-  if (decoded?.[0].wireformat !== 'mls_key_package') throw new Error('expected a key package')
-  return { fresh, offer, keyPackage: decoded[0].keyPackage }
+  const decoded = decodeMls(offer)
+  if (decoded?.wireformat !== mls.wireformats.mls_key_package) throw new Error('expected a key package')
+  return { fresh, offer, keyPackage: decoded.keyPackage }
 }
 
 async function closeAll(groups: Iterable<MediaGroup>) {
@@ -91,7 +105,7 @@ describe('what a member may do to the group with a commit', () => {
     const { groups, alice, bob, carol } = await trio()
     const epoch = (await alice.sync(roster)).epoch
     // Carol, no committer, removes Bob.
-    const removal = await forged(carol, [{ proposalType: 'remove', remove: { removed: leafOf(carol, bobId) } }])
+    const removal = await forged(carol, [{ proposalType: mls.defaultProposalTypes.remove, remove: { removed: leafOf(carol, bobId) } }])
     for (const group of [alice, bob]) {
       group.hint(roster)
       const step = await group.receive(carolId, removal)
@@ -109,11 +123,11 @@ describe('what a member may do to the group with a commit', () => {
     const { fresh, offer, keyPackage } = await packageFor(carolId)
     // Carol's other package reaches Bob through the relay; Alice's add of it, next to the old leaf, is no replacement.
     await bob.receive(carolId, offer)
-    const duplicate = await forged(alice, [{ proposalType: 'add', add: { keyPackage } }])
+    const duplicate = await forged(alice, [{ proposalType: mls.defaultProposalTypes.add, add: { keyPackage } }])
     expect((await bob.receive(aliceId, duplicate)).epoch).toBe(epoch)
     // A package made up for an identity that never sent one to Bob.
     const made = await packageFor(outsiderId)
-    const unseen = await forged(alice, [{ proposalType: 'add', add: { keyPackage: made.keyPackage } }])
+    const unseen = await forged(alice, [{ proposalType: mls.defaultProposalTypes.add, add: { keyPackage: made.keyPackage } }])
     bob.hint([...roster, outsiderId])
     expect((await bob.receive(aliceId, unseen)).epoch).toBe(epoch)
     // Seen, but the identity is not in the room.
@@ -127,7 +141,7 @@ describe('what a member may do to the group with a commit', () => {
   it('refuses to key an epoch from a tree where an identity holds two leaves', async () => {
     const { groups, alice } = await trio()
     const { fresh, keyPackage } = await packageFor(carolId)
-    const wires = await (alice as unknown as Inside).commit([{ proposalType: 'add', add: { keyPackage } }])
+    const wires = await (alice as unknown as Inside).commit([{ proposalType: mls.defaultProposalTypes.add, add: { keyPackage } }])
     expect(wires).toEqual([])
     expect((await alice.sync(roster)).verification?.members).toEqual([aliceId, bobId, carolId])
     await closeAll([...groups.values(), fresh])
@@ -137,7 +151,7 @@ describe('what a member may do to the group with a commit', () => {
     const { groups, alice, bob } = await trio()
     const epoch = (await bob.sync(roster)).epoch
     // Carol is in the room and alive: a removal of her is refused.
-    const removeCarol = await forged(alice, [{ proposalType: 'remove', remove: { removed: leafOf(alice, carolId) } }])
+    const removeCarol = await forged(alice, [{ proposalType: mls.defaultProposalTypes.remove, remove: { removed: leafOf(alice, carolId) } }])
     expect((await bob.receive(aliceId, removeCarol)).epoch).toBe(epoch)
     // Once she is gone from the roster, it is taken.
     bob.hint([aliceId, bobId])
@@ -150,7 +164,7 @@ describe('what a member may do to the group with a commit', () => {
   it('takes a removal for silence only after the silence, by its own clock', async () => {
     const { groups, alice, bob } = await trio()
     const epoch = (await bob.sync(roster)).epoch
-    const removeCarol = await forged(alice, [{ proposalType: 'remove', remove: { removed: leafOf(alice, carolId) } }])
+    const removeCarol = await forged(alice, [{ proposalType: mls.defaultProposalTypes.remove, remove: { removed: leafOf(alice, carolId) } }])
     vi.setSystemTime(START + 2000)
     expect((await bob.receive(aliceId, removeCarol)).epoch).toBe(epoch)
     vi.setSystemTime(START + 5000)
@@ -205,7 +219,7 @@ describe('what a member may do to the group with a commit', () => {
 
     it('is ignored when it takes another user id', async () => {
       await ignored(async (leaf) => {
-        leaf.credential = { credentialType: 'basic', identity: new TextEncoder().encode(carolId) }
+        leaf.credential = { credentialType: mls.defaultCredentialTypes.basic, identity: new TextEncoder().encode(carolId) }
       })
     }, 60_000)
 
@@ -219,7 +233,7 @@ describe('what a member may do to the group with a commit', () => {
 
     it('is ignored from the committer too, whose rotation carries a path as well', async () => {
       await ignored(async (leaf) => {
-        leaf.credential = { credentialType: 'basic', identity: new TextEncoder().encode(carolId) }
+        leaf.credential = { credentialType: mls.defaultCredentialTypes.basic, identity: new TextEncoder().encode(carolId) }
       }, aliceId)
       await ignored(async (leaf, cs, state) => {
         const pair = await cs.signature.keygen()
@@ -232,7 +246,7 @@ describe('what a member may do to the group with a commit', () => {
       const { groups, bob, carol } = await trio()
       const before = (bob as unknown as Inside).state
       const clone = (mutate: (tree: mls.ClientState['ratchetTree']) => void) => {
-        const tree = before.ratchetTree.map(node => (node && node.nodeType === 'leaf' ? { ...node, leaf: { ...node.leaf } } : node)) as mls.ClientState['ratchetTree']
+        const tree = before.ratchetTree.map(node => (node && node.nodeType === mls.nodeTypes.leaf ? { ...node, leaf: { ...node.leaf } } : node)) as mls.ClientState['ratchetTree']
         mutate(tree)
         return { ...before, ratchetTree: tree }
       }
@@ -245,7 +259,7 @@ describe('what a member may do to the group with a commit', () => {
       // A leaf went missing, or took another identity, or another signature key.
       const carolAt = leafOf(carol, carolId)
       expect(onlyRenewsLeaf(before, clone((tree) => { tree[carolAt * 2] = undefined }), mine)).toBe(false)
-      expect(onlyRenewsLeaf(before, clone((tree) => { leaf(tree, carolAt).credential = { credentialType: 'basic', identity: new TextEncoder().encode(aliceId) } }), mine)).toBe(false)
+      expect(onlyRenewsLeaf(before, clone((tree) => { leaf(tree, carolAt).credential = { credentialType: mls.defaultCredentialTypes.basic, identity: new TextEncoder().encode(aliceId) } }), mine)).toBe(false)
       expect(onlyRenewsLeaf(before, clone((tree) => { leaf(tree, carolAt).signaturePublicKey = new Uint8Array(32) }), mine)).toBe(false)
       // ... unless the commit removed that leaf.
       expect(onlyRenewsLeaf(before, clone((tree) => { tree[carolAt * 2] = undefined }), mine, new Set([carolAt]))).toBe(true)

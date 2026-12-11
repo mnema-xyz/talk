@@ -1,4 +1,4 @@
-import type { ClientState, MLSMessage } from 'ts-mls'
+import { contentTypes, wireformats, type ClientState, type MlsMessage } from 'ts-mls'
 import { clock } from './clock'
 import { importFrameVerifier } from './frame'
 import { openHeartbeat } from './heartbeat'
@@ -45,11 +45,11 @@ export abstract class GroupMerge extends GroupSync {
     return id !== null && id < this.userId ? id : null
   }
 
-  protected noteGroupSign(from: string, message: MLSMessage, members: Map<string, number> | null) {
+  protected noteGroupSign(from: string, message: MlsMessage, members: Map<string, number> | null) {
     if (members?.has(from) || !this.hinted.has(from)) return
-    const commit = message.wireformat === 'mls_public_message' && message.publicMessage.content.contentType === 'commit'
+    const commit = message.wireformat === wireformats.mls_public_message && message.publicMessage.content.contentType === contentTypes.commit
       && sameBytes(message.publicMessage.content.groupId, this.groupId)
-    if (commit || message.wireformat === 'mls_welcome') this.groupSigns.set(from, clock.now())
+    if (commit || message.wireformat === wireformats.mls_welcome) this.groupSigns.set(from, clock.now())
   }
 
   protected override startEpoch(state: ClientState) {

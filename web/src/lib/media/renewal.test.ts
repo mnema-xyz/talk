@@ -4,6 +4,8 @@ import * as mls from 'ts-mls'
 import { fixtureId } from '../../test-fixtures.fixture'
 import { type MediaTiming } from './bounds'
 import { MediaGroup, type MediaStep } from './group'
+import { mlsContext } from './groupTree'
+import { encodeMls, formatOf } from './groupWire.fixture'
 
 const previous = globalThis.crypto
 const aliceId = fixtureId(1)
@@ -60,7 +62,7 @@ async function trio() {
 }
 
 function kinds(step: MediaStep) {
-  return step.wires.filter(wire => wire[1] !== 0x43).map(wire => wire[0] === 0x4d ? 'heartbeat' : mls.decodeMlsMessage(wire, 0)?.[0].wireformat)
+  return step.wires.filter(wire => wire[1] !== 0x43).map(wire => wire[0] === 0x4d ? 'heartbeat' : formatOf(wire))
 }
 
 async function closeAll(groups: Iterable<MediaGroup>) {
@@ -83,8 +85,8 @@ interface Inside {
 
 async function forgedEmpty(group: MediaGroup): Promise<Uint8Array> {
   const inside = group as unknown as Inside
-  const result = await mls.createCommit({ state: inside.state, cipherSuite: inside.cs }, { extraProposals: [], wireAsPublicMessage: true, ratchetTreeExtension: true })
-  return mls.encodeMlsMessage(result.commit)
+  const result = await mls.createCommit({ context: mlsContext(inside.cs), state: inside.state, extraProposals: [], wireAsPublicMessage: true, ratchetTreeExtension: true })
+  return encodeMls(result.commit)
 }
 
 describe('a member renewing its own leaf', () => {
@@ -289,7 +291,7 @@ describe('a member renewing its own leaf', () => {
     vi.setSystemTime(START + 60_000)
     const renewals = new Map<string, Uint8Array>()
     for (const [id, group] of [[bobId, bob], [carolId, carol], [daveId, dave]] as const) {
-      const wire = (await group.maintain()).wires.find(w => mls.decodeMlsMessage(w, 0)?.[0].wireformat === 'mls_public_message')
+      const wire = (await group.maintain()).wires.find(w => formatOf(w) === 'mls_public_message')
       if (!wire) throw new Error('expected a renewal')
       renewals.set(id, wire)
     }
@@ -358,9 +360,9 @@ describe('a member renewing its own leaf', () => {
       expect(lost.key).toBeNull()
       // A standalone proposal is not something this group uses.
       const inside = alice as unknown as Inside
-      const made = await mls.createProposal(inside.state, true, { proposalType: 'remove', remove: { removed: 2 } }, inside.cs)
+      const made = await mls.createProposal({ context: mlsContext(inside.cs), state: inside.state, wireAsPublicMessage: true, proposal: { proposalType: mls.defaultProposalTypes.remove, remove: { removed: 2 } } })
       const epoch = (await bob.sync(roster)).epoch
-      expect((await bob.receive(aliceId, mls.encodeMlsMessage(made.message))).epoch).toBe(epoch)
+      expect((await bob.receive(aliceId, encodeMls(made.message))).epoch).toBe(epoch)
       await closeAll(groups.values())
     }, 60_000)
 

@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest'
+import { defaultCredentialTypes, defaultProposalTypes } from 'ts-mls'
 import type { KeyPackage } from 'ts-mls'
 import { scanCommitProposals, type CommitProposals } from './groupVet.ts'
 
 // Only the fields the scan reads: a proposal's type, the removed leaf, and the
 // identity in an added key package's credential.
 function add(identity: string): CommitProposals[number] {
-  const keyPackage = { leafNode: { credential: { credentialType: 'basic', identity: new TextEncoder().encode(identity) } } }
-  return { proposal: { proposalType: 'add', add: { keyPackage } } } as unknown as CommitProposals[number]
+  const keyPackage = { leafNode: { credential: { credentialType: defaultCredentialTypes.basic, identity: new TextEncoder().encode(identity) } } }
+  return { proposal: { proposalType: defaultProposalTypes.add, add: { keyPackage } } } as unknown as CommitProposals[number]
 }
 function remove(leaf: number): CommitProposals[number] {
-  return { proposal: { proposalType: 'remove', remove: { removed: leaf } } } as unknown as CommitProposals[number]
+  return { proposal: { proposalType: defaultProposalTypes.remove, remove: { removed: leaf } } } as unknown as CommitProposals[number]
 }
 function other(): CommitProposals[number] {
-  return { proposal: { proposalType: 'update', update: {} } } as unknown as CommitProposals[number]
+  return { proposal: { proposalType: defaultProposalTypes.update, update: {} } } as unknown as CommitProposals[number]
 }
 
 const alice = '11111111-1111-4111-8111-111111111111'
@@ -57,8 +58,8 @@ describe('scanCommitProposals', () => {
   })
 
   it('rejects an add with an unreadable credential identity', () => {
-    const keyPackage = { leafNode: { credential: { credentialType: 'x509', certificates: [] } } }
-    const proposal = { proposal: { proposalType: 'add', add: { keyPackage } } } as unknown as CommitProposals[number]
+    const keyPackage = { leafNode: { credential: { credentialType: defaultCredentialTypes.x509, certificates: [] } } }
+    const proposal = { proposal: { proposalType: defaultProposalTypes.add, add: { keyPackage } } } as unknown as CommitProposals[number]
     expect(scanCommitProposals([proposal], members, alice, room, relayed)).toBeNull()
   })
 })

@@ -86,19 +86,12 @@ updates:
       # Types follow the Node major of the build image (node:26 in Dockerfile and CI).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # ts-mls 1.6.4 pins @noble/curves 2.0.1 and @noble/ciphers 2.1.1 as exact
-      # peers (2.4.0 of both makes npm ci fail with ERESOLVE); they move only with
-      # ts-mls (1.6.4 is the latest release). @noble/hashes is not a peer, but
-      # ts-mls imports it without declaring it, so it stays a direct dependency.
+      # ts-mls 2.0.0 pins @noble/curves, @noble/ciphers and @noble/hashes to 2.4.0
+      # as exact peers (any other version makes npm ci fail with ERESOLVE), so
+      # they move only with ts-mls. ts-mls itself is no longer ignored.
       - dependency-name: "@noble/curves"
       - dependency-name: "@noble/ciphers"
-      # ts-mls 2.0.0 (2026-12) is a breaking rewrite of the API (MLSMessage ->
-      # MlsMessage, encodeMlsMessage/decodeMlsMessage/getCiphersuiteFromName gone,
-      # numeric enums became strings, several signatures changed) and peers exact
-      # @noble/curves + @noble/ciphers 2.4.0. It needs a planned migration of
-      # web/src/lib/media/group*.ts and a fresh review of the MLS audit notes.
-      - dependency-name: ts-mls
-        update-types: ["version-update:semver-major"]
+      - dependency-name: "@noble/hashes"
       # The CSP build patch (web/scripts/emojiPickerCsp.ts) depends on the
       # exact 1.29.1 build.
       - dependency-name: emoji-picker-element

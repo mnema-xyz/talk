@@ -16,7 +16,8 @@
 // next, so a seed always produces the same trace.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { vi } from 'vitest'
-import { decodeMlsMessage } from 'ts-mls'
+import { contentTypes, defaultProposalTypes, proposalOrRefTypes, wireformats } from 'ts-mls'
+import { decodeMls, nameOf } from './groupWire.fixture'
 import { fixtureId } from '../../test-fixtures.fixture'
 import type { MediaCall } from './api'
 import { PREVIOUS_EPOCH_MS, STALE_SEAL_MS, type MediaTiming } from './bounds'
@@ -135,8 +136,8 @@ export function memberNumber(id: string): number {
   return Number.parseInt(id.slice(-12), 16)
 }
 
-function proposalKinds(proposals: readonly { proposalOrRefType: string, proposal?: { proposalType: unknown } }[]): string {
-  return proposals.map(item => (item.proposalOrRefType === 'proposal' ? String(item.proposal?.proposalType) : 'ref')).join(',')
+function proposalKinds(proposals: readonly { proposalOrRefType: number, proposal?: { proposalType: number } }[]): string {
+  return proposals.map(item => (item.proposalOrRefType === proposalOrRefTypes.proposal ? nameOf(defaultProposalTypes, item.proposal?.proposalType as number) : 'ref')).join(',')
 }
 
 /** What a handshake wire is, for the trace. */
@@ -144,13 +145,13 @@ function describeWire(wire: Uint8Array): string {
   if (isHeartbeat(wire)) return 'heartbeat'
   if (isCapability(wire)) return 'capability'
   try {
-    const message = decodeMlsMessage(wire, 0)?.[0]
+    const message = decodeMls(wire)
     if (!message) return 'garbage'
-    if (message.wireformat === 'mls_key_package') return 'key-package'
-    if (message.wireformat === 'mls_welcome') return 'welcome'
-    if (message.wireformat !== 'mls_public_message') return message.wireformat
+    if (message.wireformat === wireformats.mls_key_package) return 'key-package'
+    if (message.wireformat === wireformats.mls_welcome) return 'welcome'
+    if (message.wireformat !== wireformats.mls_public_message) return nameOf(wireformats, message.wireformat)
     const content = message.publicMessage.content
-    if (content.contentType !== 'commit') return content.contentType
+    if (content.contentType !== contentTypes.commit) return nameOf(contentTypes, content.contentType)
     return `commit@${content.epoch}[${proposalKinds(content.commit.proposals)}]`
   } catch {
     return 'garbage'

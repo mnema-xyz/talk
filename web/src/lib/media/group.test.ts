@@ -1,12 +1,13 @@
 import { webcrypto } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as mls from 'ts-mls'
-import type { Credential } from 'ts-mls'
 import { fixtureId } from '../../test-fixtures.fixture'
-import { HANDSHAKE_MAX_BYTES, mediaGroupId, mediaUserId } from './bounds'
+import { HANDSHAKE_MAX_BYTES, mediaGroupId } from './bounds'
 import { openFrame, ReplayWindow, sealFrame, type EpochKeys } from './frame'
 import { MediaGroup, frameVerifiers } from './group'
 import { deliver } from './groupDeliver.fixture'
+import { suite, newKeyPackage } from './groupTree'
+import { encodeMls, formatOf, welcomeFrom } from './groupWire.fixture'
 
 const previous = globalThis.crypto
 const aliceId = fixtureId(1)
@@ -34,7 +35,7 @@ async function roundTrip(left: EpochKeys | null, right: EpochKeys | null, epoch:
 
 describe('frame verifiers', () => {
   function leaf(id: string, key: Uint8Array) {
-    return { nodeType: 'leaf', leaf: { credential: { credentialType: 'basic', identity: new TextEncoder().encode(id) }, signaturePublicKey: key } }
+    return { nodeType: mls.nodeTypes.leaf, leaf: { credential: { credentialType: mls.defaultCredentialTypes.basic, identity: new TextEncoder().encode(id) }, signaturePublicKey: key } }
   }
 
   it('gives every member with exactly one leaf its leaf key, and nobody else', async () => {
@@ -78,8 +79,7 @@ describe('media group', () => {
     expect(offer.wires).toHaveLength(1)
     const again = await bob.sync([aliceId, bobId])
     expect(again.wires).toEqual([])
-    const decoded = mls.decodeMlsMessage(offer.wires[0] ?? new Uint8Array(), 0)
-    expect(decoded?.[0].wireformat).toBe('mls_key_package')
+    expect(formatOf(offer.wires[0] ?? new Uint8Array())).toBe('mls_key_package')
     await alice.receive(carolId, offer.wires[0] ?? new Uint8Array())
     expect((await alice.sync([aliceId, bobId])).epoch).toBe(0)
     await deliver(groups, bobId, offer.wires, [aliceId, bobId])
@@ -146,7 +146,7 @@ describe('media group', () => {
     const committed = await alice.sync(roster)
     expect(committed.epoch).toBe(1)
     // One commit and one welcome for both (beside the founder's announcement).
-    const kinds = committed.wires.map(wire => mls.decodeMlsMessage(wire, 0)?.[0].wireformat).filter(kind => kind !== 'mls_key_package')
+    const kinds = committed.wires.map(wire => formatOf(wire)).filter(kind => kind !== 'mls_key_package')
     expect(kinds.sort()).toEqual(['mls_public_message', 'mls_welcome'])
     const groups = new Map([[aliceId, alice], [bobId, bob], [carolId, carol]])
     await deliver(groups, aliceId, committed.wires, roster)
@@ -191,7 +191,7 @@ describe('media group', () => {
     // Others are here, so Alice offers instead of founding her own group.
     const offered = await alice.sync(roster)
     expect(offered.epoch).toBeNull()
-    expect(offered.wires.map(wire => mls.decodeMlsMessage(wire, 0)?.[0].wireformat)).toEqual(['mls_key_package'])
+    expect(offered.wires.map(wire => formatOf(wire))).toEqual(['mls_key_package'])
     // Bob and Carol keep their group, and Bob lets her in.
     expect((await bob.sync(roster)).epoch).toBe(1)
     await deliver(groups, aliceId, offered.wires, roster)
@@ -322,7 +322,7 @@ describe('media group', () => {
     await alice.close()
     const rotated = await bob.sync([bobId])
     expect(rotated.wires).toHaveLength(1)
-    expect(mls.decodeMlsMessage(wireAt(rotated.wires, 0), 0)?.[0].wireformat).toBe('mls_public_message')
+    expect(formatOf(wireAt(rotated.wires, 0))).toBe('mls_public_message')
     expect(rotated.epoch).toBe((bobStep.epoch ?? 0) + 1)
     expect(await roundTrip(rotated.key, bobStep.key, rotated.epoch ?? 0, bobId)).toBeNull()
     expect(await roundTrip(rotated.key, rotated.key, rotated.epoch ?? 0, bobId)).toEqual([9, 8, 7])
@@ -364,17 +364,11 @@ describe('media group', () => {
   it('rejects a key package that is not a member credential', async () => {
     const alice = await opened(aliceId)
     expect((await alice.sync([aliceId])).epoch).toBe(0)
-    const cs = await mls.getCiphersuiteImpl(mls.getCiphersuiteFromName('MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519'))
-    const x509 = await mls.generateKeyPackage(
-      { credentialType: 'x509', certificates: [new Uint8Array([1, 2, 3])] },
-      mls.defaultCapabilities(), mls.defaultLifetime, [], cs,
-    )
-    const named = await mls.generateKeyPackage(
-      { credentialType: 'basic', identity: new TextEncoder().encode('not-a-member') },
-      mls.defaultCapabilities(), mls.defaultLifetime, [], cs,
-    )
-    const certificate = mls.encodeMlsMessage({ version: 'mls10', wireformat: 'mls_key_package', keyPackage: x509.publicPackage })
-    const person = mls.encodeMlsMessage({ version: 'mls10', wireformat: 'mls_key_package', keyPackage: named.publicPackage })
+    const cs = await suite()
+    const x509 = await newKeyPackage({ credentialType: mls.defaultCredentialTypes.x509, certificates: [new Uint8Array([1, 2, 3])] }, cs)
+    const named = await newKeyPackage({ credentialType: mls.defaultCredentialTypes.basic, identity: new TextEncoder().encode('not-a-member') }, cs)
+    const certificate = encodeMls({ version: mls.protocolVersions.mls10, wireformat: mls.wireformats.mls_key_package, keyPackage: x509.publicPackage })
+    const person = encodeMls({ version: mls.protocolVersions.mls10, wireformat: mls.wireformats.mls_key_package, keyPackage: named.publicPackage })
     expect((await alice.receive(bobId, certificate)).wires).toEqual([])
     expect((await alice.receive(bobId, person)).epoch).toBe(0)
     await alice.close()
@@ -399,35 +393,5 @@ async function joinedPair() {
   const bobStep = await bob.sync([aliceId, bobId])
   if (aliceStep.epoch !== 1 || bobStep.epoch !== 1) throw new Error('expected the pair to share epoch 1')
   return { alice, bob, groups, aliceStep, bobStep }
-}
-
-async function welcomeFrom(signerId: string, groupId: Uint8Array, joiner: Uint8Array): Promise<Uint8Array> {
-  const cs = await mls.getCiphersuiteImpl(mls.getCiphersuiteFromName('MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519'))
-  const own = await mls.generateKeyPackage(
-    { credentialType: 'basic', identity: new TextEncoder().encode(signerId) },
-    mls.defaultCapabilities(), mls.defaultLifetime, [], cs,
-  )
-  const state = await mls.createGroup(groupId, own.publicPackage, own.privatePackage, [], cs, {
-    keyRetentionConfig: mls.defaultKeyRetentionConfig,
-    lifetimeConfig: mls.defaultLifetimeConfig,
-    keyPackageEqualityConfig: mls.defaultKeyPackageEqualityConfig,
-    paddingConfig: mls.defaultPaddingConfig,
-    authService: {
-      async validateCredential(credential: Credential) {
-        if (credential.credentialType !== 'basic') return false
-        const text = new TextDecoder().decode(credential.identity)
-        return mediaUserId(text) === text
-      },
-    },
-  })
-  const decoded = mls.decodeMlsMessage(joiner, 0)
-  const message = decoded?.[0]
-  if (!message || message.wireformat !== 'mls_key_package') throw new Error('expected a key package')
-  const committed = await mls.createCommit(
-    { state, cipherSuite: cs },
-    { extraProposals: [{ proposalType: 'add', add: { keyPackage: message.keyPackage } }], wireAsPublicMessage: true, ratchetTreeExtension: true },
-  )
-  if (!committed.welcome) throw new Error('expected a welcome')
-  return mls.encodeMlsMessage({ version: 'mls10', wireformat: 'mls_welcome', welcome: committed.welcome })
 }
 

@@ -1,4 +1,4 @@
-import type { ClientState, Proposal } from 'ts-mls'
+import { defaultProposalTypes, isDefaultProposal, nodeTypes, type ClientState, type Proposal } from 'ts-mls'
 import type { MediaTiming } from './bounds'
 import { credentialIdentity } from './groupTree'
 
@@ -17,7 +17,7 @@ export function patienceMs(timing: MediaTiming): number {
 export function addedIds(proposals: readonly Proposal[]): Set<string> {
   const ids = new Set<string>()
   for (const proposal of proposals) {
-    if (proposal.proposalType !== 'add') continue
+    if (!isDefaultProposal(proposal) || proposal.proposalType !== defaultProposalTypes.add) continue
     const id = credentialIdentity(proposal.add.keyPackage.leafNode.credential)
     if (id) ids.add(id)
   }
@@ -49,7 +49,7 @@ export class Entries {
   observe(state: ClientState, now: number, added: ReadonlySet<string>) {
     const present = new Set<string>()
     state.ratchetTree.forEach((node, index) => {
-      if (!node || node.nodeType !== 'leaf' || index % 2 !== 0) return
+      if (!node || node.nodeType !== nodeTypes.leaf || index % 2 !== 0) return
       const id = credentialIdentity(node.leaf.credential)
       if (!id) return
       present.add(id)

@@ -1,12 +1,13 @@
 import { webcrypto } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as mls from 'ts-mls'
-import type { Credential, KeyPackage } from 'ts-mls'
+import type { KeyPackage } from 'ts-mls'
 import { fixtureId } from '../../test-fixtures.fixture'
-import { mediaGroupId, mediaUserId } from './bounds'
+import { mediaGroupId } from './bounds'
 import { openFrame, ReplayWindow, sealFrame, type EpochKeys } from './frame'
 import { MediaGroup, type MediaStep } from './group'
 import { deliver } from './groupDeliver.fixture'
+import { decodeMls, encodeMls, formatOf, welcomeFrom } from './groupWire.fixture'
 
 const previous = globalThis.crypto
 const aliceId = fixtureId(1)
@@ -52,36 +53,6 @@ async function joinedPair() {
   const bobStep = await bob.sync([aliceId, bobId])
   if (aliceStep.epoch !== 1 || bobStep.epoch !== 1) throw new Error('expected the pair to share epoch 1')
   return { alice, bob, groups, aliceStep, bobStep }
-}
-
-async function welcomeFrom(signerId: string, groupId: Uint8Array, joiner: Uint8Array): Promise<Uint8Array> {
-  const cs = await mls.getCiphersuiteImpl(mls.getCiphersuiteFromName('MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519'))
-  const own = await mls.generateKeyPackage(
-    { credentialType: 'basic', identity: new TextEncoder().encode(signerId) },
-    mls.defaultCapabilities(), mls.defaultLifetime, [], cs,
-  )
-  const state = await mls.createGroup(groupId, own.publicPackage, own.privatePackage, [], cs, {
-    keyRetentionConfig: mls.defaultKeyRetentionConfig,
-    lifetimeConfig: mls.defaultLifetimeConfig,
-    keyPackageEqualityConfig: mls.defaultKeyPackageEqualityConfig,
-    paddingConfig: mls.defaultPaddingConfig,
-    authService: {
-      async validateCredential(credential: Credential) {
-        if (credential.credentialType !== 'basic') return false
-        const text = new TextDecoder().decode(credential.identity)
-        return mediaUserId(text) === text
-      },
-    },
-  })
-  const decoded = mls.decodeMlsMessage(joiner, 0)
-  const message = decoded?.[0]
-  if (!message || message.wireformat !== 'mls_key_package') throw new Error('expected a key package')
-  const committed = await mls.createCommit(
-    { state, cipherSuite: cs },
-    { extraProposals: [{ proposalType: 'add', add: { keyPackage: message.keyPackage } }], wireAsPublicMessage: true, ratchetTreeExtension: true },
-  )
-  if (!committed.welcome) throw new Error('expected a welcome')
-  return mls.encodeMlsMessage({ version: 'mls10', wireformat: 'mls_welcome', welcome: committed.welcome })
 }
 
 describe('what a flood or a forgery can reset', () => {
@@ -134,7 +105,7 @@ describe('what a flood or a forgery can reset', () => {
     const roster = [aliceId, bobId]
     const removal = async () => {
       const removed = await alice.sync([aliceId])
-      const commit = removed.wires.find(wire => mls.decodeMlsMessage(wire, 0)?.[0].wireformat === 'mls_public_message')
+      const commit = removed.wires.find(wire => formatOf(wire) === 'mls_public_message')
       const step = await bob.receive(aliceId, commit ?? new Uint8Array())
       // Back in the room: Alice adds whoever offers.
       await alice.sync(roster)
@@ -186,10 +157,10 @@ describe('a welcome to a member that already holds a group', () => {
     await bob.sync(roster)
     // Bob is no committer: Alice, the group's lowest, is. A welcome from him
     // into that group is refused.
-    const decoded = mls.decodeMlsMessage(wireAt(offer.wires, 0), 0)
-    if (decoded?.[0].wireformat !== 'mls_key_package') throw new Error('expected a key package')
-    const bySideDoor = await (bob as unknown as { commit(p: unknown[]): Promise<Uint8Array[]> }).commit([{ proposalType: 'add', add: { keyPackage: decoded[0].keyPackage } }])
-    const welcome = bySideDoor.find(wire => mls.decodeMlsMessage(wire, 0)?.[0].wireformat === 'mls_welcome')
+    const decoded = decodeMls(wireAt(offer.wires, 0))
+    if (decoded?.wireformat !== mls.wireformats.mls_key_package) throw new Error('expected a key package')
+    const bySideDoor = await (bob as unknown as { commit(p: unknown[]): Promise<Uint8Array[]> }).commit([{ proposalType: mls.defaultProposalTypes.add, add: { keyPackage: decoded.keyPackage } }])
+    const welcome = bySideDoor.find(wire => formatOf(wire) === 'mls_welcome')
     expect(welcome).toBeDefined()
     expect((await dave.receive(bobId, welcome ?? new Uint8Array())).key).toBeNull()
     for (const group of [alice, bob, dave]) await group.close()
@@ -203,7 +174,7 @@ describe('a welcome to a member that already holds a group', () => {
     const roster = [aliceId, bobId, carolId]
     await bob.sync(roster)
     // Carol tries to pull Bob out of the group he shares with Alice.
-    const bobPackage = mls.encodeMlsMessage({ version: 'mls10', wireformat: 'mls_key_package', keyPackage: (bob as unknown as { own: { publicPackage: KeyPackage } }).own.publicPackage })
+    const bobPackage = encodeMls({ version: mls.protocolVersions.mls10, wireformat: mls.wireformats.mls_key_package, keyPackage: (bob as unknown as { own: { publicPackage: KeyPackage } }).own.publicPackage })
     const hijack = await welcomeFrom(carolId, channel, bobPackage)
     expect((await bob.receive(carolId, hijack)).epoch).toBe(bobStep.epoch)
     // A newcomer takes no welcome claimed by Alice for a group she is not in.
@@ -283,9 +254,9 @@ describe('a key package after the join it was offered for', () => {
     await alice.sync([aliceId])
     const announced = await alice.sync([aliceId, carolId])
     expect(announced.wires).toHaveLength(1)
-    const again = mls.decodeMlsMessage(wireAt(announced.wires, 0), 0)?.[0]
-    const before = mls.decodeMlsMessage(offer, 0)?.[0]
-    if (again?.wireformat !== 'mls_key_package' || before?.wireformat !== 'mls_key_package') throw new Error('expected key packages')
+    const again = decodeMls(wireAt(announced.wires, 0))
+    const before = decodeMls(offer)
+    if (again?.wireformat !== mls.wireformats.mls_key_package || before?.wireformat !== mls.wireformats.mls_key_package) throw new Error('expected key packages')
     expect([...again.keyPackage.initKey]).not.toEqual([...before.keyPackage.initKey])
     expect([...again.keyPackage.leafNode.signaturePublicKey]).not.toEqual([...before.keyPackage.leafNode.signaturePublicKey])
     for (const group of [alice, bob, carol]) await group.close()
@@ -381,7 +352,7 @@ describe('a room that grows, loses a welcome or has a silent lowest member', () 
     const offer = await reloaded.sync(roster)
     expect(offer.epoch).toBeNull()
     const swapped = await bob.receive(aliceId, wireAt(offer.wires, 0))
-    expect(swapped.wires.map(wire => mls.decodeMlsMessage(wire, 0)?.[0].wireformat).sort()).toEqual(['mls_public_message', 'mls_welcome'])
+    expect(swapped.wires.map(wire => formatOf(wire)).sort()).toEqual(['mls_public_message', 'mls_welcome'])
     for (const wire of swapped.wires) await reloaded.receive(bobId, wire)
     const back = await reloaded.sync(roster)
     expect(back.epoch).toBe(swapped.epoch)
@@ -403,7 +374,7 @@ describe('a room that grows, loses a welcome or has a silent lowest member', () 
     vi.useFakeTimers({ ...timers, now: Date.now() })
     const removal = async () => {
       const removed = await alice.sync([aliceId])
-      const commit = removed.wires.find(wire => mls.decodeMlsMessage(wire, 0)?.[0].wireformat === 'mls_public_message')
+      const commit = removed.wires.find(wire => formatOf(wire) === 'mls_public_message')
       const step = await bob.receive(aliceId, commit ?? new Uint8Array())
       await alice.sync(roster)
       return step

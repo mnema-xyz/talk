@@ -9,6 +9,7 @@ import { fixtureId } from '../../test-fixtures.fixture'
 import type { MediaTiming } from './bounds'
 import { MediaGroup, type MediaStep } from './group'
 import { sealHeartbeat } from './heartbeat'
+import { decodeMls, formatOf } from './groupWire.fixture'
 
 const previous = globalThis.crypto
 const aliceId = fixtureId(1)
@@ -36,28 +37,28 @@ async function open(userId: string) {
 }
 
 function kinds(step: MediaStep) {
-  return step.wires.filter(wire => wire[1] !== 0x43).map(wire => wire[0] === 0x4d ? 'heartbeat' : mls.decodeMlsMessage(wire, 0)?.[0].wireformat)
+  return step.wires.filter(wire => wire[1] !== 0x43).map(wire => wire[0] === 0x4d ? 'heartbeat' : formatOf(wire))
 }
 
 function only(step: MediaStep, kind: 'heartbeat' | 'mls_key_package' | 'mls_welcome' | 'mls_public_message'): Uint8Array {
-  const found = step.wires.filter(wire => wire[1] !== 0x43).filter(wire => (wire[0] === 0x4d ? 'heartbeat' : mls.decodeMlsMessage(wire, 0)?.[0].wireformat) === kind)
+  const found = step.wires.filter(wire => wire[1] !== 0x43).filter(wire => (wire[0] === 0x4d ? 'heartbeat' : formatOf(wire)) === kind)
   if (found.length !== 1 || !found[0]) throw new Error(`expected one ${kind}, got ${found.length}`)
   return found[0]
 }
 
 /** A welcome for `offer` from a member that adds it on its own, committer or not. */
 async function sideDoor(group: MediaGroup, offer: Uint8Array): Promise<Uint8Array> {
-  const decoded = mls.decodeMlsMessage(offer, 0)?.[0]
-  if (decoded?.wireformat !== 'mls_key_package') throw new Error('expected a key package')
-  const wires = await (group as unknown as { commit(proposals: unknown[]): Promise<Uint8Array[]> }).commit([{ proposalType: 'add', add: { keyPackage: decoded.keyPackage } }])
-  const welcome = wires.find(wire => mls.decodeMlsMessage(wire, 0)?.[0].wireformat === 'mls_welcome')
+  const decoded = decodeMls(offer)
+  if (decoded?.wireformat !== mls.wireformats.mls_key_package) throw new Error('expected a key package')
+  const wires = await (group as unknown as { commit(proposals: unknown[]): Promise<Uint8Array[]> }).commit([{ proposalType: mls.defaultProposalTypes.add, add: { keyPackage: decoded.keyPackage } }])
+  const welcome = wires.find(wire => formatOf(wire) === 'mls_welcome')
   if (!welcome) throw new Error('expected a welcome')
   return welcome
 }
 
 function signerOf(offer: Uint8Array): number[] {
-  const decoded = mls.decodeMlsMessage(offer, 0)?.[0]
-  if (decoded?.wireformat !== 'mls_key_package') throw new Error('expected a key package')
+  const decoded = decodeMls(offer)
+  if (decoded?.wireformat !== mls.wireformats.mls_key_package) throw new Error('expected a key package')
   return [...decoded.keyPackage.leafNode.signaturePublicKey]
 }
 
