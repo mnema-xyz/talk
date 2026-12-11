@@ -1,16 +1,29 @@
 import {
+  defaultCredentialTypes,
   defaultKeyPackageEqualityConfig,
   defaultKeyRetentionConfig,
   defaultLifetimeConfig,
   defaultPaddingConfig,
-  encodeMlsMessage,
-  getCiphersuiteFromName,
+  encode,
+  generateKeyPackage,
+  generateKeyPackageWithKey,
+  isDefaultCredential,
   getCiphersuiteImpl,
+  mlsMessageEncoder,
+  nodeTypes,
+  protocolVersions,
   zeroOutUint8Array,
+  type AuthenticationService,
   type CiphersuiteImpl,
-  type ClientConfig,
   type ClientState,
   type Credential,
+  type MlsContext,
+  type KeyPackage,
+  type Lifetime,
+  type PrivateKeyPackage,
+  type SignatureKeyPair,
+  type MlsMessage,
+  wireformats,
 } from 'ts-mls'
 import { HANDSHAKE_MAX_BYTES, mediaUserId } from './bounds'
 import { importFrameVerifier } from './frame'
@@ -18,26 +31,66 @@ import { importFrameVerifier } from './frame'
 let suitePromise: Promise<CiphersuiteImpl> | null = null
 
 export function suite(): Promise<CiphersuiteImpl> {
-  suitePromise ??= getCiphersuiteImpl(getCiphersuiteFromName('MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519'))
+  suitePromise ??= getCiphersuiteImpl('MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519')
   return suitePromise
 }
 
 export function credentialIdentity(credential: Credential): string | null {
-  if (credential.credentialType !== 'basic') return null
+  if (!isDefaultCredential(credential) || credential.credentialType !== defaultCredentialTypes.basic) return null
   const text = new TextDecoder().decode(credential.identity)
   return mediaUserId(text) === text ? text : null
 }
 
-export function clientConfig(): ClientConfig {
+/** Accepts a credential only when it is a basic one that names a valid media user id. */
+const authService: AuthenticationService = {
+  batchSize: 64,
+  validateCredentialBatch(batches) {
+    for (const batch of batches) {
+      for (const { credential } of batch) {
+        if (credentialIdentity(credential) === null) return Promise.resolve({ kind: 'error', error: 'credential is not a media user id' })
+      }
+    }
+    return Promise.resolve({ kind: 'ok' })
+  },
+}
+
+/**
+ * Key packages made by ts-mls 1.x carry the lifetime 0 .. 2^63-1, and 1.x never
+ * checked a lifetime against `maximumTotalLifetime`; 2.x does. A call that still
+ * has a 1.x member (a tab that has not reloaded since the update) must be able
+ * to add or join it, so the length of a lifetime is not limited. Receivers do
+ * not check the lifetime's dates either (`validateLifetimeOnReceive` stays off).
+ */
+const MAX_LIFETIME = 2n ** 63n - 1n
+
+/**
+ * Our packages keep the 1.x lifetime too: a package is good for one join and
+ * the group rotates it itself, so no date may make a client with a wrong clock
+ * fail to add or join (2.x's own default is a window of about two weeks).
+ */
+const OPEN_LIFETIME: Lifetime = { notBefore: 0n, notAfter: MAX_LIFETIME }
+
+type OwnKeyPackage = { publicPackage: KeyPackage, privatePackage: PrivateKeyPackage }
+
+export function newKeyPackage(credential: Credential, cipherSuite: CiphersuiteImpl): Promise<OwnKeyPackage> {
+  return generateKeyPackage({ credential, lifetime: OPEN_LIFETIME, cipherSuite })
+}
+
+/** A package for the leaf that already holds this signature key. */
+export function newKeyPackageWithKey(credential: Credential, signatureKeyPair: SignatureKeyPair, cipherSuite: CiphersuiteImpl): Promise<OwnKeyPackage> {
+  return generateKeyPackageWithKey({ credential, lifetime: OPEN_LIFETIME, signatureKeyPair, cipherSuite })
+}
+
+/** What every call into ts-mls needs: the suite, the credential check, and the retention and padding defaults. */
+export function mlsContext(cipherSuite: CiphersuiteImpl): MlsContext {
   return {
-    keyRetentionConfig: defaultKeyRetentionConfig,
-    lifetimeConfig: defaultLifetimeConfig,
-    keyPackageEqualityConfig: defaultKeyPackageEqualityConfig,
-    paddingConfig: defaultPaddingConfig,
-    authService: {
-      validateCredential(credential: Credential): Promise<boolean> {
-        return Promise.resolve(credentialIdentity(credential) !== null)
-      },
+    cipherSuite,
+    authService,
+    clientConfig: {
+      keyRetentionConfig: defaultKeyRetentionConfig,
+      lifetimeConfig: { ...defaultLifetimeConfig, maximumTotalLifetime: MAX_LIFETIME },
+      keyPackageEqualityConfig: defaultKeyPackageEqualityConfig,
+      paddingConfig: defaultPaddingConfig,
     },
   }
 }
@@ -59,7 +112,7 @@ export function wipeConsumed(consumed: Uint8Array[]) {
 export function treeMembers(state: ClientState): Map<string, number> {
   const members = new Map<string, number>()
   state.ratchetTree.forEach((node, index) => {
-    if (!node || node.nodeType !== 'leaf' || index % 2 !== 0) return
+    if (!node || node.nodeType !== nodeTypes.leaf || index % 2 !== 0) return
     const id = credentialIdentity(node.leaf.credential)
     if (id) members.set(id, index / 2)
   })
@@ -70,7 +123,7 @@ export function treeMembers(state: ClientState): Map<string, number> {
 export function leafIdentities(state: ClientState): string[] {
   const ids: string[] = []
   state.ratchetTree.forEach((node, index) => {
-    if (node && node.nodeType === 'leaf' && index % 2 === 0) ids.push(credentialIdentity(node.leaf.credential) ?? '')
+    if (node && node.nodeType === nodeTypes.leaf && index % 2 === 0) ids.push(credentialIdentity(node.leaf.credential) ?? '')
   })
   return ids
 }
@@ -78,7 +131,7 @@ export function leafIdentities(state: ClientState): string[] {
 function singleSignatureKeys(state: ClientState): Map<string, Uint8Array> {
   const leaves = new Map<string, Uint8Array[]>()
   state.ratchetTree.forEach((node, index) => {
-    if (!node || node.nodeType !== 'leaf' || index % 2 !== 0) return
+    if (!node || node.nodeType !== nodeTypes.leaf || index % 2 !== 0) return
     const id = credentialIdentity(node.leaf.credential)
     if (id) leaves.set(id, [...(leaves.get(id) ?? []), node.leaf.signaturePublicKey])
   })
@@ -113,17 +166,17 @@ export async function frameVerifiers(state: ClientState): Promise<Map<string, Cr
 export function treeLeafSigner(state: ClientState, id: string): Uint8Array | null {
   const index = treeMembers(state).get(id)
   const node = index === undefined ? undefined : state.ratchetTree[index * 2]
-  return node && node.nodeType === 'leaf' ? node.leaf.signaturePublicKey : null
+  return node && node.nodeType === nodeTypes.leaf ? node.leaf.signaturePublicKey : null
 }
 
 function shouldCheckLeaf(
   node: unknown,
   i: number,
   removed: ReadonlySet<number>
-): node is { nodeType: 'leaf'; leaf: { credential: Credential; signaturePublicKey: Uint8Array; hpkePublicKey: Uint8Array } } {
+): node is { nodeType: typeof nodeTypes.leaf; leaf: { credential: Credential; signaturePublicKey: Uint8Array; hpkePublicKey: Uint8Array } } {
   if (!node || i % 2 !== 0) return false
-  const leafNode = node as { nodeType: string }
-  if (leafNode.nodeType !== 'leaf') return false
+  const leafNode = node as { nodeType: number }
+  if (leafNode.nodeType !== nodeTypes.leaf) return false
   return !removed.has(i / 2)
 }
 
@@ -134,8 +187,8 @@ function matchesRenewedLeaf(
   index: number
 ): boolean {
   if (!next) return false
-  const nextNode = next as { nodeType: string; leaf: { credential: Credential; signaturePublicKey: Uint8Array; hpkePublicKey: Uint8Array } }
-  if (nextNode.nodeType !== 'leaf') return false
+  const nextNode = next as { nodeType: number; leaf: { credential: Credential; signaturePublicKey: Uint8Array; hpkePublicKey: Uint8Array } }
+  if (nextNode.nodeType !== nodeTypes.leaf) return false
   if (credentialIdentity(nextNode.leaf.credential) !== credentialIdentity(node.leaf.credential)) return false
   if (!sameBytes(node.leaf.signaturePublicKey, nextNode.leaf.signaturePublicKey)) return false
   return i === index * 2 || sameBytes(node.leaf.hpkePublicKey, nextNode.leaf.hpkePublicKey)
@@ -163,9 +216,9 @@ export function onlyRenewsLeaf(before: ClientState, after: ClientState, index: n
  */
 export function keepsEveryLeaf(before: ClientState, after: ClientState): boolean {
   return before.ratchetTree.every((node, index) => {
-    if (!node || node.nodeType !== 'leaf' || index % 2 !== 0) return true
+    if (!node || node.nodeType !== nodeTypes.leaf || index % 2 !== 0) return true
     const next = after.ratchetTree[index]
-    return !!next && next.nodeType === 'leaf' && sameBytes(node.leaf.signaturePublicKey, next.leaf.signaturePublicKey)
+    return !!next && next.nodeType === nodeTypes.leaf && sameBytes(node.leaf.signaturePublicKey, next.leaf.signaturePublicKey)
   })
 }
 
@@ -175,9 +228,14 @@ export function lowest(ids: Iterable<string>): string | null {
   return best
 }
 
-export function encodeWire(message: Parameters<typeof encodeMlsMessage>[0]): Uint8Array | null {
+/** The wire of a key package: the MLS message that offers it. */
+export function keyPackageWire(keyPackage: KeyPackage): Uint8Array | null {
+  return encodeWire({ version: protocolVersions.mls10, wireformat: wireformats.mls_key_package, keyPackage })
+}
+
+export function encodeWire(message: MlsMessage): Uint8Array | null {
   try {
-    const bytes = encodeMlsMessage(message)
+    const bytes = encode(mlsMessageEncoder, message)
     return bytes.byteLength > 0 && bytes.byteLength <= HANDSHAKE_MAX_BYTES ? bytes : null
   } catch {
     return null

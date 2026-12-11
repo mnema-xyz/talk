@@ -1,7 +1,7 @@
 // When each member of the tree came in, and what the committer makes of it
 // before it removes a silent member (groupEntry.ts).
 import { describe, expect, it } from 'vitest'
-import type { ClientState } from 'ts-mls'
+import { defaultCredentialTypes, nodeTypes, type ClientState } from 'ts-mls'
 import { fixtureId } from '../../test-fixtures.fixture'
 import type { MediaTiming } from './bounds'
 import { Entries, patienceMs } from './groupEntry'
@@ -17,7 +17,7 @@ function tree(...ids: string[]): ClientState {
   const ratchetTree: unknown[] = []
   ids.forEach((id, index) => {
     if (index) ratchetTree.push(null)
-    ratchetTree.push({ nodeType: 'leaf', leaf: { credential: { credentialType: 'basic', identity: new TextEncoder().encode(id) }, signaturePublicKey: new Uint8Array([index]) } })
+    ratchetTree.push({ nodeType: nodeTypes.leaf, leaf: { credential: { credentialType: defaultCredentialTypes.basic, identity: new TextEncoder().encode(id) }, signaturePublicKey: new Uint8Array([index]) } })
   })
   return { ratchetTree } as unknown as ClientState
 }

@@ -1,5 +1,6 @@
 import {
   createCommit,
+  defaultProposalTypes,
   mlsExporter,
   zeroOutUint8Array,
   type ClientState,
@@ -12,7 +13,7 @@ import { sealHeartbeat } from './heartbeat'
 import { sealCapability } from './capability'
 import { safetyCode } from './verify'
 import { CONFLICT_MS, type MediaStep } from './groupParams'
-import { sameBytes, wipeConsumed, treeMembers, leafIdentities, frameVerifiers } from './groupTree'
+import { sameBytes, wipeConsumed, treeMembers, leafIdentities, frameVerifiers, mlsContext } from './groupTree'
 import { GroupBase } from './groupBase'
 import { addedIds } from './groupEntry'
 import { commitMessage, dropAbsent, retainedPrevious, type CommitResult, type SealedCommit } from './groupEpochCommit'
@@ -255,7 +256,7 @@ export abstract class GroupEpoch extends GroupBase {
     // Members that came in lately would refuse the removal (see groupEntry.ts), unless it is long overdue.
     const hold = this.entries.holds(new Set(silent.map(([id]) => id)), this.userId, now, this.timing)
     const due = silent.filter(([id]) => !hold || now - (this.alive.get(id) as number) > 2 * this.timing.absentMs)
-    return due.map(([, leaf]) => ({ proposalType: 'remove', remove: { removed: leaf } }))
+    return due.map(([, leaf]) => ({ proposalType: defaultProposalTypes.remove, remove: { removed: leaf } }))
   }
 
   private rotationDue(now: number): boolean {
@@ -315,8 +316,7 @@ export abstract class GroupEpoch extends GroupBase {
     let result: CommitResult
     try {
       result = await createCommit(
-        { state: previous, cipherSuite: this.cs },
-        { extraProposals, wireAsPublicMessage: true, ratchetTreeExtension: true },
+        { context: mlsContext(this.cs), state: previous, extraProposals, wireAsPublicMessage: true, ratchetTreeExtension: true },
       )
     } catch {
       return []

@@ -14,7 +14,8 @@
 // after each wire. Where the outside view cannot be sure (a member's exact
 // sign-of-life times), it gives the benefit of the doubt, so every report is
 // a real breach and some breaches may go unseen.
-import { decodeMlsMessage, encodeMlsMessage, type ClientState, type MLSMessage, type PublicMessage } from 'ts-mls'
+import { contentTypes, defaultProposalTypes, isDefaultProposal, proposalOrRefTypes, protocolVersions, wireformats, type ClientState, type MlsMessage, type PublicMessage } from 'ts-mls'
+import { decodeMls, encodeMls } from './groupWire.fixture'
 import { openFrame, ReplayWindow, sealFrame, type EpochKeys } from './frame'
 import { credentialIdentity, sameBytes, treeLeafSigner } from './groupTree'
 import { isCapability } from './capability'
@@ -22,6 +23,7 @@ import { isHeartbeat, openHeartbeat } from './heartbeat'
 import { mediaGroupId } from './bounds'
 import type { MediaVerification } from './verify'
 import { epochKey, memberNumber, SIM_CHANNEL, type GroupSim, type SimHooks, type SimMember } from './groupSim.fixture'
+import {  } from './groupWire.fixture'
 
 const GROUP_ID = mediaGroupId(SIM_CHANNEL) as Uint8Array
 
@@ -41,9 +43,9 @@ interface Seen {
 
 interface Effects { adds: { id: string | null, wire: Uint8Array }[], removed: string[], empty: boolean }
 
-function decode(wire: Uint8Array): MLSMessage | null {
+function decode(wire: Uint8Array): MlsMessage | null {
   try {
-    return decodeMlsMessage(wire, 0)?.[0] ?? null
+    return decodeMls(wire) ?? null
   } catch {
     return null
   }
@@ -61,15 +63,15 @@ function name(id: string | null): string {
 /** What a commit's proposals do, or null when one of them is neither an add nor a remove written into the commit. */
 function effectsOf(message: PublicMessage, before: MediaVerification, after: MediaVerification): Effects | null {
   const content = message.content
-  if (content.contentType !== 'commit') return null
+  if (content.contentType !== contentTypes.commit) return null
   const adds: Effects['adds'] = []
   for (const item of content.commit.proposals) {
-    if (item.proposalOrRefType !== 'proposal') return null
+    if (item.proposalOrRefType !== proposalOrRefTypes.proposal) return null
     const proposal = item.proposal
-    if (proposal.proposalType === 'remove') continue
-    if (proposal.proposalType !== 'add') return null
+    if (isDefaultProposal(proposal) && proposal.proposalType === defaultProposalTypes.remove) continue
+    if (!isDefaultProposal(proposal) || proposal.proposalType !== defaultProposalTypes.add) return null
     const keyPackage = proposal.add.keyPackage
-    adds.push({ id: credentialIdentity(keyPackage.leafNode.credential), wire: encodeMlsMessage({ version: 'mls10', wireformat: 'mls_key_package', keyPackage }) })
+    adds.push({ id: credentialIdentity(keyPackage.leafNode.credential), wire: encodeMls({ version: protocolVersions.mls10, wireformat: wireformats.mls_key_package, keyPackage }) })
   }
   const removed = before.members.filter(id => !after.members.includes(id))
   return { adds, removed, empty: content.commit.proposals.length === 0 }
@@ -162,15 +164,15 @@ export class GroupChecks implements SimHooks {
     const message = decode(wire)
     if (!message) return
     seen.heard.add(from)
-    if (message.wireformat === 'mls_key_package') return this.keyPackage(member, seen, from, wire, message.keyPackage.leafNode.signaturePublicKey, before)
+    if (message.wireformat === wireformats.mls_key_package) return this.keyPackage(member, seen, from, wire, message.keyPackage.leafNode.signaturePublicKey, before)
     // Only a wire that gave the member other keys was taken.
     if (!after || epochKey(before) === epochKey(after)) return
-    if (message.wireformat === 'mls_welcome') {
+    if (message.wireformat === wireformats.mls_welcome) {
       // A group taken by welcome is a new group: the call forgets its renewal times with the old one (a rival welcome discards it without a "keys none" in between).
       seen.renewals.clear()
       this.welcome(member, seen, from, before, after)
     }
-    else if (message.wireformat === 'mls_public_message') this.commit(member, seen, from, message.publicMessage, before, after)
+    else if (message.wireformat === wireformats.mls_public_message) this.commit(member, seen, from, message.publicMessage, before, after)
   }
 
   /**

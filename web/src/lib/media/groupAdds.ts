@@ -1,4 +1,5 @@
 import { createCommit, type CiphersuiteImpl, type ClientState } from 'ts-mls'
+import { mlsContext } from './groupTree'
 import type { AddProposal } from './groupEpochCommit'
 
 /** Tries each package alone: the ones ts-mls accepts, with their trial states to wipe, and the ones it refuses (signature, lifetime, suite, duplicate key). */
@@ -8,7 +9,7 @@ export async function vetAdds(state: ClientState, cs: CiphersuiteImpl, proposals
   const trials: ClientState[] = []
   for (const proposal of proposals) {
     try {
-      trials.push((await createCommit({ state, cipherSuite: cs }, { extraProposals: [proposal] })).newState)
+      trials.push((await createCommit({ context: mlsContext(cs), state, extraProposals: [proposal] })).newState)
       usable.push(proposal)
     } catch {
       dropped.push(proposal)

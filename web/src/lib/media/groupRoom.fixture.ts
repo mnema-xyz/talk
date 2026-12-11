@@ -7,6 +7,7 @@ import * as mls from 'ts-mls'
 import { fixtureId } from '../../test-fixtures.fixture'
 import type { MediaTiming } from './bounds'
 import { MediaGroup, type MediaStep } from './group'
+import { decodeMls } from './groupWire.fixture'
 
 export const ROOM_IDS = Array.from({ length: 13 }, (_, index) => fixtureId(index + 1))
 export const ROOM_CHANNEL = fixtureId(9999)
@@ -23,10 +24,10 @@ export type WireKind = 'heartbeat' | 'capability' | 'key-package' | 'welcome' | 
 export function wireKind(wire: Uint8Array): WireKind {
   if (wire[0] === 0x4d && wire[1] === 0x48) return 'heartbeat'
   if (wire[0] === 0x4d && wire[1] === 0x43) return 'capability'
-  const message = mls.decodeMlsMessage(wire, 0)?.[0]
-  if (message?.wireformat === 'mls_key_package') return 'key-package'
-  if (message?.wireformat === 'mls_welcome') return 'welcome'
-  return message?.wireformat === 'mls_public_message' && message.publicMessage.content.contentType === 'commit' ? 'commit' : 'other'
+  const message = decodeMls(wire)
+  if (message?.wireformat === mls.wireformats.mls_key_package) return 'key-package'
+  if (message?.wireformat === mls.wireformats.mls_welcome) return 'welcome'
+  return message?.wireformat === mls.wireformats.mls_public_message && message.publicMessage.content.contentType === mls.contentTypes.commit ? 'commit' : 'other'
 }
 
 function view(step: MediaStep): string {

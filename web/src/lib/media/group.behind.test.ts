@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as mls from 'ts-mls'
 import { MediaGroup } from './group'
 import { ROOM_CHANNEL, ROOM_IDS, TalkRoom } from './groupRoom.fixture'
+import { mlsContext } from './groupTree'
+import { decodeMls, encodeMls } from './groupWire.fixture'
 
 const previous = globalThis.crypto
 beforeAll(() => { vi.stubGlobal('crypto', webcrypto) })
@@ -57,17 +59,17 @@ describe('a commit that adds a key package this member never saw', () => {
   it('does not hold or retry a commit that was refused for another reason, whatever an earlier vetting left behind', async () => {
     const { room, offer } = await reloaded()
     const bob = room.groups.get(second) as MediaGroup
-    const decoded = mls.decodeMlsMessage(offer, 0)
-    if (decoded?.[0].wireformat !== 'mls_key_package') throw new Error('expected a key package')
+    const decoded = decodeMls(offer)
+    if (decoded?.wireformat !== mls.wireformats.mls_key_package) throw new Error('expected a key package')
     // What a vetting that ended elsewhere (a rival commit of a self-update) leaves behind: a package Bob never saw.
-    const poison = () => (bob as unknown as { wasRelayed(id: string, kp: mls.KeyPackage): boolean }).wasRelayed(third, (decoded[0] as { keyPackage: mls.KeyPackage }).keyPackage)
+    const poison = () => (bob as unknown as { wasRelayed(id: string, kp: mls.KeyPackage): boolean }).wasRelayed(third, decoded.keyPackage)
     // The fourth member is no committer: its commit is refused by the committer rule, not for an unseen add.
     const other = room.groups.get(fourth) as unknown as { state: mls.ClientState, cs: mls.CiphersuiteImpl }
-    const made = await mls.createCommit({ state: other.state, cipherSuite: other.cs }, { extraProposals: [{ proposalType: 'remove', remove: { removed: 0 } }], wireAsPublicMessage: true, ratchetTreeExtension: true })
+    const made = await mls.createCommit({ context: mlsContext(other.cs), state: other.state, extraProposals: [{ proposalType: mls.defaultProposalTypes.remove, remove: { removed: 0 } }], wireAsPublicMessage: true, ratchetTreeExtension: true })
     const steps: unknown[] = []
     bob.onStep(step => steps.push(step))
     poison()
-    await bob.receive(fourth, mls.encodeMlsMessage(made.commit))
+    await bob.receive(fourth, encodeMls(made.commit))
     poison()
     await room.run(10_000)
     expect(steps).toEqual([])

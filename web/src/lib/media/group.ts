@@ -1,15 +1,15 @@
 import {
-  defaultCapabilities,
-  defaultLifetime,
-  emptyPskIndex,
-  generateKeyPackage,
+  contentTypes,
+  defaultCredentialTypes,
   joinGroup,
   processPublicMessage,
+  senderTypes,
+  wireformats,
   type ClientState,
   type Credential,
   type IncomingMessageCallback,
   type KeyPackage,
-  type MLSMessage,
+  type MlsMessage,
   type PublicMessage,
   type Welcome,
 } from 'ts-mls'
@@ -19,12 +19,11 @@ import { mediaTiming } from './lifetime'
 import { isHeartbeat } from './heartbeat'
 import { isCapability, openCapability, sealCapability } from './capability'
 import { CONFLICT_MS, type MediaStep } from './groupParams'
-import { suite, credentialIdentity, sameBytes, wipeConsumed, treeMembers, treeLeafSigner, onlyRenewsLeaf, keepsEveryLeaf, lowest } from './groupTree'
+import { suite, mlsContext, newKeyPackage, credentialIdentity, sameBytes, wipeConsumed, treeMembers, treeLeafSigner, onlyRenewsLeaf, keepsEveryLeaf, lowest } from './groupTree'
 import { GroupBase } from './groupBase'
 import { GroupBehind } from './groupBehind'
 import { addedIds } from './groupEntry'
 
-type MlsMessage = MLSMessage
 type ProcessedPublicMessage = Awaited<ReturnType<typeof processPublicMessage>>
 import {
   validCapBits,
@@ -56,8 +55,8 @@ export class MediaGroup extends GroupBehind {
     const groupId = mediaGroupId(channelId)
     if (!id || !groupId) return null
     const cs = await suite()
-    const credential: Credential = { credentialType: 'basic', identity: new TextEncoder().encode(id) }
-    const own = await generateKeyPackage(credential, defaultCapabilities(), defaultLifetime, [], cs)
+    const credential: Credential = { credentialType: defaultCredentialTypes.basic, identity: new TextEncoder().encode(id) }
+    const own = await newKeyPackage(credential, cs)
     return new MediaGroup(id, groupId, own, cs, credential, timing)
   }
 
@@ -88,13 +87,13 @@ export class MediaGroup extends GroupBehind {
   }
 
   protected dispatchMlsMessage(from: string, wire: Uint8Array, message: MlsMessage, members: Map<string, number> | null, batch: boolean): Promise<MediaStep> {
-    if (message.wireformat === 'mls_key_package') {
+    if (message.wireformat === wireformats.mls_key_package) {
       return this.receiveKeyPackage(from, wire, message.keyPackage, members, batch)
     }
-    if (message.wireformat === 'mls_welcome') {
+    if (message.wireformat === wireformats.mls_welcome) {
       return this.receiveWelcome(from, message.welcome, members)
     }
-    if (message.wireformat === 'mls_public_message' && this.state) {
+    if (message.wireformat === wireformats.mls_public_message && this.state) {
       return this.receivePublic(from, message.publicMessage, members)
     }
     return Promise.resolve(this.step())
@@ -149,7 +148,7 @@ export class MediaGroup extends GroupBehind {
   }
 
   protected async joinFromWelcome(from: string, welcome: Welcome, previous: ClientState | null, rival: boolean): Promise<void> {
-    const joined = await joinGroup(welcome, this.own.publicPackage, this.own.privatePackage, emptyPskIndex, this.cs)
+    const joined = await joinGroup({ context: mlsContext(this.cs), welcome, keyPackage: this.own.publicPackage, privateKeys: this.own.privatePackage })
     // Only the group's committer welcomes: the lowest of its members the
     // roster lists, leaving me out (I may be the committer coming back).
     const committer = lowest([...treeMembers(joined).keys()].filter(id => id !== this.userId && this.room.includes(id)))
@@ -177,14 +176,14 @@ export class MediaGroup extends GroupBehind {
    * leaf and the member is among the two lowest live ones.
    */
   protected isCommitAhead(framed: PublicMessage['content'], previous: ClientState, members: Map<string, number> | null, from: string): boolean {
-    return framed.contentType === 'commit' && framed.sender.senderType === 'member'
+    return framed.contentType === contentTypes.commit && framed.sender.senderType === senderTypes.member
       && sameBytes(framed.groupId, this.groupId) && framed.epoch > previous.groupContext.epoch
       && members?.get(from) === framed.sender.leafIndex && this.mayCommit(from)
   }
 
   /** A commit for the epoch I left with a self-update, from someone else. */
   protected isCommitForUpdatedEpoch(framed: PublicMessage['content'], saved: NonNullable<GroupBase['selfUpdate']>, from: string): boolean {
-    return framed.contentType === 'commit' && framed.sender.senderType === 'member'
+    return framed.contentType === contentTypes.commit && framed.sender.senderType === senderTypes.member
       && sameBytes(framed.groupId, this.groupId) && framed.epoch === saved.state.groupContext.epoch && from !== saved.sender
   }
 
@@ -194,13 +193,13 @@ export class MediaGroup extends GroupBehind {
     if (this.isCommitAhead(framed, previous, members, from)) return this.recoverNow()
     const saved = this.selfUpdate
     if (saved && this.isCommitForUpdatedEpoch(framed, saved, from)) return this.conflictNow(saved, publicMessage, from)
-    const isUpdate = framed.contentType === 'commit' && framed.commit.proposals.length === 0 && this.committer(this.listed()) !== from
+    const isUpdate = framed.contentType === contentTypes.commit && framed.commit.proposals.length === 0 && this.committer(this.listed()) !== from
     return this.processCommit(previous, publicMessage, from, members, isUpdate)
   }
 
   protected async processCommit(previous: ClientState, publicMessage: PublicMessage, from: string, members: Map<string, number> | null, isUpdate: boolean): Promise<MediaStep> {
     try {
-      const processed = await processPublicMessage(previous, publicMessage, emptyPskIndex, this.cs, this.validator(previous, from))
+      const processed = await processPublicMessage({ context: mlsContext(this.cs), state: previous, publicMessage, callback: this.validator(previous, from) })
       // Rejected by the rules above (or a proposal, which this group never
       // uses): the sender is not trusted with it, and nothing is thrown away.
       if (processed.actionTaken === 'reject') return await this.refused(from, publicMessage)
@@ -275,9 +274,9 @@ export class MediaGroup extends GroupBehind {
    */
   protected async conflictNow(saved: NonNullable<GroupBase['selfUpdate']>, message: PublicMessage, from: string): Promise<MediaStep> {
     try {
-      const processed = await processPublicMessage(saved.state, message, emptyPskIndex, this.cs, this.validator(saved.state, from))
+      const processed = await processPublicMessage({ context: mlsContext(this.cs), state: saved.state, publicMessage: message, callback: this.validator(saved.state, from) })
       const content = message.content
-      const empty = content.contentType === 'commit' && content.commit.proposals.length === 0
+      const empty = content.contentType === contentTypes.commit && content.commit.proposals.length === 0
       const isCommitter = this.committer(this.listed()) === from
       const renews = processed.actionTaken === 'reject' || onlyRenewsLeaf(saved.state, processed.newState, treeMembers(saved.state).get(from) as number, this.vetted)
       const wins = commitWinsConflict({ rejected: processed.actionTaken === 'reject', renews, empty, isCommitter }, from, saved.sender)

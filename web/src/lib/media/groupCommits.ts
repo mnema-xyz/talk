@@ -1,4 +1,4 @@
-import type { ClientState, KeyPackage, Proposal } from 'ts-mls'
+import { defaultProposalTypes, type ClientState, type KeyPackage, type Proposal } from 'ts-mls'
 import { credentialIdentity, treeMembers } from './groupTree'
 import { GroupEpoch } from './groupEpoch'
 import { vetAdds } from './groupAdds'
@@ -33,7 +33,7 @@ export abstract class GroupCommits extends GroupEpoch {
     const proposals: AddProposal[] = []
     for (const [id, keyPackage] of this.pending) {
       if (!wanted.has(id) || members.has(id)) continue
-      proposals.push({ proposalType: 'add', add: { keyPackage } })
+      proposals.push({ proposalType: defaultProposalTypes.add, add: { keyPackage } })
     }
     return proposals
   }
@@ -42,9 +42,9 @@ export abstract class GroupCommits extends GroupEpoch {
     if (!this.state) return []
     const present = new Set(others)
     present.add(this.userId)
-    const proposals = []
+    const proposals: Proposal[] = []
     for (const [id, leaf] of treeMembers(this.state)) {
-      if (!present.has(id)) proposals.push({ proposalType: 'remove' as const, remove: { removed: leaf } })
+      if (!present.has(id)) proposals.push({ proposalType: defaultProposalTypes.remove, remove: { removed: leaf } })
     }
     if (!proposals.length) return []
     return this.commit(proposals)
@@ -58,9 +58,9 @@ export abstract class GroupCommits extends GroupEpoch {
     present.delete(id)
     const proposals: Proposal[] = []
     for (const [member, leaf] of treeMembers(state)) {
-      if (!present.has(member)) proposals.push({ proposalType: 'remove', remove: { removed: leaf } })
+      if (!present.has(member)) proposals.push({ proposalType: defaultProposalTypes.remove, remove: { removed: leaf } })
     }
-    proposals.push({ proposalType: 'add', add: { keyPackage } })
+    proposals.push({ proposalType: defaultProposalTypes.add, add: { keyPackage } })
     return this.commit(proposals)
   }
 }

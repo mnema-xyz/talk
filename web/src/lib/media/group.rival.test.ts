@@ -7,10 +7,11 @@
 import { webcrypto } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as mls from 'ts-mls'
-import type { Credential, KeyPackage } from 'ts-mls'
+import type { KeyPackage } from 'ts-mls'
 import { fixtureId } from '../../test-fixtures.fixture'
-import { mediaGroupId, mediaUserId } from './bounds'
+import { mediaGroupId } from './bounds'
 import { MediaGroup } from './group'
+import { encodeMls, welcomeFrom } from './groupWire.fixture'
 
 const previous = globalThis.crypto
 const aliceId = fixtureId(1)
@@ -35,28 +36,7 @@ function wireAt(wires: Uint8Array[], index: number): Uint8Array {
   return wire
 }
 
-async function welcomeFrom(signerId: string, joiner: Uint8Array): Promise<Uint8Array> {
-  const cs = await mls.getCiphersuiteImpl(mls.getCiphersuiteFromName('MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519'))
-  const own = await mls.generateKeyPackage({ credentialType: 'basic', identity: new TextEncoder().encode(signerId) }, mls.defaultCapabilities(), mls.defaultLifetime, [], cs)
-  const state = await mls.createGroup(channel, own.publicPackage, own.privatePackage, [], cs, {
-    keyRetentionConfig: mls.defaultKeyRetentionConfig,
-    lifetimeConfig: mls.defaultLifetimeConfig,
-    keyPackageEqualityConfig: mls.defaultKeyPackageEqualityConfig,
-    paddingConfig: mls.defaultPaddingConfig,
-    authService: {
-      async validateCredential(credential: Credential) {
-        return credential.credentialType === 'basic' && mediaUserId(new TextDecoder().decode(credential.identity)) === new TextDecoder().decode(credential.identity)
-      },
-    },
-  })
-  const message = mls.decodeMlsMessage(joiner, 0)?.[0]
-  if (!message || message.wireformat !== 'mls_key_package') throw new Error('expected a key package')
-  const committed = await mls.createCommit({ state, cipherSuite: cs }, { extraProposals: [{ proposalType: 'add', add: { keyPackage: message.keyPackage } }], wireAsPublicMessage: true, ratchetTreeExtension: true })
-  if (!committed.welcome) throw new Error('expected a welcome')
-  return mls.encodeMlsMessage({ version: 'mls10', wireformat: 'mls_welcome', welcome: committed.welcome })
-}
-
-const ownPackage = (group: MediaGroup) => mls.encodeMlsMessage({ version: 'mls10', wireformat: 'mls_key_package', keyPackage: (group as unknown as { own: { publicPackage: KeyPackage } }).own.publicPackage })
+const ownPackage = (group: MediaGroup) => encodeMls({ version: mls.protocolVersions.mls10, wireformat: mls.wireformats.mls_key_package, keyPackage: (group as unknown as { own: { publicPackage: KeyPackage } }).own.publicPackage })
 
 // With a roster, a receiver also syncs to it after each wire: the call does the same, since the roster arrives
 // before the handshake that depends on it.
@@ -93,7 +73,7 @@ describe('a welcome from a lower id outside my group', () => {
   it('leaves the epoch number as it was, so an assertion on the number cannot tell a replaced group from a kept one', async () => {
     const { carol, dave, roster } = await carolAndDave()
     const before = await carol.sync(roster)
-    const joined = await carol.receive(aliceId, await welcomeFrom(aliceId, ownPackage(carol)))
+    const joined = await carol.receive(aliceId, await welcomeFrom(aliceId, channel, ownPackage(carol)))
     expect(joined.epoch).toBe(before.epoch)
     expect(joined.verification?.members).not.toEqual(before.verification?.members)
     expect(joined.verification?.code).not.toBe(before.verification?.code)
@@ -105,9 +85,9 @@ describe('a welcome from a lower id outside my group', () => {
     const before = await carol.sync(roster)
     expect(before.verification?.members).toEqual([carolId, daveId])
     const stranger = await opened(strangerId)
-    const bogus = await welcomeFrom(aliceId, wireAt((await stranger.sync([aliceId, strangerId])).wires, 0))
+    const bogus = await welcomeFrom(aliceId, channel, wireAt((await stranger.sync([aliceId, strangerId])).wires, 0))
     expect((await carol.receive(aliceId, bogus)).verification?.members).toEqual([carolId, daveId])
-    const real = await welcomeFrom(aliceId, ownPackage(carol))
+    const real = await welcomeFrom(aliceId, channel, ownPackage(carol))
     const joined = await carol.receive(aliceId, real)
     expect(joined.verification?.members).toEqual([aliceId, carolId])
     for (const group of [carol, dave, stranger]) await group.close()
@@ -117,7 +97,7 @@ describe('a welcome from a lower id outside my group', () => {
     const { carol, dave } = await carolAndDave()
     const roster = [carolId, daveId, fixtureId(5)]
     await carol.sync(roster)
-    const real = await welcomeFrom(fixtureId(5), ownPackage(carol))
+    const real = await welcomeFrom(fixtureId(5), channel, ownPackage(carol))
     expect((await carol.receive(fixtureId(5), real)).verification?.members).toEqual([carolId, daveId])
     for (const group of [carol, dave]) await group.close()
   }, 30_000)

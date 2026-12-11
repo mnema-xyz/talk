@@ -33,16 +33,16 @@ vi.mock('ts-mls', async importOriginal => {
       if (faults.createCommit) return Promise.reject(new Error('commit failed'))
       const result = await actual.createCommit(...args)
       if (!faults.privateCommit) return result
-      return { ...result, commit: { ...result.commit, wireformat: 'mls_welcome' } as typeof result.commit }
+      return { ...result, commit: { ...result.commit, wireformat: actual.wireformats.mls_welcome } as unknown as typeof result.commit }
     },
     joinGroup: (...args: Parameters<typeof actual.joinGroup>) => {
       if (faults.joinGroup) return Promise.reject(new Error('welcome rejected'))
       return actual.joinGroup(...args)
     },
-    encodeMlsMessage: (...args: Parameters<typeof actual.encodeMlsMessage>) => {
+    encode: (...args: Parameters<typeof actual.encode>) => {
       if (faults.encode === 'throw') throw new Error('encode failed')
       if (faults.encode === 'huge') return new Uint8Array(HANDSHAKE_MAX_BYTES + 1)
-      return actual.encodeMlsMessage(...args)
+      return actual.encode(...args)
     },
   }
 })

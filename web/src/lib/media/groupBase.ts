@@ -13,7 +13,7 @@ import { type EpochKeys } from './frame'
 import { type MediaVerification } from './verify'
 import { SWAP_BASE_MS, RESET_BASE_MS, BACKOFF_MAX_MS, RIVAL_BASE_MS, RIVAL_MAX_MS, type MediaStep, type OwnPackage } from './groupParams'
 import { Entries, patienceMs } from './groupEntry'
-import { sameBytes, wipeConsumed, treeMembers, lowest, encodeWire } from './groupTree'
+import { sameBytes, wipeConsumed, treeMembers, lowest, keyPackageWire } from './groupTree'
 
 function stateSecrets(state: ClientState, withTag = true): Uint8Array[] {
   const schedule = state.keySchedule
@@ -296,7 +296,7 @@ export abstract class GroupBase {
   }
 
   protected relay(from: string, keyPackage: KeyPackage) {
-    const wire = encodeWire({ version: 'mls10', wireformat: 'mls_key_package', keyPackage })
+    const wire = keyPackageWire(keyPackage)
     if (!wire) return
     const list = (this.relayed.get(from) ?? []).filter(old => !sameBytes(old, wire))
     list.push(wire)
@@ -304,7 +304,7 @@ export abstract class GroupBase {
   }
 
   protected wasRelayed(id: string, keyPackage: KeyPackage): boolean {
-    const wire = encodeWire({ version: 'mls10', wireformat: 'mls_key_package', keyPackage })
+    const wire = keyPackageWire(keyPackage)
     return wire !== null && (this.relayed.get(id) ?? []).some(old => sameBytes(old, wire))
   }
 
