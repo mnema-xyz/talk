@@ -48,8 +48,9 @@ describe('reactionForm', () => {
   })
 
   it('keeps what the picker sends, except a redundant U+FE0F after a lone emoji', () => {
+    // emoji-picker-element-data 1.9.0 dropped the redundant U+FE0F from its own
+    // data, so the picker may now change nothing; CASES above still cover the rule.
     const changed = pickerEmoji().filter(e => reactionForm(e) !== e)
-    expect(changed.length).toBeGreaterThan(0)
     for (const e of changed) {
       expect([...reactionKey(e)]).toHaveLength(1)
       expect(reactionForm(e)).toBe(reactionKey(e))
