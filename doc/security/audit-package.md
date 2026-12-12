@@ -187,7 +187,7 @@ and release images.
   domain string and the sender's leaf key: heartbeat (`mnema-media-heartbeat-v1`,
   epoch and increasing time, about every 5 minutes) and capability
   (`mnema-media-capability-v1`, being phased out with version 2).
-* **Key rotation.** An epoch lasts at most 30 minutes (random jitter of two
+* **Key rotation.** An epoch lasts about 30 minutes (plus or minus a random jitter of two
   minutes per epoch): the committer (lowest member id) advances it with an
   update-path commit; every other member renews its own leaf on the same
   schedule. A member silent for 20 minutes is removed. The previous epoch's
