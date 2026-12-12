@@ -171,7 +171,7 @@ notes, and so their buttons, live for 15 minutes in memory only.
 Two official SDKs:
 
 - **TypeScript**, its own repository `github.com/mnema-xyz/bot-sdk-js` (npm
-  package `@mnema-xyz/bot-sdk`, until 3.1.1 `sdk/typescript` here as
+  package `@mnema-xyz/bot-sdk`, until 3.2.1 `sdk/typescript` here as
   `mnema-talk-sdk`): Node 24+, ESM,
   no runtime dependencies (Node's own `fetch` and `WebSocket`), typed events,
   a REST client with rate-limit handling, a gateway client with heartbeats,
@@ -192,7 +192,7 @@ Installing:
 - The TypeScript SDK is on npm: `npm install @mnema-xyz/bot-sdk`. Its
   repository publishes each version from a `vX.Y.Z` tag with npm provenance
   and has its own semver versions (3.1.1, the first, is the code of Mnema
-  Talk 3.1.1). Releases of Mnema Talk up to 3.1.1 carry the older tarball
+  Talk 3.1.1). Releases of Mnema Talk up to 3.2.1 carry the older tarball
   `mnema-talk-sdk-X.Y.Z.tgz`; later ones do not. Its contract tests run in
   both repositories: the SDK's CI against this server's `main`, and this CI
   (`sdk` job) against a pinned commit of the SDK, checked out into

@@ -115,8 +115,9 @@ state is kept per Owner (`GET`/`PUT /api/admin/first-run`).
   sign-out after inactivity are on their own page, Admin console → Sign-in &
   messages.
 - Give moderators their rights through roles: *Manage reports* (the Reports
-  tab) and *Kick members* are off for @everyone and for every role until you
-  grant them ([roles](roles-and-permissions.md)).
+  tab) and *Kick members* are off for @everyone and for roles you create; only
+  the starter Moderator and Admin roles hold them, so grant them to your own
+  roles as needed ([roles](roles-and-permissions.md)).
 - Optional features, each off until you configure it: e-mail and password reset
   (`SMTP_*`), Web Push (keys are generated on the first start;
   `PUSH_VAPID_SUBJECT` is optional), two-factor sign-in (members switch it on themselves),
@@ -165,9 +166,9 @@ from the admin console (see [Updates](#updates)).
 
 What a server needs depends on the largest Talk you run, not on how many
 members have an account: chat is cheap (1,000 connected chat sessions used about
-0.7 of a core and 100 MB in the [benchmark](benchmark.md)), while every video
+0.65 of a core and 107 MB in the [benchmark](benchmark.md), server 3.3.0, one run), while every video
 stream the server forwards costs CPU, memory and upload bandwidth. The rows
-below come from the [sizing guide](benchmark.md#sizing-guide) and describe one
+below come from the [sizing guide](benchmark.md#sizing-guide) (a model fitted on servers 2.4.0 and 2.5.0, not refitted since 3.3.9) and describe one
 Talk at a time with 3 speakers, plus the screen share or cameras named.
 
 | Talk | CPU to plan for | RAM (`APP_MEM_LIMIT`) | Server upload |

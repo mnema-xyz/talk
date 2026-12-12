@@ -222,14 +222,14 @@ configuration.
 {
   "manifest_version": 1,
   "name": "Mnemo",
-  "description": "Answers questions and keeps notes.",
+  "description": "A self-hosted AI helper: answers questions with live weather, a calculator, time zones, unit conversion and Wikipedia. You run it with your own AI provider and key.",
   "homepage": "https://github.com/mnema-xyz/talk-mnemo-bot",
   "avatar": "data:image/png;base64,iVBORw0KGgo...",
-  "intents": ["GUILDS", "GUILD_MESSAGES"],
+  "intents": ["GUILD_MESSAGES"],
   "permissions": ["view_channel", "send_messages", "add_reactions"],
   "commands": [
-    {"name": "ask", "description": "Ask Mnemo something",
-     "options": [{"name": "question", "description": "Your question", "type": 3, "required": true}]}
+    {"name": "ask", "description": "Ask Mnemo a question",
+     "options": [{"name": "question", "description": "What do you want to know?", "type": 3, "required": true}]}
   ]
 }
 ```
@@ -435,7 +435,7 @@ security scheme `botAuth`).
 | `DELETE /channels/{id}/messages/{id}` | own messages; others' with Manage messages |
 | `PUT`, `DELETE /channels/{id}/messages/{id}/reactions/{emoji}/@me` | Add reactions (taking back always works); one emoji with and without U+FE0F is one reaction |
 | `POST /channels/{id}/upload` (multipart `file`, optional `content`, `allowed_mentions`, `parent_id`, `reply_to_id`, `lifetime_seconds` as on a post) | Send messages and Attach files; the Owner's upload limit for the bot's roles applies |
-| `GET /media/{id}` | View channels for a channel attachment, or direct message membership; streams the attachment (`Content-Disposition: attachment`) |
+| `GET /media/{id}` | View channels for a channel attachment (a bot is never a member of a direct message, so their attachments answer `404`); streams the attachment (`Content-Disposition: attachment`) |
 | `GET /members`, `GET /members/{id}` | the `GUILD_MEMBERS` intent allowed; only members who can view a channel the bot can view; id, name, avatar |
 
 Slow mode: a channel's slow mode holds a bot back like a member, on every route
@@ -458,7 +458,7 @@ Bots can download files attached to messages they can view (`GET /api/bot/v1/med
 
 **Access rules:**
 - **Channel attachments:** The file belongs to a message in a channel (text or voice), and the bot has *View channel* there under the same permission evaluation as for members (including bot overwrites, the private-channel rules of `access_all`, and conversation participants for DM calls).
-- **Direct message attachments:** The file belongs to a direct message or DM call of which the bot itself is a participant.
+- **Direct message attachments:** A bot is never a participant of a direct message or DM call (starting a conversation with a bot or adding one is refused), so their attachments answer `404` like any file the bot cannot view.
 - **Failures return 404:** Deleted messages, admin-deleted media (`is_deleted`), expired timed messages, unfinished uploads, files belonging to other contexts (such as member avatars, banners, event covers, or wiki pictures), or media from channels the bot cannot view all answer `404 Not Found` (never `403`), so the existence of an ID is never leaked.
 
 ## Gateway
