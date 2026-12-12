@@ -330,8 +330,9 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
 - **Measured**: `make load-test` reproduces a 100-member call with real
   decrypting browsers and lightweight viewers
   ([loadtest/README.md](loadtest/README.md)). On a 4-core Intel N100 home
-  server, 1,000 concurrent chat sessions used about 0.7 CPU cores (95th
-  percentile delivery 84 ms) and one screen share to 99 members about 0.6
+  server (3.3.0, one run, load generator on the same machine),
+  1,000 concurrent chat sessions used about 0.65 CPU cores and 107 MB (95th
+  percentile delivery 126 ms) and one screen share to 99 members about 0.56
   cores; see [doc/benchmark.md](doc/benchmark.md) for the method and limits.
 - A TURN relay built into the server for members behind firewalls that block
   UDP (on by default while no external TURN is configured), an optional

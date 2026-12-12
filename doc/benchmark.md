@@ -161,7 +161,7 @@ each back to back on fresh stacks:
 | 3.3.3 | 37 / 122 / 213 / 443 ms, 38 / 116 / 179 / 333 ms | 0.65 cores | 98 to 102 MB | 0 % |
 | with the fix | 33 / 79 / 113 / 186 ms, 32 / 83 / 117 / 201 ms | 0.63 to 0.64 cores | 100 to 101 MB | 0 % |
 
-p95 and p99 drop by about a third and come within 10 to 20 % of 2.2.0; the
+p95 drops by about a third and p99 by about 40 %; both come within 10 to 20 % of 2.2.0; the
 lock's ordering guarantee is kept.
 
 ## Repeat on 3.3.0
@@ -546,7 +546,8 @@ values afterwards, so there is no leak.
 
 ## Limits and caveats
 
-- **One host, one run.** There is no repeat, no variance and no other hardware.
+- **One host.** Most figures are a single run; the 2.4.0 sizing series ran each
+  shape three times and the 3.3.3 comparison twice, but never on other hardware.
   A different CPU, storage or kernel will differ.
 - **Generator on the same host.** See above. It inflates latency a little and
   takes CPU the server could have used.
