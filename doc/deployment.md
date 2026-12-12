@@ -115,8 +115,9 @@ state is kept per Owner (`GET`/`PUT /api/admin/first-run`).
   sign-out after inactivity are on their own page, Admin console → Sign-in &
   messages.
 - Give moderators their rights through roles: *Manage reports* (the Reports
-  tab) and *Kick members* are off for @everyone and for every role until you
-  grant them ([roles](roles-and-permissions.md)).
+  tab) and *Kick members* are off for @everyone and for roles you create; only
+  the starter Moderator and Admin roles hold them, so grant them to your own
+  roles as needed ([roles](roles-and-permissions.md)).
 - Optional features, each off until you configure it: e-mail and password reset
   (`SMTP_*`), Web Push (keys are generated on the first start;
   `PUSH_VAPID_SUBJECT` is optional), two-factor sign-in (members switch it on themselves),
