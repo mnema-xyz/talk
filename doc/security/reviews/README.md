@@ -120,7 +120,10 @@ Not kept from the hardening run (lost with a temporary directory before they wer
 review of #768 (permission checks refuse without a service), the first two
 rounds for #771 and the second round for #779.
 
-## 2026-12: findings of an external pentest
+## 2026-12: rechecks of findings
+
+The pull requests below (#954, #957, #962) attribute these findings to ARTEX
+and describe them as findings of a black-box test of a production instance.
 
 | Report | Change | Subject |
 |---|---|---|
