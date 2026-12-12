@@ -37,9 +37,11 @@ no accounts on someone else's platform.
   (hardware encoding in the browser, so the result depends on your machine and
   network). Each viewer picks a quality layer or leaves it on Auto, and
   watching is opt-in. Our tests use synthetic capture, not real 4K/60 hardware.
-- **Privacy you can check.** No telemetry. The server's own outgoing calls
-  are a STUN lookup of its public address, a clock check and the optional
-  release check, and each can be turned off ([outgoing connections](doc/ports.md)).
+- **Privacy you can check.** No telemetry. By default the server's own
+  outgoing calls are a STUN lookup of its public address, a clock check and the
+  optional release check, and each can be turned off. Link previews, Web Push,
+  mail and outgoing webhooks connect out only when members or admins use them
+  ([outgoing connections](doc/ports.md)).
   Browsers use no third-party STUN unless you configure it. Nothing is deleted
   or recorded unless you turn it on, and members can export and delete their
   own data themselves.
@@ -269,9 +271,10 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
   origin check, strict CSP, upload content sniffing, rate limits and login
   lockout, an SSRF guard for outgoing webhooks, and an app port that only
   listens on loopback until you say otherwise (see the [FAQ](doc/faq.md#why-cant-i-reach-port-8080-from-another-computer)).
-- **Privacy-minded**: no telemetry; the server's own outgoing calls (a STUN
+- **Privacy-minded**: no telemetry; by default the server's own outgoing calls (a STUN
   lookup of its public address, a clock check, the optional release check) can
-  each be turned off; browsers use no third-party STUN unless configured; no
+  each be turned off, and link previews, Web Push, mail and outgoing webhooks
+  connect out only when used ([doc/ports.md](doc/ports.md)); browsers use no third-party STUN unless configured; no
   automatic data deletion unless enabled (`MEDIA_RETENTION_DAYS=0`).
 - Release images are signed with cosign and ship provenance and an SBOM. They are
   published on GHCR and mirrored on Docker Hub (`docker.io/mnemaxyz/mnema-talk`).
