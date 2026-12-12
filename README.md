@@ -292,7 +292,7 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
   keep private moderator notes ([doc/moderation.md](doc/moderation.md)).
 - **Sessions and view-as-role.** Members see and end their own sessions
   (*Where you are signed in*), and a session unused for 7 days (adjustable)
-  signs out. In the role editor, **View server as** previews what a role sees.
+  signs out. In the role editor, **View community as** previews what a role sees.
 - **Layout import from a template.** An admin can build the categories, channels,
   Talks and roles of a community from a server template link (the format
   Discord uses for server templates): additive, after a preview and
