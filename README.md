@@ -37,9 +37,11 @@ no accounts on someone else's platform.
   (hardware encoding in the browser, so the result depends on your machine and
   network). Each viewer picks a quality layer or leaves it on Auto, and
   watching is opt-in. Our tests use synthetic capture, not real 4K/60 hardware.
-- **Privacy you can check.** No telemetry. The server's own outgoing calls
-  are a STUN lookup of its public address, a clock check and the optional
-  release check, and each can be turned off ([outgoing connections](doc/ports.md)).
+- **Privacy you can check.** No telemetry. By default the server's own
+  outgoing calls are a STUN lookup of its public address, a clock check and the
+  optional release check, and each can be turned off. Link previews, Web Push,
+  mail and outgoing webhooks connect out only when members or admins use them
+  ([outgoing connections](doc/ports.md)).
   Browsers use no third-party STUN unless you configure it. Nothing is deleted
   or recorded unless you turn it on, and members can export and delete their
   own data themselves.
@@ -269,9 +271,10 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
   origin check, strict CSP, upload content sniffing, rate limits and login
   lockout, an SSRF guard for outgoing webhooks, and an app port that only
   listens on loopback until you say otherwise (see the [FAQ](doc/faq.md#why-cant-i-reach-port-8080-from-another-computer)).
-- **Privacy-minded**: no telemetry; the server's own outgoing calls (a STUN
+- **Privacy-minded**: no telemetry; by default the server's own outgoing calls (a STUN
   lookup of its public address, a clock check, the optional release check) can
-  each be turned off; browsers use no third-party STUN unless configured; no
+  each be turned off, and link previews, Web Push, mail and outgoing webhooks
+  connect out only when used ([doc/ports.md](doc/ports.md)); browsers use no third-party STUN unless configured; no
   automatic data deletion unless enabled (`MEDIA_RETENTION_DAYS=0`).
 - Release images are signed with cosign and ship provenance and an SBOM. They are
   published on GHCR and mirrored on Docker Hub (`docker.io/mnemaxyz/mnema-talk`).
@@ -284,7 +287,7 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
   by anyone. Below them, custom roles hold permissions, and
   categories and channels can allow or deny them per role or member, which
   makes **private channels and Talks**. Changes apply live, also in a call.
-- **Moderation.** Timeouts (a minute to four weeks, lifted automatically, enforced in REST, the hub and the SFU), bans with reason and duration, and kicking, all bound by the role hierarchy and written to the audit log.
+- **Moderation.** Timeouts (5 seconds to 28 days, lifted automatically, enforced in REST, the hub and the SFU), bans with reason and duration, and kicking, all bound by the role hierarchy and written to the audit log.
 - **Automod and moderation history.** Automod is on by default with
   conservative rules (mention spam, links from accounts younger than 10
   minutes, raid protection) plus optional word and link lists; hits land in the
@@ -292,7 +295,7 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
   keep private moderator notes ([doc/moderation.md](doc/moderation.md)).
 - **Sessions and view-as-role.** Members see and end their own sessions
   (*Where you are signed in*), and a session unused for 7 days (adjustable)
-  signs out. In the role editor, **View server as** previews what a role sees.
+  signs out. In the role editor, **View community as** previews what a role sees.
 - **Layout import from a template.** An admin can build the categories, channels,
   Talks and roles of a community from a server template link (the format
   Discord uses for server templates): additive, after a preview and
