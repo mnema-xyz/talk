@@ -250,8 +250,8 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
 ### Encryption and privacy
 
 - **Media is end-to-end encrypted** in the browser with keys from an MLS
-  group: microphone, camera, screen video and screen audio. Keys rotate every
-  30 minutes, every sealed frame is signed by its sender, and a **safety code**
+  group: microphone, camera, screen video and screen audio. Keys rotate about
+  every 30 minutes, every sealed frame is signed by its sender, and a **safety code**
   in the connection details lets members compare keys out of band.
   The old media frame format 2 is gone in 1.2: only format 3 is sealed or
   opened, so a client that old must be reloaded or updated
