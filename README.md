@@ -284,7 +284,7 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
   by anyone. Below them, custom roles hold permissions, and
   categories and channels can allow or deny them per role or member, which
   makes **private channels and Talks**. Changes apply live, also in a call.
-- **Moderation.** Timeouts (a minute to four weeks, lifted automatically, enforced in REST, the hub and the SFU), bans with reason and duration, and kicking, all bound by the role hierarchy and written to the audit log.
+- **Moderation.** Timeouts (5 seconds to 28 days, lifted automatically, enforced in REST, the hub and the SFU), bans with reason and duration, and kicking, all bound by the role hierarchy and written to the audit log.
 - **Automod and moderation history.** Automod is on by default with
   conservative rules (mention spam, links from accounts younger than 10
   minutes, raid protection) plus optional word and link lists; hits land in the
