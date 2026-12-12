@@ -222,14 +222,14 @@ configuration.
 {
   "manifest_version": 1,
   "name": "Mnemo",
-  "description": "Answers questions and keeps notes.",
+  "description": "A self-hosted AI helper: answers questions with live weather, a calculator, time zones, unit conversion and Wikipedia. You run it with your own AI provider and key.",
   "homepage": "https://github.com/mnema-xyz/talk-mnemo-bot",
   "avatar": "data:image/png;base64,iVBORw0KGgo...",
-  "intents": ["GUILDS", "GUILD_MESSAGES"],
+  "intents": ["GUILD_MESSAGES"],
   "permissions": ["view_channel", "send_messages", "add_reactions"],
   "commands": [
-    {"name": "ask", "description": "Ask Mnemo something",
-     "options": [{"name": "question", "description": "Your question", "type": 3, "required": true}]}
+    {"name": "ask", "description": "Ask Mnemo a question",
+     "options": [{"name": "question", "description": "What do you want to know?", "type": 3, "required": true}]}
   ]
 }
 ```
