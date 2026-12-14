@@ -1574,7 +1574,7 @@ operator is below. Update with the procedure above; take the backup first.
   take a moment on a large message table. **Do not roll back below 0.7.20
   once roles or private channels exist**, and the app now refuses to start on a
   database that a newer version migrated (restore a backup instead).
-- **Media keys rotate every 30 minutes** and members silent for 20 minutes are
+- **Media keys rotate about every 30 minutes** and members silent for 20 minutes are
   removed from the call's key group and re-admitted when they are active
   again. Calls between 0.7.25 and 0.8 tabs interoperate, so a running call
   survives the update; reload tabs when the "new version available" notice

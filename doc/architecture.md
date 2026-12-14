@@ -617,7 +617,7 @@ the person's voice volume.
 **Media key lifecycle (0.8).** The browsers of a Talk form an MLS group and
 derive the media keys from it; the server only relays the handshakes and
 stamps the sender. The member with the lowest id commits a fresh key about
-every 30 minutes, every member renews its own leaf key, members that showed no
+every 30 minutes, every member renews its own leaf key at the same jittered period, members that showed no
 sign of life for 20 minutes are removed and re-admitted when they return, and
 every sealed frame is signed with its sender's leaf key. The connection
 details show a **safety code** for the current epoch so members can compare
