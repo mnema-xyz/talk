@@ -1726,14 +1726,14 @@
 
 * **talk:** WIP floating auto-hide control bar and collapsible participant strip ([#62](https://github.com/mnema-xyz/talk/issues/62)) ([355e7a4](https://github.com/mnema-xyz/talk/commit/355e7a4e60cf6f1cb83c2e0470b5b6eed792a534))
 
-## [0.4.0](https://github.com/mnema-xyz/talk/compare/v0.3.4...v0.4.0) (2026-10-06)
+## 0.4.0 (2026-10-06)
 
 
 ### Continuous Integration
 
 * don't fail the release run when the tip guard skips release-please ([#63](https://github.com/mnema-xyz/talk/issues/63)) ([8433baa](https://github.com/mnema-xyz/talk/commit/8433baaf81571e07cccff40827dbfba03901a0a7))
 
-## [0.3.4](https://github.com/mnema-xyz/talk/compare/v0.3.3...v0.3.4) (2026-10-06)
+## 0.3.4 (2026-10-06)
 
 
 ### Features
@@ -1745,7 +1745,7 @@
 
 * **talk:** the stage's volume slider controls the stream's audio, 0-100 % ([a98ffed](https://github.com/mnema-xyz/talk/commit/a98ffed63801d91888a17c0c6d639d7076919b7b))
 
-## [0.3.3](https://github.com/mnema-xyz/talk/compare/v0.3.2...v0.3.3) (2026-10-06)
+## 0.3.3 (2026-10-06)
 
 
 ### Features
@@ -1759,7 +1759,7 @@
 * **talk:** a /v/:id/chat deep link stays open when the call resumes first ([9446cb4](https://github.com/mnema-xyz/talk/commit/9446cb43705f57086d55ff88d60f23eb0fdf3c1a))
 * **talk:** the Talk chat's header shows the whole channel name ([f3d743e](https://github.com/mnema-xyz/talk/commit/f3d743e47f51b5ac2cb19cd8bf1458dd06effd20))
 
-## [0.3.2](https://github.com/mnema-xyz/talk/compare/v0.3.1...v0.3.2) (2026-10-06)
+## 0.3.2 (2026-10-06)
 
 
 ### Features
@@ -1770,14 +1770,14 @@
 * **build:** bake version and revision into the binary and the web app ([7e47588](https://github.com/mnema-xyz/talk/commit/7e475883ebb09a8b9f0e201ae7b1c27b27a6158e))
 * **web:** offer a reload when the server runs a newer version ([c112178](https://github.com/mnema-xyz/talk/commit/c1121782957407dd5277d9b723ab7f5fa7cb2c75))
 
-## [0.3.1](https://github.com/mnema-xyz/talk/compare/v0.3.0...v0.3.1) (2026-10-06)
+## 0.3.1 (2026-10-06)
 
 
 ### Features
 
 * **docker:** publish release images for linux/amd64 and linux/arm64 ([efab9e7](https://github.com/mnema-xyz/talk/commit/efab9e786ee99b7ef2f0ebe973860772cd4e1246))
 
-## [0.3.0](https://github.com/mnema-xyz/talk/compare/v0.1.16...v0.3.0) (2026-10-05)
+## 0.3.0 (2026-10-05)
 
 
 ### Features
@@ -1789,7 +1789,7 @@
 
 * **talk:** keep a camera decodable when the SFU renegotiates ([6434340](https://github.com/mnema-xyz/talk/commit/6434340b48c1f244085943a279d5cf5ca5642862))
 
-## [0.1.16](https://github.com/mnema-xyz/talk/compare/v0.1.15...v0.1.16) (2026-10-05)
+## 0.1.16 (2026-10-05)
 
 
 ### Features
@@ -1840,49 +1840,49 @@
 * **ws:** never close a client's send channel ([d7bc4b1](https://github.com/mnema-xyz/talk/commit/d7bc4b195414865a15ce92ed0aa358179ec63e9a))
 * **ws:** serialize voice joins and leaves and scope voice state per room ([0cfb3a6](https://github.com/mnema-xyz/talk/commit/0cfb3a63c6ced405efc621c44ce8756261e50ca4))
 
-## [0.1.15](https://github.com/mnema-xyz/talk/compare/v0.1.14...v0.1.15) (2026-10-05)
+## 0.1.15 (2026-10-05)
 
 
 ### Bug Fixes
 
 * **voice:** stop the audio loop when two people share system audio ([#34](https://github.com/mnema-xyz/talk/issues/34)) ([78c8fd0](https://github.com/mnema-xyz/talk/commit/78c8fd0cab5de85730504df6b38c73b00faa7a52))
 
-## [0.1.14](https://github.com/mnema-xyz/talk/compare/v0.1.13...v0.1.14) (2026-10-05)
+## 0.1.14 (2026-10-05)
 
 
 ### Bug Fixes
 
 * **voice:** no self-echo through shared system audio; visible per-user volume slider ([#32](https://github.com/mnema-xyz/talk/issues/32)) ([c0fd610](https://github.com/mnema-xyz/talk/commit/c0fd6104947ce81f94262e6ce89232c6aff23904))
 
-## [0.1.13](https://github.com/mnema-xyz/talk/compare/v0.1.12...v0.1.13) (2026-10-05)
+## 0.1.13 (2026-10-05)
 
 
 ### Features
 
 * **voice:** screen share prefers H.264 and starts at a higher bitrate ([#30](https://github.com/mnema-xyz/talk/issues/30)) ([86e8bfb](https://github.com/mnema-xyz/talk/commit/86e8bfbb6198b228b5373f6c197c102957631ccb))
 
-## [0.1.12](https://github.com/mnema-xyz/talk/compare/v0.1.11...v0.1.12) (2026-10-05)
+## 0.1.12 (2026-10-05)
 
 
 ### Bug Fixes
 
 * **voice:** late joiners are heard; stream diagnostics ([7c646d4](https://github.com/mnema-xyz/talk/commit/7c646d465e8b59be7f94670827c86d14bc7a2629))
 
-## [0.1.11](https://github.com/mnema-xyz/talk/compare/v0.1.10...v0.1.11) (2026-10-05)
+## 0.1.11 (2026-10-05)
 
 
 ### Features
 
 * **voice:** volumes, output device, mute marks and a quiet own preview ([5c00e22](https://github.com/mnema-xyz/talk/commit/5c00e22c7b659d4939998c5bab1aba00e189b38c))
 
-## [0.1.10](https://github.com/mnema-xyz/talk/compare/v0.1.9...v0.1.10) (2026-10-05)
+## 0.1.10 (2026-10-05)
 
 
 ### Bug Fixes
 
 * **voice:** screen share and camera reach the server ([79f409f](https://github.com/mnema-xyz/talk/commit/79f409f76e36849aeae2046c5861dfbffac8d2fd))
 
-## [0.1.9](https://github.com/mnema-xyz/talk/compare/v0.1.8...v0.1.9) (2026-10-05)
+## 0.1.9 (2026-10-05)
 
 
 ### Bug Fixes
@@ -1890,35 +1890,35 @@
 * **voice:** pin the TURN relay address to the voice server's LAN IP ([1feb1d8](https://github.com/mnema-xyz/talk/commit/1feb1d8c60445fbfefbdfd71760b56c8e6d1b0ce))
 * **voice:** TURN relay can reach the voice server; 404 for stale assets ([a66a25f](https://github.com/mnema-xyz/talk/commit/a66a25fb8a697beee250d02f9dbb023bb8218b0b))
 
-## [0.1.8](https://github.com/mnema-xyz/talk/compare/v0.1.7...v0.1.8) (2026-10-05)
+## 0.1.8 (2026-10-05)
 
 
 ### Features
 
 * **voice:** browsers report their connection diagnostics ([3e247ed](https://github.com/mnema-xyz/talk/commit/3e247ed3388c558a0f2b96d23f8a8171ba1074d0))
 
-## [0.1.7](https://github.com/mnema-xyz/talk/compare/v0.1.6...v0.1.7) (2026-10-05)
+## 0.1.7 (2026-10-05)
 
 
 ### Features
 
 * **voice:** Discord-parity screen sharing, mic test loopback, QoS and granular sound effects ([368eca9](https://github.com/mnema-xyz/talk/commit/368eca933095c9779e0653e7a25b71f5750a3697))
 
-## [0.1.6](https://github.com/mnema-xyz/talk/compare/v0.1.5...v0.1.6) (2026-10-05)
+## 0.1.6 (2026-10-05)
 
 
 ### Features
 
 * **ops:** LOG_LEVEL=debug for voice connection troubleshooting ([4a69bfe](https://github.com/mnema-xyz/talk/commit/4a69bfe382857d598c1fb44b8559fc97b4129e6c))
 
-## [0.1.5](https://github.com/mnema-xyz/talk/compare/v0.1.4...v0.1.5) (2026-10-05)
+## 0.1.5 (2026-10-05)
 
 
 ### Bug Fixes
 
 * **voice:** announce public and LAN addresses, log connection states ([a6bbd64](https://github.com/mnema-xyz/talk/commit/a6bbd64dd3c28635ddd709d2310659520d9c1529))
 
-## [0.1.4](https://github.com/mnema-xyz/talk/compare/v0.1.3...v0.1.4) (2026-10-05)
+## 0.1.4 (2026-10-05)
 
 
 ### Features
@@ -1926,7 +1926,7 @@
 * **api:** generated OpenAPI 3.1 docs and Swagger UI at /api/docs ([0ec32d2](https://github.com/mnema-xyz/talk/commit/0ec32d2c661c7c9873790cb8e7cc8b5b7619f31d))
 * Talk timers and activity totals ([6f9c39f](https://github.com/mnema-xyz/talk/commit/6f9c39f2945fc689eb12ae7ed3411c3bb0a100ee))
 
-## [0.1.3](https://github.com/mnema-xyz/talk/compare/v0.1.2...v0.1.3) (2026-10-05)
+## 0.1.3 (2026-10-05)
 
 
 ### Features
@@ -1934,14 +1934,14 @@
 * **api:** presence choice, status text and server-side mentions ([1de9a5c](https://github.com/mnema-xyz/talk/commit/1de9a5c037ac9ca0d9560d2a9fafb4a2bf0141b1))
 * **web:** presence menu, status text, [@mentions](https://github.com/mentions) and emoji picker ([a8827eb](https://github.com/mnema-xyz/talk/commit/a8827eb8a47cb51f4a4636f4a9d005446c215d45))
 
-## [0.1.2](https://github.com/mnema-xyz/talk/compare/v0.1.1...v0.1.2) (2026-10-05)
+## 0.1.2 (2026-10-05)
 
 
 ### Bug Fixes
 
 * resolve CodeQL findings in test code ([#17](https://github.com/mnema-xyz/talk/issues/17)) ([644b34c](https://github.com/mnema-xyz/talk/commit/644b34c2275dcf7b3140bdf59ecc47e6a28eb325))
 
-## [0.1.1](https://github.com/mnema-xyz/talk/compare/v0.1.0...v0.1.1) (2026-10-05)
+## 0.1.1 (2026-10-05)
 
 
 ### Features

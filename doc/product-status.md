@@ -79,7 +79,7 @@ not establish real 4K/60 capture, system audio or 100-person capacity.
 HTTPS protects browser traffic in transit. Chat messages and attachments stay
 readable by the server. Microphone, camera, screen video and screen audio are
 encrypted in the browser with MLS-derived keys; an honest SFU forwards those
-payloads and cannot read them. From 0.8 on the keys rotate every 30 minutes,
+payloads and cannot read them. From 0.8 on the keys rotate about every 30 minutes,
 members silent for 20 minutes are removed and re-admitted, every sealed frame
 is signed with its sender's leaf key, and the connection details show a safety
 code to compare. An active or compromised server is not excluded (it serves

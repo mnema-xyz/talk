@@ -247,5 +247,5 @@ not Discord's.
 - **Persisting interactions**: see above.
 - **Voice for bots, direct messages to bots**: out of scope as before
   (bots.md).
-- **AI features inside Mnema Talk**: none. Mnemo, the AI helper bot, is a
+- **AI features inside Mnema Talk**: none apart from noise suppression in calls. Mnemo, the AI helper bot, is a
   separate project that uses the SDK and is run by whoever wants it.

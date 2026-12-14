@@ -583,7 +583,7 @@ removal.
 
 ### A minimal client
 
-JavaScript (Node 22, no libraries):
+JavaScript (Node 24 or newer, no libraries; tested with Node 24.12 and 26.15):
 
 ```js
 const token = process.env.TOKEN
@@ -1002,7 +1002,7 @@ change: [TypeScript](https://github.com/mnema-xyz/bot-sdk-js) (npm package
 `npm install @mnema-xyz/bot-sdk`; MIT licensed, Node 24 or newer, no runtime dependencies)
 and [Go](https://github.com/mnema-xyz/bot-sdk-go) (module
 `github.com/mnema-xyz/bot-sdk-go`, `go get github.com/mnema-xyz/bot-sdk-go@latest`;
-MIT licensed, Go 1.26 or newer). Both cover the REST API with rate
+MIT licensed, Go 1.26.12 or newer). Both cover the REST API with rate
 limits, the gateway with heartbeats, resume and reconnects, slash command
 registration, interactions (`reply`, `deferReply`, `editReply`, `followUp`,
 `update`, `deferUpdate`, `showModal`), components and modals, and the add

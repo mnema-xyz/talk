@@ -42,7 +42,7 @@ This page covers using the wiki and running it. The API is in the
   the wiki*: a caller who may not read gets no page back.
 - A title is one line (no line breaks, no invisible or direction-changing
   characters) and unique among the pages, ignoring case, so `[[Title]]` names
-  one page. From this release on, titles are stored in Unicode NFC when they
+  one page. From 3.0.9 on, titles are stored in Unicode NFC when they
   are written, so one visible title has one spelling. Page text is stored as
   typed; a search matches the query both composed and decomposed, so it finds
   a title or text in either form.

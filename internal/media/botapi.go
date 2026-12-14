@@ -82,7 +82,7 @@ func parseAllowedMentions(raw string) (*messages.AllowedMentions, error) {
 // botDownload handles GET /api/bot/v1/media/{id}.
 //
 // @Summary Download an attachment
-// @Description Streams a message attachment to an authenticated bot. Needs View channels for a channel attachment (text or voice), or to be a participant of the direct message. Attachments of deleted or expired messages, and unfinished uploads answer 404.
+// @Description Streams a message attachment to an authenticated bot. Needs View channels in the channel of the message (text or voice); a bot is refused as a member of a direct message, so it cannot download direct message attachments. Attachments of deleted or expired messages, and unfinished uploads answer 404.
 // @ID botDownloadAttachment
 // @Tags Bot API
 // @Produce octet-stream,json

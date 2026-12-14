@@ -101,7 +101,7 @@ are the SDK's job.
 
 ## 3. Go
 
-Go 1.26 or newer.
+Go 1.26.12 or newer.
 
 ```sh
 mkdir my-bot && cd my-bot
