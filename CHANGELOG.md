@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.23](https://github.com/mnema-xyz/talk/compare/v3.3.22...v3.3.23) (2026-12-14)
+
+
+### Documentation
+
+* **benchmark:** measure server 3.3.20 three times, keep the raw output, replace unsourced performance claims ([#989](https://github.com/mnema-xyz/talk/issues/989)) ([26f6498](https://github.com/mnema-xyz/talk/commit/26f649816287a90331848086d4efa176d841d420))
+
 ## [3.3.22](https://github.com/mnema-xyz/talk/compare/v3.3.21...v3.3.22) (2026-12-14)
 
 
