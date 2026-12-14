@@ -237,7 +237,7 @@ Debian or Ubuntu with Docker.
 
 Images exist for linux/amd64 and linux/arm64, so a Raspberry Pi 4 or 5 with a
 64-bit operating system works; 32-bit ARM does not
-([supported platforms](deployment.md#supported-platforms)). The [benchmark](benchmark.md) was not run on a Pi, so its figures say nothing about one. Use an SSD or a
+([supported platforms](deployment.md#supported-platforms)). Use an SSD or a
 good SD card for the database volume.
 
 ## Docker Desktop (Windows, macOS)

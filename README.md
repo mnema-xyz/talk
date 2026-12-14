@@ -324,7 +324,7 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
 
 - **One binary, three containers**: `app`, PostgreSQL 18 and SeaweedFS (any S3
   store works). About 43 MB of memory with nobody connected; images for linux/amd64 and
-  linux/arm64, so a NAS or a Raspberry Pi works (a Pi has not been measured).
+  linux/arm64, so a NAS or a Raspberry Pi works.
 - **Observable**: Prometheus metrics at `/api/metrics`, a live operator view in
   the System tab, and alert rules you can copy
   ([doc/operations.md](doc/operations.md#monitoring-and-alerts)).

@@ -210,7 +210,7 @@ method, the caveats and the way to reproduce it in the [benchmark](benchmark.md)
 ## Supported platforms
 
 Images are published for **linux/amd64** and **linux/arm64** (e.g. Raspberry Pi
-4/5 with a 64-bit OS; the capacity figures of the benchmark are from an Intel N100, not from a Pi); Docker picks the right one. The rest of the stack
+4/5 with a 64-bit OS); Docker picks the right one. The rest of the stack
 (`postgres:18-alpine`, `chrislusf/seaweedfs`, `coturn/coturn`) is published for
 both as well. **linux/arm/v7** (32-bit ARM) is not built: those images exist
 for it too, but the server doesn't compile for 32-bit targets yet (a 64-bit

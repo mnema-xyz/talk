@@ -574,7 +574,7 @@ host:
   notification commands.
 * **Busy report** (host capability `busy`; the multi-instance client). The
   client closes the page of a server that stayed hidden for a while to save
-  memory (110 to 260 MB per page), and asks first whether the page is busy. A
+  memory, and asks first whether the page is busy. A
   host that announces `busy` in the instance window's `capabilities` gets
   `desktop_report_busy` (all booleans, each true only while closing the page
   would lose something: `draft`, text typed and not written yet, or a draft
