@@ -278,8 +278,8 @@ an entry leaves this list with its fix.
 ## Security model (summary)
 
 In short: members join by invitation only. Microphone, camera, screen video
-and screen audio are end-to-end encrypted in the browser (MLS, keys rotate every
-30 minutes, signed frames, a safety code to compare), so an honest server
+and screen audio are end-to-end encrypted in the browser (MLS, keys rotate about
+every 30 minutes, signed frames, a safety code to compare), so an honest server
 cannot read them; an active or compromised server is out of scope because it
 serves the web app's code. Text messages and attachments are readable by the
 server. The desktop client removes server-served JavaScript by running a signed

@@ -868,12 +868,12 @@ voice scenarios) is part of what the host spends.
 | Voice, through the built-in TURN relay | 1 screen and 3 speakers to 100 members | 1.61 | 312 MB | all 100 members through the relay, 0.00 % loss, one member froze for 12.6 s once (one connection flap) |
 | Voice, mixed | 1 screen, 10 cameras (300 kbit/s), 3 speakers, 100 members watching all | 1.87 | 1044 MB | does not hold: 82 % screen and 34 % camera packet loss, members received 200 kbit/s of the screen (audio loss 0.3 %) |
 
-The method, caveats and per-scenario detail are in [doc/benchmark.md](benchmark.md); the sizing table (members, speakers, cameras, screens to CPU, memory and upload) is in its [sizing guide](benchmark.md#sizing-guide).
+These are the 2.2.0 figures (history); the repeat on 3.3.0 and later runs are in [doc/benchmark.md](benchmark.md#repeat-on-330). The method, caveats and per-scenario detail are in [doc/benchmark.md](benchmark.md); the sizing table (members, speakers, cameras, screens to CPU, memory and upload) is in its [sizing guide](benchmark.md#sizing-guide).
 
 What the host comfortably carries: chat for 1000 sessions, and one screen to
 about 100 members directly or through the relay. Watching all of 10 cameras plus
 a screen with 100 members (about 450 Mbit/s of media out of one 4-core host that
-also runs the generator) did not hold on 2.2.0 to 3.3: the SFU's one UDP socket
+also runs the generator) did not hold on 2.2.0 to 3.3.8: the SFU's one UDP socket
 let one send through at a time and capped the server at about 45,000 packets a
 second. Since the SFU sends from all goroutines at once (on Linux, which is
 where the container runs; other platforms keep the one-at-a-time path), that Talk holds with
