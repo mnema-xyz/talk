@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.22](https://github.com/mnema-xyz/talk/compare/v3.3.21...v3.3.22) (2026-12-14)
+
+
+### Documentation
+
+* fact-check owner decisions (December 2026) ([#986](https://github.com/mnema-xyz/talk/issues/986)) ([95d9542](https://github.com/mnema-xyz/talk/commit/95d9542fb8be3c53d035acf5638e6391fddc3b8f))
+
 ## [3.3.21](https://github.com/mnema-xyz/talk/compare/v3.3.20...v3.3.21) (2026-12-14)
 
 
