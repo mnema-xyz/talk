@@ -174,7 +174,7 @@ permissions (Mention @all and @here, mentionable roles) decide as before. See
 
 A JPEG, PNG or WebP sent as an attachment used to be stored byte for byte, so
 a phone photo kept its EXIF record: GPS position, camera model, time. From
-this version the server stores it without EXIF, XMP, IPTC, comments, text
+3.0.4 the server stores it without EXIF, XMP, IPTC, comments, text
 chunks, content credentials (C2PA) and embedded thumbnails, and the stored
 file ends where the picture ends. What stays is an allow-list: the image
 data, the colour information and the animation; a segment or chunk the
@@ -254,13 +254,13 @@ include anything that is private to a few people.
 - **Talk time.** `voice_seconds` and `user_stats` now show a separate public
   total that only counts stays in Talks visible to `@everyone` (decided when
   the stay starts). The stored history cannot tell public from hidden time, so
-  the public total **starts at zero with this version** and counts from then
+  the public total **starts at zero with 2.9.19** and counts from then
   on. The old private total stays in the database (and the data export); it is
   not shown to other members.
 
 ## Database statement timeout
 
-From this release the server cancels a database statement of a request that
+From 3.0.2 the server cancels a database statement of a request that
 runs longer than `DB_STATEMENT_TIMEOUT` (default `15s`) and ends its own
 sessions that sit idle inside a transaction for a minute. Nothing needs to be
 configured: migrations, the data export, the sweeps and bulk deletes keep
@@ -286,10 +286,10 @@ keeps the per-version notes below and the rollback procedure.
 
 ### Rollback
 
-> **Do not roll back below this release once roles or private channels exist.**
+> **Do not roll back below 0.7.20 once roles or private channels exist.**
 > Migration 0017 adds the tables that restrict access. A binary that does not
 > know them (0.7.x before roles, or older) would ignore them and show every
-> private channel to everyone. This release and later ones refuse to start on a
+> private channel to everyone. 0.7.20 and later ones refuse to start on a
 > database migrated by a newer version, but binaries from before that guard
 > existed cannot. To go back, restore a backup taken before the update.
 
@@ -374,7 +374,7 @@ at once applies their migrations in order (see the migration table under
 - **3.0.4:** migrations 0101 and 0102; picture attachments lose their metadata
   ([details](#picture-attachments-lose-their-metadata-migration-0101)), bot
   upload captions need `allowed_mentions`, Trusted Types in the policy.
-- **3.0.9 and 3.0.10:** migrations 0103 and 0104; snippets, mentions next to
+- **3.0.9 and 3.0.10:** migrations 0103 and 0104 (both first ship in 3.0.10); snippets, mentions next to
   `@all`, and the calls of conversations (the sections above).
 - **3.1.0:** migration 0105, the bot platform (manifests, buttons and selects,
   the bot SDKs; [bots.md](bots.md)).
@@ -448,8 +448,7 @@ Update as usual (backup first, then the procedure above). It works from any
   database first; `RESTORE_TEST=0` skips that test. See
   [Backups and restore](operations.md#backups-and-restore).
 
-**Clients.** The web app updates with the server. Use desktop client 1.3.4 or
-newer. Bots and webhook consumers should read the
+**Clients.** The web app updates with the server. Bots and webhook consumers should read the
 [3.0.0 changes](api-stability.md#300-changes); the most visible are the `404`
 for deleting a command an admin disabled, the 50-command cap that now includes
 disabled commands, and the `nonce` field on messages.
@@ -1356,7 +1355,7 @@ operator is below. Update with the procedure above; take the backup first.
   stored "Deleted user" and keeps it for accounts deleted before 1.0.1; the web
   app ignores the stored text and names a deleted author in the member's
   language from the reserved `deleted-…` username). Exports need object storage
-  and live there for at most 24 hours. Clients built before this release show a
+  and live there for at most 24 hours. Clients built before 1.0.1 show a
   deleted author by the placeholder name instead.
   See [operations.md](operations.md#account-deletion-and-data-exports).
 - **Weak custom invite codes stop working.** Custom invite codes typed by an
@@ -1776,7 +1775,7 @@ before updating, or the app (or SeaweedFS) will refuse to start:
 - **Migrations** `0011_username_ci_unique.sql` (usernames unique regardless
   of case) and `0012_message_count.sql`. 0011 fails, and startup stops, if
   two accounts differ only in case: rename one of them in the database and
-  start again. From this release on each applied migration's checksum is
+  start again. From 0.1.16 on each applied migration's checksum is
   recorded, and startup stops if an applied migration file was changed.
 - **Backups.** `scripts/backup.sh` refuses a `BACKUP_DIR` inside a git
   checkout (the backup holds `.env`) unless `BACKUP_ALLOW_IN_REPO=1`, and
