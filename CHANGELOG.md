@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.21](https://github.com/mnema-xyz/talk/compare/v3.3.20...v3.3.21) (2026-12-14)
+
+
+### Documentation
+
+* December 2026 fact-check corrections (README, SECURITY.md, doc/, CHANGELOG links) ([#985](https://github.com/mnema-xyz/talk/issues/985)) ([183c30d](https://github.com/mnema-xyz/talk/commit/183c30d04bb172a61a19dc879e42de121e8ffefb))
+
 ## [3.3.20](https://github.com/mnema-xyz/talk/compare/v3.3.19...v3.3.20) (2026-12-03)
 
 
