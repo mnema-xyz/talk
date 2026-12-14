@@ -1,0 +1,1 @@
+{"fingerprint":"identical","exit":0,"scenarios":[{"name":"voice:100:0:0:1","exit":0,"result":"voice-100-0-0-1.json","log":"voice-100-0-0-1.log","docker_stats":"voice-100-0-0-1.docker-stats.tsv"}]}

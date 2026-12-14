@@ -312,6 +312,7 @@ func mainErr() (bool, error) {
 	samples, scrapeErrors := sampler.Stop()
 	finishResult(&res, c, lt.SummarizeServer(samples, scrapeErrors))
 	res.Stages = splitStages(stages, c)
+	res.Transit = transit.summary()
 	res.GeneratorCores = cpu.Cores()
 
 	if err := writeResult(res); err != nil {

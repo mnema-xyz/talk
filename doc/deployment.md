@@ -166,7 +166,7 @@ from the admin console (see [Updates](#updates)).
 
 What a server needs depends on the largest Talk you run, not on how many
 members have an account: chat is cheap (1,000 connected chat sessions used about
-0.65 of a core and 107 MB in the [benchmark](benchmark.md), server 3.3.0, one run), while every video
+0.67 of a core and 112 MB in the [benchmark](benchmark.md#measured-on-3320-december-2026), server 3.3.20, median of three runs; an idle server uses about 43 MB), while every video
 stream the server forwards costs CPU, memory and upload bandwidth. The rows
 below come from the [sizing guide](benchmark.md#sizing-guide) (a model fitted on servers 2.4.0 and 2.5.0, not refitted since 3.3.9) and describe one
 Talk at a time with 3 speakers, plus the screen share or cameras named.
@@ -210,7 +210,7 @@ method, the caveats and the way to reproduce it in the [benchmark](benchmark.md)
 ## Supported platforms
 
 Images are published for **linux/amd64** and **linux/arm64** (e.g. Raspberry Pi
-4/5 with a 64-bit OS); Docker picks the right one. The rest of the stack
+4/5 with a 64-bit OS; the capacity figures of the benchmark are from an Intel N100, not from a Pi); Docker picks the right one. The rest of the stack
 (`postgres:18-alpine`, `chrislusf/seaweedfs`, `coturn/coturn`) is published for
 both as well. **linux/arm/v7** (32-bit ARM) is not built: those images exist
 for it too, but the server doesn't compile for 32-bit targets yet (a 64-bit

@@ -1,0 +1,59 @@
+== uname
+Linux bench-host 6.18.58-Unraid #2 SMP PREEMPT_DYNAMIC Wed Oct 21 15:43:26 PDT 2026 x86_64 Intel(R) N100 GenuineIntel GNU/Linux
+== os
+version="7.3.4"
+== docker
+29.8.2
+storage=btrfs cgroup=2 root=/var/lib/docker
+== cpu
+Model name:                              Intel(R) N100
+Thread(s) per core:                      1
+Core(s) per socket:                      4
+Socket(s):                               1
+CPU max MHz:                             3400.0000
+CPU min MHz:                             700.0000
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush
+L2 cache:                                2 MiB (1 instance)
+L3 cache:                                6 MiB (1 instance)
+== governor/turbo
+performance
+active
+0
+== mem
+               total        used        free      shared  buff/cache   available
+Mem:           15773        2664         992         447       12897       13108
+Swap:           4095          65        4030
+== sensors
+coretemp-isa-0000
+Adapter: ISA adapter
+Package id 0:  +61.0 C  (high = +105.0 C, crit = +105.0 C)
+Core 0:        +54.0 C  (high = +105.0 C, crit = +105.0 C)
+Core 1:        +54.0 C  (high = +105.0 C, crit = +105.0 C)
+Core 2:        +54.0 C  (high = +105.0 C, crit = +105.0 C)
+Core 3:        +54.0 C  (high = +105.0 C, crit = +105.0 C)
+
+acpitz-acpi-0
+Adapter: ACPI interface
+temp1:        +27.8 C  
+
+== disks
+/dev/nvme0n1p1 btrfs  932G  225G  707G  25% /mnt/cache
+/dev/nvme0n1p1 on /mnt/cache type btrfs (rw,noatime,compress=zstd:3,ssd,discard=async,space_cache=v2,subvolid=5,subvol=/
+== nic
+1000
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+tunl0@NONE       DOWN           
+eth0             UP             
+bond0            UP             
+br0              UP             <lan-ip>/24 
+== images
+/mnema-bench-app ghcr.io/mnema-xyz/mnema-talk@sha256:74e7335a763c91f61cb12653470f600f3e78accb388fcfa4cc74a2e64f35a1a7
+/mnema-bench-postgres postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+/mnema-bench-seaweedfs chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+== other containers on the host (names omitted)
+7 other containers were running (a database, an object store, a DNS filter, a password manager,
+a reverse proxy, a monitoring tool, a dynamic-DNS updater). Their combined idle load over three
+`docker stats` samples taken before the idle runs, as cores x 100 % and MiB:
+  CPU samples (%): 3.23, 1.45, 1.47
+  memory samples (MiB): 751, 752, 752
+The bench stack's own containers (application, PostgreSQL, SeaweedFS) are not in these sums.

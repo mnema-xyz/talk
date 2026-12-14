@@ -40,6 +40,11 @@ export const CHROMIUM_ARGS = [
   '--use-fake-ui-for-media-stream',
   '--use-fake-device-for-media-stream',
   '--autoplay-policy=no-user-gesture-required',
+  // The members hear each other (the fake microphone beeps): never through this machine's speakers.
+  '--mute-audio',
+  // A plain-http instance on the local network (not localhost) is not a secure context, and the media
+  // keys need one: LOADTEST_INSECURE_ORIGIN=1 treats BASE_URL's origin as secure. Trusted networks only.
+  ...(process.env.LOADTEST_INSECURE_ORIGIN === '1' ? [`--unsafely-treat-insecure-origin-as-secure=${new URL(BASE_URL).origin}`] : []),
 ]
 
 // The web app is driven in German: the UI language follows the browser

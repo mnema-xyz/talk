@@ -815,10 +815,12 @@ endpoints are not part of the contract.
 
 ## Capacity
 
-Measured on a 4-core home NAS with the default `APP_MEM_LIMIT=1g`: one browser
-sharing a 640x360 screen at 20 fps to 99 members in one Talk used about 28 %
-of one core and about 500 MB of app memory, each receiver getting about
-320 kbit/s (0.7.5). App memory grows with receivers x forwarded video sources,
+Measured on a 4-core home NAS with the default `APP_MEM_LIMIT=1g`: one screen
+of 640x360 at 20 fps (about 320 kbit/s) shared to 99 members in one Talk used
+0.18 of one core and 187 MB of app memory on server 3.3.20 (median of three runs with
+synthetic publishers and viewers, each receiver getting 338 kbit/s, no packet lost;
+[benchmark](benchmark.md#measured-on-3320-december-2026)). The sentence this replaces said about 28 % of a core and about
+500 MB for server 0.7.5, with no record of that run. App memory grows with receivers x forwarded video sources,
 because the server keeps a retransmission history of the video it sends each
 receiver. Before this change that was Pion's responder: 1.5 KB buffers, a fixed count
 sized when the connection joined (1024 packets for the first 16 members,
@@ -842,42 +844,43 @@ next keyframe. Each connection answers its NACKs one at a time from a queue of
 16 (the excess is counted too), and one NACK for at most 128 packets. The [sizing guide](benchmark.md#sizing-guide) gives
 memory, CPU and upload for a given Talk. The price of the shorter history is that
 a late retransmission request goes unanswered and the picture shows an artifact
-until the next keyframe. Memory is returned after the call. With about 16 real browsers plus 84
-lightweight members (100 total) the app used about 1.6 cores. Real E2EE browser
-clients were verified with up to 24 viewers in one call; beyond that the single
-test machine, not the server, was the limit. These are single runs, not a
-qualified capacity guarantee.
+until the next keyframe. Memory is returned after the call. On server 3.3.20, 16 real
+browsers plus 84 lightweight members (100 in all, a 320 kbit/s screen) used 0.45 cores, and real E2EE browser
+clients worked with 24 viewers in one call; with 48 the machine that ran the browsers
+failed, not the server (one run each, see [Real browsers](benchmark.md#real-browsers)).
+These are not a qualified capacity guarantee.
 
 ### Capacity table (server host)
 
 The scenarios of [`loadtest/host-run.sh`](../loadtest/host-run.sh) run on the
 server host itself, without browsers (see "On the host" in
-[`loadtest/README.md`](../loadtest/README.md)). The figures are from one run
-on the reference host (a 4-core x86-64 home NAS with 16 GB, server 2.2.0, other
-members online: one), so read them as orders of magnitude. CPU is the app
-process in cores, averaged over the steady phase; memory is its peak resident
-set. The generator runs on the same host, so its own CPU (0.5 to 1 core in the
+[`loadtest/README.md`](../loadtest/README.md)). The figures are the median of three
+runs of server 3.3.20 on the reference host (a 4-core x86-64 home NAS with 16 GB, nobody
+else online; the production instance of that host was stopped), with the raw output in
+[`doc/benchmark/raw/2026-12/`](benchmark/raw/2026-12/README.md); read them as orders of
+magnitude. CPU is the app process in cores, averaged over the steady phase; memory is its
+peak resident set. The generator runs on the same host, so its own CPU (0.5 to 1.4 cores in the
 voice scenarios) is part of what the host spends.
 
 | Scenario | Load | Server CPU (cores) | Server memory (peak) | Result |
 |----------|------|--------------------|----------------------|--------|
-| Chat, 100 sessions | 10 writers x 0.2 msg/s, typing, reactions, edits | 0.02 | 47 MB | messages p50/p95/p99 12/18/26 ms, no loss |
-| Chat, 300 sessions | 30 writers x 0.2 msg/s | 0.09 | 62 MB | messages p50/p95/p99 14/21/44 ms, no loss |
-| Chat, 1000 sessions | 100 writers x 0.2 msg/s | 0.67 | 102 MB | messages p50/p95/p99 33/84/115 ms, no loss (2.36 million deliveries) |
-| Voice, direct | 1 screen (1500 kbit/s) to 99 members | 0.56 | 312 MB | 1585 kbit/s per member, 0.00 % loss, no freezes, first video p95 374 ms |
-| Voice, through the built-in TURN relay | 1 screen and 3 speakers to 100 members | 1.61 | 312 MB | all 100 members through the relay, 0.00 % loss, one member froze for 12.6 s once (one connection flap) |
-| Voice, mixed | 1 screen, 10 cameras (300 kbit/s), 3 speakers, 100 members watching all | 1.87 | 1044 MB | does not hold: 82 % screen and 34 % camera packet loss, members received 200 kbit/s of the screen (audio loss 0.3 %) |
+| Chat, 100 sessions | 10 writers x 0.2 msg/s, typing, reactions, edits | 0.02 | 52 MB | messages p50/p95/p99 12/18/37 ms, no loss |
+| Chat, 300 sessions | 30 writers x 0.2 msg/s | 0.09 | 68 MB | messages p50/p95/p99 13/18/22 ms, no loss |
+| Chat, 1000 sessions | 100 writers x 0.2 msg/s | 0.67 | 112 MB | messages p50/p95/p99 21/45/65 ms, no loss (2.35 million deliveries) |
+| Voice, direct | 1 screen (1500 kbit/s) to 99 members | 0.54 | 192 MB | 1,596 kbit/s per member, 0.00 % loss, no freezes, first video p95 377 ms |
+| Voice, through the built-in TURN relay | 1 screen and 3 speakers to 100 members | 1.22 | 206 MB | all 100 members through the relay, 0.00 % loss, no freezes |
+| Voice, mixed | 1 screen, 10 cameras (300 kbit/s), 3 speakers, 100 members watching all | 1.90 | 418 MB | holds: no loss in any class, no freezes |
 
-These are the 2.2.0 figures (history); the repeat on 3.3.0 and later runs are in [doc/benchmark.md](benchmark.md#repeat-on-330). The method, caveats and per-scenario detail are in [doc/benchmark.md](benchmark.md); the sizing table (members, speakers, cameras, screens to CPU, memory and upload) is in its [sizing guide](benchmark.md#sizing-guide).
+The 2.2.0 and 3.3.0 figures this table replaces are history in [doc/benchmark.md](benchmark.md#repeat-on-330) (the mixed Talk did not hold before 3.3.9). The method, caveats and per-scenario detail are in [doc/benchmark.md](benchmark.md); the sizing table (members, speakers, cameras, screens to CPU, memory and upload) is in its [sizing guide](benchmark.md#sizing-guide).
 
 What the host comfortably carries: chat for 1000 sessions, and one screen to
 about 100 members directly or through the relay. Watching all of 10 cameras plus
 a screen with 100 members (about 450 Mbit/s of media out of one 4-core host that
 also runs the generator) did not hold on 2.2.0 to 3.3.8: the SFU's one UDP socket
-let one send through at a time and capped the server at about 45,000 packets a
-second. Since the SFU sends from all goroutines at once (on Linux, which is
+let one send through at a time and the server was seen to send about 40,000 packets a
+second at most ([benchmark](benchmark.md#sending-a-packet-the-benchmark)). Since the SFU sends from all goroutines at once (on Linux, which is
 where the container runs; other platforms keep the one-at-a-time path), that Talk holds with
-no loss at 1.91 cores and 406 MB ([benchmark](benchmark.md#the-mixed-talk-holds-the-sockets-write-lock));
+no loss at 1.90 cores and 418 MB on 3.3.20 ([benchmark](benchmark.md#measured-on-3320-december-2026));
 the next limit is the host's CPU, at about 120 members.
 
 The measurements above are reproducible with `make load-test` (see

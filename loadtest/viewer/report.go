@@ -106,6 +106,9 @@ func printMedia(res result) {
 			fmt.Println(l)
 		}
 	}
+	if res.Transit != nil {
+		fmt.Println(res.Transit.line())
+	}
 	if res.Relay {
 		fmt.Printf("relay        %d of %d members went through the TURN relay\n", res.Relayed, res.Members-res.NeverConnected)
 	}

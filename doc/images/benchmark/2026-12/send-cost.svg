@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 462" width="760" height="462" role="img" aria-labelledby="t d">
+<title id="t">Packets per second that one UDP socket carries</title>
+<desc id="d">Packets per second that one socket carries when 1, 2 and 4 goroutines write to it, with Go's default write path and with the server's direct path, from the repository's Go benchmark on the Intel N100, 1,200-byte packets to loopback. Derived from the median time per send of 30 runs.</desc>
+<style>
+  svg { color-scheme: light dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bg { fill: light-dark(#ffffff, #171918); }
+  .t1 { fill: light-dark(#0f1a15, #e6eae8); }
+  .t2 { fill: light-dark(#45564d, #a3b3aa); }
+  .grid { stroke: light-dark(#dde5e1, #2b2f2d); stroke-width: 1; }
+  .axis { stroke: light-dark(#aebcb5, #3b413e); stroke-width: 1; }
+  .s0 { fill: light-dark(#1c7a50, #2da771); }
+  .s1 { fill: light-dark(#257de0, #338ced); }
+  .r0 { fill: light-dark(#7cc4a0, #2a7d58); }
+  .r1 { fill: light-dark(#2e9a68, #3fae7d); }
+  .r2 { fill: light-dark(#14573b, #8ad9b4); }
+  .l0 { stroke: light-dark(#1c7a50, #2da771); }
+  .l1 { stroke: light-dark(#257de0, #338ced); }
+  .whisk { stroke: light-dark(#0f1a15, #e6eae8); stroke-width: 1.5; fill: none; }
+  .dot { fill: light-dark(#0f1a15, #e6eae8); stroke: light-dark(#ffffff, #171918); stroke-width: 1.5; }
+  .ref { fill: light-dark(#ffffff, #171918); stroke: light-dark(#56675e, #a3b3aa); stroke-width: 2; }
+  .refline { stroke: light-dark(#56675e, #a3b3aa); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .gap { stroke: light-dark(#ffffff, #171918); stroke-width: 2; }
+  .h1 { font-size: 18px; font-weight: 650; }
+  .h2 { font-size: 12px; }
+  .lab { font-size: 12px; }
+  .val { font-size: 12px; font-weight: 600; }
+  .tick { font-size: 11px; }
+  .pt { font-size: 13px; font-weight: 600; }
+</style>
+<rect class="bg" width="760" height="462" rx="12"/>
+<text x="24" y="34" class="h1 t1" text-anchor="start">Packets per second that one UDP socket carries</text>
+<text x="24" y="54" class="h2 t2" text-anchor="start">go test -bench ParallelSend (internal/fastudp), 30 runs of 3 s each, 1,200-byte packets to a loopback receiver;</text>
+<text x="24" y="70" class="h2 t2" text-anchor="start">Intel N100, 4 cores, 16 GB. Packets per second = 1 / median time per send; under each group the time per send of</text>
+<text x="24" y="86" class="h2 t2" text-anchor="start">the default path and of the direct path. Diamond: the 45,000 packets a second quoted before this measurement.</text>
+<text x="24" y="102" class="h2 t2" text-anchor="start">Labels in thousands of packets per second.</text>
+<text x="84" y="154" class="pt t1" text-anchor="start">Packets per second through one socket</text>
+<text x="736" y="154" class="tick t2" text-anchor="end">packets/s</text>
+<line x1="84" x2="736" y1="362" y2="362" class="axis"/>
+<text x="76" y="366" class="tick t2" text-anchor="end">0</text>
+<line x1="84" x2="736" y1="314.5" y2="314.5" class="grid"/>
+<text x="76" y="318.5" class="tick t2" text-anchor="end">200,000</text>
+<line x1="84" x2="736" y1="267" y2="267" class="grid"/>
+<text x="76" y="271" class="tick t2" text-anchor="end">400,000</text>
+<line x1="84" x2="736" y1="219.5" y2="219.5" class="grid"/>
+<text x="76" y="223.5" class="tick t2" text-anchor="end">600,000</text>
+<line x1="84" x2="736" y1="172" y2="172" class="grid"/>
+<text x="76" y="176" class="tick t2" text-anchor="end">800,000</text>
+<path class="r1" d="M145.66666666666669 362 V319.1004 Q145.66666666666669 315.1004 149.66666666666669 315.1004 H187.66666666666669 Q191.66666666666669 315.1004 191.66666666666669 319.1004 V362 Z"/>
+<text x="168.66666666666669" y="305.1004" class="val t1" text-anchor="middle">197k</text>
+<path class="s0" d="M193.66666666666669 362 V318.557 Q193.66666666666669 314.557 197.66666666666669 314.557 H235.66666666666669 Q239.66666666666669 314.557 239.66666666666669 318.557 V362 Z"/>
+<text x="216.66666666666669" y="304.557" class="val t1" text-anchor="middle">200k</text>
+<text x="192.66666666666669" y="382" class="lab t1" text-anchor="middle">1 goroutine</text>
+<text x="192.66666666666669" y="397" class="tick t2" text-anchor="middle">5.1 / 5.0 µs per send</text>
+<path class="r1" d="M363.00000000000006 362 V322.0755625 Q363.00000000000006 318.0755625 367.00000000000006 318.0755625 H405.00000000000006 Q409.00000000000006 318.0755625 409.00000000000006 322.0755625 V362 Z"/>
+<text x="386.00000000000006" y="308.0755625" class="val t1" text-anchor="middle">185k</text>
+<path class="s0" d="M411.00000000000006 362 V275.83288749999997 Q411.00000000000006 271.83288749999997 415.00000000000006 271.83288749999997 H453.00000000000006 Q457.00000000000006 271.83288749999997 457.00000000000006 275.83288749999997 V362 Z"/>
+<text x="434.00000000000006" y="261.83288749999997" class="val t1" text-anchor="middle">380k</text>
+<text x="410.00000000000006" y="382" class="lab t1" text-anchor="middle">2 goroutines</text>
+<text x="410.00000000000006" y="397" class="tick t2" text-anchor="middle">5.4 / 2.6 µs per send</text>
+<path class="r1" d="M580.3333333333334 362 V329.618325 Q580.3333333333334 325.618325 584.3333333333334 325.618325 H622.3333333333334 Q626.3333333333334 325.618325 626.3333333333334 329.618325 V362 Z"/>
+<path class="ref" d="M603.3333333333334 344.8125 L609.8333333333334 351.3125 L603.3333333333334 357.8125 L596.8333333333334 351.3125 Z"/>
+<text x="603.3333333333334" y="315.618325" class="val t1" text-anchor="middle">153k</text>
+<path class="s0" d="M628.3333333333334 362 V214.5331875 Q628.3333333333334 210.5331875 632.3333333333334 210.5331875 H670.3333333333334 Q674.3333333333334 210.5331875 674.3333333333334 214.5331875 V362 Z"/>
+<text x="651.3333333333334" y="200.5331875" class="val t1" text-anchor="middle">638k</text>
+<text x="627.3333333333334" y="382" class="lab t1" text-anchor="middle">4 goroutines</text>
+<text x="627.3333333333334" y="397" class="tick t2" text-anchor="middle">6.5 / 1.6 µs per send</text>
+<rect class="r1" x="24" y="426" width="12" height="12" rx="3"/>
+<text x="42" y="436" class="lab t2" text-anchor="start">Go's default write path (one send at a time)</text>
+<rect class="s0" x="350.4" y="426" width="12" height="12" rx="3"/>
+<text x="368.4" y="436" class="lab t2" text-anchor="start">server's direct path (all at once)</text>
+<path class="ref" d="M616.8 425 L622.8 432 L616.8 439 L610.8 432 Z"/>
+<text x="630.8" y="436" class="lab t2" text-anchor="start">45,000/s (earlier claim)</text>
+</svg>

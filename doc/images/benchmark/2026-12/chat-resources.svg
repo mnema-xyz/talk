@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 368" width="760" height="368" role="img" aria-labelledby="t d">
+<title id="t">Chat on server 3.3.20: CPU and memory by number of sessions</title>
+<desc id="d">Server CPU in cores and peak resident memory in megabytes for 100, 300 and 1,000 chat sessions, median of 3 runs with the single runs and the range. Intel N100, 4 cores, 16 GB; load generator on the same machine.</desc>
+<style>
+  svg { color-scheme: light dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bg { fill: light-dark(#ffffff, #171918); }
+  .t1 { fill: light-dark(#0f1a15, #e6eae8); }
+  .t2 { fill: light-dark(#45564d, #a3b3aa); }
+  .grid { stroke: light-dark(#dde5e1, #2b2f2d); stroke-width: 1; }
+  .axis { stroke: light-dark(#aebcb5, #3b413e); stroke-width: 1; }
+  .s0 { fill: light-dark(#1c7a50, #2da771); }
+  .s1 { fill: light-dark(#257de0, #338ced); }
+  .r0 { fill: light-dark(#7cc4a0, #2a7d58); }
+  .r1 { fill: light-dark(#2e9a68, #3fae7d); }
+  .r2 { fill: light-dark(#14573b, #8ad9b4); }
+  .l0 { stroke: light-dark(#1c7a50, #2da771); }
+  .l1 { stroke: light-dark(#257de0, #338ced); }
+  .whisk { stroke: light-dark(#0f1a15, #e6eae8); stroke-width: 1.5; fill: none; }
+  .dot { fill: light-dark(#0f1a15, #e6eae8); stroke: light-dark(#ffffff, #171918); stroke-width: 1.5; }
+  .ref { fill: light-dark(#ffffff, #171918); stroke: light-dark(#56675e, #a3b3aa); stroke-width: 2; }
+  .refline { stroke: light-dark(#56675e, #a3b3aa); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .gap { stroke: light-dark(#ffffff, #171918); stroke-width: 2; }
+  .h1 { font-size: 18px; font-weight: 650; }
+  .h2 { font-size: 12px; }
+  .lab { font-size: 12px; }
+  .val { font-size: 12px; font-weight: 600; }
+  .tick { font-size: 11px; }
+  .pt { font-size: 13px; font-weight: 600; }
+</style>
+<rect class="bg" width="760" height="368" rx="12"/>
+<text x="24" y="34" class="h1 t1" text-anchor="start">Chat, server 3.3.20: CPU and memory</text>
+<text x="24" y="54" class="h2 t2" text-anchor="start">Median of 3 runs per size (dots: single runs, whisker: range). Intel N100, 4 cores, 16 GB; load generator on the</text>
+<text x="24" y="70" class="h2 t2" text-anchor="start">same machine.</text>
+<text x="24" y="86" class="h2 t2" text-anchor="start">Diamond: server 3.3.0 record (one run).</text>
+<text x="64" y="136" class="pt t1" text-anchor="start">Server CPU</text>
+<text x="364" y="136" class="tick t2" text-anchor="end">cores (4.0 = whole host)</text>
+<line x1="64" x2="364" y1="324" y2="324" class="axis"/>
+<text x="56" y="328" class="tick t2" text-anchor="end">0</text>
+<line x1="64" x2="364" y1="281.5" y2="281.5" class="grid"/>
+<text x="56" y="285.5" class="tick t2" text-anchor="end">0.2</text>
+<line x1="64" x2="364" y1="239" y2="239" class="grid"/>
+<text x="56" y="243" class="tick t2" text-anchor="end">0.4</text>
+<line x1="64" x2="364" y1="196.5" y2="196.5" class="grid"/>
+<text x="56" y="200.5" class="tick t2" text-anchor="end">0.6</text>
+<line x1="64" x2="364" y1="154" y2="154" class="grid"/>
+<text x="56" y="158" class="tick t2" text-anchor="end">0.8</text>
+<path class="s0" d="M91 324 V324 Q91 320.6 94.39999999999998 320.6 H133.60000000000002 Q137 320.6 137 324 V324 Z"/>
+<circle class="dot" cx="107" cy="320.6" r="3"/>
+<circle class="dot" cx="114" cy="320.6" r="3"/>
+<circle class="dot" cx="121" cy="320.6" r="3"/>
+<path class="ref" d="M114 313.25 L120.5 319.75 L114 326.25 L107.5 319.75 Z"/>
+<text x="114" y="310.6" class="val t1" text-anchor="middle">0.02</text>
+<text x="114" y="344" class="lab t1" text-anchor="middle">100 sessions</text>
+<path class="s0" d="M191 324 V309.3 Q191 305.3 195 305.3 H233 Q237 305.3 237 309.3 V324 Z"/>
+<path class="whisk" d="M209 304.6625 H219 M214 304.6625 V305.3 M209 305.3 H219"/>
+<circle class="dot" cx="207" cy="304.6625" r="3"/>
+<circle class="dot" cx="214" cy="305.3" r="3"/>
+<circle class="dot" cx="221" cy="305.3" r="3"/>
+<path class="ref" d="M214 300.5 L220.5 307 L214 313.5 L207.5 307 Z"/>
+<text x="214" y="294.6625" class="val t1" text-anchor="middle">0.09</text>
+<text x="214" y="344" class="lab t1" text-anchor="middle">300 sessions</text>
+<path class="s0" d="M291 324 V185.8375 Q291 181.8375 295 181.8375 H333 Q337 181.8375 337 185.8375 V324 Z"/>
+<path class="whisk" d="M309 179.7125 H319 M314 179.7125 V182.2625 M309 182.2625 H319"/>
+<circle class="dot" cx="307" cy="182.2625" r="3"/>
+<circle class="dot" cx="314" cy="179.7125" r="3"/>
+<circle class="dot" cx="321" cy="181.8375" r="3"/>
+<path class="ref" d="M314 179.375 L320.5 185.875 L314 192.375 L307.5 185.875 Z"/>
+<text x="314" y="169.7125" class="val t1" text-anchor="middle">0.67</text>
+<text x="314" y="344" class="lab t1" text-anchor="middle">1,000 sessions</text>
+<text x="436" y="136" class="pt t1" text-anchor="start">Server memory</text>
+<text x="736" y="136" class="tick t2" text-anchor="end">MB, peak resident</text>
+<line x1="436" x2="736" y1="324" y2="324" class="axis"/>
+<text x="428" y="328" class="tick t2" text-anchor="end">0</text>
+<line x1="436" x2="736" y1="267.3333333333333" y2="267.3333333333333" class="grid"/>
+<text x="428" y="271.3333333333333" class="tick t2" text-anchor="end">50</text>
+<line x1="436" x2="736" y1="210.66666666666669" y2="210.66666666666669" class="grid"/>
+<text x="428" y="214.66666666666669" class="tick t2" text-anchor="end">100</text>
+<line x1="436" x2="736" y1="154" y2="154" class="grid"/>
+<text x="428" y="158" class="tick t2" text-anchor="end">150</text>
+<path class="s0" d="M463 324 V269.28766666666667 Q463 265.28766666666667 467 265.28766666666667 H505 Q509 265.28766666666667 509 269.28766666666667 V324 Z"/>
+<path class="whisk" d="M481 264.8366 H491 M486 264.8366 V267.5679333333333 M481 267.5679333333333 H491"/>
+<circle class="dot" cx="479" cy="264.8366" r="3"/>
+<circle class="dot" cx="486" cy="265.28766666666667" r="3"/>
+<circle class="dot" cx="493" cy="267.5679333333333" r="3"/>
+<path class="ref" d="M486 249.5 L492.5 256 L486 262.5 L479.5 256 Z"/>
+<text x="486" y="254.83659999999998" class="val t1" text-anchor="middle">52</text>
+<text x="486" y="344" class="lab t1" text-anchor="middle">100 sessions</text>
+<path class="s0" d="M563 324 V251.46033333333332 Q563 247.46033333333332 567 247.46033333333332 H605 Q609 247.46033333333332 609 251.46033333333332 V324 Z"/>
+<path class="whisk" d="M581 245.7286 H591 M586 245.7286 V247.59293333333332 M581 247.59293333333332 H591"/>
+<circle class="dot" cx="579" cy="247.59293333333332" r="3"/>
+<circle class="dot" cx="586" cy="245.7286" r="3"/>
+<circle class="dot" cx="593" cy="247.46033333333332" r="3"/>
+<path class="ref" d="M586 243.83333333333331 L592.5 250.33333333333331 L586 256.8333333333333 L579.5 250.33333333333331 Z"/>
+<text x="586" y="235.7286" class="val t1" text-anchor="middle">68</text>
+<text x="586" y="344" class="lab t1" text-anchor="middle">300 sessions</text>
+<path class="s0" d="M663 324 V200.8536 Q663 196.8536 667 196.8536 H705 Q709 196.8536 709 200.8536 V324 Z"/>
+<path class="whisk" d="M681 195.26919999999998 H691 M686 195.26919999999998 V197.4656 M681 197.4656 H691"/>
+<circle class="dot" cx="679" cy="196.8536" r="3"/>
+<circle class="dot" cx="686" cy="197.4656" r="3"/>
+<circle class="dot" cx="693" cy="195.26919999999998" r="3"/>
+<path class="ref" d="M686 196.23333333333332 L692.5 202.73333333333332 L686 209.23333333333332 L679.5 202.73333333333332 Z"/>
+<text x="686" y="185.26919999999998" class="val t1" text-anchor="middle">112</text>
+<text x="686" y="344" class="lab t1" text-anchor="middle">1,000 sessions</text>
+</svg>

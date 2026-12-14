@@ -1,0 +1,16 @@
+{
+ "ok": true,
+ "thresholds": {
+  "stallS": 3,
+  "firstFrameMs": 15000,
+  "heapPct": 50,
+  "goroutineLeak": 30,
+  "neverConnected": 0,
+  "viewerStallMs": 30000
+ },
+ "lines": [
+  "browsers   15 watching: join p50/p95 10602/16447 ms, first frame after watch p50/p95 208/460 ms, final {\"t\":155592,\"hostLoad\":30.6,\"connected\":16,\"watching\":15,\"decoding\":15,\"viewers\":15,\"avgFps\":20,\"sharerFramesEncoded\":2553,\"sharerBytesOut\":4242328}",
+  "viewers    84 lightweight: never connected 0, no video 0, flaps 0, candidate errors 0, connect p50/p95 1139/1310 ms, first video p50/p95 13893/24449 ms, max gap 9654 ms, 289 kbit/s each"
+ ],
+ "violations": []
+}

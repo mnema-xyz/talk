@@ -75,6 +75,9 @@ func (m *member) countTrack(tr *webrtc.TrackRemote) {
 			stats.observe(time.Now(), n, binary.BigEndian.Uint16(buf[2:4]))
 		}
 		if video {
+			observeTransit(buf[:n], time.Now())
+		}
+		if video {
 			m.videoMs.CompareAndSwap(0, time.Since(m.startedAt).Milliseconds()+1)
 			m.videoB.Add(int64(n))
 		} else {

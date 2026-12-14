@@ -1,0 +1,18 @@
+{
+ "ok": false,
+ "thresholds": {
+  "stallS": 3,
+  "firstFrameMs": 15000,
+  "heapPct": 50,
+  "goroutineLeak": 30,
+  "neverConnected": 0,
+  "viewerStallMs": 30000
+ },
+ "lines": [
+  "browsers   48 watching: join p50/p95 9580/39399 ms, first frame after watch p50/p95 198/4483 ms, final {\"t\":408359,\"hostLoad\":138.9,\"connected\":10,\"watching\":22,\"decoding\":0,\"viewers\":48,\"avgFps\":0,\"sharerFramesEncoded\":0,\"sharerBytesOut\":0}"
+ ],
+ "violations": [
+  "browsers: 13 join error(s): [{\"i\":33,\"e\":\"TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.\"},{\"i\":32,\"e\":\"TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.\"},{\"i\":31,\"e\":\"TimeoutError: page.waitForFunction: Timeout 60000ms exceeded.\"}]",
+  "browsers: 9 never decoded a frame (clients 34,33,35,36,39,40,43,46,48)"
+ ]
+}

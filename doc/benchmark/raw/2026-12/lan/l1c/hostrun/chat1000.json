@@ -1,0 +1,131 @@
+{
+ "tool": "chat",
+ "started": "2026-12-14T04:13:26.1907587Z",
+ "duration_s": 735.097841325,
+ "sessions": {
+  "requested": 1000,
+  "connected_peak": 1000,
+  "never_connected": 0,
+  "ws_errors": 0,
+  "reconnects": 0,
+  "connect_time": {
+   "count": 1000,
+   "p50_ms": 14.7,
+   "p95_ms": 26.6,
+   "p99_ms": 220.4,
+   "max_ms": 621.319,
+   "mean_ms": 25.550804
+  }
+ },
+ "writers": 100,
+ "rate_per_writer": 0.2,
+ "messages": {
+  "sent": 2344,
+  "expected_deliveries": 2344000,
+  "delivered": 2344000,
+  "lost": 0,
+  "duplicates": 0,
+  "loss_pct": 0,
+  "send_attempts": 2344,
+  "send_errors": 0,
+  "rate_limited": 0,
+  "latency": {
+   "count": 2344000,
+   "p50_ms": 49.8,
+   "p95_ms": 330.4,
+   "p99_ms": 749.2,
+   "max_ms": 3500.151,
+   "mean_ms": 106.44803976791809
+  }
+ },
+ "edits": {
+  "sent": 74,
+  "expected_deliveries": 74000,
+  "delivered": 74000,
+  "lost": 0,
+  "duplicates": 0,
+  "loss_pct": 0,
+  "send_attempts": 74,
+  "send_errors": 0,
+  "rate_limited": 0,
+  "latency": {
+   "count": 74000,
+   "p50_ms": 58.7,
+   "p95_ms": 339.1,
+   "p99_ms": 765.7,
+   "max_ms": 3031.735,
+   "mean_ms": 115.59944591891892
+  }
+ },
+ "reactions": {
+  "sent": 122,
+  "expected_deliveries": 122000,
+  "delivered": 122000,
+  "lost": 0,
+  "duplicates": 0,
+  "loss_pct": 0,
+  "send_attempts": 122,
+  "send_errors": 0,
+  "rate_limited": 0,
+  "latency": {
+   "count": 122000,
+   "p50_ms": 44,
+   "p95_ms": 307,
+   "p99_ms": 796.9,
+   "max_ms": 2901.371,
+   "mean_ms": 100.49474864754099
+  }
+ },
+ "typing": {
+  "sent": 2363,
+  "received": 2360637
+ },
+ "bad_frames": 0,
+ "server": {
+  "measured": true,
+  "samples": 152,
+  "cpu_cores_avg": 0.1532515601206782,
+  "cpu_cores_hold": 0.8178479994033115,
+  "cpu_cores_peak": 0.8649961514940631,
+  "rss_peak_mb": 427.96875,
+  "heap_peak_mb": 57.751922607421875,
+  "goroutines_pre": 43,
+  "goroutines_peak": 2060,
+  "goroutines_post": 47,
+  "counter_deltas": {
+   "mnema_db_acquire_seconds_total": 0.03500113599999999,
+   "mnema_db_acquires_total": 21404,
+   "mnema_db_acquires_waited_total": 4,
+   "mnema_http_requests_total": 4588,
+   "mnema_ws_connections_total": 991,
+   "mnema_ws_events_received_total": 2269,
+   "mnema_ws_events_sent_total": 5211397
+  },
+  "run_counter_deltas": {
+   "mnema_db_acquire_seconds_total": 838.612424731,
+   "mnema_db_acquires_total": 23126,
+   "mnema_db_acquires_waited_total": 1000,
+   "mnema_http_requests_total": 4716,
+   "mnema_ws_connections_total": 1000,
+   "mnema_ws_events_received_total": 2363,
+   "mnema_ws_events_sent_total": 5407480
+  }
+ },
+ "generator_cpu_cores": 0.10178614253117294,
+ "thresholds": {
+  "max_loss_pct": 0.1,
+  "max_p95_ms": 500,
+  "max_p99_ms": 1500,
+  "max_send_error_pct": 1,
+  "max_ws_errors": 0,
+  "max_reconnects": 0,
+  "max_never_connected": 0,
+  "max_goroutine_leak": 30,
+  "max_cpu_cores": 0,
+  "max_rss_mb": 0
+ },
+ "violations": [],
+ "ok": true
+,
+ "kernel": {"host_udp":{"in_errors":null,"rcvbuf_errors":null,"sndbuf_errors":null},"container_udp":{"in_errors":0,"rcvbuf_errors":0,"sndbuf_errors":0},"cgroup_memory_events":{"low":0,"high":0,"max":0,"oom":0,"oom_kill":0}}
+}

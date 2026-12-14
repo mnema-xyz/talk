@@ -1,0 +1,1 @@
+{"fingerprint":"identical","exit":0,"scenarios":[{"name":"chat1000","exit":0,"result":"chat1000.json","log":"chat1000.log","docker_stats":"chat1000.docker-stats.tsv"}]}

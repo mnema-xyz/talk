@@ -3,15 +3,17 @@
 Mnema Talk is a self-hosted community app: text channels, direct messages and
 voice rooms (called Talks) on a server you run yourself. This page is the one
 path from an empty folder to your first voice call, on a NAS, a home server or a
-VPS. The server itself takes about ten minutes; the domain name, the certificate
+VPS. The server itself took about 20 seconds from an empty folder to the first
+sign-in on our test NAS (images already downloaded, about half a minute with the
+download; [measured](benchmark.md#installing)); the domain name, the certificate
 and the router settings take the rest, and they are the usual reason a first
-install stalls. Words you do not know are in the
+install stalls. We did not time those. Words you do not know are in the
 [glossary](glossary.md#voice-and-network-terms). Stuck? Jump to
 [If something is red](#if-something-is-red).
 
 ## What you'll set up
 
-About ten minutes for the server, plus DNS, certificate and router time.
+About 20 seconds to half a minute for the server (measured on a NAS, [benchmark](benchmark.md#installing)), plus DNS, certificate and router time, which depend on your provider and were not timed.
 
 - **Three containers that Compose runs for you**: the app (web, API and voice),
   PostgreSQL (database) and SeaweedFS (media storage); optionally an updater.

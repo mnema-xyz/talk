@@ -1,0 +1,196 @@
+{
+ "summary": {
+  "browsers": 24,
+  "joinErrors": [],
+  "pageErrors": 0,
+  "neverDecoded": [],
+  "joinMs": {
+   "p50": 6524,
+   "p95": 12086,
+   "max": 12920
+  },
+  "firstFrameAfterWatchMs": {
+   "p50": 102,
+   "p95": 348,
+   "max": 350
+  },
+  "final": {
+   "t": 163273,
+   "hostLoad": 57.1,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 19,
+   "sharerFramesEncoded": 3040,
+   "sharerBytesOut": 5620990
+  }
+ },
+ "timeline": [
+  {
+   "t": 9999,
+   "hostLoad": 17.1,
+   "connected": 11,
+   "watching": 10,
+   "decoding": 0,
+   "viewers": 10,
+   "avgFps": 0,
+   "sharerFramesEncoded": 130,
+   "sharerBytesOut": 227763
+  },
+  {
+   "t": 27249,
+   "hostLoad": 24.1,
+   "connected": 21,
+   "watching": 20,
+   "decoding": 10,
+   "viewers": 20,
+   "avgFps": 14.6,
+   "sharerFramesEncoded": 444,
+   "sharerBytesOut": 783402
+  },
+  {
+   "t": 46866,
+   "hostLoad": 36,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 20,
+   "viewers": 24,
+   "avgFps": 13.4,
+   "sharerFramesEncoded": 758,
+   "sharerBytesOut": 1339117
+  },
+  {
+   "t": 52082,
+   "hostLoad": 36.9,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 17.5,
+   "sharerFramesEncoded": 858,
+   "sharerBytesOut": 1516356
+  },
+  {
+   "t": 62238,
+   "hostLoad": 38.3,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 17.8,
+   "sharerFramesEncoded": 1057,
+   "sharerBytesOut": 1880954
+  },
+  {
+   "t": 72312,
+   "hostLoad": 44.3,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 19.9,
+   "sharerFramesEncoded": 1255,
+   "sharerBytesOut": 2248796
+  },
+  {
+   "t": 82425,
+   "hostLoad": 45.1,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 18.8,
+   "sharerFramesEncoded": 1453,
+   "sharerBytesOut": 2613150
+  },
+  {
+   "t": 92543,
+   "hostLoad": 48.1,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 19.9,
+   "sharerFramesEncoded": 1651,
+   "sharerBytesOut": 2979474
+  },
+  {
+   "t": 102657,
+   "hostLoad": 51.2,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 19.8,
+   "sharerFramesEncoded": 1847,
+   "sharerBytesOut": 3343920
+  },
+  {
+   "t": 112718,
+   "hostLoad": 53.6,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 20,
+   "sharerFramesEncoded": 2047,
+   "sharerBytesOut": 3727746
+  },
+  {
+   "t": 122810,
+   "hostLoad": 57,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 19.9,
+   "sharerFramesEncoded": 2244,
+   "sharerBytesOut": 4097689
+  },
+  {
+   "t": 132865,
+   "hostLoad": 61.9,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 20,
+   "sharerFramesEncoded": 2444,
+   "sharerBytesOut": 4477284
+  },
+  {
+   "t": 142956,
+   "hostLoad": 59.6,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 17.2,
+   "sharerFramesEncoded": 2639,
+   "sharerBytesOut": 4848043
+  },
+  {
+   "t": 153136,
+   "hostLoad": 58.4,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 19,
+   "sharerFramesEncoded": 2839,
+   "sharerBytesOut": 5229959
+  },
+  {
+   "t": 163273,
+   "hostLoad": 57.1,
+   "connected": 25,
+   "watching": 24,
+   "decoding": 24,
+   "viewers": 24,
+   "avgFps": 19,
+   "sharerFramesEncoded": 3040,
+   "sharerBytesOut": 5620990
+  }
+ ]
+}

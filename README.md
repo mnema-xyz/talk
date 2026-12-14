@@ -28,7 +28,7 @@ no accounts on someone else's platform.
 - **Yours, and small to run.** One Go binary with the web app built in, plus
   PostgreSQL and S3-compatible storage (SeaweedFS by default): three
   containers on a NAS, a Raspberry Pi or a small VPS (linux/amd64 and arm64).
-  Low idle memory, no transcoding.
+  About 43 MB of memory with nobody connected (server 3.3.20, [measured](doc/benchmark.md#idle)), no transcoding.
 - **Media is end-to-end encrypted.** Microphone, camera and screen are sealed
   in the browser with MLS-derived keys, so an honest server that relays them
   cannot read them. Text messages are *not* end-to-end encrypted and stay
@@ -323,20 +323,21 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
 ### Operations
 
 - **One binary, three containers**: `app`, PostgreSQL 18 and SeaweedFS (any S3
-  store works). Low idle memory; images for linux/amd64 and linux/arm64, so a
-  NAS or a Raspberry Pi works.
+  store works). About 43 MB of memory with nobody connected; images for linux/amd64 and
+  linux/arm64, so a NAS or a Raspberry Pi works (a Pi has not been measured).
 - **Observable**: Prometheus metrics at `/api/metrics`, a live operator view in
   the System tab, and alert rules you can copy
   ([doc/operations.md](doc/operations.md#monitoring-and-alerts)).
 - **Recoverable**: backup and restore scripts, plus drills in CI that prove
   them: backup to restore, release-to-release upgrade and the PostgreSQL move.
-- **Measured**: `make load-test` reproduces a 100-member call with real
-  decrypting browsers and lightweight viewers
-  ([loadtest/README.md](loadtest/README.md)). On a 4-core Intel N100 home
-  server (3.3.0, one run, load generator on the same machine),
-  1,000 concurrent chat sessions used about 0.65 CPU cores and 107 MB (95th
-  percentile delivery 126 ms) and one screen share to 99 members about 0.56
-  cores; see [doc/benchmark.md](doc/benchmark.md) for the method and limits.
+- **Measured**: `make load-test` runs a 100-member call with real decrypting
+  browsers and lightweight viewers ([loadtest/README.md](loadtest/README.md)). On a
+  4-core Intel N100 home server (server 3.3.20, median of three runs, load generator on the
+  same machine, [raw output](doc/benchmark/raw/2026-12/README.md)), an idle server used 43 MB,
+  1,000 concurrent chat sessions used about 0.67 CPU cores and 112 MB (95th percentile
+  delivery 45 ms), one screen share to 99 members about 0.54 cores and 192 MB, and
+  one screen with ten cameras and three speakers to 100 members 1.90 cores and 418 MB, all without
+  a lost message or packet; see [doc/benchmark.md](doc/benchmark.md#measured-on-3320-december-2026) for the method and limits.
 - A TURN relay built into the server for members behind firewalls that block
   UDP (on by default while no external TURN is configured), an optional
   `coturn` profile and a self-update sidecar (`autoupdate` profile, off by

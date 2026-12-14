@@ -183,6 +183,7 @@ func (m *member) paceTicks(interval time.Duration, fn func()) {
 func (m *member) sendVideo(track *webrtc.TrackLocalStaticRTP, src *vp8Source) {
 	m.paceTicks(src.frameInterval(), func() {
 		for _, p := range src.nextFrame() {
+			stampTransit(p, time.Now())
 			if track.WriteRTP(p) == nil {
 				m.sentB.Add(int64(len(p.Payload)))
 				m.sentPkt.Add(1)

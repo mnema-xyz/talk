@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 438" width="760" height="438" role="img" aria-labelledby="t d">
+<title id="t">Voice and screen share on server 3.3.20: CPU and memory</title>
+<desc id="d">Server CPU in cores and peak resident memory for one screen share to 99 members directly, a screen and three speakers through the built-in relay, and the mixed Talk of a screen, ten cameras and three speakers with 100 members. Median of 3 runs.</desc>
+<style>
+  svg { color-scheme: light dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bg { fill: light-dark(#ffffff, #171918); }
+  .t1 { fill: light-dark(#0f1a15, #e6eae8); }
+  .t2 { fill: light-dark(#45564d, #a3b3aa); }
+  .grid { stroke: light-dark(#dde5e1, #2b2f2d); stroke-width: 1; }
+  .axis { stroke: light-dark(#aebcb5, #3b413e); stroke-width: 1; }
+  .s0 { fill: light-dark(#1c7a50, #2da771); }
+  .s1 { fill: light-dark(#257de0, #338ced); }
+  .r0 { fill: light-dark(#7cc4a0, #2a7d58); }
+  .r1 { fill: light-dark(#2e9a68, #3fae7d); }
+  .r2 { fill: light-dark(#14573b, #8ad9b4); }
+  .l0 { stroke: light-dark(#1c7a50, #2da771); }
+  .l1 { stroke: light-dark(#257de0, #338ced); }
+  .whisk { stroke: light-dark(#0f1a15, #e6eae8); stroke-width: 1.5; fill: none; }
+  .dot { fill: light-dark(#0f1a15, #e6eae8); stroke: light-dark(#ffffff, #171918); stroke-width: 1.5; }
+  .ref { fill: light-dark(#ffffff, #171918); stroke: light-dark(#56675e, #a3b3aa); stroke-width: 2; }
+  .refline { stroke: light-dark(#56675e, #a3b3aa); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .gap { stroke: light-dark(#ffffff, #171918); stroke-width: 2; }
+  .h1 { font-size: 18px; font-weight: 650; }
+  .h2 { font-size: 12px; }
+  .lab { font-size: 12px; }
+  .val { font-size: 12px; font-weight: 600; }
+  .tick { font-size: 11px; }
+  .pt { font-size: 13px; font-weight: 600; }
+</style>
+<rect class="bg" width="760" height="438" rx="12"/>
+<text x="24" y="34" class="h1 t1" text-anchor="start">Voice and screen share, server 3.3.20: CPU and memory</text>
+<text x="24" y="54" class="h2 t2" text-anchor="start">Median of 3 runs per shape (dots: single runs, whisker: range). Intel N100, 4 cores, 16 GB; load generator on</text>
+<text x="24" y="70" class="h2 t2" text-anchor="start">the same machine.</text>
+<text x="24" y="86" class="h2 t2" text-anchor="start">Direct: one screen to 99 members. Relay: screen and 3 speakers, all media through the built-in relay. Mixed:</text>
+<text x="24" y="102" class="h2 t2" text-anchor="start">screen, 10 cameras and 3 speakers, 100 members. Synthetic media: 1.5 Mbit/s screen, 300 kbit/s cameras. Diamond:</text>
+<text x="24" y="118" class="h2 t2" text-anchor="start">earlier record (3.3.0; mixed CPU: 3.3.9).</text>
+<text x="64" y="168" class="pt t1" text-anchor="start">Server CPU</text>
+<text x="364" y="168" class="tick t2" text-anchor="end">cores (4.0 = whole host)</text>
+<line x1="64" x2="364" y1="376" y2="376" class="axis"/>
+<text x="56" y="380" class="tick t2" text-anchor="end">0</text>
+<line x1="64" x2="364" y1="312.6666666666667" y2="312.6666666666667" class="grid"/>
+<text x="56" y="316.6666666666667" class="tick t2" text-anchor="end">1</text>
+<line x1="64" x2="364" y1="249.33333333333334" y2="249.33333333333334" class="grid"/>
+<text x="56" y="253.33333333333334" class="tick t2" text-anchor="end">2</text>
+<line x1="64" x2="364" y1="186" y2="186" class="grid"/>
+<text x="56" y="190" class="tick t2" text-anchor="end">3</text>
+<path class="s0" d="M91 376 V345.86333333333334 Q91 341.86333333333334 95 341.86333333333334 H133 Q137 341.86333333333334 137 345.86333333333334 V376 Z"/>
+<path class="whisk" d="M109 341.10333333333335 H119 M114 341.10333333333335 V341.99 M109 341.99 H119"/>
+<circle class="dot" cx="107" cy="341.10333333333335" r="3"/>
+<circle class="dot" cx="114" cy="341.86333333333334" r="3"/>
+<circle class="dot" cx="121" cy="341.99" r="3"/>
+<path class="ref" d="M114 334.0333333333333 L120.5 340.5333333333333 L114 347.0333333333333 L107.5 340.5333333333333 Z"/>
+<text x="114" y="331.10333333333335" class="val t1" text-anchor="middle">0.54</text>
+<text x="114" y="396" class="lab t1" text-anchor="middle">Direct</text>
+<text x="114" y="411" class="tick t2" text-anchor="middle">screen to 99</text>
+<path class="s0" d="M191 376 V302.73333333333335 Q191 298.73333333333335 195 298.73333333333335 H233 Q237 298.73333333333335 237 302.73333333333335 V376 Z"/>
+<path class="whisk" d="M209 298.1 H219 M214 298.1 V299.30333333333334 M209 299.30333333333334 H219"/>
+<circle class="dot" cx="207" cy="298.1" r="3"/>
+<circle class="dot" cx="214" cy="299.30333333333334" r="3"/>
+<circle class="dot" cx="221" cy="298.73333333333335" r="3"/>
+<path class="ref" d="M214 284.6333333333333 L220.5 291.1333333333333 L214 297.6333333333333 L207.5 291.1333333333333 Z"/>
+<text x="214" y="288.1" class="val t1" text-anchor="middle">1.22</text>
+<text x="214" y="396" class="lab t1" text-anchor="middle">Relay</text>
+<text x="214" y="411" class="tick t2" text-anchor="middle">screen, 3 speakers</text>
+<path class="s0" d="M291 376 V259.98333333333335 Q291 255.98333333333332 295 255.98333333333332 H333 Q337 255.98333333333332 337 259.98333333333335 V376 Z"/>
+<path class="whisk" d="M309 255.22333333333333 H319 M314 255.22333333333333 V257.18666666666667 M309 257.18666666666667 H319"/>
+<circle class="dot" cx="307" cy="255.22333333333333" r="3"/>
+<circle class="dot" cx="314" cy="255.98333333333332" r="3"/>
+<circle class="dot" cx="321" cy="257.18666666666667" r="3"/>
+<path class="ref" d="M314 248.53333333333336 L320.5 255.03333333333336 L314 261.53333333333336 L307.5 255.03333333333336 Z"/>
+<text x="314" y="245.22333333333333" class="val t1" text-anchor="middle">1.9</text>
+<text x="314" y="396" class="lab t1" text-anchor="middle">Mixed</text>
+<text x="314" y="411" class="tick t2" text-anchor="middle">screen, 10 cams</text>
+<text x="436" y="168" class="pt t1" text-anchor="start">Server memory</text>
+<text x="736" y="168" class="tick t2" text-anchor="end">MB, peak resident</text>
+<line x1="436" x2="736" y1="376" y2="376" class="axis"/>
+<text x="428" y="380" class="tick t2" text-anchor="end">0</text>
+<line x1="436" x2="736" y1="312.6666666666667" y2="312.6666666666667" class="grid"/>
+<text x="428" y="316.6666666666667" class="tick t2" text-anchor="end">200</text>
+<line x1="436" x2="736" y1="249.33333333333334" y2="249.33333333333334" class="grid"/>
+<text x="428" y="253.33333333333334" class="tick t2" text-anchor="end">400</text>
+<line x1="436" x2="736" y1="186" y2="186" class="grid"/>
+<text x="428" y="190" class="tick t2" text-anchor="end">600</text>
+<path class="s0" d="M463 376 V319.3273 Q463 315.3273 467 315.3273 H505 Q509 315.3273 509 319.3273 V376 Z"/>
+<path class="whisk" d="M481 314.84755 H491 M486 314.84755 V316.19465 M481 316.19465 H491"/>
+<circle class="dot" cx="479" cy="315.3273" r="3"/>
+<circle class="dot" cx="486" cy="314.84755" r="3"/>
+<circle class="dot" cx="493" cy="316.19465" r="3"/>
+<path class="ref" d="M486 312.18333333333334 L492.5 318.68333333333334 L486 325.18333333333334 L479.5 318.68333333333334 Z"/>
+<text x="486" y="304.84755" class="val t1" text-anchor="middle">192</text>
+<text x="486" y="396" class="lab t1" text-anchor="middle">Direct</text>
+<text x="486" y="411" class="tick t2" text-anchor="middle">screen to 99</text>
+<path class="s0" d="M563 376 V314.8892166666667 Q563 310.8892166666667 567 310.8892166666667 H605 Q609 310.8892166666667 609 314.8892166666667 V376 Z"/>
+<path class="whisk" d="M581 310.87559999999996 H591 M586 310.87559999999996 V311.50260000000003 M581 311.50260000000003 H591"/>
+<circle class="dot" cx="579" cy="311.50260000000003" r="3"/>
+<circle class="dot" cx="586" cy="310.87559999999996" r="3"/>
+<circle class="dot" cx="593" cy="310.8892166666667" r="3"/>
+<path class="ref" d="M586 308.7 L592.5 315.2 L586 321.7 L579.5 315.2 Z"/>
+<text x="586" y="300.87559999999996" class="val t1" text-anchor="middle">206</text>
+<text x="586" y="396" class="lab t1" text-anchor="middle">Relay</text>
+<text x="586" y="411" class="tick t2" text-anchor="middle">screen, 3 speakers</text>
+<path class="s0" d="M663 376 V247.49115 Q663 243.49115 667 243.49115 H705 Q709 243.49115 709 247.49115 V376 Z"/>
+<path class="whisk" d="M681 241.78273333333334 H691 M686 241.78273333333334 V243.98705 M681 243.98705 H691"/>
+<circle class="dot" cx="679" cy="243.98705" r="3"/>
+<circle class="dot" cx="686" cy="243.49115" r="3"/>
+<circle class="dot" cx="693" cy="241.78273333333334" r="3"/>
+<path class="ref" d="M686 235.55 L692.5 242.05 L686 248.55 L679.5 242.05 Z"/>
+<text x="686" y="231.78273333333334" class="val t1" text-anchor="middle">418</text>
+<text x="686" y="396" class="lab t1" text-anchor="middle">Mixed</text>
+<text x="686" y="411" class="tick t2" text-anchor="middle">screen, 10 cams</text>
+</svg>

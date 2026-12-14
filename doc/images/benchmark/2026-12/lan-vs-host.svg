@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 444" width="760" height="444" role="img" aria-labelledby="t d">
+<title id="t">Server 3.3.20: load generator on the host or on another machine</title>
+<desc id="d">Server CPU in cores for the same scenarios with the load generator on the same machine and with it on a laptop on the local network. Medians with the single runs.</desc>
+<style>
+  svg { color-scheme: light dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bg { fill: light-dark(#ffffff, #171918); }
+  .t1 { fill: light-dark(#0f1a15, #e6eae8); }
+  .t2 { fill: light-dark(#45564d, #a3b3aa); }
+  .grid { stroke: light-dark(#dde5e1, #2b2f2d); stroke-width: 1; }
+  .axis { stroke: light-dark(#aebcb5, #3b413e); stroke-width: 1; }
+  .s0 { fill: light-dark(#1c7a50, #2da771); }
+  .s1 { fill: light-dark(#257de0, #338ced); }
+  .r0 { fill: light-dark(#7cc4a0, #2a7d58); }
+  .r1 { fill: light-dark(#2e9a68, #3fae7d); }
+  .r2 { fill: light-dark(#14573b, #8ad9b4); }
+  .l0 { stroke: light-dark(#1c7a50, #2da771); }
+  .l1 { stroke: light-dark(#257de0, #338ced); }
+  .whisk { stroke: light-dark(#0f1a15, #e6eae8); stroke-width: 1.5; fill: none; }
+  .dot { fill: light-dark(#0f1a15, #e6eae8); stroke: light-dark(#ffffff, #171918); stroke-width: 1.5; }
+  .ref { fill: light-dark(#ffffff, #171918); stroke: light-dark(#56675e, #a3b3aa); stroke-width: 2; }
+  .refline { stroke: light-dark(#56675e, #a3b3aa); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .gap { stroke: light-dark(#ffffff, #171918); stroke-width: 2; }
+  .h1 { font-size: 18px; font-weight: 650; }
+  .h2 { font-size: 12px; }
+  .lab { font-size: 12px; }
+  .val { font-size: 12px; font-weight: 600; }
+  .tick { font-size: 11px; }
+  .pt { font-size: 13px; font-weight: 600; }
+</style>
+<rect class="bg" width="760" height="444" rx="12"/>
+<text x="24" y="34" class="h1 t1" text-anchor="start">Server 3.3.20: generator on the host and on a laptop over the LAN</text>
+<text x="24" y="54" class="h2 t2" text-anchor="start">Same server, same scenarios. Green: generator on the same four cores (median of three runs). Blue: generator on</text>
+<text x="24" y="70" class="h2 t2" text-anchor="start">a laptop in a Linux container, over Wi-Fi 6E, one run each; the relay shape could not be run this way. The</text>
+<text x="24" y="86" class="h2 t2" text-anchor="start">server CPU is the application process only; dots are single runs.</text>
+<text x="64" y="136" class="pt t1" text-anchor="start">Server CPU</text>
+<text x="736" y="136" class="tick t2" text-anchor="end">cores (4.0 = whole host)</text>
+<line x1="64" x2="736" y1="344" y2="344" class="axis"/>
+<text x="56" y="348" class="tick t2" text-anchor="end">0</text>
+<line x1="64" x2="736" y1="280.6666666666667" y2="280.6666666666667" class="grid"/>
+<text x="56" y="284.6666666666667" class="tick t2" text-anchor="end">1</text>
+<line x1="64" x2="736" y1="217.33333333333334" y2="217.33333333333334" class="grid"/>
+<text x="56" y="221.33333333333334" class="tick t2" text-anchor="end">2</text>
+<line x1="64" x2="736" y1="154" y2="154" class="grid"/>
+<text x="56" y="158" class="tick t2" text-anchor="end">3</text>
+<path class="s0" d="M129 344 V305.63 Q129 301.63 133 301.63 H171 Q175 301.63 175 305.63 V344 Z"/>
+<path class="whisk" d="M147 300.99666666666667 H157 M152 300.99666666666667 V301.75666666666666 M147 301.75666666666666 H157"/>
+<circle class="dot" cx="145" cy="301.75666666666666" r="3"/>
+<circle class="dot" cx="152" cy="300.99666666666667" r="3"/>
+<circle class="dot" cx="159" cy="301.63" r="3"/>
+<text x="152" y="290.99666666666667" class="val t1" text-anchor="middle">0.67</text>
+<path class="s1" d="M177 344 V296.1933333333333 Q177 292.1933333333333 181 292.1933333333333 H219 Q223 292.1933333333333 223 296.1933333333333 V344 Z"/>
+<circle class="dot" cx="200" cy="292.1933333333333" r="3"/>
+<text x="200" y="282.1933333333333" class="val t1" text-anchor="middle">0.82</text>
+<text x="176" y="364" class="lab t1" text-anchor="middle">Chat</text>
+<text x="176" y="379" class="tick t2" text-anchor="middle">1,000 sessions</text>
+<path class="s0" d="M353 344 V313.86333333333334 Q353 309.86333333333334 357 309.86333333333334 H395 Q399 309.86333333333334 399 313.86333333333334 V344 Z"/>
+<path class="whisk" d="M371 309.10333333333335 H381 M376 309.10333333333335 V309.99 M371 309.99 H381"/>
+<circle class="dot" cx="369" cy="309.10333333333335" r="3"/>
+<circle class="dot" cx="376" cy="309.86333333333334" r="3"/>
+<circle class="dot" cx="383" cy="309.99" r="3"/>
+<text x="376" y="299.10333333333335" class="val t1" text-anchor="middle">0.54</text>
+<path class="s1" d="M401 344 V310.25333333333333 Q401 306.25333333333333 405 306.25333333333333 H443 Q447 306.25333333333333 447 310.25333333333333 V344 Z"/>
+<circle class="dot" cx="424" cy="306.25333333333333" r="3"/>
+<text x="424" y="296.25333333333333" class="val t1" text-anchor="middle">0.6</text>
+<text x="400" y="364" class="lab t1" text-anchor="middle">Screen to 99</text>
+<text x="400" y="379" class="tick t2" text-anchor="middle">direct</text>
+<path class="s0" d="M577 344 V227.98333333333332 Q577 223.98333333333332 581 223.98333333333332 H619 Q623 223.98333333333332 623 227.98333333333332 V344 Z"/>
+<path class="whisk" d="M595 223.22333333333333 H605 M600 223.22333333333333 V225.18666666666667 M595 225.18666666666667 H605"/>
+<circle class="dot" cx="593" cy="223.22333333333333" r="3"/>
+<circle class="dot" cx="600" cy="223.98333333333332" r="3"/>
+<circle class="dot" cx="607" cy="225.18666666666667" r="3"/>
+<text x="600" y="213.22333333333333" class="val t1" text-anchor="middle">1.9</text>
+<path class="s1" d="M625 344 V211.64333333333335 Q625 207.64333333333335 629 207.64333333333335 H667 Q671 207.64333333333335 671 211.64333333333335 V344 Z"/>
+<circle class="dot" cx="648" cy="207.64333333333335" r="3"/>
+<text x="648" y="197.64333333333335" class="val t1" text-anchor="middle">2.15</text>
+<text x="624" y="364" class="lab t1" text-anchor="middle">Mixed Talk</text>
+<text x="624" y="379" class="tick t2" text-anchor="middle">100 members</text>
+<rect class="s0" x="24" y="408" width="12" height="12" rx="3"/>
+<text x="42" y="418" class="lab t2" text-anchor="start">generator on the host</text>
+<rect class="s1" x="198.6" y="408" width="12" height="12" rx="3"/>
+<text x="216.6" y="418" class="lab t2" text-anchor="start">generator on a laptop (LAN)</text>
+<circle class="dot" cx="418.79999999999995" cy="414" r="3"/>
+<text x="428.79999999999995" y="418" class="lab t2" text-anchor="start">one run</text>
+<path class="whisk" d="M488.99999999999994 408 V420 M484.99999999999994 408 H492.99999999999994 M484.99999999999994 420 H492.99999999999994"/>
+<text x="498.99999999999994" y="418" class="lab t2" text-anchor="start">range</text>
+</svg>

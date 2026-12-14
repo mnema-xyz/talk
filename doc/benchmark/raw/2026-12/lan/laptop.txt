@@ -1,0 +1,17 @@
+== laptop
+2026-12-14 04:20:10.989 system_profiler[25757:29973601] hw.cpufamily: 0x1d5a87e8
+      Model Name: MacBook Pro
+      Model Identifier: Mac17,2
+      Chip: Apple M5
+      Total Number of Cores: 10 (4 Super and 6 Efficiency)
+      Memory: 32 GB
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+== network
+          Supported PHY Modes: 802.11 a/b/g/n/ac/ax
+              PHY Mode: 802.11ax
+              Channel: 37 (6GHz, 160MHz)
+              Signal / Noise: -65 dBm / -93 dBm
+10 packets transmitted, 10 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 3.620/5.103/7.614/1.579 ms
