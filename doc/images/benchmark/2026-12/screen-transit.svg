@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 424" width="760" height="424" role="img" aria-labelledby="t d">
+<title id="t">Screen share on server 3.3.20: delay through the server</title>
+<desc id="d">Time a video packet needs from the publisher's write through the server to a viewer's read, 50th, 95th and 99th percentile, with generator and server on the same machine. Median of 3 runs. This is not glass-to-glass latency.</desc>
+<style>
+  svg { color-scheme: light dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bg { fill: light-dark(#ffffff, #171918); }
+  .t1 { fill: light-dark(#0f1a15, #e6eae8); }
+  .t2 { fill: light-dark(#45564d, #a3b3aa); }
+  .grid { stroke: light-dark(#dde5e1, #2b2f2d); stroke-width: 1; }
+  .axis { stroke: light-dark(#aebcb5, #3b413e); stroke-width: 1; }
+  .s0 { fill: light-dark(#1c7a50, #2da771); }
+  .s1 { fill: light-dark(#257de0, #338ced); }
+  .r0 { fill: light-dark(#7cc4a0, #2a7d58); }
+  .r1 { fill: light-dark(#2e9a68, #3fae7d); }
+  .r2 { fill: light-dark(#14573b, #8ad9b4); }
+  .l0 { stroke: light-dark(#1c7a50, #2da771); }
+  .l1 { stroke: light-dark(#257de0, #338ced); }
+  .whisk { stroke: light-dark(#0f1a15, #e6eae8); stroke-width: 1.5; fill: none; }
+  .dot { fill: light-dark(#0f1a15, #e6eae8); stroke: light-dark(#ffffff, #171918); stroke-width: 1.5; }
+  .ref { fill: light-dark(#ffffff, #171918); stroke: light-dark(#56675e, #a3b3aa); stroke-width: 2; }
+  .refline { stroke: light-dark(#56675e, #a3b3aa); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .gap { stroke: light-dark(#ffffff, #171918); stroke-width: 2; }
+  .h1 { font-size: 18px; font-weight: 650; }
+  .h2 { font-size: 12px; }
+  .lab { font-size: 12px; }
+  .val { font-size: 12px; font-weight: 600; }
+  .tick { font-size: 11px; }
+  .pt { font-size: 13px; font-weight: 600; }
+</style>
+<rect class="bg" width="760" height="424" rx="12"/>
+<text x="24" y="34" class="h1 t1" text-anchor="start">Screen share, server 3.3.20: packet delay through the server</text>
+<text x="24" y="54" class="h2 t2" text-anchor="start">Video packets (the screen; in the mixed shape also the cameras), publisher write to viewer read, same host and</text>
+<text x="24" y="70" class="h2 t2" text-anchor="start">clock, with the generator on the same four cores. Not glass to glass: capture, encoding, decoding, the browser's</text>
+<text x="24" y="86" class="h2 t2" text-anchor="start">jitter buffer and the network add to it. Dots: single runs.</text>
+<text x="64" y="136" class="pt t1" text-anchor="start">Delay</text>
+<text x="736" y="136" class="tick t2" text-anchor="end">milliseconds</text>
+<line x1="64" x2="736" y1="324" y2="324" class="axis"/>
+<text x="56" y="328" class="tick t2" text-anchor="end">0</text>
+<line x1="64" x2="736" y1="281.5" y2="281.5" class="grid"/>
+<text x="56" y="285.5" class="tick t2" text-anchor="end">50</text>
+<line x1="64" x2="736" y1="239" y2="239" class="grid"/>
+<text x="56" y="243" class="tick t2" text-anchor="end">100</text>
+<line x1="64" x2="736" y1="196.5" y2="196.5" class="grid"/>
+<text x="56" y="200.5" class="tick t2" text-anchor="end">150</text>
+<line x1="64" x2="736" y1="154" y2="154" class="grid"/>
+<text x="56" y="158" class="tick t2" text-anchor="end">200</text>
+<path class="r0" d="M105 324 V315.505 Q105 311.505 109 311.505 H147 Q151 311.505 151 315.505 V324 Z"/>
+<path class="whisk" d="M123 310.995 H133 M128 310.995 V311.505 M123 311.505 H133"/>
+<circle class="dot" cx="121" cy="311.505" r="3"/>
+<circle class="dot" cx="128" cy="311.505" r="3"/>
+<circle class="dot" cx="135" cy="310.995" r="3"/>
+<text x="128" y="300.995" class="val t1" text-anchor="middle">15</text>
+<path class="r1" d="M153 324 V280.06 Q153 276.06 157 276.06 H195 Q199 276.06 199 280.06 V324 Z"/>
+<path class="whisk" d="M171 274.02 H181 M176 274.02 V276.23 M171 276.23 H181"/>
+<circle class="dot" cx="169" cy="276.06" r="3"/>
+<circle class="dot" cx="176" cy="276.23" r="3"/>
+<circle class="dot" cx="183" cy="274.02" r="3"/>
+<text x="176" y="264.02" class="val t1" text-anchor="middle">56</text>
+<path class="r2" d="M201 324 V251.58499999999998 Q201 247.58499999999998 205 247.58499999999998 H243 Q247 247.58499999999998 247 251.58499999999998 V324 Z"/>
+<path class="whisk" d="M219 245.29000000000002 H229 M224 245.29000000000002 V247.58499999999998 M219 247.58499999999998 H229"/>
+<circle class="dot" cx="217" cy="247.58499999999998" r="3"/>
+<circle class="dot" cx="224" cy="247.58499999999998" r="3"/>
+<circle class="dot" cx="231" cy="245.29000000000002" r="3"/>
+<text x="224" y="235.29000000000002" class="val t1" text-anchor="middle">90</text>
+<text x="176" y="344" class="lab t1" text-anchor="middle">Screen to 99</text>
+<text x="176" y="359" class="tick t2" text-anchor="middle">direct</text>
+<path class="r0" d="M329 324 V317.205 Q329 313.205 333 313.205 H371 Q375 313.205 375 317.205 V324 Z"/>
+<path class="whisk" d="M347 313.035 H357 M352 313.035 V313.375 M347 313.375 H357"/>
+<circle class="dot" cx="345" cy="313.035" r="3"/>
+<circle class="dot" cx="352" cy="313.375" r="3"/>
+<circle class="dot" cx="359" cy="313.205" r="3"/>
+<text x="352" y="303.035" class="val t1" text-anchor="middle">13</text>
+<path class="r1" d="M377 324 V287.625 Q377 283.625 381 283.625 H419 Q423 283.625 423 287.625 V324 Z"/>
+<path class="whisk" d="M395 282.69 H405 M400 282.69 V286.77 M395 286.77 H405"/>
+<circle class="dot" cx="393" cy="282.69" r="3"/>
+<circle class="dot" cx="400" cy="286.77" r="3"/>
+<circle class="dot" cx="407" cy="283.625" r="3"/>
+<text x="400" y="272.69" class="val t1" text-anchor="middle">48</text>
+<path class="r2" d="M425 324 V260.85 Q425 256.85 429 256.85 H467 Q471 256.85 471 260.85 V324 Z"/>
+<path class="whisk" d="M443 253.535 H453 M448 253.535 V259.995 M443 259.995 H453"/>
+<circle class="dot" cx="441" cy="253.535" r="3"/>
+<circle class="dot" cx="448" cy="259.995" r="3"/>
+<circle class="dot" cx="455" cy="256.85" r="3"/>
+<text x="448" y="243.535" class="val t1" text-anchor="middle">79</text>
+<text x="400" y="344" class="lab t1" text-anchor="middle">Screen + 3 speakers</text>
+<text x="400" y="359" class="tick t2" text-anchor="middle">through the relay</text>
+<path class="r0" d="M553 324 V322.73 Q553 318.73 557 318.73 H595 Q599 318.73 599 322.73 V324 Z"/>
+<path class="whisk" d="M571 318.22 H581 M576 318.22 V319.07 M571 319.07 H581"/>
+<circle class="dot" cx="569" cy="318.73" r="3"/>
+<circle class="dot" cx="576" cy="319.07" r="3"/>
+<circle class="dot" cx="583" cy="318.22" r="3"/>
+<text x="576" y="308.22" class="val t1" text-anchor="middle">6</text>
+<path class="r1" d="M601 324 V277.765 Q601 273.765 605 273.765 H643 Q647 273.765 647 277.765 V324 Z"/>
+<path class="whisk" d="M619 268.40999999999997 H629 M624 268.40999999999997 V281.67 M619 281.67 H629"/>
+<circle class="dot" cx="617" cy="273.765" r="3"/>
+<circle class="dot" cx="624" cy="281.67" r="3"/>
+<circle class="dot" cx="631" cy="268.40999999999997" r="3"/>
+<text x="624" y="258.40999999999997" class="val t1" text-anchor="middle">59</text>
+<path class="r2" d="M649 324 V199.82 Q649 195.82 653 195.82 H691 Q695 195.82 695 199.82 V324 Z"/>
+<path class="whisk" d="M667 195.48000000000002 H677 M672 195.48000000000002 V227.525 M667 227.525 H677"/>
+<circle class="dot" cx="665" cy="195.82" r="3"/>
+<circle class="dot" cx="672" cy="227.525" r="3"/>
+<circle class="dot" cx="679" cy="195.48000000000002" r="3"/>
+<text x="672" y="185.48000000000002" class="val t1" text-anchor="middle">151</text>
+<text x="624" y="344" class="lab t1" text-anchor="middle">Screen, 10 cameras,</text>
+<text x="624" y="359" class="tick t2" text-anchor="middle">3 speakers, 100 members</text>
+<rect class="r0" x="24" y="388" width="12" height="12" rx="3"/>
+<text x="42" y="398" class="lab t2" text-anchor="start">p50</text>
+<rect class="r1" x="79.8" y="388" width="12" height="12" rx="3"/>
+<text x="97.8" y="398" class="lab t2" text-anchor="start">p95</text>
+<rect class="r2" x="135.6" y="388" width="12" height="12" rx="3"/>
+<text x="153.6" y="398" class="lab t2" text-anchor="start">p99</text>
+<circle class="dot" cx="197.39999999999998" cy="394" r="3"/>
+<text x="207.39999999999998" y="398" class="lab t2" text-anchor="start">one run</text>
+<path class="whisk" d="M267.59999999999997 388 V400 M263.59999999999997 388 H271.59999999999997 M263.59999999999997 400 H271.59999999999997"/>
+<text x="277.59999999999997" y="398" class="lab t2" text-anchor="start">range</text>
+</svg>

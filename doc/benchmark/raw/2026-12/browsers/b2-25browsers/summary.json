@@ -1,0 +1,15 @@
+{
+ "ok": true,
+ "thresholds": {
+  "stallS": 3,
+  "firstFrameMs": 15000,
+  "heapPct": 50,
+  "goroutineLeak": 30,
+  "neverConnected": 0,
+  "viewerStallMs": 30000
+ },
+ "lines": [
+  "browsers   24 watching: join p50/p95 6524/12086 ms, first frame after watch p50/p95 102/348 ms, final {\"t\":163273,\"hostLoad\":57.1,\"connected\":25,\"watching\":24,\"decoding\":24,\"viewers\":24,\"avgFps\":19,\"sharerFramesEncoded\":3040,\"sharerBytesOut\":5620990}"
+ ],
+ "violations": []
+}

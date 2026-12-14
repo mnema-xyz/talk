@@ -1,0 +1,1 @@
+{"fingerprint":"identical","exit":0,"scenarios":[{"name":"mixed","exit":0,"result":"mixed.json","log":"mixed.log","docker_stats":"mixed.docker-stats.tsv"}]}

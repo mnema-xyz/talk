@@ -1,0 +1,65 @@
+goos: linux
+goarch: amd64
+pkg: github.com/mnema-xyz/talk/internal/fastudp
+cpu: Intel(R) N100
+BenchmarkParallelSend/runtime           	  683037	      5029 ns/op	 238.64 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime           	  740964	      5070 ns/op	 236.67 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime           	  748772	      5092 ns/op	 235.67 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime           	  788397	      5044 ns/op	 237.90 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime           	  716726	      5043 ns/op	 237.97 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime           	  719554	      5076 ns/op	 236.40 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime           	  758254	      5105 ns/op	 235.08 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime           	  679677	      5095 ns/op	 235.51 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime           	  723813	      5089 ns/op	 235.80 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime           	  768913	      5073 ns/op	 236.55 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  659090	      5380 ns/op	 223.05 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  597766	      5489 ns/op	 218.62 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  666399	      5543 ns/op	 216.50 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  637615	      5458 ns/op	 219.87 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  666610	      5402 ns/op	 222.13 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  637224	      5408 ns/op	 221.88 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  666206	      5489 ns/op	 218.60 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  659257	      5569 ns/op	 215.47 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  637832	      5404 ns/op	 222.08 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-2         	  658255	      5376 ns/op	 223.21 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  564121	      6519 ns/op	 184.07 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  537069	      6513 ns/op	 184.26 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  557240	      6544 ns/op	 183.36 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  565210	      6559 ns/op	 182.96 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  569492	      6525 ns/op	 183.90 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  542841	      6516 ns/op	 184.15 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  559606	      6556 ns/op	 183.05 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  563312	      6498 ns/op	 184.69 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  549510	      6471 ns/op	 185.45 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/runtime-4         	  555602	      6511 ns/op	 184.31 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  705370	      5009 ns/op	 239.56 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  685603	      5035 ns/op	 238.34 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  734928	      5009 ns/op	 239.59 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  734394	      5037 ns/op	 238.22 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  739398	      4984 ns/op	 240.78 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  732613	      5039 ns/op	 238.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  709011	      4993 ns/op	 240.36 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  745119	      5011 ns/op	 239.49 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  673683	      4989 ns/op	 240.53 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct            	  756768	      5005 ns/op	 239.74 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1361874	      2628 ns/op	 456.59 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1373250	      2626 ns/op	 456.90 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1368447	      2631 ns/op	 456.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1373070	      2625 ns/op	 457.09 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1373029	      2643 ns/op	 454.10 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1360851	      2628 ns/op	 456.58 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1342533	      2643 ns/op	 454.08 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1367893	      2640 ns/op	 454.51 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1377722	      2637 ns/op	 455.08 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-2          	 1366587	      2635 ns/op	 455.45 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2270736	      1545 ns/op	 776.70 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2270916	      1564 ns/op	 767.18 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2325336	      1571 ns/op	 764.09 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2354816	      1554 ns/op	 772.18 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2257664	      1569 ns/op	 764.75 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2320357	      1578 ns/op	 760.24 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2324203	      1565 ns/op	 766.85 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2355006	      1564 ns/op	 767.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2267616	      1566 ns/op	 766.52 MB/s	       0 B/op	       0 allocs/op
+BenchmarkParallelSend/direct-4          	 2273304	      1600 ns/op	 750.09 MB/s	       0 B/op	       0 allocs/op
+PASS

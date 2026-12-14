@@ -1,0 +1,215 @@
+{
+ "summary": {
+  "browsers": 48,
+  "joinErrors": [
+   {
+    "i": 33,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 32,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 31,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 35,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 37,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 41,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 42,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 44,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 43,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 45,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 46,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 47,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   },
+   {
+    "i": 48,
+    "e": "TimeoutError: page.waitForFunction: Timeout 60000ms exceeded."
+   }
+  ],
+  "pageErrors": 0,
+  "neverDecoded": [
+   34,
+   33,
+   35,
+   36,
+   39,
+   40,
+   43,
+   46,
+   48
+  ],
+  "joinMs": {
+   "p50": 9580,
+   "p95": 39399,
+   "max": 40705
+  },
+  "firstFrameAfterWatchMs": {
+   "p50": 198,
+   "p95": 4483,
+   "max": 5766
+  },
+  "final": {
+   "t": 408359,
+   "hostLoad": 138.9,
+   "connected": 10,
+   "watching": 22,
+   "decoding": 0,
+   "viewers": 48,
+   "avgFps": 0,
+   "sharerFramesEncoded": 0,
+   "sharerBytesOut": 0
+  }
+ },
+ "timeline": [
+  {
+   "t": 10217,
+   "hostLoad": 50.9,
+   "connected": 11,
+   "watching": 10,
+   "decoding": 0,
+   "viewers": 10,
+   "avgFps": 0,
+   "sharerFramesEncoded": 127,
+   "sharerBytesOut": 221158
+  },
+  {
+   "t": 27107,
+   "hostLoad": 51.3,
+   "connected": 21,
+   "watching": 20,
+   "decoding": 10,
+   "viewers": 20,
+   "avgFps": 14.7,
+   "sharerFramesEncoded": 413,
+   "sharerBytesOut": 726099
+  },
+  {
+   "t": 83207,
+   "hostLoad": 88,
+   "connected": 31,
+   "watching": 30,
+   "decoding": 20,
+   "viewers": 30,
+   "avgFps": 4.2,
+   "sharerFramesEncoded": 990,
+   "sharerBytesOut": 1777378
+  },
+  {
+   "t": 184762,
+   "hostLoad": 136,
+   "connected": 5,
+   "watching": 5,
+   "decoding": 3,
+   "viewers": 40,
+   "avgFps": 0,
+   "sharerFramesEncoded": 0,
+   "sharerBytesOut": 0
+  },
+  {
+   "t": 293097,
+   "hostLoad": 175,
+   "connected": 2,
+   "watching": 2,
+   "decoding": 2,
+   "viewers": 48,
+   "avgFps": 0,
+   "sharerFramesEncoded": 0,
+   "sharerBytesOut": 0
+  },
+  {
+   "t": 306867,
+   "hostLoad": 169.7,
+   "connected": 2,
+   "watching": 10,
+   "decoding": 0,
+   "viewers": 48,
+   "avgFps": 0,
+   "sharerFramesEncoded": 0,
+   "sharerBytesOut": 0
+  },
+  {
+   "t": 325353,
+   "hostLoad": 160.1,
+   "connected": 3,
+   "watching": 12,
+   "decoding": 1,
+   "viewers": 48,
+   "avgFps": 0,
+   "sharerFramesEncoded": 7,
+   "sharerBytesOut": 0
+  },
+  {
+   "t": 343868,
+   "hostLoad": 155.8,
+   "connected": 7,
+   "watching": 14,
+   "decoding": 0,
+   "viewers": 48,
+   "avgFps": 0,
+   "sharerFramesEncoded": 0,
+   "sharerBytesOut": 0
+  },
+  {
+   "t": 362365,
+   "hostLoad": 147.4,
+   "connected": 9,
+   "watching": 14,
+   "decoding": 0,
+   "viewers": 48,
+   "avgFps": 0,
+   "sharerFramesEncoded": 0,
+   "sharerBytesOut": 0
+  },
+  {
+   "t": 380883,
+   "hostLoad": 144.5,
+   "connected": 5,
+   "watching": 11,
+   "decoding": 0,
+   "viewers": 48,
+   "avgFps": 0,
+   "sharerFramesEncoded": 0,
+   "sharerBytesOut": 0
+  },
+  {
+   "t": 408359,
+   "hostLoad": 138.9,
+   "connected": 10,
+   "watching": 22,
+   "decoding": 0,
+   "viewers": 48,
+   "avgFps": 0,
+   "sharerFramesEncoded": 0,
+   "sharerBytesOut": 0
+  }
+ ]
+}

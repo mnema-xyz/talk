@@ -64,6 +64,8 @@ type result struct {
 	Media   map[mediaClass]classResult `json:"media,omitempty"`
 	Server  lt.ServerSummary           `json:"server"`
 	Stages  *stageSplit                `json:"packet_stages,omitempty"`
+	// Transit is the packet delay through the SFU (TRANSIT_STAMP=1).
+	Transit *transitSummary `json:"sfu_transit,omitempty"`
 	// GeneratorCores is the CPU this tool used itself, in cores on average.
 	GeneratorCores float64          `json:"generator_cpu_cores"`
 	Thresholds     *voiceThresholds `json:"thresholds,omitempty"`

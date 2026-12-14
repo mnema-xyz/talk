@@ -166,7 +166,7 @@ from the admin console (see [Updates](#updates)).
 
 What a server needs depends on the largest Talk you run, not on how many
 members have an account: chat is cheap (1,000 connected chat sessions used about
-0.65 of a core and 107 MB in the [benchmark](benchmark.md), server 3.3.0, one run), while every video
+0.67 of a core and 112 MB in the [benchmark](benchmark.md#measured-on-3320-december-2026), server 3.3.20, median of three runs; an idle server uses about 43 MB), while every video
 stream the server forwards costs CPU, memory and upload bandwidth. The rows
 below come from the [sizing guide](benchmark.md#sizing-guide) (a model fitted on servers 2.4.0 and 2.5.0, not refitted since 3.3.9) and describe one
 Talk at a time with 3 speakers, plus the screen share or cameras named.

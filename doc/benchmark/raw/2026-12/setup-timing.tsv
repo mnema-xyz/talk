@@ -1,0 +1,25 @@
+run	phase	ms	note
+0	setup	663	manual run at the start of the series (setup, then ports and names edited by hand, then the phases)
+0	pull	12653	cold: the object-store image (seaweedfs 4.55) was not on the host; the database image was
+0	up	17769	rc=0
+0	login	336	http=200
+1	setup	633	
+1	pull	537	images on the host (pulled by an earlier attempt)
+1	up	17826	rc=0
+1	login	355	http=200
+2	setup	655	
+2	pull	532	images on the host
+2	up	17837	rc=0
+2	login	337	http=200
+3	setup	650	
+3	pull	538	images on the host
+3	up	17832	rc=0
+3	login	366	http=200
+4	setup	665	
+4	pull	532	images on the host
+4	up	17861	rc=0
+4	login	344	http=200
+5	setup	660	
+5	pull	539	images on the host
+5	up	17926	rc=0
+5	login	339	http=200
