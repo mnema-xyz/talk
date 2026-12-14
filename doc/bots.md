@@ -583,7 +583,7 @@ removal.
 
 ### A minimal client
 
-JavaScript (Node 22, no libraries):
+JavaScript (Node 24 or newer, no libraries; tested with Node 24.12 and 26.15):
 
 ```js
 const token = process.env.TOKEN
