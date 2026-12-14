@@ -120,10 +120,12 @@ Not kept from the hardening run (lost with a temporary directory before they wer
 review of #768 (permission checks refuse without a service), the first two
 rounds for #771 and the second round for #779.
 
-## 2026-12: rechecks of findings
+## 2026-12: findings of an automated AI pentest (ARTEX)
 
-The pull requests below (#954, #957, #962) attribute these findings to ARTEX
-and describe them as findings of a black-box test of a production instance.
+The findings came from ARTEX, an open-source framework for autonomous,
+AI-driven penetration testing, run as a black-box test against a production
+instance. It is an automated tool, not an external audit. The pull requests
+below (#954, #957, #962) fix or recheck each finding.
 
 | Report | Change | Subject |
 |---|---|---|
