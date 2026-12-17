@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.24](https://github.com/mnema-xyz/talk/compare/v3.3.23...v3.3.24) (2026-12-17)
+
+
+### Bug Fixes
+
+* **security:** seal webhook and VAPID secrets at rest, throttle metrics guesses, redact invite codes (L30, NL43, NL44, NL45) ([#999](https://github.com/mnema-xyz/talk/issues/999)) ([157b83c](https://github.com/mnema-xyz/talk/commit/157b83c0471a7ead4ab0d81ab3ac4ea317abacff))
+
 ## [3.3.23](https://github.com/mnema-xyz/talk/compare/v3.3.22...v3.3.23) (2026-12-14)
 
 
