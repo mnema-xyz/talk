@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"github.com/mnema-xyz/talk/internal/chat/expiry"
 	"github.com/mnema-xyz/talk/internal/chat/readstate"
 	"log/slog"
@@ -284,6 +285,15 @@ func (c *components) newPush() error {
 	h := push.Handler{DB: c.d.DB, Sessions: c.sessions, Enabled: cfg.PushEnabled, PreviewsAllowed: cfg.PushPreviews == "user"}
 	if cfg.PushEnabled {
 		keys, err := push.LoadKeys(c.ctx, c.d.DB, c.secrets)
+		if errors.Is(err, push.ErrKeyUnreadable) {
+			// The stored key pair is kept: restoring the key brings push back
+			// with every subscription intact.
+			slog.Error("push: DISABLED. The stored VAPID private key cannot be opened with the configured DATA_KEY / DATA_KEY_PREVIOUS. Restore the DATA_KEY the server ran with before (or set it as DATA_KEY_PREVIOUS next to the new DATA_KEY) and restart; the stored key pair was not touched", "err", err)
+			h.Enabled = false
+			c.pushH = push.NewHandler(h)
+			c.newLater(nil)
+			return nil
+		}
 		if err != nil {
 			return err
 		}

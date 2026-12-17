@@ -48,6 +48,10 @@ func TestAnAnswerNamesOneStreamPerMediaSection(t *testing.T) {
 		{"an SSRC that is no number", []*sdp.MediaDescription{section("ssrc:eleven cname:a")}, false},
 		{"an SSRC past 32 bits", []*sdp.MediaDescription{section("ssrc:4294967296 cname:a")}, false},
 		{"the same SSRC in two sections", []*sdp.MediaDescription{section("ssrc:11 cname:a"), section("ssrc:11 cname:a")}, false},
+		{"a rid layer", []*sdp.MediaDescription{section("msid:s t", "rid:1 send")}, false},
+		{"many rid layers", []*sdp.MediaDescription{section("msid:s t", "rid:1 send", "rid:2 send", "rid:3 send")}, false},
+		{"a simulcast line", []*sdp.MediaDescription{section("msid:s t", "simulcast:send 1;2")}, false},
+		{"a rid on a section next to a clean one", []*sdp.MediaDescription{section("ssrc:11 cname:a"), section("rid:1 recv")}, false},
 		{"a section's repair SSRC is another section's stream", []*sdp.MediaDescription{section("ssrc-group:FID 11 12"), section("ssrc:12 cname:a")}, false},
 	} {
 		err := vetAnswerSSRCs(&sdp.SessionDescription{MediaDescriptions: c.sections})

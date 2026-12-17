@@ -136,6 +136,11 @@ var errAnswerSSRCs = errors.New("sfu: the answer's SSRC lines do not describe on
 // correction (FEC-FR). That is what browsers write: one SSRC, or one pair per
 // group, also on a section they only receive on (Firefox).
 //
+// Streams can also be named without SSRC lines: Pion starts one receive track
+// per a=rid line of a section that has an a=msid. The SFU never offers
+// simulcast (layers are sections of their own), so a section with an a=rid or
+// a=simulcast line is refused, or one section could start any number of tracks.
+//
 // A section that names two streams, a group that is not one of those pairs,
 // or an SSRC that appears in two sections is refused whole: Pion would start
 // a receiver per stream it reads there, and the SFU has one per section. A
@@ -165,6 +170,8 @@ func sectionSSRCs(attrs []sdp.Attribute) (map[uint32]struct{}, bool) {
 	repairs := map[uint32]struct{}{}
 	for _, a := range attrs {
 		switch a.Key {
+		case "rid", "simulcast":
+			return nil, false
 		case "ssrc":
 			id, _, _ := strings.Cut(a.Value, " ")
 			ssrc, ok := parseSSRC(id)

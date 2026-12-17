@@ -475,8 +475,9 @@ does not list them. Removing `DATA_KEY` with the old value in
 start because one of them cannot be read. A webhook whose secret no configured
 key reads fails its deliveries with the error code `secret_unreadable`; restore
 the key or rotate that webhook's secret. A VAPID key no configured key reads is
-replaced by a new pair at start, with a warning: every browser has to subscribe
-to push again.
+never replaced or deleted: the server starts with push off and logs an error;
+restore `DATA_KEY` (or set the old one as `DATA_KEY_PREVIOUS`) and restart, and
+push returns with every subscription intact.
 
 **Recovery codes cannot be moved**, because only their hash is stored. A
 recovery code works for as long as the key it was made under is still
