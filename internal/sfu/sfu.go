@@ -130,6 +130,8 @@ type Peer struct {
 	// allowLoopbackCands admits loopback candidates of the client; set when
 	// the server itself is announced on loopback (dev, e2e).
 	allowLoopbackCands bool
+	// allowPrivateCands admits private-range candidates (see candidatePolicy).
+	allowPrivateCands bool
 	// signalingMu permits one active signaling task per peer.
 	signalingMu sync.Mutex
 	// offerGen identifies the latest offer; a watchdog for an older one
@@ -170,6 +172,7 @@ type Peer struct {
 
 type Room struct {
 	allowLoopbackCands bool
+	allowPrivateCands  bool
 	load               *peerLoad
 	ID                 uuid.UUID
 	// conns is the SFU's record of hub connections (nil in a bare room).
@@ -215,6 +218,8 @@ type Room struct {
 }
 
 type SFU struct {
+	// allowPrivate is WithAllowPrivateCandidates.
+	allowPrivate bool
 	// announcers tracks the KeepAnnounceCurrent loops (tests wait for them).
 	announcers sync.WaitGroup
 	load       *peerLoad
@@ -324,5 +329,20 @@ func (n *connNames) of(pionID string) safego.Conn {
 func (n *connNames) forget(pionID string) {
 	if n != nil {
 		n.byPionID.Delete(pionID)
+	}
+}
+
+// candPolicy is the address classes this peer's remote candidates may use.
+func (p *Peer) candPolicy() candidatePolicy {
+	return candidatePolicy{Loopback: p.allowLoopbackCands, Private: p.allowPrivateCands}
+}
+
+// candidatePolicy derives the policy from the announced addresses: a server
+// announced on loopback takes loopback candidates, one announced on a LAN
+// address (or started with WithAllowPrivateCandidates) takes private ones.
+func (s *SFU) candidatePolicy(announced []string) candidatePolicy {
+	return candidatePolicy{
+		Loopback: announcesLoopback(announced),
+		Private:  s.allowPrivate || announcesPrivate(announced),
 	}
 }

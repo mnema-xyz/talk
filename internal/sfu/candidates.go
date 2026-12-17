@@ -130,7 +130,7 @@ func (p *Peer) AddRemoteCandidate(c webrtc.ICECandidateInit) error {
 func (p *Peer) admitRemoteCandidate(c webrtc.ICECandidateInit) (apply bool, err error) {
 	p.candMu.Lock()
 	defer p.candMu.Unlock()
-	key, err := vetCandidateKey(c.Candidate, p.allowLoopbackCands)
+	key, err := vetCandidateKey(c.Candidate, p.candPolicy())
 	if err != nil {
 		p.candidateDropped(err)
 		return false, err
@@ -224,13 +224,17 @@ func isPrintableASCII(s string) bool {
 	return true
 }
 
-func vetCandidateAddresses(parsed ice.Candidate, allowLoopback bool) error {
-	if !routableCandidateAddress(parsed.Address(), allowLoopback) {
+func vetCandidateAddresses(parsed ice.Candidate, policy candidatePolicy) error {
+	if !routableCandidateAddress(parsed.Address(), policy) {
 		return errCandidateAddress
 	}
 	rel := parsed.RelatedAddress()
 	if rel != nil && rel.Address != "" && !unspecifiedAddress(rel.Address) {
-		if !routableCandidateAddress(rel.Address, allowLoopback) {
+		// A related address is only what the client says it is behind; the
+		// server never sends to it, so private ranges stay fine there.
+		rp := policy
+		rp.Private = true
+		if !routableCandidateAddress(rel.Address, rp) {
 			return errCandidateAddress
 		}
 	}
@@ -243,14 +247,42 @@ func vetCandidateAddresses(parsed ice.Candidate, allowLoopback bool) error {
 // multicast, link-local and (unless the server itself runs on loopback)
 // loopback addresses. Private ranges stay: LAN deployments need them. An
 // empty candidate (end of candidates) passes.
-func vetRemoteCandidate(candidate string, allowLoopback bool) error {
-	_, err := vetCandidateKey(candidate, allowLoopback)
+func vetRemoteCandidate(candidate string, policy candidatePolicy) error {
+	_, err := vetCandidateKey(candidate, policy)
 	return err
 }
 
+// candidatePolicy says which address classes of a client's candidates the
+// server may be pointed at. Loopback is for dev and e2e (the server is
+// announced on loopback); Private (RFC1918, CGNAT, ULA) is for installs that
+// announce a LAN address or set SFU_ALLOW_PRIVATE_CANDIDATES: on a public
+// instance a member could otherwise make the server send STUN to its
+// siblings and the docker gateway.
+type candidatePolicy struct {
+	Loopback, Private bool
+}
+
+// announcesPrivate reports whether any announced address is private, i.e.
+// members on the server's own network are meant to connect.
+func announcesPrivate(ips []string) bool {
+	for _, ip := range ips {
+		if addr, err := netip.ParseAddr(ip); err == nil && isPrivateAddr(addr.Unmap()) {
+			return true
+		}
+	}
+	return false
+}
+
+// isPrivateAddr reports RFC1918, ULA (fc00::/7) and CGNAT (100.64/10).
+func isPrivateAddr(addr netip.Addr) bool {
+	return addr.IsPrivate() || cgnat.Contains(addr)
+}
+
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
 // vetCandidateKey is vetRemoteCandidate that also returns the candidate's
 // identity (see candidateKey); an empty candidate has none.
-func vetCandidateKey(candidate string, allowLoopback bool) (string, error) {
+func vetCandidateKey(candidate string, policy candidatePolicy) (string, error) {
 	if candidate == "" {
 		return "", nil
 	}
@@ -263,7 +295,12 @@ func vetCandidateKey(candidate string, allowLoopback bool) (string, error) {
 	if err != nil {
 		return "", errCandidateInvalid
 	}
-	if err := vetCandidateAddresses(parsed, allowLoopback); err != nil {
+	// The server never dials out over TCP (active TCP is off): a TCP candidate
+	// can only be a way to make it open a connection to a named host:port.
+	if parsed.NetworkType().IsTCP() {
+		return "", errCandidateAddress
+	}
+	if err := vetCandidateAddresses(parsed, policy); err != nil {
 		return "", err
 	}
 	return candidateKey(parsed), nil
@@ -292,40 +329,6 @@ func (p *Peer) candidateKnown(key string) bool {
 	}
 	_, ok := p.cands.seen[key]
 	return ok
-}
-
-// unspecifiedAddress reports 0.0.0.0 or ::. Browsers that hide the host
-// address send it as the related address of a srflx candidate (raddr 0.0.0.0
-// rport 0); it only says "not disclosed" and is never probed.
-func unspecifiedAddress(host string) bool {
-	addr, err := netip.ParseAddr(host)
-	return err == nil && addr.Unmap().IsUnspecified()
-}
-
-func isDisallowedAddr(addr netip.Addr) bool {
-	switch {
-	case addr.IsUnspecified(), addr.IsMulticast():
-		return true
-	case addr.IsLinkLocalUnicast(), addr.IsLinkLocalMulticast():
-		return true
-	default:
-		return false
-	}
-}
-
-// routableCandidateAddress accepts an IP literal that is not unspecified,
-// multicast, link-local or (unless allowLoopback) loopback. A name,
-// including *.local, is refused.
-func routableCandidateAddress(host string, allowLoopback bool) bool {
-	addr, err := netip.ParseAddr(host)
-	if err != nil {
-		return false
-	}
-	addr = addr.Unmap()
-	if isDisallowedAddr(addr) {
-		return false
-	}
-	return allowLoopback || !addr.IsLoopback()
 }
 
 // takeCandidateBudget counts one distinct accepted candidate; one already

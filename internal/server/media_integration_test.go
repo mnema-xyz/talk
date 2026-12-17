@@ -189,7 +189,14 @@ func TestLinkPreviewRoutesAreGuarded(t *testing.T) {
 			t.Fatalf("%s: %d %s", u, res.status, res.body)
 		}
 	}
-	if res := admin.get("/api/link-preview/image?url=http://10.0.0.1/x.png"); res.status != http.StatusBadRequest {
-		t.Fatalf("private image: %d", res.status)
+	// A private address and a name that does not resolve get the same answer,
+	// so the proxy is no oracle for which internal names exist (audit NL46).
+	private := admin.get("/api/link-preview/image?url=http://10.0.0.1/x.png")
+	if private.status != http.StatusServiceUnavailable {
+		t.Fatalf("private image: %d", private.status)
+	}
+	unresolvable := admin.get("/api/link-preview/image?url=http://does-not-resolve.invalid/x.png")
+	if unresolvable.status != private.status || string(unresolvable.body) != string(private.body) {
+		t.Fatalf("unresolvable image %d %q differs from private image %d %q", unresolvable.status, unresolvable.body, private.status, private.body)
 	}
 }

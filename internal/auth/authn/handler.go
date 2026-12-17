@@ -278,7 +278,12 @@ func (h *Handler) verifyLogin(r *http.Request, req auth.LoginRequest) (*auth.Use
 		return nil, 0, retry, nil
 	}
 
-	u, tv, err := h.verifyCredentials(r.Context(), username, req.Password)
+	ctx := r.Context()
+	if known {
+		// Reserved hashing slots: a flood of anonymous attempts cannot starve it.
+		ctx = auth.WithKnownDevice(ctx)
+	}
+	u, tv, err := h.verifyCredentials(ctx, username, req.Password)
 	if err == auth.ErrInvalidCredentials {
 		retry, failErr := h.handleInvalidCredentials(r.Context(), key, account)
 		return nil, 0, retry, failErr

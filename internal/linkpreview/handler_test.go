@@ -233,7 +233,7 @@ func TestHandlerDefinitiveFailuresKeepTheirStatus(t *testing.T) {
 		{"/link-preview", origin.URL, http.StatusNoContent},
 		{"/link-preview", "file:///forbidden", http.StatusNoContent},
 		{"/link-preview/image", origin.URL, http.StatusNotFound},
-		{"/link-preview/image", "file:///forbidden", http.StatusBadRequest},
+		{"/link-preview/image", "file:///forbidden", http.StatusServiceUnavailable},
 	} {
 		t.Run(tc.path+"/"+tc.target, func(t *testing.T) {
 			res := httptest.NewRecorder()
@@ -303,5 +303,33 @@ func TestImageStatusTellsGoneFromUnavailable(t *testing.T) {
 				t.Fatalf("a gone image keeps the NOT_FOUND code: %s", res.Body.String())
 			}
 		})
+	}
+}
+
+// NL46: an address that is not public and a name that does not resolve answer
+// alike, so the image proxy is no oracle for internal host names.
+func TestImageBlockedAndUnresolvableAnswerAlike(t *testing.T) {
+	fetcher := New() // allowPrivate off: loopback is refused after resolution
+	t.Cleanup(fetcher.client.CloseIdleConnections)
+	router := chi.NewRouter()
+	(&Handler{Fetcher: fetcher}).Mount(router)
+	var first *httptest.ResponseRecorder
+	for _, target := range []string{
+		"http://127.0.0.1:9/x.png",
+		"http://localhost:9/x.png",
+		"http://10.0.0.5/x.png",
+		"http://no-such-host.invalid/x.png",
+		"file:///etc/passwd",
+	} {
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/link-preview/image?url="+url.QueryEscape(target), nil))
+		if res.Code != http.StatusServiceUnavailable {
+			t.Fatalf("%s: status %d, want 503 (%s)", target, res.Code, res.Body.String())
+		}
+		if first == nil {
+			first = res
+		} else if res.Body.String() != first.Body.String() {
+			t.Fatalf("%s: body differs: %q vs %q", target, res.Body.String(), first.Body.String())
+		}
 	}
 }

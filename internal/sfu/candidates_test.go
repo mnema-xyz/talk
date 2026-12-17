@@ -281,26 +281,28 @@ func TestCandidateDropReasons(t *testing.T) {
 
 func TestVetRemoteCandidate(t *testing.T) {
 	line := func(addr string) string { return "candidate:1 1 udp 2122260223 " + addr + " 50000 typ host" }
-	for addr, allowLoopback := range map[string]bool{
-		"198.51.100.7": false, "192.168.1.20": false, "10.0.0.3": false, "2001:db8::1": false,
-		"127.0.0.1": true,
+	for addr, policy := range map[string]candidatePolicy{
+		"198.51.100.7": {}, "2001:db8::1": {},
+		"192.168.1.20": {Private: true}, "10.0.0.3": {Private: true}, "fd00::5": {Private: true},
+		"127.0.0.1": {Loopback: true},
 	} {
-		if err := vetRemoteCandidate(line(addr), allowLoopback); err != nil {
+		if err := vetRemoteCandidate(line(addr), policy); err != nil {
 			t.Errorf("%s refused: %v", addr, err)
 		}
 	}
 	for _, addr := range []string{
 		"127.0.0.1", "::1", "169.254.1.1", "fe80::1", "224.0.0.251", "ff02::fb", "0.0.0.0", "::",
-		"::ffff:127.0.0.1", "3f2a9c1e-77aa-4c3d-9d54-0c1d9a0b6f11.local", "example.com",
+		"::ffff:127.0.0.1", "10.0.0.3", "172.18.0.1", "192.168.1.20", "100.64.0.9", "fd00::5", "::ffff:10.0.0.3",
+		"3f2a9c1e-77aa-4c3d-9d54-0c1d9a0b6f11.local", "example.com",
 	} {
-		if err := vetRemoteCandidate(line(addr), false); err == nil {
+		if err := vetRemoteCandidate(line(addr), candidatePolicy{}); err == nil {
 			t.Errorf("%s: err = %v, want refused", addr, err)
 		}
 	}
-	if err := vetRemoteCandidate("", false); err != nil {
+	if err := vetRemoteCandidate("", candidatePolicy{}); err != nil {
 		t.Errorf("empty candidate refused: %v", err)
 	}
-	if err := vetRemoteCandidate("candidate:1 1 udp", false); !errors.Is(err, errCandidateInvalid) {
+	if err := vetRemoteCandidate("candidate:1 1 udp", candidatePolicy{}); !errors.Is(err, errCandidateInvalid) {
 		t.Errorf("short candidate: %v", err)
 	}
 	// Odd whitespace, controls, a long line and a related address behind a
@@ -308,22 +310,22 @@ func TestVetRemoteCandidate(t *testing.T) {
 	for _, sep := range []string{"\t", "\v", "\f", "\r", "\u0085", "\u00a0", "\x00", "  "} {
 		for _, addr := range []string{"127.0.0.1", "169.254.1.1", "x.local"} {
 			c := "candidate:1" + sep + "1" + sep + "udp" + sep + "2122260223" + sep + addr + sep + "50000" + sep + "typ" + sep + "host"
-			if err := vetRemoteCandidate(c, false); err == nil {
+			if err := vetRemoteCandidate(c, candidatePolicy{}); err == nil {
 				t.Errorf("%q accepted", c)
 			}
 			c = "candidate:1 1 udp 1 " + addr + sep + "50000 typ host"
-			if err := vetRemoteCandidate(c, false); err == nil {
+			if err := vetRemoteCandidate(c, candidatePolicy{}); err == nil {
 				t.Errorf("%q accepted", c)
 			}
 		}
 	}
-	if err := vetRemoteCandidate("candidate:1 1 udp 1 198.51.100.7 5 typ srflx raddr 127.0.0.1 rport 6", false); err == nil {
+	if err := vetRemoteCandidate("candidate:1 1 udp 1 198.51.100.7 5 typ srflx raddr 127.0.0.1 rport 6", candidatePolicy{}); err == nil {
 		t.Error("loopback raddr accepted")
 	}
-	if err := vetRemoteCandidate("candidate:1 1 udp 1 198.51.100.7 5 typ srflx raddr 10.0.0.2 rport 6", false); err != nil {
+	if err := vetRemoteCandidate("candidate:1 1 udp 1 198.51.100.7 5 typ srflx raddr 10.0.0.2 rport 6", candidatePolicy{}); err != nil {
 		t.Errorf("private raddr refused: %v", err)
 	}
-	if err := vetRemoteCandidate("candidate:1 1 udp 1 198.51.100.7 5 typ host "+strings.Repeat("x", maxCandidateLen), false); err == nil {
+	if err := vetRemoteCandidate("candidate:1 1 udp 1 198.51.100.7 5 typ host "+strings.Repeat("x", maxCandidateLen), candidatePolicy{}); err == nil {
 		t.Error("overlong candidate accepted")
 	}
 }
@@ -413,12 +415,12 @@ func TestLiveCandidateRefusedByPion(t *testing.T) {
 func TestSrflxCandidateWithHiddenRelatedAddressIsAccepted(t *testing.T) {
 	for _, rel := range []string{"0.0.0.0", "::"} {
 		c := "candidate:842163049 1 udp 1677729535 198.51.100.7 46154 typ srflx raddr " + rel + " rport 0"
-		if err := vetRemoteCandidate(c, false); err != nil {
+		if err := vetRemoteCandidate(c, candidatePolicy{}); err != nil {
 			t.Errorf("raddr %s refused: %v", rel, err)
 		}
 		// Its own address is still vetted.
 		bad := "candidate:842163049 1 udp 1677729535 169.254.1.1 46154 typ srflx raddr " + rel + " rport 0"
-		if err := vetRemoteCandidate(bad, false); err == nil {
+		if err := vetRemoteCandidate(bad, candidatePolicy{}); err == nil {
 			t.Errorf("link-local srflx with raddr %s accepted", rel)
 		}
 		p := &Peer{}
@@ -426,5 +428,102 @@ func TestSrflxCandidateWithHiddenRelatedAddressIsAccepted(t *testing.T) {
 		if !strings.Contains(got, "198.51.100.7 46154 typ srflx") {
 			t.Errorf("answer SDP lost srflx candidate with raddr %s: %q", rel, got)
 		}
+	}
+}
+
+// M4: a member must not be able to make the server open TCP connections or
+// send STUN to internal addresses.
+func TestTCPAndPrivateCandidatesAreRefused(t *testing.T) {
+	cases := []struct {
+		name, cand string
+		policy     candidatePolicy
+		wantErr    bool
+	}{
+		{"tcp passive public", "1 1 tcp 100 198.51.100.1 9 typ host tcptype passive", candidatePolicy{}, true},
+		{"tcp active public", "1 1 tcp 100 198.51.100.1 9 typ host tcptype active", candidatePolicy{}, true},
+		{"tcp so public", "1 1 tcp 100 198.51.100.1 9 typ host tcptype so", candidatePolicy{}, true},
+		{"tcp passive private even if private allowed", "1 1 tcp 100 10.0.0.5 22 typ host tcptype passive", candidatePolicy{Private: true}, true},
+		{"tcp passive loopback even if loopback allowed", "1 1 tcp 100 127.0.0.1 22 typ host tcptype passive", candidatePolicy{Loopback: true, Private: true}, true},
+		{"udp private default", "1 1 udp 100 10.0.0.5 9 typ host", candidatePolicy{}, true},
+		{"udp docker gateway default", "1 1 udp 100 172.17.0.1 9 typ host", candidatePolicy{}, true},
+		{"udp ula default", "1 1 udp 100 fd12::1 9 typ host", candidatePolicy{}, true},
+		{"udp loopback default", "1 1 udp 100 127.0.0.1 9 typ host", candidatePolicy{}, true},
+		{"udp private opted in", "1 1 udp 100 10.0.0.5 9 typ host", candidatePolicy{Private: true}, false},
+		{"udp public", "1 1 udp 100 198.51.100.1 9 typ host", candidatePolicy{}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := vetRemoteCandidate("candidate:"+c.cand, c.policy)
+			if (err != nil) != c.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, c.wantErr)
+			}
+		})
+	}
+}
+
+// Refused candidates are not counted against the 64-candidate budget.
+func TestRefusedTCPAndPrivateCandidatesCostNoBudget(t *testing.T) {
+	p := &Peer{}
+	lines := ""
+	for i := 0; i < maxRemoteCandidates+10; i++ {
+		lines += fmt.Sprintf("a=candidate:%d 1 tcp 100 10.0.0.%d 22 typ host tcptype passive\r\n", i, i%250+1)
+		lines += fmt.Sprintf("a=candidate:x%d 1 udp 100 10.1.0.%d 22 typ host\r\n", i, i%250+1)
+	}
+	got := mustVet(t, p, sdpHead+lines)
+	if strings.Contains(got, "a=candidate:") {
+		t.Fatalf("refused candidates survived: %s", got)
+	}
+	if n := len(p.cands.seen); n != 0 {
+		t.Fatalf("budget charged %d for refused candidates", n)
+	}
+}
+
+func TestCandidatePolicyFollowsAnnouncedAddresses(t *testing.T) {
+	for _, c := range []struct {
+		announced []string
+		opt       bool
+		want      candidatePolicy
+	}{
+		{[]string{"203.0.113.7"}, false, candidatePolicy{}},
+		{[]string{"203.0.113.7", "192.168.0.10"}, false, candidatePolicy{Private: true}},
+		{[]string{"myhome.example.org"}, false, candidatePolicy{}},
+		{[]string{"203.0.113.7"}, true, candidatePolicy{Private: true}},
+		{[]string{"127.0.0.1"}, false, candidatePolicy{Loopback: true}},
+	} {
+		s := &SFU{allowPrivate: c.opt}
+		if got := s.candidatePolicy(c.announced); got != c.want {
+			t.Errorf("announced %v opt %v: %+v, want %+v", c.announced, c.opt, got, c.want)
+		}
+	}
+}
+
+func TestEmbeddedAndReservedCandidateAddressesRefused(t *testing.T) {
+	always := []string{
+		"64:ff9b::a00:1", "64:ff9b::7f00:1", "64:ff9b:1::a00:1", "::a00:1", "::7f00:1",
+		"2002:a00:1::1", "2002:7f00:1::1", "::ffff:0:a00:1",
+	}
+	for _, p := range []candidatePolicy{{}, {Private: true}, {Loopback: true, Private: true}} {
+		for _, a := range always {
+			if routableCandidateAddress(a, p) {
+				t.Errorf("%s accepted under %+v", a, p)
+			}
+		}
+	}
+	reserved := []string{"::ffff:0.1.2.3", "0.1.2.3", "192.0.0.8", "198.18.0.1", "198.19.255.255", "240.0.0.1", "255.255.255.254"}
+	for _, a := range reserved {
+		if routableCandidateAddress(a, candidatePolicy{}) {
+			t.Errorf("%s accepted without Private", a)
+		}
+		if !routableCandidateAddress(a, candidatePolicy{Private: true}) {
+			t.Errorf("%s refused with Private", a)
+		}
+	}
+	for _, a := range []string{"198.51.100.7", "2001:db8::1", "192.0.2.1", "198.20.0.1"} {
+		if !routableCandidateAddress(a, candidatePolicy{}) {
+			t.Errorf("%s refused", a)
+		}
+	}
+	if !routableCandidateAddress("::1", candidatePolicy{Loopback: true}) {
+		t.Error("::1 refused under Loopback")
 	}
 }

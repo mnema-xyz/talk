@@ -443,7 +443,6 @@
       "srvNoUpdateAvailable": "No update is available.",
       "srvMessageDeletedNotResent": "This message was deleted and is not sent again.",
       "srvNonceUsedElsewhere": "This message was already sent in another conversation.",
-      "srvNotAPublicImageAddress": "That isn’t the address of a public image.",
       "srvNoteNotFound": "That note wasn’t found.",
       "srvNothingToChangeSendExpires": "Nothing to change. Send “expires_at” or “max_uses”.",
       "srvOnlyAPermanentTalkThat": "Only a permanent Talk that isn’t a Stage can be a lobby.",

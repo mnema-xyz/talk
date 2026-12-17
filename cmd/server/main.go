@@ -222,7 +222,7 @@ func startVoice(ctx context.Context, cfg *config.Config, setup *setupcheck.Runti
 		return nil, nil, err
 	}
 	setup.SetAnnounce(ann.Source, announce, ann.DetectErr)
-	voice, err := sfu.NewSFU(cfg.WebRTCUDPPortMin, cfg.WebRTCUDPPortMax, announce, cfg.WebRTCSTUNURLs, sfu.WithUDPMuxPort(cfg.WebRTCUDPMuxPort))
+	voice, err := sfu.NewSFU(cfg.WebRTCUDPPortMin, cfg.WebRTCUDPPortMax, announce, cfg.WebRTCSTUNURLs, sfu.WithUDPMuxPort(cfg.WebRTCUDPMuxPort), sfu.WithAllowPrivateCandidates(cfg.SFUAllowPrivateCandidates))
 	if err != nil {
 		slog.Warn("webrtc sfu unavailable, voice disabled", "err", portconflict.Wrap(err, fmt.Sprintf("%d-%d", cfg.WebRTCUDPPortMin, cfg.WebRTCUDPPortMax), "UDP", "WEBRTC_UDP_PORT_MIN and WEBRTC_UDP_PORT_MAX (and the router forward)"))
 		opwarn.Raise(opwarn.VoiceUnavailable, 0)

@@ -51,7 +51,7 @@ func (s *SFU) Probe(ctx context.Context, owner, offerSDP string) (string, error)
 		return "", errSFUClosed
 	}
 	api, announced := s.apiAndAnnounced()
-	offer, err := vetProbeOffer(offerSDP, announcesLoopback(announced))
+	offer, err := vetProbeOffer(offerSDP, s.candidatePolicy(announced))
 	if err != nil {
 		return "", err
 	}
@@ -75,7 +75,7 @@ func (s *SFU) Probe(ctx context.Context, owner, offerSDP string) (string, error)
 
 // vetProbeOffer parses the offer, refuses anything but a data channel and
 // drops candidates the trickle path would refuse.
-func vetProbeOffer(raw string, allowLoopback bool) (string, error) {
+func vetProbeOffer(raw string, policy candidatePolicy) (string, error) {
 	if len(raw) == 0 || len(raw) > maxProbeOfferBytes {
 		return "", ErrProbeInvalid
 	}
@@ -87,19 +87,19 @@ func vetProbeOffer(raw string, allowLoopback bool) (string, error) {
 		return "", ErrProbeInvalid
 	}
 	media := desc.MediaDescriptions[0]
-	media.Attributes = keepProbeCandidates(media.Attributes, allowLoopback)
+	media.Attributes = keepProbeCandidates(media.Attributes, policy)
 	out, err := desc.Marshal()
 	return string(out), err
 }
 
 // keepProbeCandidates drops the candidates vetCandidateKey refuses and every
 // one beyond maxRemoteCandidates.
-func keepProbeCandidates(attrs []sdp.Attribute, allowLoopback bool) []sdp.Attribute {
+func keepProbeCandidates(attrs []sdp.Attribute, policy candidatePolicy) []sdp.Attribute {
 	budget := maxRemoteCandidates
 	kept := attrs[:0]
 	for _, a := range attrs {
 		if a.Key == "candidate" {
-			if _, err := vetCandidateKey(a.Value, allowLoopback); err != nil || budget == 0 {
+			if _, err := vetCandidateKey(a.Value, policy); err != nil || budget == 0 {
 				continue
 			}
 			budget--

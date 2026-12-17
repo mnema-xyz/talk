@@ -83,9 +83,6 @@ func (h *Handler) image(w http.ResponseWriter, r *http.Request) error {
 		httpx.WriteRateLimited(w, 0)
 		return nil
 	}
-	if errors.Is(err, ErrBlocked) {
-		return httpx.ErrInvalidInput("not a public image address")
-	}
 	var status statusError
 	switch {
 	case err == nil:
@@ -94,7 +91,9 @@ func (h *Handler) image(w http.ResponseWriter, r *http.Request) error {
 	case errors.Is(err, ErrNoPreview) || (errors.As(err, &status) && status.refused()):
 		return httpx.ErrNotFound("image not available")
 	default:
-		// Timeouts, a failing host: the image may well be there next time.
+		// Timeouts, a failing host, and an address that is not public (ErrBlocked,
+		// which the dialer raises only after DNS resolution): all one answer, so
+		// the status cannot tell a member whether an internal name resolves.
 		return httpx.ErrUnavailable("image could not be fetched")
 	}
 	hdr := w.Header()
