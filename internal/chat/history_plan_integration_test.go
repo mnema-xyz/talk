@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/internal/chat/messages"
+	"github.com/mnema-xyz/talk/internal/db"
 	"github.com/mnema-xyz/talk/internal/testutil"
 )
 
@@ -41,6 +42,11 @@ func TestHistoryPageLooksUpTheQuotedMessagesAttachmentsByID(t *testing.T) {
 	if err := p.QueryRow(ctx, `INSERT INTO channels (name, type) VALUES ('big', 'text') RETURNING id`).Scan(&ch); err != nil {
 		t.Fatal(err)
 	}
+	// Seeding 30,000 rows is bulk work, not a request: under the pool's
+	// 15 s request limit it timed out on a loaded CI runner (57014 in the
+	// reply_to_id UPDATE). The plan assertions below only EXPLAIN, so they
+	// are unaffected by the longer seed limit.
+	seed := db.WithStatementTimeout(ctx, db.BulkStatementTimeout)
 	// 30,000 messages, every tenth quoting the one before it, every second
 	// with an attachment.
 	for _, q := range []string{
@@ -52,11 +58,11 @@ func TestHistoryPageLooksUpTheQuotedMessagesAttachmentsByID(t *testing.T) {
 		`INSERT INTO media (uploader_id, channel_id, message_id, s3_bucket, s3_key, original_filename, mime_type, size_bytes)
 		 SELECT $2, $1, id, 'b', 'k/' || id, 'f.png', 'image/png', 1 FROM messages WHERE channel_id = $1 AND number % 2 = 0`,
 	} {
-		if _, err := p.Exec(ctx, q, ch, me); err != nil {
+		if _, err := p.Exec(seed, q, ch, me); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := p.Exec(ctx, `VACUUM ANALYZE`); err != nil {
+	if _, err := p.Exec(seed, `VACUUM ANALYZE`); err != nil {
 		t.Fatal(err)
 	}
 	page := messages.MessageSelect + `
