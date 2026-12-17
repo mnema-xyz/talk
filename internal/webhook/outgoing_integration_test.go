@@ -32,7 +32,7 @@ func (f *fixture) outgoing(url string) *outgoingRec {
 // outgoingFor creates a webhook of the fixture's channel for the events.
 func (f *fixture) outgoingFor(url string, events ...string) *outgoingRec {
 	f.t.Helper()
-	rec, _, err := createOutgoing(context.Background(), f.p, f.ch, f.owner.ID, "hook", url, events)
+	rec, _, err := createOutgoing(context.Background(), f.p, testBox, f.ch, f.owner.ID, "hook", url, events)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -130,12 +130,12 @@ func TestReloadErrors(t *testing.T) {
 		{Query: "SELECT w.id, w.channel_id, w.events FROM outgoing_webhooks w"},
 		{Query: "SELECT w.id, w.channel_id, w.events FROM outgoing_webhooks w", AfterPrepare: true},
 	} {
-		d := NewDispatcher((&dbFaulty{f, tr.Query}).poolWith(tr), nil, "t")
+		d := newTestDispatcher((&dbFaulty{f, tr.Query}).poolWith(tr), nil, "t")
 		if err := d.Reload(context.Background()); err == nil {
 			t.Errorf("reload with %+v succeeded", tr)
 		}
 	}
-	d := NewDispatcher(f.p, nil, "t")
+	d := newTestDispatcher(f.p, nil, "t")
 	if err := d.Reload(context.Background()); err != nil || len(*d.routes.Load()) != 1 {
 		t.Fatalf("reload: %v %v", err, *d.routes.Load())
 	}

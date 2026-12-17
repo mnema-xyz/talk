@@ -142,7 +142,7 @@ func voiceJoin(ch uuid.UUID) map[string]any {
 func TestProcessDeliversAndSettles(t *testing.T) {
 	f := newFixture(t)
 	recv := newReceiver(t)
-	d := NewDispatcher(f.p, loopbackClient(), "test")
+	d := newTestDispatcher(f.p, loopbackClient(), "test")
 	ctx := context.Background()
 
 	// Success: the row is gone and the attempt is logged.
@@ -235,13 +235,13 @@ func TestProcessFailuresLeaveTheRow(t *testing.T) {
 
 	// Recording the attempt fails: the row stays (the lease makes it due again).
 	f.seed(hook.ID, 1)
-	d := NewDispatcher(dbFaulty{f, "INSERT INTO outgoing_deliveries"}.pool(), loopbackClient(), "test")
+	d := newTestDispatcher(dbFaulty{f, "INSERT INTO outgoing_deliveries"}.pool(), loopbackClient(), "test")
 	d.process(ctx, f.claim())
 	if f.pending(hook.ID) != 1 {
 		t.Fatal("row lost although the attempt was not recorded")
 	}
 	// Loading the webhook fails.
-	d = NewDispatcher(dbFaulty{f, "FROM outgoing_webhooks WHERE id"}.pool(), loopbackClient(), "test")
+	d = newTestDispatcher(dbFaulty{f, "FROM outgoing_webhooks WHERE id"}.pool(), loopbackClient(), "test")
 	f.makeDue()
 	d.process(ctx, f.claim())
 	if f.pending(hook.ID) != 1 {
@@ -251,7 +251,7 @@ func TestProcessFailuresLeaveTheRow(t *testing.T) {
 	if err := updateOutgoing(ctx, f.p, hook.ID, outgoingChange{enabled: ptr(false)}); err != nil {
 		t.Fatal(err)
 	}
-	d = NewDispatcher(dbFaulty{f, "DELETE FROM outgoing_queue WHERE seq"}.pool(), loopbackClient(), "test")
+	d = newTestDispatcher(dbFaulty{f, "DELETE FROM outgoing_queue WHERE seq"}.pool(), loopbackClient(), "test")
 	f.makeDue()
 	d.process(ctx, f.claim())
 	// A failing reload and purge after the switch-off are logged only.
@@ -261,7 +261,7 @@ func TestProcessFailuresLeaveTheRow(t *testing.T) {
 	if _, err := f.p.Exec(ctx, `UPDATE outgoing_webhooks SET consecutive_failures = $2 WHERE id = $1`, hook.ID, disableAfter-1); err != nil {
 		t.Fatal(err)
 	}
-	d = NewDispatcher(dbFaulty{f, "DELETE FROM outgoing_queue WHERE webhook_id"}.pool(), loopbackClient(), "test")
+	d = newTestDispatcher(dbFaulty{f, "DELETE FROM outgoing_queue WHERE webhook_id"}.pool(), loopbackClient(), "test")
 	f.makeDue()
 	d.process(ctx, f.claim())
 	d.afterFinal(ctx, hook.ID, false)
@@ -275,7 +275,7 @@ func TestRestartKeepsPendingEventsAndDeliversOnce(t *testing.T) {
 	defer cancel()
 
 	// The first process takes the event in and stops before delivering it.
-	d1 := NewDispatcher(f.p, loopbackClient(), "test")
+	d1 := newTestDispatcher(f.p, loopbackClient(), "test")
 	if err := d1.Reload(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +291,7 @@ func TestRestartKeepsPendingEventsAndDeliversOnce(t *testing.T) {
 	}
 
 	// The second process finds it in the database and delivers it once.
-	d2 := NewDispatcher(f.p, loopbackClient(), "test")
+	d2 := newTestDispatcher(f.p, loopbackClient(), "test")
 	rctx, rstop := context.WithCancel(ctx)
 	run := make(chan struct{})
 	go func() { d2.Run(rctx); close(run) }()
@@ -318,7 +318,7 @@ func TestRetrySurvivesRestartAndSignsTheAttemptTime(t *testing.T) {
 	hook := f.outgoingFor(recv.URL, EventVoiceStateUpdate)
 	ctx := context.Background()
 
-	d1 := NewDispatcher(f.p, loopbackClient(), "test")
+	d1 := newTestDispatcher(f.p, loopbackClient(), "test")
 	d1.SetBackoff([]time.Duration{50 * time.Millisecond, 50 * time.Millisecond})
 	d1.PollEvery = 20 * time.Millisecond
 	// Shutdown before anything ran: the buffered event is still written.
@@ -337,7 +337,7 @@ func TestRetrySurvivesRestartAndSignsTheAttemptTime(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	d2 := NewDispatcher(f.p, loopbackClient(), "test")
+	d2 := newTestDispatcher(f.p, loopbackClient(), "test")
 	d2.SetBackoff([]time.Duration{50 * time.Millisecond, 50 * time.Millisecond})
 	d2.PollEvery = 20 * time.Millisecond
 	rctx, stop := context.WithCancel(ctx)
@@ -369,7 +369,7 @@ func TestRetrySchedule(t *testing.T) {
 	recv := newReceiver(t)
 	recv.status.Store(http.StatusBadGateway)
 	hook := f.outgoing(recv.URL)
-	d := NewDispatcher(f.p, loopbackClient(), "test")
+	d := newTestDispatcher(f.p, loopbackClient(), "test")
 	ctx := context.Background()
 	f.seed(hook.ID, 1)
 	for n := 1; n <= len(defaultBackoff); n++ {
@@ -457,7 +457,7 @@ func TestTwoDispatchersDeliverEachEventOnce(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
 	for range 2 {
-		d := NewDispatcher(f.p, loopbackClient(), "test")
+		d := newTestDispatcher(f.p, loopbackClient(), "test")
 		d.PollEvery = 20 * time.Millisecond
 		wg.Add(1)
 		go func() { defer wg.Done(); d.Run(ctx) }()
@@ -475,7 +475,7 @@ func TestTwoDispatchersDeliverEachEventOnce(t *testing.T) {
 
 func TestPendingCapsDropTheOldest(t *testing.T) {
 	f := newFixture(t)
-	d := NewDispatcher(f.p, nil, "test")
+	d := newTestDispatcher(f.p, nil, "test")
 	hook := f.outgoing("https://hooks.example/x")
 	ctx := context.Background()
 
@@ -516,7 +516,7 @@ func TestPendingCapsDropTheOldest(t *testing.T) {
 			if err := f.p.QueryRow(ctx, `INSERT INTO channels (name, type) VALUES ($1, 'text') RETURNING id`, "c"+strconv.Itoa(i)).Scan(&ch); err != nil {
 				t.Fatal(err)
 			}
-			rec, _, err := createOutgoing(ctx, f.p, ch, f.owner.ID, "hook", "https://hooks.example/x", []string{EventMessageCreate})
+			rec, _, err := createOutgoing(ctx, f.p, testBox, ch, f.owner.ID, "hook", "https://hooks.example/x", []string{EventMessageCreate})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -539,7 +539,7 @@ func TestPendingCapsDropTheOldest(t *testing.T) {
 	}
 	// A store that fails is counted and does not panic.
 	before = metrics.WebhookDropped.With("store_error").Load()
-	bad := NewDispatcher(dbFaulty{f, "INSERT INTO outgoing_queue"}.pool(), nil, "test")
+	bad := newTestDispatcher(dbFaulty{f, "INSERT INTO outgoing_queue"}.pool(), nil, "test")
 	bad.store(ctx, []job{{webhook: hook.ID, event: sampleEvent(), attempt: 1}})
 	if metrics.WebhookDropped.With("store_error").Load()-before != 1 {
 		t.Fatal("store error not counted")
@@ -554,14 +554,14 @@ func TestPruneExpiresOldRows(t *testing.T) {
 	if _, err := f.p.Exec(ctx, `UPDATE outgoing_queue SET created_at = NOW() - $1 * INTERVAL '1 second' WHERE seq IN (SELECT seq FROM outgoing_queue ORDER BY seq LIMIT 3)`, (pendingTTL + time.Minute).Seconds()); err != nil {
 		t.Fatal(err)
 	}
-	d := NewDispatcher(f.p, nil, "test")
+	d := newTestDispatcher(f.p, nil, "test")
 	before := metrics.WebhookDropped.With("expired").Load()
 	d.prune(ctx)
 	if f.pending(hook.ID) != 2 || metrics.WebhookDropped.With("expired").Load()-before != 3 {
 		t.Fatalf("pending %d", f.pending(hook.ID))
 	}
 	// A failing prune is only logged.
-	NewDispatcher(dbFaulty{f, "DELETE FROM outgoing_queue WHERE created_at"}.pool(), nil, "test").prune(ctx)
+	newTestDispatcher(dbFaulty{f, "DELETE FROM outgoing_queue WHERE created_at"}.pool(), nil, "test").prune(ctx)
 }
 
 func TestShutdownLetsAttemptsFinishAndLeavesTheRest(t *testing.T) {
@@ -571,7 +571,7 @@ func TestShutdownLetsAttemptsFinishAndLeavesTheRest(t *testing.T) {
 	hook := f.outgoing(recv.URL)
 	f.seed(hook.ID, 1)
 	ctx, stop := context.WithCancel(context.Background())
-	d := NewDispatcher(f.p, loopbackClient(), "test")
+	d := newTestDispatcher(f.p, loopbackClient(), "test")
 	d.PollEvery = 20 * time.Millisecond
 	run := make(chan struct{})
 	go func() { d.Run(ctx); close(run) }()
@@ -596,7 +596,7 @@ func TestShutdownLetsAttemptsFinishAndLeavesTheRest(t *testing.T) {
 		t.Fatalf("log %+v", log)
 	}
 	d.Wait(time.Second) // already done
-	NewDispatcher(f.p, nil, "t").Wait(time.Hour)
+	newTestDispatcher(f.p, nil, "t").Wait(time.Hour)
 
 	// An attempt that outlasts the grace period is abandoned: nothing is
 	// logged, the row is due again for the next start. Rows nobody claimed
@@ -610,7 +610,7 @@ func TestShutdownLetsAttemptsFinishAndLeavesTheRest(t *testing.T) {
 	hook2 := f.outgoing(slow.URL)
 	f.seed(hook2.ID, 1)
 	ctx2, stop2 := context.WithCancel(context.Background())
-	d2 := NewDispatcher(f.p, loopbackClient(), "test")
+	d2 := newTestDispatcher(f.p, loopbackClient(), "test")
 	d2.PollEvery = 20 * time.Millisecond
 	run2 := make(chan struct{})
 	go func() { d2.Run(ctx2); close(run2) }()
@@ -636,7 +636,7 @@ func TestShutdownLetsAttemptsFinishAndLeavesTheRest(t *testing.T) {
 
 func TestWorkLogsClaimErrors(t *testing.T) {
 	f := newFixture(t)
-	d := NewDispatcher(dbFaulty{f, "UPDATE outgoing_queue SET claimed_until = NOW()"}.pool(), loopbackClient(), "test")
+	d := newTestDispatcher(dbFaulty{f, "UPDATE outgoing_queue SET claimed_until = NOW()"}.pool(), loopbackClient(), "test")
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { d.work(ctx, make(chan time.Time)); close(done) }()
@@ -656,7 +656,7 @@ func TestRunWorksTheQueueAndReloads(t *testing.T) {
 
 	// A pool whose list query fails shows the load and reload errors; the
 	// queue is still worked, and the prune and poll ticks run.
-	d := NewDispatcher((&dbFaulty{f, "SELECT w.id, w.channel_id, w.events FROM outgoing_webhooks w"}).pool(), loopbackClient(), "test")
+	d := newTestDispatcher((&dbFaulty{f, "SELECT w.id, w.channel_id, w.events FROM outgoing_webhooks w"}).pool(), loopbackClient(), "test")
 	d.ReloadEvery = 10 * time.Millisecond
 	d.PollEvery = 10 * time.Millisecond
 	d.PruneEvery = 10 * time.Millisecond
@@ -673,7 +673,7 @@ func TestRunWorksTheQueueAndReloads(t *testing.T) {
 		t.Fatal("Run did not stop")
 	}
 	// A full buffer drops events instead of blocking.
-	full := NewDispatcher(f.p, loopbackClient(), "test")
+	full := newTestDispatcher(f.p, loopbackClient(), "test")
 	channels := make([]uuid.UUID, 8)
 	for i := range channels {
 		channels[i] = uuid.New()
@@ -694,7 +694,7 @@ func TestRunWorksTheQueueAndReloads(t *testing.T) {
 func TestAnEndedMessageIsNotDeliveredAfterItsEnd(t *testing.T) {
 	f := newFixture(t)
 	recv := newReceiver(t)
-	d := NewDispatcher(f.p, loopbackClient(), "test")
+	d := newTestDispatcher(f.p, loopbackClient(), "test")
 	ctx := context.Background()
 	hook := f.outgoing(recv.URL)
 	ended := time.Now().Add(-time.Second).UTC().Format(time.RFC3339Nano)

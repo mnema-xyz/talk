@@ -6,11 +6,13 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/internal/httpx"
+	"github.com/mnema-xyz/talk/internal/secretbox"
 	"github.com/mnema-xyz/talk/internal/testutil"
 )
 
@@ -30,7 +32,7 @@ func TestVAPIDKeysAreCreatedOnceAndSurviveRestarts(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			k, err := LoadKeys(ctx, pool)
+			k, err := LoadKeys(ctx, pool, testBox)
 			if err != nil {
 				t.Error(err)
 			}
@@ -43,13 +45,42 @@ func TestVAPIDKeysAreCreatedOnceAndSurviveRestarts(t *testing.T) {
 			t.Fatalf("servers starting together disagree: %+v vs %+v", k, keys[0])
 		}
 	}
-	again, err := LoadKeys(ctx, pool)
+	again, err := LoadKeys(ctx, pool, testBox)
 	if err != nil || again != keys[0] {
 		t.Fatalf("a restart changed the key: %v", err)
+	}
+	var stored string
+	if err := pool.QueryRow(ctx, `SELECT private_key FROM push_vapid`).Scan(&stored); err != nil || !strings.HasPrefix(stored, secretbox.Prefix) || strings.Contains(stored, keys[0].Private) {
+		t.Fatalf("the private key is not sealed at rest: %q %v", stored, err)
 	}
 	var rows int
 	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM push_vapid`).Scan(&rows); err != nil || rows != 1 {
 		t.Fatalf("%d key rows, %v", rows, err)
+	}
+}
+
+// A pair an earlier release stored unsealed is sealed on the next start and
+// stays the same key, so no subscription ends.
+func TestUnsealedVAPIDKeyIsSealedInPlace(t *testing.T) {
+	pool := testutil.DB(t)
+	ctx := context.Background()
+	good := testKeys(t)
+	if _, err := pool.Exec(ctx, `DELETE FROM push_vapid`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO push_vapid (public_key, private_key) VALUES ($1, $2)`, good.Public, good.Private); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM push_vapid`) })
+	for i := 0; i < 2; i++ {
+		k, err := LoadKeys(ctx, pool, testBox)
+		if err != nil || k != good {
+			t.Fatalf("load %d: %v %v", i, k, err)
+		}
+	}
+	var stored string
+	if err := pool.QueryRow(ctx, `SELECT private_key FROM push_vapid`).Scan(&stored); err != nil || !strings.HasPrefix(stored, secretbox.Prefix) || strings.Contains(stored, good.Private) {
+		t.Fatalf("not sealed: %q %v", stored, err)
 	}
 }
 
@@ -60,7 +91,7 @@ func TestMalformedStoredKeysAreAnErrorNotASilentReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM push_vapid`) })
-	if _, err := LoadKeys(ctx, pool); err == nil {
+	if _, err := LoadKeys(ctx, pool, testBox); err == nil {
 		t.Fatal("malformed keys accepted")
 	}
 	var public string

@@ -9,7 +9,7 @@ import (
 // One channel's flood fills only its share of the queue; the others keep
 // their places, and a worker taking a job frees its channel's share.
 func TestOneChannelCannotFillTheQueue(t *testing.T) {
-	d := NewDispatcher(nil, nil, "test")
+	d := newTestDispatcher(nil, nil, "test")
 	noisy, quiet := uuid.New(), uuid.New()
 	for range queueSize {
 		ev := Event{ID: uuid.New(), Type: EventMessageCreate}

@@ -2,10 +2,13 @@ package server
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/mnema-xyz/talk/internal/auth"
+	"github.com/mnema-xyz/talk/internal/perm"
 	"github.com/mnema-xyz/talk/internal/turnrelay"
 )
 
@@ -71,4 +74,31 @@ func (c *components) currentTokenVersion(id uuid.UUID) (int, bool) {
 		return 0, false
 	}
 	return tv, true
+}
+
+// mayJoinVoice is what the built-in TURN relay asks before it hands out or
+// honours credentials: the account is neither disabled nor banned and the
+// member could join a Talk right now. An error means the answer is unknown
+// (a database or permission lookup failed), which the relay must not treat as
+// a withdrawal.
+func (c *components) mayJoinVoice(user uuid.UUID) (bool, error) {
+	ctx, cancel := context.WithTimeout(c.ctx, 2*time.Second)
+	defer cancel()
+	if c.d.DB != nil {
+		var active bool
+		if err := c.d.DB.QueryRow(ctx, `SELECT NOT `+auth.InactiveSQL("")+` FROM users WHERE id = $1`, user).Scan(&active); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return false, nil
+			}
+			return false, err
+		}
+		if !active {
+			return false, nil
+		}
+	}
+	snap, err := c.permSvc.Snapshot(ctx)
+	if err != nil {
+		return false, err
+	}
+	return snap.MayConnectAnywhere(perm.Subject{ID: user}) && !snap.RulesPending(user), nil
 }

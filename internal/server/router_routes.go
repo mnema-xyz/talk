@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/mnema-xyz/talk/internal/auth"
@@ -53,7 +54,7 @@ func (c *components) mountAPI(api chi.Router) {
 	api.Get("/health", HealthHandler(c.d))
 	api.Get("/health/live", live)
 	if cfg.MetricsToken != "" {
-		api.Get("/metrics", requireBearer(cfg.MetricsToken, metricsHandler(c.opsSrc)))
+		api.Get("/metrics", requireBearer(cfg.MetricsToken, metricsHandler(c.opsSrc), httpx.NewRateLimiter(metricsGuessesPer10Min, 10*time.Minute).Named("metrics_token")))
 	}
 	api.Get("/legal", LegalHandler(cfg))
 	if cfg.APIDocs {

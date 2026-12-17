@@ -15,6 +15,7 @@ import (
 	"github.com/mnema-xyz/talk/internal/httpx"
 	"github.com/mnema-xyz/talk/internal/media"
 	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/internal/secretbox"
 	"github.com/mnema-xyz/talk/internal/ssrf"
 )
 
@@ -34,7 +35,9 @@ type Handler struct {
 	// Outgoing delivers events to outgoing webhooks; Policy is the address
 	// guard for their URLs.
 	Outgoing *Dispatcher
-	Policy   *ssrf.Policy
+	// Box seals the signing secrets of outgoing webhooks at rest. Required.
+	Box    *secretbox.Box
+	Policy *ssrf.Policy
 
 	perWebhook *httpx.RateLimiter
 	perChannel *httpx.RateLimiter

@@ -462,6 +462,21 @@ command removes it and names the account. Two-factor sign-in was not on for
 it, and the member starts again. A younger one is left alone: it may be a
 setup a member is in the middle of.
 
+The signing secrets of outgoing webhooks and the push (VAPID) private key are
+sealed under `DATA_KEY` only. They are never keyed from `JWT_SECRET`, so
+rotating the session secret cannot make them unreadable. Without `DATA_KEY`
+they are stored as they are and the server logs a warning at every start; set
+`DATA_KEY` to seal them (values stored earlier are sealed at the next start).
+When you replace `DATA_KEY`, keep the old value in `DATA_KEY_PREVIOUS`: these
+secrets move to the new key by themselves at the next start, so `rotate-keys`
+does not list them. Removing `DATA_KEY` with the old value in
+`DATA_KEY_PREVIOUS` stores them as they are again. A server never fails to
+start because one of them cannot be read. A webhook whose secret no configured
+key reads fails its deliveries with the error code `secret_unreadable`; restore
+the key or rotate that webhook's secret. A VAPID key no configured key reads is
+replaced by a new pair at start, with a warning: every browser has to subscribe
+to push again.
+
 **Recovery codes cannot be moved**, because only their hash is stored. A
 recovery code works for as long as the key it was made under is still
 configured, as the current or the previous value. When you retire a key,

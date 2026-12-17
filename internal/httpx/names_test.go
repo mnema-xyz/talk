@@ -14,3 +14,11 @@ func TestNameSkeletonFoldsHomoglyphs(t *testing.T) {
 		t.Fatal("sharp s not folded")
 	}
 }
+
+func TestNameSkeletonFoldsSmallCapitals(t *testing.T) {
+	for in, want := range map[string]string{"ᴇᴠᴇʀʏᴏɴᴇ": "everyone", "ʜᴇʀᴇ": "here", "ᴀᴅᴍɪɴ": "admin"} {
+		if got := NameSkeleton(in); got != want {
+			t.Fatalf("%q -> %q, want %q", in, got, want)
+		}
+	}
+}

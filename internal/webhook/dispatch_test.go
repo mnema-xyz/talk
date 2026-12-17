@@ -134,7 +134,7 @@ func (timeoutErr) Temporary() bool { return true }
 var _ net.Error = timeoutErr{}
 
 func TestBackoff(t *testing.T) {
-	d := NewDispatcher(nil, nil, "t")
+	d := newTestDispatcher(nil, nil, "t")
 	for i := 1; i <= len(defaultBackoff); i++ {
 		w := d.backoff(i)
 		base := defaultBackoff[i-1]
@@ -174,7 +174,7 @@ func drainDispatchedQueue(t *testing.T, queue <-chan job) map[uuid.UUID]bool {
 }
 
 func TestObserveRoutesByChannelAndEvent(t *testing.T) {
-	d := NewDispatcher(nil, nil, "t")
+	d := newTestDispatcher(nil, nil, "t")
 	chA, chB := uuid.New(), uuid.New()
 	a, b, both, off := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	routes := []route{
@@ -207,7 +207,7 @@ func TestObserveRoutesByChannelAndEvent(t *testing.T) {
 // its publication is not queued a second time, it only wakes a worker, and
 // only when a webhook of the channel receives it.
 func TestObserveOnlyWakesForEventsTheirTransactionWrote(t *testing.T) {
-	d := NewDispatcher(nil, nil, "t")
+	d := newTestDispatcher(nil, nil, "t")
 	ch := uuid.New()
 	routes := []route{{id: uuid.New(), channel: ch, events: []string{EventMessageCreate, EventMessageDelete, EventReactionsUpdate}}}
 	d.routes.Store(&routes)
@@ -252,7 +252,7 @@ func TestPostSignsAndBoundsTheExchange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse allow: %v", err)
 	}
-	d := NewDispatcher(nil, ssrf.NewClient(ssrf.NewDialer(&ssrf.Policy{Allow: allow}), time.Second), "9.9")
+	d := newTestDispatcher(nil, ssrf.NewClient(ssrf.NewDialer(&ssrf.Policy{Allow: allow}), time.Second), "9.9")
 	rec := &outgoingRec{Outgoing: Outgoing{ID: uuid.New(), URL: srv.URL}, secret: "whsec_s"}
 	ev := Event{ID: uuid.New(), Type: EventMessageCreate, Time: time.Now(), Data: []byte(`{}`)}
 
@@ -329,7 +329,7 @@ func TestDecodeLenientRejectsAnyTrailingData(t *testing.T) {
 // What is no outgoing event, or cannot be encoded, is skipped without
 // touching the caller's transaction: a webhook never fails a message.
 func TestRecordSkipsWhatIsNoOutgoingEvent(t *testing.T) {
-	d := NewDispatcher(nil, nil, "t")
+	d := newTestDispatcher(nil, nil, "t")
 	ch := uuid.New()
 	hook := core.Message{ID: uuid.New(), ChannelID: ch, IsWebhook: true}
 	for name, ev := range map[string]events.Event{

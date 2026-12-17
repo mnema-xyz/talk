@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/mnema-xyz/talk/internal/httpx"
 	"github.com/mnema-xyz/talk/internal/metrics"
 	"github.com/mnema-xyz/talk/internal/version"
 )
@@ -95,15 +96,35 @@ func writeDependencyMetrics(b *strings.Builder, rd opsReading) {
 	metrics.WriteGauge(b, "mnema_storage_up", "Whether object storage is reachable (0 also when none is configured)", up)
 }
 
+// metricsGuessesPer10Min is how many wrong bearer tokens one client address
+// may send to /api/metrics in ten minutes.
+const metricsGuessesPer10Min = 20
+
 // requireBearer only lets requests through that carry "Authorization: Bearer <token>".
-func requireBearer(token string, next http.Handler) http.HandlerFunc {
+// fails, when set, throttles guessing per client address: every request is
+// charged before the token is compared and the charge is given back when the
+// token was right, so only wrong guesses use the budget and, once it is gone,
+// even the right token waits for the window to end.
+func requireBearer(token string, next http.Handler, fails *httpx.RateLimiter) http.HandlerFunc {
 	want := []byte("Bearer " + token)
 	return func(w http.ResponseWriter, r *http.Request) {
+		key := ""
+		if fails != nil {
+			if key = httpx.ClientIPKey(r); key != "" {
+				if ok, retry := fails.TryAllow(key); !ok {
+					fails.WriteRefused(w, retry)
+					return
+				}
+			}
+		}
 		got := []byte(r.Header.Get("Authorization"))
 		if subtle.ConstantTimeCompare(got, want) != 1 {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="metrics"`)
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
+		}
+		if key != "" {
+			fails.Refund(key)
 		}
 		next.ServeHTTP(w, r)
 	}

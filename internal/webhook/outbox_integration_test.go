@@ -56,7 +56,7 @@ func (b *bodies) all() []Envelope {
 // outbox of the fixture's database, as the server wires it. It does not run.
 func (f *fixture) attached() *Dispatcher {
 	f.t.Helper()
-	d := NewDispatcher(f.p, loopbackClient(), "test")
+	d := newTestDispatcher(f.p, loopbackClient(), "test")
 	if err := d.Reload(context.Background()); err != nil {
 		f.t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestAMessageEventSurvivesACrashBetweenCommitAndDispatch(t *testing.T) {
 		t.Fatalf("%d events pending after the commit, want 1", f.pending(hook.ID))
 	}
 
-	f.run(NewDispatcher(f.p, loopbackClient(), "test")) // the next start
+	f.run(newTestDispatcher(f.p, loopbackClient(), "test")) // the next start
 	waitFor(t, "the delivery after the restart", func() bool { return len(recv.all()) == 1 && f.pending(hook.ID) == 0 })
 	time.Sleep(100 * time.Millisecond)
 	got := recv.all()
@@ -314,7 +314,7 @@ func TestTheDispatcherBoundsWhatTransactionsWrote(t *testing.T) {
 	}
 	// A failing statement leaves them due.
 	for _, q := range []string{"row_number()", "OFFSET"} {
-		broken := NewDispatcher(dbFaulty{f, q}.pool(), nil, "test")
+		broken := newTestDispatcher(dbFaulty{f, q}.pool(), nil, "test")
 		broken.applyCaps(ctx)
 		if !broken.capsDue.Load() {
 			t.Errorf("caps not due again after a failing %q", q)
@@ -327,7 +327,7 @@ func TestTheDispatcherBoundsWhatTransactionsWrote(t *testing.T) {
 // its bound and is due again.
 func TestTheCapsGiveUpOnADatabaseThatHangs(t *testing.T) {
 	f := newFixture(t)
-	d := NewDispatcher(f.p, nil, "test")
+	d := newTestDispatcher(f.p, nil, "test")
 	ctx := context.Background()
 	defer func(prev time.Duration) { capsTimeout = prev }(capsTimeout)
 	capsTimeout = 100 * time.Millisecond
@@ -358,7 +358,7 @@ func TestAMessageWhoseEventCannotBeWrittenIsNotStored(t *testing.T) {
 	f := newFixture(t)
 	f.outgoing("https://hooks.example/x")
 	broken := dbFaulty{f, "INSERT INTO outgoing_queue"}.pool()
-	d := NewDispatcher(broken, nil, "test")
+	d := newTestDispatcher(broken, nil, "test")
 	if err := d.Reload(context.Background()); err != nil {
 		t.Fatal(err)
 	}
