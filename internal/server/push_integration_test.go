@@ -200,17 +200,27 @@ func TestADeviceLimitAndMovingABrowserBetweenAccounts(t *testing.T) {
 	a, _ := newPushApp(t, false, nil)
 	admin := a.seedAdmin()
 	bob := a.register(admin, "bob")
+	var first map[string]any
 	for i := range push.MaxDevices {
-		wantStatus(t, "device", bob.post("/api/push/subscriptions", subscription(t, "/d"+strconv.Itoa(i))), http.StatusCreated)
+		sub := subscription(t, "/d"+strconv.Itoa(i))
+		if i == 0 {
+			first = sub
+		}
+		wantStatus(t, "device", bob.post("/api/push/subscriptions", sub), http.StatusCreated)
 	}
 	over := bob.post("/api/push/subscriptions", subscription(t, "/one-too-many"))
 	if over.status != http.StatusConflict || over.code(t) != "CONFLICT" {
 		t.Fatalf("%d %s", over.status, over.body)
 	}
 
-	// The same browser, signed in as another account, takes the device over.
-	shared := subscription(t, "/d0")
-	wantStatus(t, "carol signs in on bob's browser", admin.post("/api/push/subscriptions", shared), http.StatusCreated)
+	// Another account presenting the same endpoint with different keys does
+	// not hold that browser, so it cannot take the device over (audit NL47).
+	stolen := subscription(t, "/d0")
+	wantStatus(t, "endpoint without its keys", admin.post("/api/push/subscriptions", stolen), http.StatusConflict)
+
+	// The same browser (same endpoint and keys), signed in as another account,
+	// takes the device over.
+	wantStatus(t, "carol signs in on bob's browser", admin.post("/api/push/subscriptions", first), http.StatusCreated)
 	var list pushDevices
 	bob.get("/api/push/subscriptions").decode(t, &list)
 	if len(list.Subscriptions) != push.MaxDevices-1 {
