@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.27](https://github.com/mnema-xyz/talk/compare/v3.3.26...v3.3.27) (2026-12-17)
+
+
+### Bug Fixes
+
+* **sfu,push:** refuse rid/simulcast in answers, keep unreadable VAPID key (R2-25, R2-30) ([#1011](https://github.com/mnema-xyz/talk/issues/1011)) ([deeb542](https://github.com/mnema-xyz/talk/commit/deeb5425872d3f7cad09c64b6a22dd9c3456ce40))
+
 ## [3.3.26](https://github.com/mnema-xyz/talk/compare/v3.3.25...v3.3.26) (2026-12-17)
 
 
