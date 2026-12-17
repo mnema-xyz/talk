@@ -103,6 +103,12 @@ func reset(p *db.Pool) error {
 	}
 	// instance_settings references channels, so the cascade above emptied it:
 	// put the single row back at its defaults.
+	// The VAPID key pair is sealed under the DATA_KEY of whichever test server
+	// created it, and a server never replaces a pair it cannot open: a stale
+	// pair would switch push off for the next test with another DATA_KEY.
+	if _, err := p.Exec(ctx, `DELETE FROM push_vapid`); err != nil {
+		return err
+	}
 	if _, err := p.Exec(ctx, `DELETE FROM instance_settings`); err != nil {
 		return err
 	}
