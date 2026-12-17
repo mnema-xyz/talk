@@ -83,9 +83,9 @@ func (s *SFU) Join(channelID, userID uuid.UUID, connID string, sendOffer func(we
 		s.rooms[channelID] = r
 	}
 	// A long-lived room picks up changed announced addresses for new peers.
-	loopback := announcesLoopback(announced)
+	policy := s.candidatePolicy(announced)
 	r.mu.Lock()
-	r.allowLoopbackCands = loopback
+	r.allowLoopbackCands, r.allowPrivateCands = policy.Loopback, policy.Private
 	r.mu.Unlock()
 	return r, r.attachPeer(userID, connID, conn, sendOffer, sendICE), nil
 }

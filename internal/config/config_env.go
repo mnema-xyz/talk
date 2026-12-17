@@ -196,6 +196,7 @@ func (r *envReader) numericSettings(cfg *Config) (portMin, portMax uint16) {
 	cfg.APIDocs = r.bool("API_DOCS_ENABLED", false)
 	cfg.UpdateCheck = r.bool("UPDATE_CHECK_ENABLED", true)
 	cfg.WebRTCAutoAnnounce = r.bool("WEBRTC_AUTO_ANNOUNCE", true)
+	cfg.SFUAllowPrivateCandidates = r.bool("SFU_ALLOW_PRIVATE_CANDIDATES", false)
 	cfg.ClockCheck = r.bool("CLOCK_CHECK_ENABLED", true)
 	return portMin, portMax
 }

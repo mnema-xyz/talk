@@ -55,7 +55,7 @@ func TestRenegotiationAnswersDoNotExhaustTheCandidateBudget(t *testing.T) {
 }
 
 // A candidate re-listed with another priority is the same one; another
-// transport or port is not.
+// port is not, and a tcp candidate is refused outright.
 func TestCandidateIdentityIsFoundationComponentTransportAddressPort(t *testing.T) {
 	p := &Peer{}
 	sdp := sdpHead +
@@ -64,8 +64,9 @@ func TestCandidateIdentityIsFoundationComponentTransportAddressPort(t *testing.T
 		"a=candidate:7 1 tcp 100 198.51.100.1 50000 typ host tcptype passive\r\n" +
 		"a=candidate:7 1 udp 100 198.51.100.1 50001 typ host\r\n"
 	mustVet(t, p, sdp)
-	if len(p.cands.seen) != 3 {
-		t.Fatalf("distinct = %d, want 3 (udp/50000, tcp/50000, udp/50001)", len(p.cands.seen))
+	// The tcp line is refused (M4): the server never dials out over TCP.
+	if len(p.cands.seen) != 2 {
+		t.Fatalf("distinct = %d, want 2 (udp/50000, udp/50001)", len(p.cands.seen))
 	}
 }
 

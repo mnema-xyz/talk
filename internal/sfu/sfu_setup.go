@@ -64,7 +64,7 @@ func NewSFU(portMin, portMax uint16, announceIPs []string, stunURLs []string, op
 	if err != nil {
 		return nil, err
 	}
-	s := &SFU{load: &peerLoad{}}
+	s := &SFU{load: &peerLoad{}, allowPrivate: opts.allowPrivate}
 	builder, err := buildAPI(portMin, portMax, announceIPs, mux, s.load, s.dropConnection, &s.conns)
 	if err != nil {
 		if mux != nil {
@@ -171,6 +171,10 @@ func (b apiBuilder) build(limit *rtcpStreamCap) *webrtc.API {
 // range, and the announced addresses.
 func buildSettingEngine(portMin, portMax uint16, announceIPs []string, mux ice.UDPMux) (webrtc.SettingEngine, error) {
 	settingEngine := webrtc.SettingEngine{BufferFactory: srtpBuffer}
+	// Media is UDP only. With Pion's default (active TCP on) a client's tcp
+	// candidate makes the server dial any host:port the client names.
+	settingEngine.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6})
+	settingEngine.DisableActiveTCP(true)
 	if err := configureICEAddresses(&settingEngine, announceIPs); err != nil {
 		return settingEngine, err
 	}

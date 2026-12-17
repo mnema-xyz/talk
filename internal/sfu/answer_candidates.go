@@ -70,7 +70,7 @@ func (p *Peer) keepVettedCandidates(attrs []sdp.Attribute, added *[]string) []sd
 			kept = append(kept, a)
 			continue
 		}
-		key, err := vetCandidateKey(a.Value, p.allowLoopbackCands)
+		key, err := vetCandidateKey(a.Value, p.candPolicy())
 		if err != nil {
 			p.candidateDropped(err)
 			continue

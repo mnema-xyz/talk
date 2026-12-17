@@ -38,6 +38,7 @@ func (r *Room) attachPeer(userID uuid.UUID, connID string, conn *receiveConn, se
 		rtcp:      conn.rtcp,
 
 		allowLoopbackCands: r.allowLoopbackCands,
+		allowPrivateCands:  r.allowPrivateCands,
 	}
 	peer.nameConn(connID)
 	r.conns.name(peer.connID, connID)

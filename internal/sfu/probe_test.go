@@ -115,7 +115,7 @@ func TestProbeDropsCandidatesTheTricklePathRefuses(t *testing.T) {
 		"a=candidate:2 1 udp 2130706431 169.254.1.1 4000 typ host\r\n" +
 		"a=candidate:3 1 udp 2130706431 abc.local 4000 typ host\r\n" +
 		"a=candidate:4 1 udp 2130706431 127.0.0.1 4000 typ host\r\n"
-	got, err := vetProbeOffer(offer, false)
+	got, err := vetProbeOffer(offer, candidatePolicy{})
 	if err != nil {
 		t.Fatal(err)
 	}

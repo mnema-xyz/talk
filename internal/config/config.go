@@ -141,8 +141,12 @@ type Config struct {
 	// WEBRTC_NAT_1TO1_IP is empty. WebRTCDetectSTUN lists the STUN servers
 	// asked (WEBRTC_DETECT_STUN_URLS, default: public Google and Cloudflare).
 	WebRTCAutoAnnounce bool
-	WebRTCDetectSTUN   []string
-	WebRTCSTUNURLs     []string
+	// SFUAllowPrivateCandidates (SFU_ALLOW_PRIVATE_CANDIDATES, default false)
+	// lets members' ICE candidates name private-range addresses; a server
+	// announced on a LAN address takes them anyway.
+	SFUAllowPrivateCandidates bool
+	WebRTCDetectSTUN          []string
+	WebRTCSTUNURLs            []string
 	// ClockCheck (CLOCK_CHECK_ENABLED, default true) compares the server clock
 	// with an NTP server for the setup checks; false = no outbound request.
 	ClockCheck           bool

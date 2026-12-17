@@ -23,7 +23,16 @@ import (
 var errSFUClosed = errors.New("SFU is closed")
 
 type transportOptions struct {
-	udpMuxPort uint16
+	udpMuxPort   uint16
+	allowPrivate bool
+}
+
+// WithAllowPrivateCandidates admits client candidates in private ranges
+// (SFU_ALLOW_PRIVATE_CANDIDATES). Off by default: on a public instance they
+// would let a member make the server probe its internal network. A server
+// announced on a private address takes them regardless.
+func WithAllowPrivateCandidates(allow bool) Option {
+	return func(options *transportOptions) { options.allowPrivate = allow }
 }
 
 // Option configures the SFU's transport at startup.
