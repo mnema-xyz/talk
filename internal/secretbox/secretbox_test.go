@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func TestSealOpenWithoutDataKey(t *testing.T) {
-	b := &Box{Secret: "session-secret-0123456789abcdef"}
+func TestSealOpenWithDataKey(t *testing.T) {
+	b := &Box{DataKey: "data-key-0123456789abcdef"}
 	s, err := b.Seal("p", "row1", "whsec_abc")
 	if err != nil || !strings.HasPrefix(s, Prefix) || strings.Contains(s, "whsec_abc") {
 		t.Fatalf("seal: %q %v", s, err)
@@ -18,8 +18,23 @@ func TestSealOpenWithoutDataKey(t *testing.T) {
 	}
 }
 
+// Without DATA_KEY nothing is sealed: a JWT_SECRET-derived key would make a
+// session-secret rotation destroy these secrets.
+func TestWithoutDataKeyValuesStayPlain(t *testing.T) {
+	for _, b := range []*Box{nil, {}} {
+		s, err := b.Seal("p", "r", "whsec_abc")
+		if err != nil || s != "whsec_abc" {
+			t.Fatalf("seal: %q %v", s, err)
+		}
+		got, stale, err := b.Open("p", "r", s)
+		if err != nil || got != "whsec_abc" || stale {
+			t.Fatalf("open: %q %v %v", got, stale, err)
+		}
+	}
+}
+
 func TestOpenKeepsUnsealedValuesReadable(t *testing.T) {
-	b := &Box{Secret: "s"}
+	b := &Box{DataKey: "k"}
 	got, stale, err := b.Open("p", "row1", "whsec_legacy")
 	if err != nil || got != "whsec_legacy" || !stale {
 		t.Fatalf("legacy: %q %v %v", got, stale, err)
@@ -27,7 +42,7 @@ func TestOpenKeepsUnsealedValuesReadable(t *testing.T) {
 }
 
 func TestOpenBindsPurposeAndOwner(t *testing.T) {
-	b := &Box{Secret: "s"}
+	b := &Box{DataKey: "k"}
 	s, _ := b.Seal("p", "row1", "x")
 	for _, c := range [][2]string{{"p", "row2"}, {"q", "row1"}} {
 		if _, _, err := b.Open(c[0], c[1], s); !errors.Is(err, ErrUnreadable) {
@@ -37,22 +52,10 @@ func TestOpenBindsPurposeAndOwner(t *testing.T) {
 }
 
 func TestDataKeyRotationAndMoves(t *testing.T) {
-	session := &Box{Secret: "session"}
-	underSession, _ := session.Seal("p", "r", "v")
+	one := &Box{DataKey: "data-key-one"}
+	underKey, _ := one.Seal("p", "r", "v")
 
-	// Adding DATA_KEY: the session-sealed value stays readable, and is stale.
-	withKey := &Box{Secret: "session", DataKey: "data-key-one"}
-	got, stale, err := withKey.Open("p", "r", underSession)
-	if err != nil || got != "v" || !stale {
-		t.Fatalf("move to DATA_KEY: %q %v %v", got, stale, err)
-	}
-	underKey, _ := withKey.Seal("p", "r", "v")
-	if _, stale, err := withKey.Open("p", "r", underKey); err != nil || stale {
-		t.Fatalf("current key: %v %v", stale, err)
-	}
-
-	// Rotating DATA_KEY needs DATA_KEY_PREVIOUS.
-	rotated := &Box{Secret: "session", DataKey: "data-key-two"}
+	rotated := &Box{DataKey: "data-key-two"}
 	if _, _, err := rotated.Open("p", "r", underKey); !errors.Is(err, ErrUnreadable) {
 		t.Fatalf("without previous: %v", err)
 	}
@@ -61,24 +64,21 @@ func TestDataKeyRotationAndMoves(t *testing.T) {
 		t.Fatalf("with previous: %q %v %v", got, stale, err)
 	}
 
-	// Removing DATA_KEY again, with it as previous, is the way back.
-	back := &Box{Secret: "session", DataKeyPrevious: "data-key-one"}
+	// Removing DATA_KEY, with it as previous, is the way back to plain values.
+	back := &Box{DataKeyPrevious: "data-key-one"}
 	if got, stale, err := back.Open("p", "r", underKey); err != nil || got != "v" || !stale {
 		t.Fatalf("way back: %q %v %v", got, stale, err)
 	}
-
-	// A rotated session secret still reads through JWT_SECRET_PREVIOUS.
-	newSession := &Box{Secret: "session2", PreviousSecret: "session"}
-	if got, _, err := newSession.Open("p", "r", underSession); err != nil || got != "v" {
-		t.Fatalf("previous session secret: %q %v", got, err)
+	if s, _ := back.Seal("p", "r", "v"); s != "v" {
+		t.Fatalf("way back stores %q", s)
 	}
 }
 
-func TestZeroBoxCannotSeal(t *testing.T) {
-	var nilBox *Box
-	for _, b := range []*Box{nilBox, {}} {
-		if _, err := b.Seal("p", "r", "v"); err == nil {
-			t.Fatal("sealed without any key")
-		}
+// A sealed value with no DATA_KEY configured at all is unreadable, never
+// opened with anything derived from another secret.
+func TestSealedValueWithoutAnyKeyIsUnreadable(t *testing.T) {
+	s, _ := (&Box{DataKey: "k"}).Seal("p", "r", "v")
+	if _, _, err := (&Box{}).Open("p", "r", s); !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("opened without a key: %v", err)
 	}
 }

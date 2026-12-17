@@ -19,6 +19,11 @@ func TestLogPathRedactsWebhookTokens(t *testing.T) {
 		// an invite code is a bearer credential for sign-up
 		"/api/invites/AbC123xyz": "/api/invites/[redacted]",
 		"/api/invites/":          "/api/invites/",
+		// the share page of an invite
+		"/invite/AbC123xyz":  "/invite/[redacted]",
+		"/invite/AbC123xyz/": "/invite/[redacted]",
+		"/invite/":           "/invite/",
+		"/invites":           "/invites",
 	}
 	for in, want := range cases {
 		if got := LogPath(in); got != want {

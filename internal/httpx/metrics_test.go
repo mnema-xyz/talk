@@ -98,3 +98,27 @@ func TestMetricsCountsRealWebSocketUpgradeAsInformational(t *testing.T) {
 		t.Fatal("hijacked upgrade counted as 2xx")
 	}
 }
+
+// A secret in the URL (an invite code) never becomes a metric label, whether
+// the route matched (its pattern is the label) or not ("unmatched").
+func TestMetricsLabelsNeverCarryURLSecrets(t *testing.T) {
+	const code = "SecretInviteCode123"
+	r := chi.NewRouter()
+	r.Use(Metrics)
+	r.Get("/invite/{code}", func(w http.ResponseWriter, _ *http.Request) {})
+	r.Get("/api/invites/{code}", func(w http.ResponseWriter, _ *http.Request) {})
+	for _, p := range []string{"/invite/" + code, "/api/invites/" + code, "/join/" + code} {
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, p, nil))
+	}
+	var b strings.Builder
+	metrics.WriteInstruments(&b)
+	if !strings.Contains(b.String(), `/invite/{code}`) {
+		t.Fatal("the route pattern is not in the output, so the check below proves nothing")
+	}
+	if strings.Contains(b.String(), code) {
+		t.Fatalf("an invite code reached the metrics output")
+	}
+	if metrics.HTTPRequests.With("/invite/{code}", "2xx").Load() < 1 {
+		t.Fatal("share-page route not counted by pattern")
+	}
+}

@@ -463,15 +463,19 @@ it, and the member starts again. A younger one is left alone: it may be a
 setup a member is in the middle of.
 
 The signing secrets of outgoing webhooks and the push (VAPID) private key are
-sealed with the same keys (`DATA_KEY`, otherwise a key derived from
-`JWT_SECRET`) and follow the same rule: keep the old value in
-`DATA_KEY_PREVIOUS` or `JWT_SECRET_PREVIOUS` when you replace a key. They move
-to the new key by themselves at the next server start, so `rotate-keys` does
-not list them. Values stored by an earlier release (unsealed) stay readable and
-are sealed at that start. A webhook whose secret no configured key reads fails
-its deliveries with the error code `secret_unreadable`; restore the key or
-rotate that webhook's secret. The VAPID key is never replaced: the server
-refuses to start push until the key that sealed it is configured again.
+sealed under `DATA_KEY` only. They are never keyed from `JWT_SECRET`, so
+rotating the session secret cannot make them unreadable. Without `DATA_KEY`
+they are stored as they are and the server logs a warning at every start; set
+`DATA_KEY` to seal them (values stored earlier are sealed at the next start).
+When you replace `DATA_KEY`, keep the old value in `DATA_KEY_PREVIOUS`: these
+secrets move to the new key by themselves at the next start, so `rotate-keys`
+does not list them. Removing `DATA_KEY` with the old value in
+`DATA_KEY_PREVIOUS` stores them as they are again. A server never fails to
+start because one of them cannot be read. A webhook whose secret no configured
+key reads fails its deliveries with the error code `secret_unreadable`; restore
+the key or rotate that webhook's secret. A VAPID key no configured key reads is
+replaced by a new pair at start, with a warning: every browser has to subscribe
+to push again.
 
 **Recovery codes cannot be moved**, because only their hash is stored. A
 recovery code works for as long as the key it was made under is still

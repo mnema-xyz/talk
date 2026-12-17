@@ -13,6 +13,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
@@ -47,10 +48,20 @@ func (k Keys) valid() bool {
 //
 // The private key is stored sealed (see internal/secretbox). A pair stored
 // unsealed by an earlier release is read as it is and sealed on this load, as
-// is one sealed under a key that is no longer the sealing key. A sealed key
-// that no configured key opens is an error, never replaced.
+// is one sealed under a key that is no longer the sealing key. Without DATA_KEY
+// the key is stored as it is. A sealed key that no configured key opens does
+// not stop the server: it is replaced by a new pair, with a warning, and every
+// push subscription has to subscribe again. A stored pair that is unsealed but
+// malformed stays an error.
 func LoadKeys(ctx context.Context, q db.Querier, box *secretbox.Box) (Keys, error) {
 	keys, stored, err := readKeys(ctx, q, box)
+	if errors.Is(err, secretbox.ErrUnreadable) {
+		slog.Warn("push: the stored VAPID private key cannot be read with the configured DATA_KEY / DATA_KEY_PREVIOUS; generating a new key pair, so every push subscription must subscribe again. Restore the old key and delete the new pair if that is not what you want", "err", err)
+		if _, err := q.Exec(ctx, `DELETE FROM push_vapid`); err != nil {
+			return Keys{}, fmt.Errorf("replace vapid keys: %w", err)
+		}
+		err = pgx.ErrNoRows
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		if keys, err = createKeys(ctx, q, box); err != nil {
 			return Keys{}, err

@@ -108,7 +108,7 @@ func TestOutgoingUnreadableSecretDoesNotSend(t *testing.T) {
 	url, last := signatureServer(t)
 	rec := f.outgoing(url)
 	d := newTestDispatcher(f.p, loopbackClient(), "test")
-	d.Box = &secretbox.Box{Secret: "a-different-session-secret-0123456789"}
+	d.Box = &secretbox.Box{DataKey: "a-different-data-key-0123456789abcdef"}
 	cur, err := getOutgoing(ctx, f.p, rec.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -119,5 +119,33 @@ func TestOutgoingUnreadableSecretDoesNotSend(t *testing.T) {
 	}
 	if del.Success || del.Error == nil || *del.Error != "secret_unreadable" || last() != "" {
 		t.Fatalf("delivery %+v, signature %q", del, last())
+	}
+}
+
+// Without DATA_KEY the secret is stored as it is (no key derived from
+// JWT_SECRET), still signs, and ResealOutgoing leaves it alone.
+func TestOutgoingSecretWithoutDataKeyIsPlainAndSigns(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	url, last := signatureServer(t)
+	none := &secretbox.Box{}
+	rec, secret, err := createOutgoing(ctx, f.p, none, f.ch, f.owner.ID, "hook", url, []string{EventMessageCreate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored := storedSecret(t, f, rec); stored != secret {
+		t.Fatalf("stored %q, want the plain secret", stored)
+	}
+	if n, failed, err := ResealOutgoing(ctx, f.p, none); err != nil || n != 0 || failed != 0 {
+		t.Fatalf("reseal: %d %d %v", n, failed, err)
+	}
+	d := newTestDispatcher(f.p, loopbackClient(), "test")
+	d.Box = none
+	cur, err := getOutgoing(ctx, f.p, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.SendTest(ctx, cur); err != nil || last() == "" {
+		t.Fatalf("no signature: %v", err)
 	}
 }

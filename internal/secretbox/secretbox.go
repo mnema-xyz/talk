@@ -2,15 +2,14 @@
 // (outgoing-webhook signing secrets, the VAPID private key) before they are
 // stored, so a database dump or backup alone does not expose them.
 //
-// It follows the key setup of the sealed authenticator secrets
-// (internal/auth/two_factor_keys.go): new data goes under DATA_KEY when it is
-// set and under a key derived from JWT_SECRET otherwise, so an installation
-// without DATA_KEY works unchanged. DATA_KEY_PREVIOUS and JWT_SECRET_PREVIOUS
-// still read what an earlier key sealed.
+// New data is sealed under DATA_KEY only. Without DATA_KEY nothing is sealed
+// and values are stored as they are, with a startup warning: a key derived
+// from JWT_SECRET would make a JWT_SECRET rotation destroy these secrets.
+// DATA_KEY_PREVIOUS still reads what an earlier DATA_KEY sealed.
 //
-// A stored value that does not start with Prefix is a value written before
-// sealing existed. Open returns it as it is and reports it as stale, so it
-// stays readable and the caller can seal it again.
+// A stored value that does not start with Prefix is stored unsealed. Open
+// returns it as it is; it is reported as stale when a DATA_KEY is configured,
+// so the caller can seal it.
 package secretbox
 
 import (
@@ -33,19 +32,18 @@ const Prefix = "mtks1:"
 // ErrUnreadable means the value is sealed and no configured key opens it.
 var ErrUnreadable = errors.New("sealed secret cannot be decrypted with any configured key")
 
-// Box holds the keys of an installation. The zero value cannot seal.
+// Box holds the keys of an installation. The zero value (and nil) seals
+// nothing: Seal returns its input.
 type Box struct {
-	// Secret is JWT_SECRET: the root when DATA_KEY is empty.
-	Secret string
-	// PreviousSecret is JWT_SECRET_PREVIOUS.
-	PreviousSecret  string
 	DataKey         string
 	DataKeyPrevious string
 }
 
-// root is one secret the keys are derived from. id 0 is a session secret
-// (the key an installation has without DATA_KEY); a DATA_KEY root has a
-// non-zero id written in front of every value sealed under it.
+// Sealing reports whether new values are sealed, that is whether DATA_KEY is set.
+func (b *Box) Sealing() bool { return b != nil && b.DataKey != "" }
+
+// root is one DATA_KEY the keys are derived from; id is written in front of
+// every value sealed under it.
 type root struct {
 	secret string
 	id     uint32
@@ -60,41 +58,21 @@ func dataKeyID(secret string) uint32 {
 	return 1
 }
 
-func (b *Box) sealingRoot() (root, error) {
-	switch {
-	case b == nil:
-		return root{}, errors.New("secretbox: no keys configured")
-	case b.DataKey != "":
-		return root{b.DataKey, dataKeyID(b.DataKey)}, nil
-	case b.Secret != "":
-		return root{secret: b.Secret}, nil
-	}
-	return root{}, errors.New("secretbox: no keys configured")
-}
-
 // readRoots are the roots a stored value may be under, the sealing root first.
 func (b *Box) readRoots() []root {
-	var out []root
-	add := func(r root) {
-		if r.secret == "" {
-			return
-		}
-		for _, have := range out {
-			if have == r {
-				return
-			}
-		}
-		out = append(out, r)
-	}
-	if r, err := b.sealingRoot(); err == nil {
-		add(r)
-	}
 	if b == nil {
-		return out
+		return nil
 	}
-	add(root{b.DataKeyPrevious, dataKeyID(b.DataKeyPrevious)})
-	add(root{secret: b.Secret})
-	add(root{secret: b.PreviousSecret})
+	var out []root
+	for _, k := range []string{b.DataKey, b.DataKeyPrevious} {
+		if k == "" {
+			continue
+		}
+		r := root{k, dataKeyID(k)}
+		if len(out) == 0 || out[0] != r {
+			out = append(out, r)
+		}
+	}
 	return out
 }
 
@@ -115,13 +93,14 @@ func aad(id uint32, purpose, owner string) []byte {
 	return binary.BigEndian.AppendUint32([]byte(purpose+"\x00"+owner+"\x00"), id)
 }
 
-// Seal encrypts plain with AES-256-GCM under the sealing key. purpose names
-// what is sealed ("outgoing-webhook") and owner which row ("<webhook id>").
+// Seal encrypts plain with AES-256-GCM under DATA_KEY. purpose names what is
+// sealed ("outgoing-webhook") and owner which row ("<webhook id>"). Without
+// DATA_KEY it returns plain unchanged.
 func (b *Box) Seal(purpose, owner, plain string) (string, error) {
-	r, err := b.sealingRoot()
-	if err != nil {
-		return "", err
+	if !b.Sealing() {
+		return plain, nil
 	}
+	r := root{b.DataKey, dataKeyID(b.DataKey)}
 	a, err := r.aead(purpose)
 	if err != nil {
 		return "", err
@@ -136,13 +115,14 @@ func (b *Box) Seal(purpose, owner, plain string) (string, error) {
 	return Prefix + base64.RawURLEncoding.EncodeToString(out), nil
 }
 
-// Open returns the secret stored as stored. stale is true when it was not
-// sealed under the current sealing key (an unsealed value, or an earlier key):
-// the caller should store Seal's output instead.
+// Open returns the secret stored as stored. stale is true when Seal would now
+// store something else: the value is unsealed and DATA_KEY is set, or it is
+// sealed and DATA_KEY is unset or not the key it is under. The caller should
+// store Seal's output instead.
 func (b *Box) Open(purpose, owner, stored string) (plain string, stale bool, err error) {
 	enc, sealed := strings.CutPrefix(stored, Prefix)
 	if !sealed {
-		return stored, true, nil
+		return stored, b.Sealing(), nil
 	}
 	blob, err := base64.RawURLEncoding.DecodeString(enc)
 	if err != nil || len(blob) < 4 {
@@ -158,7 +138,7 @@ func (b *Box) Open(purpose, owner, stored string) (plain string, stale bool, err
 			continue
 		}
 		if p, err := a.Open(nil, body[:a.NonceSize()], body[a.NonceSize():], aad(id, purpose, owner)); err == nil {
-			return string(p), i != 0, nil
+			return string(p), i != 0 || !b.Sealing(), nil
 		}
 	}
 	return "", false, ErrUnreadable

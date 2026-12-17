@@ -133,7 +133,10 @@ func (c *components) newCore() {
 		TTL:             time.Duration(cfg.SessionExpiryHours) * time.Hour,
 		Secure:          cfg.SecureCookies(),
 	}
-	c.secrets = &secretbox.Box{Secret: cfg.JWTSecret, PreviousSecret: cfg.JWTSecretPrevious, DataKey: cfg.DataKey, DataKeyPrevious: cfg.DataKeyPrevious}
+	c.secrets = &secretbox.Box{DataKey: cfg.DataKey, DataKeyPrevious: cfg.DataKeyPrevious}
+	if !c.secrets.Sealing() {
+		slog.Warn("DATA_KEY is not set: outgoing webhook signing secrets and the push (VAPID) private key are stored unencrypted. Set DATA_KEY (openssl rand -hex 32) to seal them")
+	}
 	c.permSvc = d.Perms
 	if c.permSvc == nil {
 		c.permSvc = perm.NewService(d.DB)
