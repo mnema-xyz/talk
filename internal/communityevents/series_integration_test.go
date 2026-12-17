@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/internal/communityevents/recurrence"
+	"github.com/mnema-xyz/talk/internal/perm"
 )
 
 // occurrences lists the series' events by index: start, status, title.
@@ -684,5 +685,43 @@ func TestFollowingEditOfAnOccurrenceThatIsOverChangesItToo(t *testing.T) {
 	}
 	if got[0].Status != StatusCompleted {
 		t.Fatalf("the past occurrence stays completed: %s", got[0].Status)
+	}
+}
+
+// A series-wide edit or cancellation by a member who cannot view the Talk one
+// occurrence was moved into must leave that occurrence alone.
+func TestSeriesWideChangesSkipOccurrencesInATalkTheEditorCannotView(t *testing.T) {
+	f := newRosterFixture(t)
+	first := f.startSeries(t, weeklyBody)
+	list := f.occurrences(t, first.Series.ID)
+	ctx := context.Background()
+	manager := f.user(t, "manager", "user")
+	if _, err := f.p.Exec(ctx, `UPDATE roles SET permissions = permissions | $1::bigint WHERE is_everyone`, int64(perm.ManageEvents)); err != nil {
+		t.Fatal(err)
+	}
+	f.event = &CommunityEvent{ID: list[3].ID}
+	f.privateTalk(t) // moves occurrence 3 into a Talk @everyone cannot view
+	f.event = &CommunityEvent{ID: list[1].ID}
+
+	if _, err := f.callQuery(t, manager, f.h.updateEvent, http.MethodPatch, `{"title":"Renamed"}`, "scope=following"); err != nil {
+		t.Fatal(err)
+	}
+	got := f.occurrences(t, first.Series.ID)
+	if got[1].Title != "Renamed" || got[2].Title != "Renamed" {
+		t.Fatalf("the visible occurrences follow the edit: %+v", got[:3])
+	}
+	if got[3].Title == "Renamed" {
+		t.Fatal("an occurrence in a Talk the editor cannot view was rewritten")
+	}
+
+	if _, err := f.callQuery(t, manager, f.h.cancelEvent, http.MethodPost, ``, "scope=following"); err != nil {
+		t.Fatal(err)
+	}
+	got = f.occurrences(t, first.Series.ID)
+	if got[1].Status != "cancelled" || got[2].Status != "cancelled" {
+		t.Fatalf("the visible occurrences are cancelled: %+v", got[:3])
+	}
+	if got[3].Status == "cancelled" {
+		t.Fatal("an occurrence in a Talk the editor cannot view was cancelled")
 	}
 }

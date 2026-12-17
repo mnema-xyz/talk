@@ -79,6 +79,13 @@ func (h *Handler) canViewChannel(r *http.Request, channelID uuid.UUID) bool {
 	return snap.Channel(user.Subject(), channelID).Has(perm.ViewChannel)
 }
 
+// hiddenInSeries returns the channels of the occurrences of ev's series from
+// ev on that the caller cannot view, for a series-wide edit or cancellation to
+// leave those occurrences alone.
+func (h *Handler) hiddenInSeries(r *http.Request, ev *CommunityEvent) ([]uuid.UUID, error) {
+	return h.Store.HiddenChannels(r.Context(), ev.Series.ID, ev.Series.Index, func(id uuid.UUID) bool { return h.canViewChannel(r, id) })
+}
+
 func (h *Handler) requireViewable(r *http.Request, ev *CommunityEvent) error {
 	if ev.ChannelID != nil && !h.canViewChannel(r, *ev.ChannelID) {
 		return httpx.ErrNotFound("event not found")

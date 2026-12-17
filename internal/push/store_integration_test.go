@@ -3,7 +3,9 @@
 package push
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -180,5 +182,69 @@ func TestThePreviewChoiceIsStoredPerAccount(t *testing.T) {
 	}
 	if on, err := preview(ctx, e.pool, uuid.New()); err != nil || !on {
 		t.Fatalf("unknown account: %v %v", on, err)
+	}
+}
+
+func TestMovingAnEndpointToAnotherAccountIsLogged(t *testing.T) {
+	e := newEnv(t, http.StatusCreated)
+	alice, bob := e.member("alice"), e.member("bob")
+	ctx := context.Background()
+	b := newBrowser(t)
+
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	if _, err := upsert(ctx, e.pool, alice.id, sub("/logged-move", b)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := upsert(ctx, e.pool, alice.id, sub("/logged-move", b)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "moved") {
+		t.Fatalf("a re-registration by the same account was logged: %s", buf.String())
+	}
+	if _, err := upsert(ctx, e.pool, bob.id, sub("/logged-move", b)); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "moved to another account") || !strings.Contains(out, alice.id.String()) || !strings.Contains(out, bob.id.String()) {
+		t.Fatalf("the move was not logged: %q", out)
+	}
+	if strings.Contains(out, "push.example.com") {
+		t.Fatalf("the bearer endpoint URL leaked into the log: %q", out)
+	}
+}
+
+func TestMovingAnEndpointNeedsTheStoredKeys(t *testing.T) {
+	e := newEnv(t, http.StatusCreated)
+	alice, bob := e.member("alice"), e.member("bob")
+	ctx := context.Background()
+	mine, attacker := newBrowser(t), newBrowser(t)
+
+	first, err := upsert(ctx, e.pool, alice.id, sub("/guarded", mine))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Bob knows the endpoint URL but not the keys: refused, alice keeps it.
+	_, err = upsert(ctx, e.pool, bob.id, sub("/guarded", attacker))
+	ae, ok := httpx.AsAPIError(err)
+	if !ok || ae.Status != http.StatusConflict {
+		t.Fatalf("want a 409 refusal, got %v", err)
+	}
+	var owner uuid.UUID
+	if err := e.pool.QueryRow(ctx, `SELECT user_id FROM push_subscriptions WHERE id = $1`, first.ID).Scan(&owner); err != nil || owner != alice.id {
+		t.Fatalf("owner %v, %v: the endpoint was taken over", owner, err)
+	}
+	// Right p256dh but wrong auth is refused as well.
+	mixed := sub("/guarded", mine)
+	mixed.auth = attacker.secret()
+	if _, err := upsert(ctx, e.pool, bob.id, mixed); err == nil {
+		t.Fatal("a partial key match moved the endpoint")
+	}
+	// The same browser presenting its own keys may move (covered by the shared-browser test).
+	if _, err := upsert(ctx, e.pool, bob.id, sub("/guarded", mine)); err != nil {
+		t.Fatalf("legitimate move refused: %v", err)
 	}
 }

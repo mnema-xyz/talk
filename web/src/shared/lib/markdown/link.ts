@@ -37,11 +37,24 @@ function bareHost(text: string): string {
 /**
  * Whether opening [label](href) needs a confirmation: yes unless the label
  * itself names the destination (a URL or host on the same host, or the mail
- * address of a mailto: link).
+ * address of a mailto: link without a query string).
  */
 export function needsConfirm(label: string, href: string): boolean {
   const host = hrefHost(href).toLowerCase().replace(/^www\./, '')
   if (!host) return true
-  if (href.toLowerCase().startsWith('mailto:')) return label.trim().toLowerCase() !== host
+  if (href.toLowerCase().startsWith('mailto:')) {
+    // to/cc/bcc/subject/body in the query are not visible in the label, so any
+    // query means the label cannot vouch for the destination.
+    if (hasMailtoQuery(href)) return true
+    return label.trim().toLowerCase() !== host
+  }
   return bareHost(label) !== host
+}
+
+function hasMailtoQuery(href: string): boolean {
+  try {
+    return new URL(href).search !== '' || href.includes('?')
+  } catch {
+    return true
+  }
 }

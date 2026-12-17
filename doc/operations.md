@@ -634,7 +634,9 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   once; any other refusal or failure counts, and ten in a row remove it. An
   account has at most 10 devices. Deleting a member removes theirs. Signing out
   in the browser removes that browser's device first; registering the same
-  browser under another account moves it.
+  browser under another account moves it. An endpoint held by another account
+  moves only when the request carries that subscription's stored keys;
+  otherwise it answers 409 and the old owner keeps it.
 - **Operations.** `mnema_push_deliveries_total{outcome}` counts sends (see the
   metrics table). Requests to push services need outbound HTTPS from the app
   container. With `PUSH_ENABLED=false` there is no key, no subscriptions API
@@ -1093,7 +1095,7 @@ image before running it:
 ```sh
 cosign verify ghcr.io/mnema-xyz/mnema-talk:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/(mnema-xyz/talk|msch128/mnema-talk)/\.github/workflows/release\.yml@'
+  --certificate-identity-regexp '^https://github\.com/(mnema-xyz/talk|msch128/mnema-talk)/\.github/workflows/release\.yml@refs/heads/main$'
 ```
 
 The Docker Hub copy carries the same digest, signature identity, provenance
@@ -1102,7 +1104,7 @@ and SBOM, so the same command works with the Docker Hub reference:
 ```sh
 cosign verify docker.io/mnemaxyz/mnema-talk:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/(mnema-xyz/talk|msch128/mnema-talk)/\.github/workflows/release\.yml@'
+  --certificate-identity-regexp '^https://github\.com/(mnema-xyz/talk|msch128/mnema-talk)/\.github/workflows/release\.yml@refs/heads/main$'
 ```
 
 The repository moved from the GitHub account msch128 to the organization

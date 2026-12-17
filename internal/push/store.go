@@ -3,9 +3,11 @@ package push
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -49,6 +51,10 @@ func Fingerprint(endpoint string) string {
 	return hex.EncodeToString(sum[:])[:32]
 }
 
+// errEndpointOwned is the refusal when an endpoint belongs to another account
+// and the caller cannot present that subscription's keys.
+var errEndpointOwned = httpx.ErrConflict("this push endpoint is registered to another account")
+
 // errTooManyDevices is the refusal when an account is at MaxDevices.
 var errTooManyDevices = httpx.ErrConflict(fmt.Sprintf("an account can use push on at most %d devices; remove one first", MaxDevices))
 
@@ -79,31 +85,17 @@ func pruneEnded(ctx context.Context, q db.Querier) (int64, error) {
 }
 
 // upsert stores or refreshes the browser's subscription for userID and returns
-// it. An endpoint registered before by another account moves to this one.
+// it. An endpoint registered before by another account moves to this one only
+// when the request carries the stored p256dh and auth keys (the browser that
+// holds the subscription re-subscribing under a new account); otherwise the
+// old owner keeps it and errEndpointOwned is returned.
 func upsert(ctx context.Context, p *db.Pool, userID uuid.UUID, in newSubscription) (Subscription, error) {
 	var out Subscription
+	var previousOwner uuid.UUID
 	err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
-		// Serialise registrations of one account so the device limit holds.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "push:"+userID.String()); err != nil {
-			return err
-		}
-		var others int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM push_subscriptions WHERE user_id = $1 AND endpoint <> $2`, userID, in.endpoint).Scan(&others); err != nil {
-			return err
-		}
-		if others >= MaxDevices {
-			return errTooManyDevices
-		}
-		return tx.QueryRow(ctx, `
-			INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, label, session_id, session_expires_at, token_version)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT token_version FROM users WHERE id = $1))
-			ON CONFLICT (endpoint) DO UPDATE
-			SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth,
-			    label = EXCLUDED.label, failures = 0, session_id = EXCLUDED.session_id,
-			    session_expires_at = EXCLUDED.session_expires_at, token_version = EXCLUDED.token_version
-			RETURNING id, label, created_at, last_success_at`,
-			userID, in.endpoint, in.p256dh, in.auth, in.label, in.sessionID, in.sessionExpires).
-			Scan(&out.ID, &out.Label, &out.CreatedAt, &out.LastSuccessAt)
+		var err error
+		out, previousOwner, err = upsertTx(ctx, tx, userID, in)
+		return err
 	})
 	if err != nil {
 		if _, ok := httpx.AsAPIError(err); ok {
@@ -112,7 +104,80 @@ func upsert(ctx context.Context, p *db.Pool, userID uuid.UUID, in newSubscriptio
 		return Subscription{}, fmt.Errorf("store push subscription: %w", err)
 	}
 	out.Fingerprint = Fingerprint(in.endpoint)
+	if previousOwner != uuid.Nil && previousOwner != userID {
+		// Deliberate (a shared browser switching accounts), but the old owner
+		// silently stops receiving pushes, so leave a trace.
+		slog.Warn("push: subscription endpoint moved to another account",
+			"from_user", previousOwner, "to_user", userID, "endpoint", out.Fingerprint)
+	}
 	return out, nil
+}
+
+// upsertTx is upsert's transaction body: it checks who may own the endpoint,
+// enforces the device limit and writes the row. It returns the endpoint's
+// previous owner (uuid.Nil when it was new).
+func upsertTx(ctx context.Context, tx pgx.Tx, userID uuid.UUID, in newSubscription) (Subscription, uuid.UUID, error) {
+	// Serialise registrations of one account so the device limit holds.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "push:"+userID.String()); err != nil {
+		return Subscription{}, uuid.Nil, err
+	}
+	previousOwner, err := checkEndpointOwner(ctx, tx, userID, in)
+	if err != nil {
+		return Subscription{}, previousOwner, err
+	}
+	if err := checkDeviceLimit(ctx, tx, userID, in.endpoint); err != nil {
+		return Subscription{}, previousOwner, err
+	}
+	var out Subscription
+	err = tx.QueryRow(ctx, `
+		INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, label, session_id, session_expires_at, token_version)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT token_version FROM users WHERE id = $1))
+		ON CONFLICT (endpoint) DO UPDATE
+		SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth,
+		    label = EXCLUDED.label, failures = 0, session_id = EXCLUDED.session_id,
+		    session_expires_at = EXCLUDED.session_expires_at, token_version = EXCLUDED.token_version
+		RETURNING id, label, created_at, last_success_at`,
+		userID, in.endpoint, in.p256dh, in.auth, in.label, in.sessionID, in.sessionExpires).
+		Scan(&out.ID, &out.Label, &out.CreatedAt, &out.LastSuccessAt)
+	return out, previousOwner, err
+}
+
+// checkEndpointOwner returns who held the endpoint before (uuid.Nil if
+// nobody). A move to another account needs proof that the caller holds the
+// browser: the request must carry the stored p256dh and auth keys, otherwise
+// errEndpointOwned is returned and the old owner keeps it.
+func checkEndpointOwner(ctx context.Context, tx pgx.Tx, userID uuid.UUID, in newSubscription) (uuid.UUID, error) {
+	var previousOwner uuid.UUID
+	var oldP256dh, oldAuth string
+	err := tx.QueryRow(ctx, `SELECT user_id, p256dh, auth FROM push_subscriptions WHERE endpoint = $1`, in.endpoint).
+		Scan(&previousOwner, &oldP256dh, &oldAuth)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, nil
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if previousOwner == userID {
+		return previousOwner, nil
+	}
+	keysMatch := subtle.ConstantTimeCompare([]byte(oldP256dh), []byte(in.p256dh)) == 1 &&
+		subtle.ConstantTimeCompare([]byte(oldAuth), []byte(in.auth)) == 1
+	if !keysMatch {
+		return previousOwner, errEndpointOwned
+	}
+	return previousOwner, nil
+}
+
+// checkDeviceLimit refuses a new endpoint once the account holds MaxDevices.
+func checkDeviceLimit(ctx context.Context, tx pgx.Tx, userID uuid.UUID, endpoint string) error {
+	var others int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM push_subscriptions WHERE user_id = $1 AND endpoint <> $2`, userID, endpoint).Scan(&others); err != nil {
+		return err
+	}
+	if others >= MaxDevices {
+		return errTooManyDevices
+	}
+	return nil
 }
 
 // list returns the account's subscriptions, oldest first.

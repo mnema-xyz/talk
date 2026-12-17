@@ -562,6 +562,7 @@
       "srvThisMemberIsNotBanned": "Dieses Mitglied ist nicht gesperrt.",
       "srvThisMessageIsAlreadyReported": "Diese Nachricht wurde bereits gemeldet.",
       "srvThisPostIsLocked": "Dieser Beitrag ist gesperrt.",
+      "srvThisPushEndpointIsRegistered": "Dieses Gerät ist bereits für Benachrichtigungen bei einem anderen Konto angemeldet.",
       "srvThisRoleIsManagedIt": "Diese Rolle wird verwaltet und kann nicht gelöscht werden.",
       "srvThisRoleIsManagedIt2": "Diese Rolle wird verwaltet und kann nicht umbenannt werden.",
       "srvThisRoleIsManagedOnly": "Diese Rolle wird verwaltet. Nur Bots haben sie.",

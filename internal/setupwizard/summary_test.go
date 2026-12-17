@@ -101,3 +101,10 @@ func TestSummaryUsesTheRealPort(t *testing.T) {
 		t.Errorf("proxy target missing:\n%s", got)
 	}
 }
+
+func TestSummaryTellsThatEveryMemberMayCreateInvites(t *testing.T) {
+	got := summaryFor(t, Options{PublicURL: "https://chat.example.com", AdminUsername: "owner"}, false)
+	if !strings.Contains(got, "every member may create invite links") || !strings.Contains(got, "switch it off for @everyone") {
+		t.Fatalf("the closing text does not mention the invite default:\n%s", got)
+	}
+}

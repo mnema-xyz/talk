@@ -121,6 +121,7 @@ export const ROWS: readonly SentenceRow[] = [
   ['this page is locked; only holders of Manage wiki can change it', 'srvThisPageIsLockedOnly'],
   ['this poll takes one answer', 'pollOneAnswer', []],
   ['this post is locked', 'srvThisPostIsLocked'],
+  ['this push endpoint is registered to another account', 'srvThisPushEndpointIsRegistered'],
   ['this role is managed: it cannot be deleted', 'srvThisRoleIsManagedIt'],
   ['this role is managed: it cannot be renamed', 'srvThisRoleIsManagedIt2'],
   ['this role is managed: only bots hold it', 'srvThisRoleIsManagedOnly'],
