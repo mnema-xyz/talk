@@ -90,7 +90,11 @@ func (h *Handler) updateFollowing(w http.ResponseWriter, r *http.Request, ev *Co
 		httpx.WriteJSON(w, http.StatusOK, ev)
 		return nil
 	}
-	ids, err := h.Store.UpdateFollowing(r.Context(), ev, req)
+	hidden, err := h.hiddenInSeries(r, ev)
+	if err != nil {
+		return err
+	}
+	ids, err := h.Store.UpdateFollowing(r.Context(), ev, req, hidden...)
 	if err != nil {
 		return err
 	}
@@ -110,7 +114,11 @@ func (h *Handler) updateFollowing(w http.ResponseWriter, r *http.Request, ev *Co
 
 // cancelFollowing cancels an occurrence and every later one and ends the series.
 func (h *Handler) cancelFollowing(w http.ResponseWriter, r *http.Request, ev *CommunityEvent) error {
-	ids, err := h.Store.CancelFollowing(r.Context(), ev)
+	hidden, err := h.hiddenInSeries(r, ev)
+	if err != nil {
+		return err
+	}
+	ids, err := h.Store.CancelFollowing(r.Context(), ev, hidden...)
 	if err != nil {
 		return err
 	}

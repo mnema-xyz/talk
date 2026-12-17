@@ -114,7 +114,11 @@ func (h *Handler) setRoles(w http.ResponseWriter, r *http.Request) error {
 	}
 	extra := map[string]any{"roles": len(req.Roles)}
 	if following {
-		updated, skipped, err := h.Store.SetSeriesRoles(r.Context(), ev, req.Roles)
+		hidden, err := h.hiddenInSeries(r, ev)
+		if err != nil {
+			return err
+		}
+		updated, skipped, err := h.Store.SetSeriesRoles(r.Context(), ev, req.Roles, hidden...)
 		if err != nil {
 			return err
 		}

@@ -32,6 +32,8 @@ func printSummary(out io.Writer, o Options, g Generated, findings []Finding, con
 			fmt.Fprintf(out, "       %s\n", c)
 		}
 	}
+	fmt.Fprintln(out, "\nGood to know: on a new install every member may create invite links (@everyone holds \"Create invites\", at most 10 active per member).")
+	fmt.Fprintln(out, "To limit this to the people you choose, switch it off for @everyone under Admin > Roles (doc/invites.md).")
 	fmt.Fprint(out, "\nUpdate later: docker compose pull && docker compose up -d\n")
 }
 

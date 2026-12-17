@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -82,9 +83,15 @@ func pruneEnded(ctx context.Context, q db.Querier) (int64, error) {
 // it. An endpoint registered before by another account moves to this one.
 func upsert(ctx context.Context, p *db.Pool, userID uuid.UUID, in newSubscription) (Subscription, error) {
 	var out Subscription
+	var previousOwner uuid.UUID
 	err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+		previousOwner = uuid.Nil
 		// Serialise registrations of one account so the device limit holds.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "push:"+userID.String()); err != nil {
+			return err
+		}
+		// Who held this endpoint before, so a move to another account is logged.
+		if err := tx.QueryRow(ctx, `SELECT user_id FROM push_subscriptions WHERE endpoint = $1`, in.endpoint).Scan(&previousOwner); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		var others int
@@ -112,6 +119,12 @@ func upsert(ctx context.Context, p *db.Pool, userID uuid.UUID, in newSubscriptio
 		return Subscription{}, fmt.Errorf("store push subscription: %w", err)
 	}
 	out.Fingerprint = Fingerprint(in.endpoint)
+	if previousOwner != uuid.Nil && previousOwner != userID {
+		// Deliberate (a shared browser switching accounts), but the old owner
+		// silently stops receiving pushes, so leave a trace.
+		slog.Warn("push: subscription endpoint moved to another account",
+			"from_user", previousOwner, "to_user", userID, "endpoint", out.Fingerprint)
+	}
 	return out, nil
 }
 

@@ -16,4 +16,7 @@ What to do next:
   4. Change the password (your profile settings, Password), then delete the ADMIN_INITIAL_PASSWORD line from .env.
   5. This address is plain http://, so it works inside your network only and browsers block the microphone on it from other computers. For members elsewhere use an https:// address and the three port forwards (doc/operations.md).
 
+Good to know: on a new install every member may create invite links (@everyone holds "Create invites", at most 10 active per member).
+To limit this to the people you choose, switch it off for @everyone under Admin > Roles (doc/invites.md).
+
 Update later: docker compose pull && docker compose up -d

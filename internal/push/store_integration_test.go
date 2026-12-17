@@ -3,9 +3,12 @@
 package push
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -149,5 +152,37 @@ func TestThePreviewChoiceIsStoredPerAccount(t *testing.T) {
 	}
 	if on, err := preview(ctx, e.pool, uuid.New()); err != nil || !on {
 		t.Fatalf("unknown account: %v %v", on, err)
+	}
+}
+
+func TestMovingAnEndpointToAnotherAccountIsLogged(t *testing.T) {
+	e := newEnv(t, http.StatusCreated)
+	alice, bob := e.member("alice"), e.member("bob")
+	ctx := context.Background()
+	b := newBrowser(t)
+
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	if _, err := upsert(ctx, e.pool, alice.id, sub("/logged-move", b)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := upsert(ctx, e.pool, alice.id, sub("/logged-move", b)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "moved") {
+		t.Fatalf("a re-registration by the same account was logged: %s", buf.String())
+	}
+	if _, err := upsert(ctx, e.pool, bob.id, sub("/logged-move", b)); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "moved to another account") || !strings.Contains(out, alice.id.String()) || !strings.Contains(out, bob.id.String()) {
+		t.Fatalf("the move was not logged: %q", out)
+	}
+	if strings.Contains(out, "push.example.com") {
+		t.Fatalf("the bearer endpoint URL leaked into the log: %q", out)
 	}
 }

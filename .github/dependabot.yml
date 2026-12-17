@@ -1,6 +1,6 @@
 # Weekly dependency updates, grouped so each ecosystem yields one PR.
 # Security updates are opened immediately regardless of this schedule.
-# Go and npm updates wait 5 days after a release (cooldown) so a hijacked or
+# Every ecosystem waits 5 days after a release (cooldown) so a hijacked or
 # yanked version is usually caught before it reaches a PR.
 version: 2
 updates:
@@ -101,6 +101,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 5
     commit-message:
       prefix: "ci(deps)"
     groups:
@@ -112,6 +114,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 5
     commit-message:
       prefix: "build(deps)"
     groups:
@@ -127,6 +131,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 5
     commit-message:
       prefix: "build(deps)"
     groups:
@@ -144,6 +150,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 5
     commit-message:
       prefix: "build(deps)"
     groups:

@@ -1077,7 +1077,7 @@ image before running it:
 ```sh
 cosign verify ghcr.io/mnema-xyz/mnema-talk:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/(mnema-xyz/talk|msch128/mnema-talk)/\.github/workflows/release\.yml@'
+  --certificate-identity-regexp '^https://github\.com/(mnema-xyz/talk|msch128/mnema-talk)/\.github/workflows/release\.yml@refs/heads/main$'
 ```
 
 The Docker Hub copy carries the same digest, signature identity, provenance
@@ -1086,7 +1086,7 @@ and SBOM, so the same command works with the Docker Hub reference:
 ```sh
 cosign verify docker.io/mnemaxyz/mnema-talk:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github\.com/(mnema-xyz/talk|msch128/mnema-talk)/\.github/workflows/release\.yml@'
+  --certificate-identity-regexp '^https://github\.com/(mnema-xyz/talk|msch128/mnema-talk)/\.github/workflows/release\.yml@refs/heads/main$'
 ```
 
 The repository moved from the GitHub account msch128 to the organization

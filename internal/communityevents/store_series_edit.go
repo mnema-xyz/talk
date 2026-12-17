@@ -14,12 +14,14 @@ import (
 // followingEvents lists the open occurrences from index i on, oldest first.
 // Cancelled and finished ones are left alone, except occurrence i itself when
 // withTarget is set: an edit names it, whatever state it is in (as an edit of
-// that one event alone would change it).
-func followingEvents(ctx context.Context, tx pgx.Tx, seriesID uuid.UUID, i int, withTarget bool) ([]followingEvent, error) {
+// that one event alone would change it). Occurrences in a hidden channel (one
+// the caller cannot view, individually moved there) are left alone as well.
+func followingEvents(ctx context.Context, tx pgx.Tx, seriesID uuid.UUID, i int, withTarget bool, hidden []uuid.UUID) ([]followingEvent, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT id, series_index, start_time, cover_media_id FROM events
 		WHERE series_id = $1 AND series_index >= $2 AND (status IN ('scheduled', 'active') OR (series_index = $2 AND $3))
-		ORDER BY series_index`, seriesID, i, withTarget)
+		  AND (channel_id IS NULL OR channel_id <> ALL($4::uuid[]))
+		ORDER BY series_index`, seriesID, i, withTarget, nonNil(hidden))
 	if err != nil {
 		return nil, err
 	}
@@ -27,6 +29,35 @@ func followingEvents(ctx context.Context, tx pgx.Tx, seriesID uuid.UUID, i int, 
 		var f followingEvent
 		return f, r.Scan(&f.ID, &f.Index, &f.Start, &f.Cover)
 	})
+}
+
+// nonNil is s as an empty, not NULL, array parameter: "<> ALL(NULL)" matches nothing.
+func nonNil(s []uuid.UUID) []uuid.UUID {
+	if s == nil {
+		return []uuid.UUID{}
+	}
+	return s
+}
+
+// HiddenChannels returns, of the channels the occurrences from index i on of
+// the series are in, those canView rejects: a bulk edit or cancellation by a
+// member who cannot view a Talk must not touch the occurrences in it.
+func (s *Store) HiddenChannels(ctx context.Context, seriesID uuid.UUID, i int, canView func(uuid.UUID) bool) ([]uuid.UUID, error) {
+	rows, err := s.DB.Query(ctx, `SELECT DISTINCT channel_id FROM events WHERE series_id = $1 AND series_index >= $2 AND channel_id IS NOT NULL`, seriesID, i)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, err
+	}
+	var hidden []uuid.UUID
+	for _, id := range ids {
+		if !canView(id) {
+			hidden = append(hidden, id)
+		}
+	}
+	return hidden, nil
 }
 
 type followingEvent struct {
@@ -42,7 +73,7 @@ type followingEvent struct {
 // takes it, the later occurrences keep their distance in the series' frequency
 // and wall-clock time zone. Without a new start each occurrence keeps its own.
 // The occurrences before ev are not touched. It returns the changed events.
-func (s *Store) UpdateFollowing(ctx context.Context, ev *CommunityEvent, req UpdateEventRequest) ([]uuid.UUID, error) {
+func (s *Store) UpdateFollowing(ctx context.Context, ev *CommunityEvent, req UpdateEventRequest, hidden ...uuid.UUID) ([]uuid.UUID, error) {
 	req = withoutUnchanged(ev, req)
 	var changed []uuid.UUID
 	err := s.inTx(ctx, func(tx pgx.Tx) error {
@@ -55,7 +86,7 @@ func (s *Store) UpdateFollowing(ctx context.Context, ev *CommunityEvent, req Upd
 			return err
 		}
 		timeOnly := req.StartTime != nil && sameLocalDate(ev.StartTime, *req.StartTime, r.Zone)
-		changed, err = rewriteFollowing(ctx, tx, r, ev.Series.Index, req, timeOnly)
+		changed, err = rewriteFollowing(ctx, tx, r, ev.Series.Index, req, timeOnly, hidden)
 		return err
 	})
 	return changed, err
@@ -109,8 +140,8 @@ func withTimeOfDay(anchor, t time.Time, loc *time.Location) time.Time {
 // the anchor. An edit that moves only the time of day (timeOnly) gives each
 // occurrence the new time on its own day: the days of the occurrences before a
 // later anchor are not on the anchor's pattern and stay where they are.
-func rewriteFollowing(ctx context.Context, tx pgx.Tx, r seriesRow, i int, req UpdateEventRequest, timeOnly bool) ([]uuid.UUID, error) {
-	list, err := followingEvents(ctx, tx, r.ID, i, true)
+func rewriteFollowing(ctx context.Context, tx pgx.Tx, r seriesRow, i int, req UpdateEventRequest, timeOnly bool, hidden []uuid.UUID) ([]uuid.UUID, error) {
+	list, err := followingEvents(ctx, tx, r.ID, i, true, hidden)
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +236,7 @@ func withoutUnchanged(ev *CommunityEvent, req UpdateEventRequest) UpdateEventReq
 // CancelFollowing cancels occurrence ev and every open occurrence after it and
 // ends the series there (nothing after it is created). The occurrences before
 // ev stay as they are. It returns the cancelled events.
-func (s *Store) CancelFollowing(ctx context.Context, ev *CommunityEvent) ([]uuid.UUID, error) {
+func (s *Store) CancelFollowing(ctx context.Context, ev *CommunityEvent, hidden ...uuid.UUID) ([]uuid.UUID, error) {
 	var cancelled []uuid.UUID
 	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		r, err := lockSeries(ctx, tx, ev.Series.ID)
@@ -215,7 +246,8 @@ func (s *Store) CancelFollowing(ctx context.Context, ev *CommunityEvent) ([]uuid
 		rows, err := tx.Query(ctx, `
 			UPDATE events SET status = 'cancelled', updated_at = NOW()
 			WHERE series_id = $1 AND series_index >= $2 AND status IN ('scheduled', 'active')
-			RETURNING id`, r.ID, ev.Series.Index)
+			  AND (channel_id IS NULL OR channel_id <> ALL($3::uuid[]))
+			RETURNING id`, r.ID, ev.Series.Index, nonNil(hidden))
 		if err != nil {
 			return err
 		}
@@ -242,19 +274,19 @@ var errNothingOpen = errors.New("no open occurrence")
 // that have no sign-ups. An occurrence with sign-ups keeps its roles (they are
 // counted in skipped); ev's own roles are set by SetRoles. It returns the
 // occurrences that got the roles.
-func (s *Store) SetSeriesRoles(ctx context.Context, ev *CommunityEvent, in []RoleInput) (updated []uuid.UUID, skipped int, err error) {
+func (s *Store) SetSeriesRoles(ctx context.Context, ev *CommunityEvent, in []RoleInput, hidden ...uuid.UUID) (updated []uuid.UUID, skipped int, err error) {
 	roles, err := validateRoles(stripIDs(in))
 	if err != nil {
 		return nil, 0, err
 	}
 	err = s.inTx(ctx, func(tx pgx.Tx) error {
-		updated, skipped, err = setSeriesRolesTx(ctx, tx, ev, roles)
+		updated, skipped, err = setSeriesRolesTx(ctx, tx, ev, roles, hidden)
 		return err
 	})
 	return updated, skipped, err
 }
 
-func setSeriesRolesTx(ctx context.Context, tx pgx.Tx, ev *CommunityEvent, roles []RoleInput) (updated []uuid.UUID, skipped int, err error) {
+func setSeriesRolesTx(ctx context.Context, tx pgx.Tx, ev *CommunityEvent, roles []RoleInput, hidden []uuid.UUID) (updated []uuid.UUID, skipped int, err error) {
 	r, err := lockSeries(ctx, tx, ev.Series.ID)
 	if err != nil {
 		return nil, 0, err
@@ -263,7 +295,7 @@ func setSeriesRolesTx(ctx context.Context, tx pgx.Tx, ev *CommunityEvent, roles 
 	if _, err := tx.Exec(ctx, `UPDATE event_series SET roles = $2 WHERE id = $1`, r.ID, raw); err != nil {
 		return nil, 0, err
 	}
-	list, err := followingEvents(ctx, tx, r.ID, ev.Series.Index+1, false)
+	list, err := followingEvents(ctx, tx, r.ID, ev.Series.Index+1, false, hidden)
 	if err != nil {
 		return nil, 0, err
 	}

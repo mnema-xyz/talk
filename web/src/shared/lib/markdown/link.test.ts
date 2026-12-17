@@ -54,6 +54,9 @@ describe('needsConfirm', () => {
     ['https://trusted.test', 'https://trusted.test@evil.test/', true],
     ['a@example.com', 'mailto:a@example.com', false],
     ['mail me', 'mailto:a@example.com', true],
+    ['a@example.com', 'mailto:a@example.com?bcc=x@evil.example', true],
+    ['a@example.com', 'mailto:a@example.com?body=hi', true],
+    ['a@example.com', 'mailto:a@example.com?', true],
     ['v1.2.3 notes', 'https://example.com', true]
   ])('%j -> %s is %s', (label, href, expected) => {
     expect(needsConfirm(label, href)).toBe(expected)

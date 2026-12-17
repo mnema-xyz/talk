@@ -22,4 +22,7 @@ What to do next:
        3479/udp and 3479/tcp  relay for members behind strict firewalls
   7. Check it from outside: open Admin > Status and press "Test my connection", best from a phone on mobile data instead of your Wi-Fi. The same test also reads how many members your internet upload can serve a screen share to (it cannot be measured from inside your network, so no number is shown here). From a shell: docker compose exec app mnema-talk doctor
 
+Good to know: on a new install every member may create invite links (@everyone holds "Create invites", at most 10 active per member).
+To limit this to the people you choose, switch it off for @everyone under Admin > Roles (doc/invites.md).
+
 Update later: docker compose pull && docker compose up -d
