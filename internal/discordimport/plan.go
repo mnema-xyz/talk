@@ -168,7 +168,7 @@ func truncate(s string, max int) string {
 // earlier imported) role already has it; then it gets a number suffix.
 func uniqueRoleName(name string, taken map[string]bool) string {
 	base := cleanName(name, maxRoleName, "Role")
-	if reserved := strings.TrimPrefix(httpx.NameSkeleton(base), "@"); reserved == "everyone" || reserved == "here" {
+	if httpx.IsReservedMention(base) {
 		base = "Role"
 	}
 	candidate := base

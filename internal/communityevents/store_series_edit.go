@@ -254,10 +254,24 @@ func (s *Store) CancelFollowing(ctx context.Context, ev *CommunityEvent, hidden 
 		if cancelled, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID]); err != nil {
 			return err
 		}
+		// The occurrences the caller cannot see were skipped. They stay open, so
+		// the series must not end before the last of them.
+		var lastHidden *int
+		if err := tx.QueryRow(ctx, `
+			SELECT MAX(series_index) FROM events
+			WHERE series_id = $1 AND series_index >= $2 AND status IN ('scheduled', 'active')
+			  AND channel_id = ANY($3::uuid[])`, r.ID, ev.Series.Index, nonNil(hidden)).Scan(&lastHidden); err != nil {
+			return err
+		}
 		if len(cancelled) == 0 {
+			// Open occurrences in hidden Talks must not be told apart from none at all.
 			return errNothingOpen // roll back: the series is not ended by a cancellation that cancelled nothing
 		}
-		_, err = tx.Exec(ctx, `UPDATE event_series SET end_index = $2, status = 'ended' WHERE id = $1`, r.ID, ev.Series.Index-1)
+		end := ev.Series.Index - 1
+		if lastHidden != nil {
+			end = *lastHidden
+		}
+		_, err = tx.Exec(ctx, `UPDATE event_series SET end_index = $2, status = 'ended' WHERE id = $1`, r.ID, end)
 		return err
 	})
 	if errors.Is(err, errNothingOpen) {

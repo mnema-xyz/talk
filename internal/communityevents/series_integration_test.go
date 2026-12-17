@@ -725,3 +725,63 @@ func TestSeriesWideChangesSkipOccurrencesInATalkTheEditorCannotView(t *testing.T
 		t.Fatal("an occurrence in a Talk the editor cannot view was cancelled")
 	}
 }
+
+// Every open occurrence from the anchor on is in a hidden Talk: the answer is
+// the same as for "nothing open" (no hint that hidden Talks hold occurrences),
+// and the series is left alone.
+func TestCancellingFollowingWithOnlyHiddenOccurrencesLooksLikeNothingOpen(t *testing.T) {
+	f := newRosterFixture(t)
+	first := f.startSeries(t, weeklyBody)
+	list := f.occurrences(t, first.Series.ID)
+	ctx := context.Background()
+	var talk uuid.UUID
+	if err := f.p.QueryRow(ctx, `INSERT INTO channels (name, type) VALUES ('hidden-talk', 'voice') RETURNING id`).Scan(&talk); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.p.Exec(ctx, `UPDATE events SET channel_id = $2, location = NULL WHERE series_id = $1 AND series_index >= 3`, first.Series.ID, talk); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.p.Exec(ctx, `UPDATE events SET status = 'completed' WHERE series_id = $1 AND false`, first.Series.ID); err != nil {
+		t.Fatal(err)
+	}
+	anchor := &CommunityEvent{ID: list[3].ID, Series: &SeriesInfo{ID: first.Series.ID, Index: 3}}
+	ids, err := f.s.CancelFollowing(ctx, anchor, talk)
+	if err != nil || len(ids) != 0 {
+		t.Fatalf("want the same empty result as nothing open, got %v %v", ids, err)
+	}
+	var status string
+	if err := f.p.QueryRow(ctx, `SELECT status FROM event_series WHERE id = $1`, first.Series.ID).Scan(&status); err != nil || status != "active" {
+		t.Fatalf("the series goes on: %q %v", status, err)
+	}
+}
+
+// A partial cancel must not end the series before the occurrences it skipped.
+func TestPartialCancelKeepsHiddenOccurrencesInsideTheSeries(t *testing.T) {
+	f := newRosterFixture(t)
+	first := f.startSeries(t, weeklyBody)
+	list := f.occurrences(t, first.Series.ID)
+	ctx := context.Background()
+	var talk uuid.UUID
+	if err := f.p.QueryRow(ctx, `INSERT INTO channels (name, type) VALUES ('hidden-talk', 'voice') RETURNING id`).Scan(&talk); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.p.Exec(ctx, `UPDATE events SET channel_id = $2, location = NULL WHERE id = $1`, list[len(list)-1].ID, talk); err != nil {
+		t.Fatal(err)
+	}
+	anchor := &CommunityEvent{ID: list[2].ID, Series: &SeriesInfo{ID: first.Series.ID, Index: 2}}
+	ids, err := f.s.CancelFollowing(ctx, anchor, talk)
+	if err != nil || len(ids) == 0 {
+		t.Fatalf("the visible ones are cancelled: %v %v", ids, err)
+	}
+	var end *int
+	if err := f.p.QueryRow(ctx, `SELECT end_index FROM event_series WHERE id = $1`, first.Series.ID).Scan(&end); err != nil {
+		t.Fatal(err)
+	}
+	var lastIdx int
+	if err := f.p.QueryRow(ctx, `SELECT series_index FROM events WHERE id = $1`, list[len(list)-1].ID).Scan(&lastIdx); err != nil {
+		t.Fatal(err)
+	}
+	if end == nil || *end != lastIdx {
+		t.Fatalf("the series ends at its last hidden occurrence %d, got %v", lastIdx, end)
+	}
+}

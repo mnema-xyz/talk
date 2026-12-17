@@ -140,7 +140,7 @@ General rules:
 | `WEBRTC_LAN_IP` | empty | Comma-separated IPv4 addresses of this host in your own network (for example `192.168.1.20`), announced to browsers after the public address the server found itself (`WEBRTC_NAT_1TO1_IP` empty). It solves "voice works from outside but not from inside the home network" on routers without NAT loopback. A process inside a Docker bridge network sees only the container's address, so the server cannot read the host's LAN address there: `mnema-talk setup` asks for it, or set it by hand. A server that runs outside a container announces its own private address when this is empty. Ignored when `WEBRTC_NAT_1TO1_IP` is set (list the LAN address there). |
 | `WEBRTC_PUBLISH_ADDR` | `0.0.0.0` | Compose only: the address Docker publishes the voice UDP range on. `127.0.0.1` keeps voice reachable from this computer only (what `mnema-talk setup --local` writes, together with `TURN_PUBLISH_ADDR=127.0.0.1`). |
 | `WEBRTC_AUTO_ANNOUNCE` | `true` | Production only, and only with `WEBRTC_NAT_1TO1_IP` empty: find the public IPv4 address with one STUN binding request at startup (and every 10 minutes, to follow a changed address) and announce it, logging what was found. The STUN server sees the server's IP address, nothing else. `false` = no request. |
-| `SFU_ALLOW_PRIVATE_CANDIDATES` | `false` | Let members' ICE candidates name private-range addresses (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7). Off by default: otherwise a member could make the server send STUN probes to its internal network (other containers, the Docker gateway). Not needed when `WEBRTC_NAT_1TO1_IP` (or the found LAN address) already lists a private LAN address: the server then takes private candidates anyway. Set it for a LAN-only install announced on a public name. TCP candidates are always refused. |
+| `SFU_ALLOW_PRIVATE_CANDIDATES` | `false` | Let members' ICE candidates name private-range addresses (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7). Off by default: otherwise a member could make the server send STUN probes to its internal network (other containers, the Docker gateway). Not needed when `WEBRTC_NAT_1TO1_IP` (or the found LAN address) already lists a private LAN address: the server then takes private candidates anyway. Set it for a LAN-only install announced on a public name. Upgrading note: an install that announces only the detected public address (no `WEBRTC_LAN_IP`, no `SFU_ALLOW_PRIVATE_CANDIDATES`) no longer accepts its LAN members' private candidates, so they depend on NAT loopback or the TURN relay; set `WEBRTC_LAN_IP` (preferred) or this variable. TCP candidates are always refused. |
 | `WEBRTC_DETECT_STUN_URLS` | `stun.l.google.com:19302,stun.cloudflare.com:3478` | STUN servers that detection asks, in order (`host:port` or `stun:host:port`). Not the STUN servers browsers use (`WEBRTC_STUN_URLS`). |
 | `WEBRTC_STUN_URLS` | empty | Optional STUN servers. Empty = no third-party STUN (named in the privacy policy when set). |
 | `WEBRTC_TURN_URLS` | empty | Optional TURN URLs, e.g. `turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp`. |
@@ -1505,7 +1505,15 @@ rule_files:
 Quick check by hand: `curl -H "Authorization: Bearer $METRICS_TOKEN" https://chat.example.com/api/metrics`.
 Keep the token out of the reverse proxy's access logs and do not expose
 `/api/metrics` to the internet more than needed: allow only your Prometheus
-host at the proxy if you can. All series are bounded: labels are route
+host at the proxy if you can. Wrong tokens are throttled per client address
+(20 wrong guesses in ten minutes, then 429). The throttle is checked before
+the token is compared, so a client that used up its budget gets 429 even with
+the correct token until the window ends; a correct token is not charged. The
+address is the one the server trusts: behind a reverse proxy that is not listed
+in `TRUSTED_PROXY_CIDRS`, every request appears to come from the proxy and
+shares one budget, so wrong guesses from anyone can lock your scraper out until
+the window ends. Set `TRUSTED_PROXY_CIDRS` so the real client address is used.
+All series are bounded: labels are route
 patterns, status classes, fixed reasons and states, never user or channel ids,
 and each labelled family stops at 256 series.
 

@@ -312,7 +312,7 @@ func setProfile(ctx context.Context, tx pgx.Tx, id uuid.UUID, description, homep
 // roleName is the name of a bot's own role: the bot's name, except where role
 // names are reserved (@everyone and @here).
 func roleName(bot string) string {
-	if n := strings.TrimPrefix(httpx.NameSkeleton(bot), "@"); n == "everyone" || n == "here" {
+	if httpx.IsReservedMention(bot) {
 		return bot + " bot"
 	}
 	return bot

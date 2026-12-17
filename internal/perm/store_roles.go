@@ -3,7 +3,6 @@ package perm
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -43,7 +42,7 @@ func cleanRoleName(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if reserved := strings.TrimPrefix(httpx.NameSkeleton(name), "@"); reserved == "everyone" || reserved == "here" {
+	if httpx.IsReservedMention(name) {
 		return "", httpx.ErrInvalidInput("this role name is reserved")
 	}
 	return name, nil
