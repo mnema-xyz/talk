@@ -126,7 +126,6 @@ export const ROWS: readonly SentenceRow[] = [
   ['no fields to update', 'srvNoFieldsToUpdate'],
   ['no update available', 'srvNoUpdateAvailable'],
   ['nonce was already used in another conversation', 'srvNonceUsedElsewhere'],
-  ['not a public image address', 'srvNotAPublicImageAddress'],
   ['note contains invalid characters', 'fieldInvalidChars', [], { field: 'note' }],
   ['note is required', 'fieldRequired', [], { field: 'note' }],
   ['note must be at most %d characters', 'fieldMax', ['count'], { field: 'note' }],
