@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.3.25](https://github.com/mnema-xyz/talk/compare/v3.3.24...v3.3.25) (2026-12-17)
+
+
+### Bug Fixes
+
+* audit hardening (NL41 NL42 NL47 NL48 L17 L29) ([#998](https://github.com/mnema-xyz/talk/issues/998)) ([4830cf7](https://github.com/mnema-xyz/talk/commit/4830cf78a7330c9e3961170525e0ca05ad36633c))
+* SFU candidate vetting, link-preview image oracle, login hashing reserve (M4, NL46, L28) ([#997](https://github.com/mnema-xyz/talk/issues/997)) ([9e13eca](https://github.com/mnema-xyz/talk/commit/9e13eca8fe96fe56d81d05cc6d0d72f713f2748f))
+
 ## [3.3.24](https://github.com/mnema-xyz/talk/compare/v3.3.23...v3.3.24) (2026-12-17)
 
 
