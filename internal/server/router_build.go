@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/mnema-xyz/talk/internal/chat/expiry"
 	"github.com/mnema-xyz/talk/internal/chat/readstate"
+	"log/slog"
 	"net"
 	"net/url"
 	"time"
@@ -40,6 +41,7 @@ import (
 	"github.com/mnema-xyz/talk/internal/push"
 	"github.com/mnema-xyz/talk/internal/roles"
 	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/internal/secretbox"
 	"github.com/mnema-xyz/talk/internal/slash"
 	"github.com/mnema-xyz/talk/internal/slashcmd"
 	"github.com/mnema-xyz/talk/internal/ssrf"
@@ -93,6 +95,8 @@ type components struct {
 	outgoing *webhook.Dispatcher
 	recount  *readstate.Recounter
 	webhookH *webhook.Handler
+	// secrets seals the secrets the server must read back (outgoing webhooks, VAPID).
+	secrets *secretbox.Box
 
 	pushH           *push.Handler
 	later           *later.Service
@@ -129,6 +133,7 @@ func (c *components) newCore() {
 		TTL:             time.Duration(cfg.SessionExpiryHours) * time.Hour,
 		Secure:          cfg.SecureCookies(),
 	}
+	c.secrets = &secretbox.Box{Secret: cfg.JWTSecret, PreviousSecret: cfg.JWTSecretPrevious, DataKey: cfg.DataKey, DataKeyPrevious: cfg.DataKeyPrevious}
 	c.permSvc = d.Perms
 	if c.permSvc == nil {
 		c.permSvc = perm.NewService(d.DB)
@@ -210,11 +215,20 @@ func (c *components) newWebhooks() {
 	// Outgoing webhooks may only reach public addresses (see internal/ssrf).
 	ssrfPolicy := &ssrf.Policy{Allow: c.cfg.WebhookAllowPrivateTargets}
 	c.outgoing = webhook.NewDispatcher(d.DB, ssrf.NewClient(ssrf.NewDialer(ssrfPolicy), 10*time.Second), d.Version)
+	c.outgoing.Box = c.secrets
+	// Seal what an earlier release stored as it was; deliveries read both forms meanwhile.
+	if d.DB != nil {
+		if n, failed, err := webhook.ResealOutgoing(c.ctx, d.DB, c.secrets); err != nil {
+			slog.Warn("outgoing webhooks: sealing stored secrets failed", "err", err)
+		} else if n > 0 || failed > 0 {
+			slog.Info("outgoing webhooks: signing secrets sealed", "sealed", n, "unreadable", failed)
+		}
+	}
 	c.addTap(c.outgoing.Observe)
 	core.AttachOutbox(d.DB, c.outgoing)
 	c.hub.Presence = auditPresence(c.ctx, c.auditLog, d.DB)
 	safego.Go("webhook_dispatch", safego.Crash, func() { c.outgoing.Run(c.ctx) })
-	c.webhookH = webhook.New(webhook.Handler{DB: d.DB, Events: c.pub, Media: c.mediaH, Perms: c.permSvc, Online: c.hub, PublicURL: c.cfg.PublicURL, Outgoing: c.outgoing, Policy: ssrfPolicy})
+	c.webhookH = webhook.New(webhook.Handler{DB: d.DB, Events: c.pub, Media: c.mediaH, Perms: c.permSvc, Online: c.hub, PublicURL: c.cfg.PublicURL, Outgoing: c.outgoing, Policy: ssrfPolicy, Box: c.secrets})
 }
 
 // newBots builds the bot API, its commands and the gateway, and wires the
@@ -268,7 +282,7 @@ func (c *components) newPush() error {
 	var pusher later.Notifier
 	h := push.Handler{DB: c.d.DB, Sessions: c.sessions, Enabled: cfg.PushEnabled, PreviewsAllowed: cfg.PushPreviews == "user"}
 	if cfg.PushEnabled {
-		keys, err := push.LoadKeys(c.ctx, c.d.DB)
+		keys, err := push.LoadKeys(c.ctx, c.d.DB, c.secrets)
 		if err != nil {
 			return err
 		}

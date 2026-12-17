@@ -42,12 +42,18 @@ func translate(ev events.Event) (name string, ok bool) {
 }
 
 // Outcome codes stored in the delivery log: short, never the raw error.
+// errSecretUnreadable: the signing secret is sealed under a key that is not configured.
+var errSecretUnreadable = errors.New("signing secret cannot be read")
+
 func classify(err error, status int) string {
 	switch {
 	case err == nil && status >= 300 && status < 400:
 		return "redirect_not_followed"
 	case err == nil:
 		return "http_" + strconv.Itoa(status)
+	}
+	if errors.Is(err, errSecretUnreadable) {
+		return "secret_unreadable"
 	}
 	if code, ok := ssrf.Reason(err); ok {
 		return code
@@ -261,12 +267,17 @@ func (d *Dispatcher) post(ctx context.Context, rec *outgoingRec, ev Event, body 
 	if err != nil {
 		return 0, 0, ssrf.ErrBadURL
 	}
+	secret, err := openSecret(d.Box, rec)
+	if err != nil {
+		slog.Error("outgoing webhooks: signing secret cannot be read; rotate it or restore DATA_KEY / DATA_KEY_PREVIOUS", "webhook", rec.ID, "err", err)
+		return 0, 0, errSecretUnreadable
+	}
 	now := time.Now()
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "MnemaTalk-Webhook/"+d.Version)
 	req.Header.Set("X-Mnema-Event", ev.Type)
 	req.Header.Set("X-Mnema-Delivery", ev.ID.String())
-	req.Header.Set("X-Mnema-Signature", Sign(rec.secret, now, body))
+	req.Header.Set("X-Mnema-Signature", Sign(secret, now, body))
 	resp, err := d.Client.Do(req)
 	if err != nil {
 		return 0, 0, err

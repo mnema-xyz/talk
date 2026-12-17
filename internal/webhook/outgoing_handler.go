@@ -119,7 +119,7 @@ func (h *Handler) createIn(w http.ResponseWriter, r *http.Request, channel uuid.
 	if err != nil {
 		return err
 	}
-	rec, secret, err := createOutgoing(r.Context(), h.DB, channel, auth.UserFrom(r.Context()).ID, name, u.String(), events)
+	rec, secret, err := createOutgoing(r.Context(), h.DB, h.Box, channel, auth.UserFrom(r.Context()).ID, name, u.String(), events)
 	if err != nil {
 		return err
 	}
@@ -257,7 +257,7 @@ func (h *Handler) rotateOutgoingSecret(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return err
 	}
-	secret, err := rotateSecret(r.Context(), h.DB, rec.ID)
+	secret, err := rotateSecret(r.Context(), h.DB, h.Box, rec.ID)
 	if err != nil {
 		return err
 	}

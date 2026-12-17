@@ -67,6 +67,7 @@ mnema-talk/
 │   ├── roles/               # HTTP API for roles, member roles and channel overwrites; GET /api/permissions
 │   ├── webhook/             # Incoming (Discord execute format) and outgoing (signed, durable queue) webhooks
 │   ├── ssrf/                # Guard for outbound requests to member-chosen addresses (outgoing webhooks)
+│   ├── secretbox/           # Seals secrets the server must read back (outgoing-webhook signing secrets, the VAPID private key) with DATA_KEY, or a key derived from JWT_SECRET without one
 │   ├── metrics/             # Prometheus counters (no client library), feed /api/metrics and the live operator view
 │   ├── webbundle/           # Build, sign and verify the desktop client's web bundle (Ed25519)
 │   ├── chat/                # Channels, categories, messages, replies, pins, edit history, members; direct messages, blocks, reports, saved messages, forwarding, thread follow, search. The root package only wires the handler; the code lives in `core` (model, lookups, permission guard), `mentions`, `readstate`, `messages`, `channels`, `dm`, `reports`, `search`, `forum`, `saved`, `talks`, `botapi`, `account`, `blocks` and `stage`

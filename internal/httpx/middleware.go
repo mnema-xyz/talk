@@ -99,10 +99,16 @@ func panicStack(stack []byte, limit int) string {
 // /api/bot/v1/interactions/{interactionID}/{token}/...
 var secretPathPrefixes = []string{"/api/webhooks/", "/api/bot/v1/interactions/"}
 
+const invitePathPrefix = "/api/invites/"
+
 // LogPath is the path as it may appear in logs: the secret token of a webhook
 // execute URL (/api/webhooks/{id}/{token}) and of a bot interaction response
 // URL (/api/bot/v1/interactions/{id}/{token}/callback) is replaced.
 func LogPath(path string) string {
+	// An invite preview URL (/api/invites/{code}) is the code itself.
+	if code, ok := strings.CutPrefix(path, invitePathPrefix); ok && code != "" {
+		return invitePathPrefix + "[redacted]"
+	}
 	for _, prefix := range secretPathPrefixes {
 		rest, ok := strings.CutPrefix(path, prefix)
 		if !ok {

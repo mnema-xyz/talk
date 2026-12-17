@@ -85,6 +85,10 @@ var confusables = map[rune]string{
 	'υ': "u", 'χ': "x", 'ω': "w",
 	// Latin variants
 	'ı': "i", 'ł': "l", 'ø': "o", 'đ': "d", 'ß': "ss", 'ǀ': "l",
+	// Small capitals and IPA letters, which NFKC does not fold
+	'ᴀ': "a", 'ʙ': "b", 'ᴄ': "c", 'ᴅ': "d", 'ᴇ': "e", 'ꜰ': "f", 'ɢ': "g", 'ʜ': "h", 'ɪ': "i", 'ᴊ': "j",
+	'ᴋ': "k", 'ʟ': "l", 'ᴍ': "m", 'ɴ': "n", 'ᴏ': "o", 'ᴘ': "p", 'ʀ': "r", 'ꜱ': "s", 'ᴛ': "t", 'ᴜ': "u",
+	'ᴠ': "v", 'ᴡ': "w", 'ʏ': "y", 'ᴢ': "z", 'ɑ': "a", 'ɡ': "g", 'ɩ': "i", 'ɦ': "h", 'ɐ': "a", 'ǝ': "e",
 }
 
 // NameSkeleton reduces a name to what it looks like to a reader: compatibility

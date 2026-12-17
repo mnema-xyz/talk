@@ -21,7 +21,7 @@ func TestShutdownReleasesAClaimedRowAtOnce(t *testing.T) {
 		if query != "" { // a failing release is only logged
 			pool = dbFaulty{f, query}.pool()
 		}
-		d := NewDispatcher(pool, loopbackClient(), "test")
+		d := newTestDispatcher(pool, loopbackClient(), "test")
 		ctx, stop := context.WithCancel(context.Background())
 		done := make(chan struct{})
 		go func() { d.work(ctx, make(chan time.Time)); close(done) }() // the rate limiter never ticks
@@ -49,7 +49,7 @@ func TestBufferStoreHelpers(t *testing.T) {
 	ctx := context.Background()
 
 	// One insert takes at most storeBatch buffered events.
-	d := NewDispatcher(f.p, nil, "test")
+	d := newTestDispatcher(f.p, nil, "test")
 	for range storeBatch + 50 {
 		d.enqueue(job{webhook: hook.ID, event: sampleEvent(), attempt: 1})
 	}
@@ -68,10 +68,10 @@ func TestBufferStoreHelpers(t *testing.T) {
 		t.Error("a failing step was ignored")
 	}
 	// Wait gives up after its bound; a failing reload is only logged.
-	stuck := NewDispatcher(f.p, nil, "test")
+	stuck := newTestDispatcher(f.p, nil, "test")
 	stuck.started.Store(true)
 	stuck.Wait(10 * time.Millisecond)
-	NewDispatcher(dbFaulty{f, "SELECT w.id, w.channel_id, w.events FROM outgoing_webhooks w"}.pool(), nil, "test").afterFinal(ctx, hook.ID, false)
+	newTestDispatcher(dbFaulty{f, "SELECT w.id, w.channel_id, w.events FROM outgoing_webhooks w"}.pool(), nil, "test").afterFinal(ctx, hook.ID, false)
 	// Purging after a switch-off may fail: only logged.
-	NewDispatcher(dbFaulty{f, "DELETE FROM outgoing_queue WHERE webhook_id"}.pool(), nil, "test").afterFinal(ctx, hook.ID, true)
+	newTestDispatcher(dbFaulty{f, "DELETE FROM outgoing_queue WHERE webhook_id"}.pool(), nil, "test").afterFinal(ctx, hook.ID, true)
 }

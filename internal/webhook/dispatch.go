@@ -19,6 +19,7 @@ import (
 	"github.com/mnema-xyz/talk/internal/db"
 	"github.com/mnema-xyz/talk/internal/events"
 	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/internal/secretbox"
 )
 
 // Delivery limits. Pending deliveries live in Postgres (queue.go). The events
@@ -110,6 +111,8 @@ type Dispatcher struct {
 	DB      *db.Pool
 	Client  *http.Client
 	Version string
+	// Box opens the sealed signing secrets of outgoing webhooks. Required.
+	Box *secretbox.Box
 	// ReloadEvery replaces reloadEvery, PollEvery pollEvery, PruneEvery pruneEvery (tests); set them
 	// before Run.
 	ReloadEvery time.Duration

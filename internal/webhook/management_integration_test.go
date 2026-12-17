@@ -167,7 +167,7 @@ func TestConcurrentCreatesRespectTheChannelCap(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _, _ = createOutgoing(ctx, f.p, f.ch, f.owner.ID, "out", "https://hooks.example/x", []string{EventMessageCreate})
+			_, _, _ = createOutgoing(ctx, f.p, testBox, f.ch, f.owner.ID, "out", "https://hooks.example/x", []string{EventMessageCreate})
 		}()
 	}
 	wg.Wait()

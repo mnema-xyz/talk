@@ -37,6 +37,9 @@ const (
 	EditsPerMinute = 20
 	// MinSearchRunes is the shortest search: shorter words cannot use the trigram index.
 	MinSearchRunes = 3
+	// MaxSearchRunes is the longest search; a longer query is cut, so a
+	// 64 KB query string cannot become a 64 KB pattern run over every page.
+	MaxSearchRunes = 200
 	// SearchLimit is the most results of a search.
 	SearchLimit = 30
 	// RevisionPage is the page size of the revision list.

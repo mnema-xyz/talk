@@ -69,8 +69,8 @@ func (f *fixture) handler(p *db.Pool) *Handler {
 	m := &media.Handler{DB: p, Perms: perms, Store: f.store, Bucket: "b", MaxUploadBytes: 1 << 20, Events: &events.Recorder{}}
 	policy := &ssrf.Policy{}
 	h := New(Handler{
-		DB: p, Perms: perms, Events: &events.Recorder{}, Media: m, PublicURL: "http://example.test/", Policy: policy,
-		Outgoing: NewDispatcher(p, ssrf.NewClient(ssrf.NewDialer(policy), time.Second), "test"),
+		DB: p, Perms: perms, Events: &events.Recorder{}, Media: m, PublicURL: "http://example.test/", Policy: policy, Box: testBox,
+		Outgoing: newTestDispatcher(p, ssrf.NewClient(ssrf.NewDialer(policy), time.Second), "test"),
 	})
 	h.SetLimits(10000, 10000)
 	return h

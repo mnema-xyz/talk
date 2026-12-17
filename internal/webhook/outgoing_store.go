@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/mnema-xyz/talk/internal/db"
 	"github.com/mnema-xyz/talk/internal/httpx"
+	"github.com/mnema-xyz/talk/internal/secretbox"
 )
 
 // Outgoing event types. Names follow Discord's gateway where an equivalent
@@ -101,7 +102,7 @@ type Delivery struct {
 // outgoingRec is an outgoing webhook with what only the server needs.
 type outgoingRec struct {
 	Outgoing
-	secret  string
+	secret  string // as stored: sealed, or unsealed on a row from before sealing (see openSecret)
 	enabled bool
 	autoOff bool
 }
@@ -174,10 +175,66 @@ func validEvents(events []string) ([]string, error) {
 	return out, nil
 }
 
-func createOutgoing(ctx context.Context, p *db.Pool, channel, creator uuid.UUID, name, url string, events []string) (*outgoingRec, string, error) {
+// secretPurpose is what the signing secrets are sealed for (see secretbox).
+const secretPurpose = "outgoing-webhook-secret"
+
+// openSecret is the signing secret of rec in the clear. A row written before
+// secrets were sealed holds it as it is.
+func openSecret(box *secretbox.Box, rec *outgoingRec) (string, error) {
+	plain, _, err := box.Open(secretPurpose, rec.ID.String(), rec.secret)
+	return plain, err
+}
+
+// ResealOutgoing seals the signing secrets that are stored unsealed or under a
+// key that is no longer the sealing key. Rows that cannot be read are left
+// alone and counted in failed.
+func ResealOutgoing(ctx context.Context, p *db.Pool, box *secretbox.Box) (resealed, failed int, err error) {
+	rows, err := p.Query(ctx, `SELECT id, secret FROM outgoing_webhooks`)
+	if err != nil {
+		return 0, 0, fmt.Errorf("list outgoing webhook secrets: %w", err)
+	}
+	type row struct {
+		id     uuid.UUID
+		secret string
+	}
+	all, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
+		var x row
+		return x, r.Scan(&x.id, &x.secret)
+	})
+	if err != nil {
+		return 0, 0, fmt.Errorf("read outgoing webhook secrets: %w", err)
+	}
+	for _, x := range all {
+		plain, stale, err := box.Open(secretPurpose, x.id.String(), x.secret)
+		if err != nil {
+			failed++
+			continue
+		}
+		if !stale {
+			continue
+		}
+		sealed, err := box.Seal(secretPurpose, x.id.String(), plain)
+		if err != nil {
+			return resealed, failed, err
+		}
+		// Only if nobody rotated the secret in between.
+		tag, err := p.Exec(ctx, `UPDATE outgoing_webhooks SET secret = $3 WHERE id = $1 AND secret = $2`, x.id, x.secret, sealed)
+		if err != nil {
+			return resealed, failed, fmt.Errorf("seal outgoing webhook secret: %w", err)
+		}
+		resealed += int(tag.RowsAffected())
+	}
+	return resealed, failed, nil
+}
+
+func createOutgoing(ctx context.Context, p *db.Pool, box *secretbox.Box, channel, creator uuid.UUID, name, url string, events []string) (*outgoingRec, string, error) {
 	secret := newSecret()
-	var id uuid.UUID
-	err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+	id := uuid.New()
+	sealed, err := box.Seal(secretPurpose, id.String(), secret)
+	if err != nil {
+		return nil, "", fmt.Errorf("seal outgoing webhook secret: %w", err)
+	}
+	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM channels WHERE id = $1 FOR NO KEY UPDATE`, channel); err != nil {
 			return err
 		}
@@ -188,9 +245,10 @@ func createOutgoing(ctx context.Context, p *db.Pool, channel, creator uuid.UUID,
 		if n >= maxOutgoingPerChannel {
 			return httpx.ErrConflict(fmt.Sprintf("at most %d outgoing webhooks are allowed here", maxOutgoingPerChannel))
 		}
-		return tx.QueryRow(ctx, `
-			INSERT INTO outgoing_webhooks (channel_id, created_by, url_set_by, name, url, secret, events)
-			VALUES ($1, $2, $2, $3, $4, $5, $6) RETURNING id`, channel, creator, name, url, secret, events).Scan(&id)
+		_, err := tx.Exec(ctx, `
+			INSERT INTO outgoing_webhooks (id, channel_id, created_by, url_set_by, name, url, secret, events)
+			VALUES ($7, $1, $2, $2, $3, $4, $5, $6)`, channel, creator, name, url, sealed, events, id)
+		return err
 	})
 	if err != nil {
 		if _, ok := httpx.AsAPIError(err); ok {
@@ -234,9 +292,13 @@ func updateOutgoing(ctx context.Context, p *db.Pool, id uuid.UUID, c outgoingCha
 }
 
 // rotateSecret makes a new secret and changes nothing else.
-func rotateSecret(ctx context.Context, p *db.Pool, id uuid.UUID) (string, error) {
+func rotateSecret(ctx context.Context, p *db.Pool, box *secretbox.Box, id uuid.UUID) (string, error) {
 	secret := newSecret()
-	if _, err := p.Exec(ctx, `UPDATE outgoing_webhooks SET secret = $2, updated_at = NOW() WHERE id = $1`, id, secret); err != nil {
+	sealed, err := box.Seal(secretPurpose, id.String(), secret)
+	if err != nil {
+		return "", fmt.Errorf("seal outgoing webhook secret: %w", err)
+	}
+	if _, err := p.Exec(ctx, `UPDATE outgoing_webhooks SET secret = $2, updated_at = NOW() WHERE id = $1`, id, sealed); err != nil {
 		return "", fmt.Errorf("rotate secret: %w", err)
 	}
 	return secret, nil

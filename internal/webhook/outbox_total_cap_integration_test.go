@@ -20,7 +20,7 @@ import (
 // webhooks of a busy channel fill up behind it.
 func TestTheTotalCapRemovesTheOldestRowsWhoeverOwnsThem(t *testing.T) {
 	f := newFixture(t)
-	d := NewDispatcher(f.p, nil, "test")
+	d := newTestDispatcher(f.p, nil, "test")
 	ctx := context.Background()
 	insert := func(hook, channel uuid.UUID, n int) {
 		t.Helper()
@@ -35,7 +35,7 @@ func TestTheTotalCapRemovesTheOldestRowsWhoeverOwnsThem(t *testing.T) {
 	if err := f.p.QueryRow(ctx, `INSERT INTO channels (name, type) VALUES ('quiet', 'text') RETURNING id`).Scan(&quietCh); err != nil {
 		t.Fatal(err)
 	}
-	quiet, _, err := createOutgoing(ctx, f.p, quietCh, f.owner.ID, "quiet", "https://quiet.example/x", []string{EventMessageCreate})
+	quiet, _, err := createOutgoing(ctx, f.p, testBox, quietCh, f.owner.ID, "quiet", "https://quiet.example/x", []string{EventMessageCreate})
 	if err != nil {
 		t.Fatal(err)
 	}

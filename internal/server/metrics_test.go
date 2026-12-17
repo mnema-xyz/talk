@@ -5,6 +5,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/mnema-xyz/talk/internal/httpx"
 )
 
 func TestMetricsEndpoint(t *testing.T) {
@@ -32,7 +35,7 @@ func TestMetricsEndpoint(t *testing.T) {
 
 func TestMetricsRequiresBearerToken(t *testing.T) {
 	const token = "test-metrics-token-0123456789"
-	h := requireBearer(token, metricsHandler(nil))
+	h := requireBearer(token, metricsHandler(nil), nil)
 	for _, tc := range []struct {
 		auth string
 		want int
@@ -51,5 +54,35 @@ func TestMetricsRequiresBearerToken(t *testing.T) {
 		if rec.Code != tc.want {
 			t.Fatalf("auth %q: got %d, want %d", tc.auth, rec.Code, tc.want)
 		}
+	}
+}
+
+func TestMetricsThrottlesWrongTokens(t *testing.T) {
+	const token = "test-metrics-token-0123456789"
+	h := requireBearer(token, metricsHandler(nil), httpx.NewRateLimiter(3, time.Minute))
+	do := func(auth string) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
+		req.RemoteAddr = "192.0.2.7:1234"
+		req.Header.Set("Authorization", auth)
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	// A correct token is never charged.
+	for i := 0; i < 10; i++ {
+		if c := do("Bearer " + token); c != http.StatusOK {
+			t.Fatalf("right token: %d", c)
+		}
+	}
+	for i := 0; i < 3; i++ {
+		if c := do("Bearer wrong"); c != http.StatusUnauthorized {
+			t.Fatalf("guess %d: %d", i, c)
+		}
+	}
+	if c := do("Bearer wrong"); c != http.StatusTooManyRequests {
+		t.Fatalf("guess past the limit: %d", c)
+	}
+	if c := do("Bearer " + token); c != http.StatusTooManyRequests {
+		t.Fatalf("right token while throttled: %d", c)
 	}
 }

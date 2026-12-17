@@ -11,8 +11,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/mnema-xyz/talk/internal/chat/core"
+	"github.com/mnema-xyz/talk/internal/secretbox"
 	"github.com/mnema-xyz/talk/internal/ssrf"
 )
+
+var testBox = &secretbox.Box{Secret: "test-session-secret-0123456789abcdef"}
 
 // script is a database that answers each QueryRow and Exec in order.
 type script struct {
@@ -61,16 +64,31 @@ func TestKeysLoadingReportsEveryFailureInsteadOfInventingNewKeys(t *testing.T) {
 		"reading back fails":       {&script{rows: []pgx.Row{answer{err: pgx.ErrNoRows}, answer{err: down}}, execs: []error{nil}}, "read vapid keys"},
 		"a stored pair is garbled": {&script{rows: []pgx.Row{answer{keys: Keys{Public: "x", Private: "y"}}}}, "malformed"},
 	} {
-		if _, err := LoadKeys(context.Background(), c.db); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := LoadKeys(context.Background(), c.db, testBox); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want an error about %q", name, err, c.want)
 		}
 	}
-	keys, err := LoadKeys(context.Background(), &script{rows: []pgx.Row{answer{keys: good}}})
+	// A pair an earlier release stored unsealed is read and sealed.
+	keys, err := LoadKeys(context.Background(), &script{rows: []pgx.Row{answer{keys: good}}, execs: []error{nil}}, testBox)
 	if err != nil || keys != good {
 		t.Fatalf("a stored pair: %v %v", keys, err)
 	}
+	// A sealed pair is read without a write.
+	sealed, err := testBox.Seal(secretPurpose, secretOwner, good.Private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err = LoadKeys(context.Background(), &script{rows: []pgx.Row{answer{keys: Keys{Public: good.Public, Private: sealed}}}}, testBox)
+	if err != nil || keys != good {
+		t.Fatalf("a sealed pair: %v %v", keys, err)
+	}
+	// A sealed pair no configured key opens is an error, not a new pair.
+	other := &secretbox.Box{Secret: "another-session-secret-0123456789"}
+	if _, err = LoadKeys(context.Background(), &script{rows: []pgx.Row{answer{keys: Keys{Public: good.Public, Private: sealed}}}}, other); err == nil || !strings.Contains(err.Error(), "read vapid keys") {
+		t.Fatalf("unreadable pair: %v", err)
+	}
 	// A server that loses the race to create the pair uses the winner's.
-	keys, err = LoadKeys(context.Background(), &script{rows: []pgx.Row{answer{err: pgx.ErrNoRows}, answer{keys: good}}, execs: []error{nil}})
+	keys, err = LoadKeys(context.Background(), &script{rows: []pgx.Row{answer{err: pgx.ErrNoRows}, answer{keys: good}}, execs: []error{nil}}, testBox)
 	if err != nil || keys != good {
 		t.Fatalf("after creating: %v %v", keys, err)
 	}

@@ -55,7 +55,8 @@ func (s *Store) Search(ctx context.Context, q string) ([]SearchHit, error) {
 // queryForms is the trimmed query composed (NFC) and, when that differs, decomposed (NFD).
 func queryForms(q string) []string {
 	c := norm.NFC.String(strings.TrimSpace(q))
-	if d := norm.NFD.String(c); d != c {
+	c = capRunes(c)
+	if d := capRunes(norm.NFD.String(c)); d != c {
 		return []string{c, d}
 	}
 	return []string{c}
@@ -91,4 +92,12 @@ func snippet(text, q string) string {
 		out += "…"
 	}
 	return out
+}
+
+// capRunes cuts s to MaxSearchRunes characters.
+func capRunes(s string) string {
+	if utf8.RuneCountInString(s) > MaxSearchRunes {
+		return string([]rune(s)[:MaxSearchRunes])
+	}
+	return s
 }
