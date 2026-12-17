@@ -13,7 +13,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
@@ -41,6 +40,10 @@ func (k Keys) valid() bool {
 	return errPub == nil && errPriv == nil && len(pub) == publicKeyLen && len(priv) == privateKeyLen
 }
 
+// ErrKeyUnreadable is the stored VAPID private key being sealed under a key
+// that is not configured. The stored pair is left as it is.
+var ErrKeyUnreadable = errors.New("push: the stored VAPID private key cannot be read with the configured DATA_KEY / DATA_KEY_PREVIOUS")
+
 // LoadKeys returns the stored key pair and creates it on first use. Several
 // servers starting at once agree on whichever row was written first. A stored
 // pair that does not decode is an error, never silently replaced: replacing it
@@ -49,18 +52,15 @@ func (k Keys) valid() bool {
 // The private key is stored sealed (see internal/secretbox). A pair stored
 // unsealed by an earlier release is read as it is and sealed on this load, as
 // is one sealed under a key that is no longer the sealing key. Without DATA_KEY
-// the key is stored as it is. A sealed key that no configured key opens does
-// not stop the server: it is replaced by a new pair, with a warning, and every
-// push subscription has to subscribe again. A stored pair that is unsealed but
-// malformed stays an error.
+// the key is stored as it is. A sealed key that no configured key opens is
+// never deleted or replaced: the row stays and LoadKeys returns
+// ErrKeyUnreadable, so the caller can run with push off until DATA_KEY /
+// DATA_KEY_PREVIOUS are restored (a new pair would end every push subscription
+// for good). A stored pair that is unsealed but malformed stays an error.
 func LoadKeys(ctx context.Context, q db.Querier, box *secretbox.Box) (Keys, error) {
 	keys, stored, err := readKeys(ctx, q, box)
 	if errors.Is(err, secretbox.ErrUnreadable) {
-		slog.Warn("push: the stored VAPID private key cannot be read with the configured DATA_KEY / DATA_KEY_PREVIOUS; generating a new key pair, so every push subscription must subscribe again. Restore the old key and delete the new pair if that is not what you want", "err", err)
-		if _, err := q.Exec(ctx, `DELETE FROM push_vapid`); err != nil {
-			return Keys{}, fmt.Errorf("replace vapid keys: %w", err)
-		}
-		err = pgx.ErrNoRows
+		return Keys{}, ErrKeyUnreadable
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		if keys, err = createKeys(ctx, q, box); err != nil {

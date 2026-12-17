@@ -5,6 +5,7 @@ package push
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -99,6 +100,34 @@ func TestMalformedStoredKeysAreAnErrorNotASilentReplacement(t *testing.T) {
 	var public string
 	if err := pool.QueryRow(ctx, `SELECT public_key FROM push_vapid`).Scan(&public); err != nil || public != "abc" {
 		t.Fatalf("the stored key was replaced: %q %v", public, err)
+	}
+}
+
+func TestUnreadableSealedKeyStaysInTheDatabase(t *testing.T) {
+	pool := testutil.DB(t)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `DELETE FROM push_vapid`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, `DELETE FROM push_vapid`) })
+	k, err := LoadKeys(ctx, pool, testBox)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before string
+	if err := pool.QueryRow(ctx, `SELECT private_key FROM push_vapid`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	other := &secretbox.Box{DataKey: "another-data-key-0123456789abcdef0"}
+	if _, err := LoadKeys(ctx, pool, other); !errors.Is(err, ErrKeyUnreadable) {
+		t.Fatalf("want ErrKeyUnreadable, got %v", err)
+	}
+	var public, after string
+	if err := pool.QueryRow(ctx, `SELECT public_key, private_key FROM push_vapid`).Scan(&public, &after); err != nil || public != k.Public || after != before {
+		t.Fatalf("the stored pair changed: %q %v", public, err)
+	}
+	if again, err := LoadKeys(ctx, pool, testBox); err != nil || again != k {
+		t.Fatalf("restoring the key did not bring the pair back: %v", err)
 	}
 }
 

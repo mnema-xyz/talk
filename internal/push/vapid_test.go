@@ -89,26 +89,23 @@ func TestKeysLoadingReportsEveryFailureInsteadOfInventingNewKeys(t *testing.T) {
 	}
 }
 
-// A sealed key that no configured key opens must not stop the server: the pair
-// is replaced (delete, then create) and the new private key is stored.
-func TestUnreadableVAPIDKeyIsReplacedNotFatal(t *testing.T) {
+// A sealed key that no configured key opens is never deleted or replaced:
+// LoadKeys reports ErrKeyUnreadable and issues no write, so restoring the key
+// brings the same pair back.
+func TestUnreadableVAPIDKeyIsKeptAndReported(t *testing.T) {
 	good := testKeys(t)
 	sealed, err := testBox.Seal(secretPurpose, secretOwner, good.Private)
 	if err != nil {
 		t.Fatal(err)
 	}
 	other := &secretbox.Box{DataKey: "another-data-key-0123456789abcdef0"}
-	// read (unreadable), delete, insert, read back.
-	db := &script{
-		rows:  []pgx.Row{answer{keys: Keys{Public: good.Public, Private: sealed}}, answer{keys: good}},
-		execs: []error{nil, nil},
+	// No exec is scripted: any DELETE or INSERT would fail the script.
+	db := &script{rows: []pgx.Row{answer{keys: Keys{Public: good.Public, Private: sealed}}}}
+	if _, err := LoadKeys(context.Background(), db, other); !errors.Is(err, ErrKeyUnreadable) {
+		t.Fatalf("want ErrKeyUnreadable, got %v", err)
 	}
-	keys, err := LoadKeys(context.Background(), db, other)
-	if err != nil || !keys.valid() {
-		t.Fatalf("unreadable pair stopped startup: %v %v", keys, err)
-	}
-	if len(db.execs) != 0 || len(db.rows) != 0 {
-		t.Fatalf("expected delete and insert, left %d execs %d rows", len(db.execs), len(db.rows))
+	if len(db.rows) != 0 {
+		t.Fatalf("the stored row was not read: %d left", len(db.rows))
 	}
 }
 
