@@ -256,18 +256,15 @@ func (s *Store) CancelFollowing(ctx context.Context, ev *CommunityEvent, hidden 
 		}
 		// The occurrences the caller cannot see were skipped. They stay open, so
 		// the series must not end before the last of them.
-		var hiddenOpen int
 		var lastHidden *int
 		if err := tx.QueryRow(ctx, `
-			SELECT COUNT(*), MAX(series_index) FROM events
+			SELECT MAX(series_index) FROM events
 			WHERE series_id = $1 AND series_index >= $2 AND status IN ('scheduled', 'active')
-			  AND channel_id = ANY($3::uuid[])`, r.ID, ev.Series.Index, nonNil(hidden)).Scan(&hiddenOpen, &lastHidden); err != nil {
+			  AND channel_id = ANY($3::uuid[])`, r.ID, ev.Series.Index, nonNil(hidden)).Scan(&lastHidden); err != nil {
 			return err
 		}
 		if len(cancelled) == 0 {
-			if hiddenOpen > 0 {
-				return ErrOnlyHiddenOpen
-			}
+			// Open occurrences in hidden Talks must not be told apart from none at all.
 			return errNothingOpen // roll back: the series is not ended by a cancellation that cancelled nothing
 		}
 		end := ev.Series.Index - 1
@@ -282,11 +279,6 @@ func (s *Store) CancelFollowing(ctx context.Context, ev *CommunityEvent, hidden 
 	}
 	return cancelled, err
 }
-
-// ErrOnlyHiddenOpen is returned by CancelFollowing when every open occurrence
-// from the anchor on is in a Talk the caller cannot see, so nothing can be
-// cancelled for them.
-var ErrOnlyHiddenOpen = errors.New("only occurrences in hidden Talks are open")
 
 // errNothingOpen is the sentinel that rolls back a cancellation with nothing to cancel.
 var errNothingOpen = errors.New("no open occurrence")

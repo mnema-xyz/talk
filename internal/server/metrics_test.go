@@ -60,14 +60,15 @@ func TestMetricsRequiresBearerToken(t *testing.T) {
 func TestMetricsThrottlesWrongTokens(t *testing.T) {
 	const token = "test-metrics-token-0123456789"
 	h := requireBearer(token, metricsHandler(nil), httpx.NewRateLimiter(3, time.Minute))
-	do := func(auth string) int {
+	doFrom := func(addr, auth string) int {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
-		req.RemoteAddr = "192.0.2.7:1234"
+		req.RemoteAddr = addr
 		req.Header.Set("Authorization", auth)
 		h.ServeHTTP(rec, req)
 		return rec.Code
 	}
+	do := func(auth string) int { return doFrom("192.0.2.7:1234", auth) }
 	// A correct token is never charged.
 	for i := 0; i < 10; i++ {
 		if c := do("Bearer " + token); c != http.StatusOK {
@@ -82,7 +83,17 @@ func TestMetricsThrottlesWrongTokens(t *testing.T) {
 	if c := do("Bearer wrong"); c != http.StatusTooManyRequests {
 		t.Fatalf("guess past the limit: %d", c)
 	}
-	if c := do("Bearer " + token); c != http.StatusOK {
-		t.Fatalf("right token while the wrong guesses are throttled: %d", c)
+	if c := do("Bearer " + token); c != http.StatusTooManyRequests {
+		t.Fatalf("right token while throttled: %d", c)
+	}
+	// Throttled requests never reach the comparison, however often they come.
+	for i := 0; i < 5; i++ {
+		if c := do("Bearer " + token); c != http.StatusTooManyRequests {
+			t.Fatalf("right token while throttled, attempt %d: %d", i, c)
+		}
+	}
+	// Another client address has its own budget.
+	if c := doFrom("198.51.100.9:1234", "Bearer "+token); c != http.StatusOK {
+		t.Fatalf("right token from another address: %d", c)
 	}
 }

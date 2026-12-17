@@ -5,7 +5,6 @@ package communityevents
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"testing"
@@ -727,9 +726,10 @@ func TestSeriesWideChangesSkipOccurrencesInATalkTheEditorCannotView(t *testing.T
 	}
 }
 
-// Every open occurrence from the anchor on is in a hidden Talk: the store says so
-// instead of reporting a bare "nothing open", and the series is left alone.
-func TestCancellingFollowingWithOnlyHiddenOccurrencesIsAClearError(t *testing.T) {
+// Every open occurrence from the anchor on is in a hidden Talk: the answer is
+// the same as for "nothing open" (no hint that hidden Talks hold occurrences),
+// and the series is left alone.
+func TestCancellingFollowingWithOnlyHiddenOccurrencesLooksLikeNothingOpen(t *testing.T) {
 	f := newRosterFixture(t)
 	first := f.startSeries(t, weeklyBody)
 	list := f.occurrences(t, first.Series.ID)
@@ -745,8 +745,9 @@ func TestCancellingFollowingWithOnlyHiddenOccurrencesIsAClearError(t *testing.T)
 		t.Fatal(err)
 	}
 	anchor := &CommunityEvent{ID: list[3].ID, Series: &SeriesInfo{ID: first.Series.ID, Index: 3}}
-	if _, err := f.s.CancelFollowing(ctx, anchor, talk); !errors.Is(err, ErrOnlyHiddenOpen) {
-		t.Fatalf("want ErrOnlyHiddenOpen, got %v", err)
+	ids, err := f.s.CancelFollowing(ctx, anchor, talk)
+	if err != nil || len(ids) != 0 {
+		t.Fatalf("want the same empty result as nothing open, got %v %v", ids, err)
 	}
 	var status string
 	if err := f.p.QueryRow(ctx, `SELECT status FROM event_series WHERE id = $1`, first.Series.ID).Scan(&status); err != nil || status != "active" {

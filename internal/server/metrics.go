@@ -101,28 +101,31 @@ func writeDependencyMetrics(b *strings.Builder, rd opsReading) {
 const metricsGuessesPer10Min = 20
 
 // requireBearer only lets requests through that carry "Authorization: Bearer <token>".
-// fails, when set, throttles guessing per client address: only wrong guesses are
-// charged. A correct token skips the throttle state altogether, so a scraper
-// that sends the right token is never locked out, not even by other clients
-// that share its address key (behind an untrusted proxy every request does) and
-// have used up the budget with wrong guesses.
+// fails, when set, throttles guessing per client address: every request is
+// charged before the token is compared and the charge is given back when the
+// token was right, so only wrong guesses use the budget and, once it is gone,
+// even the right token waits for the window to end.
 func requireBearer(token string, next http.Handler, fails *httpx.RateLimiter) http.HandlerFunc {
 	want := []byte("Bearer " + token)
 	return func(w http.ResponseWriter, r *http.Request) {
-		got := []byte(r.Header.Get("Authorization"))
-		if subtle.ConstantTimeCompare(got, want) == 1 {
-			next.ServeHTTP(w, r)
-			return
-		}
+		key := ""
 		if fails != nil {
-			if key := httpx.ClientIPKey(r); key != "" {
+			if key = httpx.ClientIPKey(r); key != "" {
 				if ok, retry := fails.TryAllow(key); !ok {
 					fails.WriteRefused(w, retry)
 					return
 				}
 			}
 		}
-		w.Header().Set("WWW-Authenticate", `Bearer realm="metrics"`)
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		got := []byte(r.Header.Get("Authorization"))
+		if subtle.ConstantTimeCompare(got, want) != 1 {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="metrics"`)
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if key != "" {
+			fails.Refund(key)
+		}
+		next.ServeHTTP(w, r)
 	}
 }

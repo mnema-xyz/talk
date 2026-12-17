@@ -1506,12 +1506,14 @@ Quick check by hand: `curl -H "Authorization: Bearer $METRICS_TOKEN" https://cha
 Keep the token out of the reverse proxy's access logs and do not expose
 `/api/metrics` to the internet more than needed: allow only your Prometheus
 host at the proxy if you can. Wrong tokens are throttled per client address
-(20 wrong guesses in ten minutes, then 429); a correct token is never
-throttled. The address is the one the server trusts: behind a reverse proxy
-that is not listed in `TRUSTED_PROXY_CIDRS`, every request appears to come
-from the proxy and shares one budget, so wrong guesses from anyone use it up
-for everyone, and only the wrong ones are refused. Set `TRUSTED_PROXY_CIDRS` so
-the real client address is used. All series are bounded: labels are route
+(20 wrong guesses in ten minutes, then 429). The throttle is checked before
+the token is compared, so a client that used up its budget gets 429 even with
+the correct token until the window ends; a correct token is not charged. The
+address is the one the server trusts: behind a reverse proxy that is not listed
+in `TRUSTED_PROXY_CIDRS`, every request appears to come from the proxy and
+shares one budget, so wrong guesses from anyone can lock your scraper out until
+the window ends. Set `TRUSTED_PROXY_CIDRS` so the real client address is used.
+All series are bounded: labels are route
 patterns, status classes, fixed reasons and states, never user or channel ids,
 and each labelled family stops at 256 series.
 
