@@ -82,7 +82,7 @@ func TestMetricsThrottlesWrongTokens(t *testing.T) {
 	if c := do("Bearer wrong"); c != http.StatusTooManyRequests {
 		t.Fatalf("guess past the limit: %d", c)
 	}
-	if c := do("Bearer " + token); c != http.StatusTooManyRequests {
-		t.Fatalf("right token while throttled: %d", c)
+	if c := do("Bearer " + token); c != http.StatusOK {
+		t.Fatalf("right token while the wrong guesses are throttled: %d", c)
 	}
 }

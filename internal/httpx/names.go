@@ -113,3 +113,48 @@ func NameSkeleton(s string) string {
 	}
 	return strings.TrimSpace(b.String())
 }
+
+var reservedMentions = []string{"everyone", "here"}
+
+// IsReservedMention reports whether name reads as @everyone or @here. It
+// compares the NameSkeleton, and on top of that treats a name as reserved when
+// it is the same length as a reserved word and every position is either that
+// word's letter or a non-ASCII letter from a script with Latin look-alikes
+// (Latin extensions and IPA, Cyrillic, Greek, Coptic, Armenian, Cherokee),
+// with at least one position matching in ASCII. That closes the look-alikes the
+// curated confusables table does not list, without a full UTS #39 table; the
+// cost is that a name such as "héré" is refused as well. A name written
+// entirely in one non-Latin script is not caught here unless the table maps it.
+func IsReservedMention(name string) bool {
+	sk := []rune(strings.TrimPrefix(NameSkeleton(name), "@"))
+	for _, word := range reservedMentions {
+		if len(sk) != len(word) {
+			continue
+		}
+		anchored, ok := false, true
+		for i, r := range sk {
+			switch {
+			case r == rune(word[i]):
+				anchored = true
+			case r > unicode.MaxASCII && isLatinLookalikeLetter(r):
+			default:
+				ok = false
+			}
+			if !ok {
+				break
+			}
+		}
+		if ok && anchored {
+			return true
+		}
+	}
+	return false
+}
+
+var lookalikeScripts = []*unicode.RangeTable{
+	unicode.Latin, unicode.Cyrillic, unicode.Greek, unicode.Coptic, unicode.Armenian, unicode.Cherokee,
+}
+
+func isLatinLookalikeLetter(r rune) bool {
+	return r == 0x212e || (unicode.IsLetter(r) && unicode.In(r, lookalikeScripts...)) // U+212E estimated sign looks like e
+}

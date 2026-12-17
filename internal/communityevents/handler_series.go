@@ -1,6 +1,7 @@
 package communityevents
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -119,8 +120,11 @@ func (h *Handler) cancelFollowing(w http.ResponseWriter, r *http.Request, ev *Co
 		return err
 	}
 	ids, err := h.Store.CancelFollowing(r.Context(), ev, hidden...)
-	if err != nil {
+	if err != nil && !errors.Is(err, ErrOnlyHiddenOpen) {
 		return err
+	}
+	if errors.Is(err, ErrOnlyHiddenOpen) {
+		return httpx.ErrConflict("the remaining occurrences of this series are in Talks you cannot see, so there is nothing you can cancel")
 	}
 	if len(ids) == 0 {
 		return httpx.ErrConflict("this event is " + ev.Status + " and cannot be cancelled")
