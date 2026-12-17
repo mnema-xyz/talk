@@ -74,3 +74,44 @@ func TestHashingQueueDepthIsBounded(t *testing.T) {
 		t.Fatalf("waiting counter leaked: %d", bcryptWaiting.Load())
 	}
 }
+
+// L28: a flood of anonymous attempts may hold only part of the hashing slots;
+// a device the account signed in from before still gets a check.
+func TestAnonymousFloodLeavesSlotsForKnownDevices(t *testing.T) {
+	old := bcryptMaxWait
+	bcryptMaxWait = 50 * time.Millisecond
+	t.Cleanup(func() { bcryptMaxWait = old })
+
+	// The flood: every slot anonymous attempts may take is held.
+	var held []func()
+	for range cap(anonSlots) {
+		release, err := acquireBcryptCtx(context.Background())
+		if err != nil {
+			t.Fatalf("flood slot: %v", err)
+		}
+		held = append(held, release)
+	}
+	t.Cleanup(func() {
+		for _, r := range held {
+			r()
+		}
+	})
+	if cap(anonSlots) >= cap(bcryptSlots) {
+		t.Fatalf("anonymous attempts may take all %d slots", cap(bcryptSlots))
+	}
+
+	if err := BurnPasswordCheck(context.Background(), "x"); !errors.Is(err, ErrServerBusy) {
+		t.Fatalf("anonymous attempt during the flood: %v, want ErrServerBusy", err)
+	}
+	if err := BurnPasswordCheck(WithKnownDevice(context.Background()), "x"); err != nil {
+		t.Fatalf("known device during the flood: %v", err)
+	}
+	// Signed-in callers wait for a slot rather than fail.
+	done := make(chan struct{})
+	go func() { defer close(done); defer acquireBcrypt()() }()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("a signed-in caller could not get a slot during the flood")
+	}
+}

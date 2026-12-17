@@ -19,6 +19,28 @@ var ErrServerBusy = httpx.ErrUnavailable("the server is busy, try again shortly"
 // the CPU of everything else.
 var bcryptSlots = make(chan struct{}, max(2, runtime.NumCPU()))
 
+// anonSlots caps how many of those slots unauthenticated checks (login
+// attempts from a device the account has not signed in from before) may hold
+// at once. A quarter of the slots, at least one, stay free for devices a
+// previous sign-in vouched for (WithKnownDevice) and for callers that are
+// signed in, so a flood from many addresses fills anonSlots and gets the 503
+// while the owner's own devices still sign in.
+var anonSlots = make(chan struct{}, cap(bcryptSlots)-max(1, cap(bcryptSlots)/4))
+
+type knownDeviceKey struct{}
+
+// WithKnownDevice marks ctx as a login attempt from a device that signed in to
+// the account before (a valid signed known-device cookie), so its password
+// check may use the slots reserved against floods of anonymous attempts.
+func WithKnownDevice(ctx context.Context) context.Context {
+	return context.WithValue(ctx, knownDeviceKey{}, true)
+}
+
+func isKnownDevice(ctx context.Context) bool {
+	v, _ := ctx.Value(knownDeviceKey{}).(bool)
+	return v
+}
+
 var (
 	// bcryptWaiting counts requests queued for a slot.
 	bcryptWaiting atomic.Int32
@@ -39,9 +61,31 @@ func acquireBcrypt() func() {
 // ctx ends, after bcryptMaxWait, or at once when the queue is already full, so
 // a flood of attempts cannot pile up goroutines behind the CPU.
 func acquireBcryptCtx(ctx context.Context) (func(), error) {
-	release := func() { <-bcryptSlots }
+	if isKnownDevice(ctx) {
+		return acquireSlotCtx(ctx, bcryptSlots, nil)
+	}
+	return acquireSlotCtx(ctx, anonSlots, bcryptSlots)
+}
+
+// acquireSlotCtx takes a slot of first and then, if given, of second (held
+// until the returned release), waiting as acquireBcryptCtx describes.
+func acquireSlotCtx(ctx context.Context, first, second chan struct{}) (func(), error) {
+	rel1, err := acquireOneCtx(ctx, first)
+	if err != nil || second == nil {
+		return rel1, err
+	}
+	rel2, err := acquireOneCtx(ctx, second)
+	if err != nil {
+		rel1()
+		return nil, err
+	}
+	return func() { rel2(); rel1() }, nil
+}
+
+func acquireOneCtx(ctx context.Context, slots chan struct{}) (func(), error) {
+	release := func() { <-slots }
 	select {
-	case bcryptSlots <- struct{}{}:
+	case slots <- struct{}{}:
 		return release, nil
 	default:
 	}
@@ -53,7 +97,7 @@ func acquireBcryptCtx(ctx context.Context) (func(), error) {
 	timer := time.NewTimer(bcryptMaxWait)
 	defer timer.Stop()
 	select {
-	case bcryptSlots <- struct{}{}:
+	case slots <- struct{}{}:
 		return release, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
