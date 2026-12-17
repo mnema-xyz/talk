@@ -565,6 +565,7 @@
   "this page is locked; only holders of Manage wiki can change it",
   "this poll takes one answer",
   "this post is locked",
+  "this push endpoint is registered to another account",
   "this role is managed: it cannot be deleted",
   "this role is managed: it cannot be renamed",
   "this role is managed: only bots hold it",

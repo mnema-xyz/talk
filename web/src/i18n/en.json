@@ -563,6 +563,7 @@
       "srvThisMemberIsNotBanned": "This member isn’t banned.",
       "srvThisMessageIsAlreadyReported": "This message is already reported.",
       "srvThisPostIsLocked": "This post is locked.",
+      "srvThisPushEndpointIsRegistered": "This device is already registered for notifications on another account.",
       "srvThisRoleIsManagedIt": "This role is managed and can’t be deleted.",
       "srvThisRoleIsManagedIt2": "This role is managed and can’t be renamed.",
       "srvThisRoleIsManagedOnly": "This role is managed. Only bots hold it.",
