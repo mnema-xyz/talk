@@ -500,7 +500,7 @@ func TestCandidatePolicyFollowsAnnouncedAddresses(t *testing.T) {
 func TestEmbeddedAndReservedCandidateAddressesRefused(t *testing.T) {
 	always := []string{
 		"64:ff9b::a00:1", "64:ff9b::7f00:1", "64:ff9b:1::a00:1", "::a00:1", "::7f00:1",
-		"2002:a00:1::1", "2002:7f00:1::1", "::ffff:0:a00:1", "::ffff:10.0.0.1",
+		"2002:a00:1::1", "2002:7f00:1::1", "::ffff:0:a00:1",
 	}
 	for _, p := range []candidatePolicy{{}, {Private: true}, {Loopback: true, Private: true}} {
 		for _, a := range always {
@@ -509,7 +509,7 @@ func TestEmbeddedAndReservedCandidateAddressesRefused(t *testing.T) {
 			}
 		}
 	}
-	reserved := []string{"0.1.2.3", "192.0.0.8", "198.18.0.1", "198.19.255.255", "240.0.0.1", "255.255.255.254"}
+	reserved := []string{"::ffff:0.1.2.3", "0.1.2.3", "192.0.0.8", "198.18.0.1", "198.19.255.255", "240.0.0.1", "255.255.255.254"}
 	for _, a := range reserved {
 		if routableCandidateAddress(a, candidatePolicy{}) {
 			t.Errorf("%s accepted without Private", a)
