@@ -186,3 +186,35 @@ func TestMovingAnEndpointToAnotherAccountIsLogged(t *testing.T) {
 		t.Fatalf("the bearer endpoint URL leaked into the log: %q", out)
 	}
 }
+
+func TestMovingAnEndpointNeedsTheStoredKeys(t *testing.T) {
+	e := newEnv(t, http.StatusCreated)
+	alice, bob := e.member("alice"), e.member("bob")
+	ctx := context.Background()
+	mine, attacker := newBrowser(t), newBrowser(t)
+
+	first, err := upsert(ctx, e.pool, alice.id, sub("/guarded", mine))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Bob knows the endpoint URL but not the keys: refused, alice keeps it.
+	_, err = upsert(ctx, e.pool, bob.id, sub("/guarded", attacker))
+	ae, ok := httpx.AsAPIError(err)
+	if !ok || ae.Status != http.StatusConflict {
+		t.Fatalf("want a 409 refusal, got %v", err)
+	}
+	var owner uuid.UUID
+	if err := e.pool.QueryRow(ctx, `SELECT user_id FROM push_subscriptions WHERE id = $1`, first.ID).Scan(&owner); err != nil || owner != alice.id {
+		t.Fatalf("owner %v, %v: the endpoint was taken over", owner, err)
+	}
+	// Right p256dh but wrong auth is refused as well.
+	mixed := sub("/guarded", mine)
+	mixed.auth = attacker.secret()
+	if _, err := upsert(ctx, e.pool, bob.id, mixed); err == nil {
+		t.Fatal("a partial key match moved the endpoint")
+	}
+	// The same browser presenting its own keys may move (covered by the shared-browser test).
+	if _, err := upsert(ctx, e.pool, bob.id, sub("/guarded", mine)); err != nil {
+		t.Fatalf("legitimate move refused: %v", err)
+	}
+}

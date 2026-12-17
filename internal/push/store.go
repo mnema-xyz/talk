@@ -3,6 +3,7 @@ package push
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -50,6 +51,10 @@ func Fingerprint(endpoint string) string {
 	return hex.EncodeToString(sum[:])[:32]
 }
 
+// errEndpointOwned is the refusal when an endpoint belongs to another account
+// and the caller cannot present that subscription's keys.
+var errEndpointOwned = httpx.ErrConflict("this push endpoint is registered to another account")
+
 // errTooManyDevices is the refusal when an account is at MaxDevices.
 var errTooManyDevices = httpx.ErrConflict(fmt.Sprintf("an account can use push on at most %d devices; remove one first", MaxDevices))
 
@@ -80,7 +85,10 @@ func pruneEnded(ctx context.Context, q db.Querier) (int64, error) {
 }
 
 // upsert stores or refreshes the browser's subscription for userID and returns
-// it. An endpoint registered before by another account moves to this one.
+// it. An endpoint registered before by another account moves to this one only
+// when the request carries the stored p256dh and auth keys (the browser that
+// holds the subscription re-subscribing under a new account); otherwise the
+// old owner keeps it and errEndpointOwned is returned.
 func upsert(ctx context.Context, p *db.Pool, userID uuid.UUID, in newSubscription) (Subscription, error) {
 	var out Subscription
 	var previousOwner uuid.UUID
@@ -90,9 +98,16 @@ func upsert(ctx context.Context, p *db.Pool, userID uuid.UUID, in newSubscriptio
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "push:"+userID.String()); err != nil {
 			return err
 		}
-		// Who held this endpoint before, so a move to another account is logged.
-		if err := tx.QueryRow(ctx, `SELECT user_id FROM push_subscriptions WHERE endpoint = $1`, in.endpoint).Scan(&previousOwner); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		// Who held this endpoint before (and with which keys): a move to
+		// another account needs proof that the caller holds the browser.
+		var oldP256dh, oldAuth string
+		if err := tx.QueryRow(ctx, `SELECT user_id, p256dh, auth FROM push_subscriptions WHERE endpoint = $1`, in.endpoint).Scan(&previousOwner, &oldP256dh, &oldAuth); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
+		}
+		if previousOwner != uuid.Nil && previousOwner != userID &&
+			(subtle.ConstantTimeCompare([]byte(oldP256dh), []byte(in.p256dh)) != 1 ||
+				subtle.ConstantTimeCompare([]byte(oldAuth), []byte(in.auth)) != 1) {
+			return errEndpointOwned
 		}
 		var others int
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM push_subscriptions WHERE user_id = $1 AND endpoint <> $2`, userID, in.endpoint).Scan(&others); err != nil {

@@ -618,7 +618,9 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   once; any other refusal or failure counts, and ten in a row remove it. An
   account has at most 10 devices. Deleting a member removes theirs. Signing out
   in the browser removes that browser's device first; registering the same
-  browser under another account moves it.
+  browser under another account moves it. An endpoint held by another account
+  moves only when the request carries that subscription's stored keys;
+  otherwise it answers 409 and the old owner keeps it.
 - **Operations.** `mnema_push_deliveries_total{outcome}` counts sends (see the
   metrics table). Requests to push services need outbound HTTPS from the app
   container. With `PUSH_ENABLED=false` there is no key, no subscriptions API

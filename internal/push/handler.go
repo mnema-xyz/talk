@@ -156,7 +156,7 @@ func (h *Handler) listSubscriptions(w http.ResponseWriter, r *http.Request) erro
 // subscribe handles POST /api/push/subscriptions.
 //
 // @Summary Turn push on for this device
-// @Description Registers the browser's push subscription for the caller. The endpoint must be an https URL on port 443 whose host is not a literal private, loopback or reserved address; the server connects only to that address, only to deliver encrypted pushes. Registering an endpoint again updates it; one registered by another account moves to the caller. At most 10 devices per account.
+// @Description Registers the browser's push subscription for the caller. The endpoint must be an https URL on port 443 whose host is not a literal private, loopback or reserved address; the server connects only to that address, only to deliver encrypted pushes. Registering an endpoint again updates it; one registered by another account moves to the caller only if the request carries that subscription's stored p256dh and auth keys (the same browser signing in under another account); otherwise it answers 409 and the old owner keeps it. At most 10 devices per account.
 // @ID subscribePush
 // @Tags Push
 // @Accept json
@@ -167,7 +167,7 @@ func (h *Handler) listSubscriptions(w http.ResponseWriter, r *http.Request) erro
 // @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): malformed JSON, unknown JSON fields, a refused endpoint or invalid keys."
 // @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
 // @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: push is turned off on this server."
-// @Failure 409 {object} httpx.ErrorResponse "CONFLICT: the account already has 10 devices."
+// @Failure 409 {object} httpx.ErrorResponse "CONFLICT: the account already has 10 devices, or the endpoint belongs to another account and the keys do not match."
 // @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
 // @Header 429 {integer} Retry-After "Seconds until the client may retry."
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
