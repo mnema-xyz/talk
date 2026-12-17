@@ -345,9 +345,45 @@ func isDisallowedAddr(addr netip.Addr) bool {
 		return true
 	case addr.IsLinkLocalUnicast(), addr.IsLinkLocalMulticast():
 		return true
-	default:
-		return false
+	case addr.Is6() && addr != netip.IPv6Loopback():
+		// IPv4 can be smuggled inside these IPv6 forms, past every IPv4 check
+		// (NAT64 64:ff9b::10.0.0.1, 6to4 2002:0a00:0001::, ...). Real clients
+		// never announce them as host candidates, so refuse the prefixes.
+		for _, p := range embeddedV4Prefixes {
+			if p.Contains(addr) {
+				return true
+			}
+		}
 	}
+	return false
+}
+
+// embeddedV4Prefixes are IPv6 prefixes that carry an IPv4 address. ::ffff:0:0/96
+// (mapped) is handled by Unmap before the checks.
+var embeddedV4Prefixes = []netip.Prefix{
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+	netip.MustParsePrefix("::/96"),
+	netip.MustParsePrefix("2002::/16"),
+	netip.MustParsePrefix("::ffff:0:0:0/96"),
+}
+
+// reservedV4Prefixes are IPv4 ranges that are not public unicast; refused
+// unless private candidates are opted in.
+var reservedV4Prefixes = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+}
+
+func isReservedV4(addr netip.Addr) bool {
+	for _, p := range reservedV4Prefixes {
+		if p.Contains(addr) {
+			return true
+		}
+	}
+	return false
 }
 
 // routableCandidateAddress accepts an IP literal that is not unspecified,
@@ -363,7 +399,7 @@ func routableCandidateAddress(host string, policy candidatePolicy) bool {
 	if isDisallowedAddr(addr) {
 		return false
 	}
-	if isPrivateAddr(addr) && !policy.Private {
+	if (isPrivateAddr(addr) || isReservedV4(addr)) && !policy.Private {
 		return false
 	}
 	return policy.Loopback || !addr.IsLoopback()
