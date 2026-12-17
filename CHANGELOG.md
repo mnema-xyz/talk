@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.26](https://github.com/mnema-xyz/talk/compare/v3.3.25...v3.3.26) (2026-12-17)
+
+
+### Bug Fixes
+
+* wave 2 talk misc (NL45, series cancel, SFU env, metrics throttle) ([#1007](https://github.com/mnema-xyz/talk/issues/1007)) ([003782e](https://github.com/mnema-xyz/talk/commit/003782e8a4fe5808399d83a3d893e589d178024f))
+
 ## [3.3.25](https://github.com/mnema-xyz/talk/compare/v3.3.24...v3.3.25) (2026-12-17)
 
 
