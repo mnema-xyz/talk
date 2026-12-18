@@ -367,8 +367,8 @@ func TestOEmbedAuthorLinkNeedsAPlainAuthority(t *testing.T) {
 	for _, bad := range []string{
 		"https://mnema.xyz@attacker.example/login",
 		"https://user:pw@attacker.example/",
-		"https://evil.example‮/x",
-		"https://evil​.example/",
+		"https://evil.example\u202e/x",
+		"https://evil\u200b.example/",
 		"https://evil%E2%80%8B.example/",
 		"https://evil.example%00/",
 	} {

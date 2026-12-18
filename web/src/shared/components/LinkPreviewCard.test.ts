@@ -237,5 +237,29 @@ describe('LinkPreviewCard', () => {
       expect(spy).toHaveBeenCalledWith('https://elsewhere.example/p', 'elsewhere.example')
       spy.mockRestore()
     })
+
+    it('confirms a middle click on every card link that leads to another host', async () => {
+      const spy = vi.spyOn(actions, 'openConfirmedUrl').mockResolvedValue()
+      const other: LinkPreview = {
+        url: 'https://elsewhere.example/p',
+        title: 'Title',
+        author: 'Author',
+        author_url: 'https://other.example/me',
+        image: 'https://elsewhere.example/i.png'
+      }
+      for (const compact of [false, true]) {
+        const w = await mounted({ ...other, compact }, 'https://attacker.example/x')
+        const links = w.findAll('a')
+        expect(links).toHaveLength(3)
+        for (const link of links) {
+          spy.mockClear()
+          const ev = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
+          link.element.dispatchEvent(ev)
+          expect(ev.defaultPrevented, `${compact} ${link.attributes('href')}`).toBe(true)
+          expect(spy).toHaveBeenCalledTimes(1)
+        }
+      }
+      spy.mockRestore()
+    })
   })
 })

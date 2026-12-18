@@ -293,3 +293,17 @@ func routableCandidateAddress(host string, policy candidatePolicy) bool {
 	}
 	return policy.Loopback || !addr.IsLoopback()
 }
+
+// errNotAnAnswer refuses a description that is not typed "answer".
+var errNotAnAnswer = errors.New("sfu: the description is not an answer")
+
+// requireAnswerType refuses a description the client did not type "answer".
+// The type comes from the client, and an "offer" is legal for Pion in the
+// stable state: it would skip the answer pinning and make the connection take
+// the client's sections as an offer.
+func requireAnswerType(answer webrtc.SessionDescription) error {
+	if answer.Type != webrtc.SDPTypeAnswer {
+		return errNotAnAnswer
+	}
+	return nil
+}
