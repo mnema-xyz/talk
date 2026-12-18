@@ -5,6 +5,7 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -124,7 +125,7 @@ func iceForSession(t *testing.T, cfg *config.Config, relay *turnrelay.Server, me
 	req := httptest.NewRequest(http.MethodGet, "/api/webrtc/config", nil)
 	req = req.WithContext(auth.WithUser(req.Context(), &auth.User{ID: member}))
 	rec := httptest.NewRecorder()
-	webrtcConfig(cfg, relay, sessions).ServeHTTP(rec, req)
+	webrtcConfig(cfg, relay, sessions, func(uuid.UUID) (bool, error) { return true, nil }).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
@@ -285,5 +286,29 @@ func TestLegalReportsTURNForEveryConfiguration(t *testing.T) {
 				t.Fatalf("legal = %+v", got)
 			}
 		})
+	}
+}
+
+func TestExternalTURNCredentialNeedsTheVoiceGate(t *testing.T) {
+	cfg := &config.Config{
+		WebRTCTURNURLs:   []string{"turn:turn.example.test:3478?transport=udp"},
+		WebRTCTURNSecret: "external-secret-0123456789",
+	}
+	member := uuid.New()
+	for name, gate := range map[string]func(uuid.UUID) (bool, error){
+		"denied":  func(uuid.UUID) (bool, error) { return false, nil },
+		"unknown": func(uuid.UUID) (bool, error) { return true, errors.New("lookup failed") },
+		"absent":  nil,
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/webrtc/config", nil)
+		req = req.WithContext(auth.WithUser(req.Context(), &auth.User{ID: member}))
+		rec := httptest.NewRecorder()
+		webrtcConfig(cfg, nil, &fakeSessions{id: uuid.NewString()}, gate).ServeHTTP(rec, req)
+		if strings.Contains(rec.Body.String(), "turn.example.test") || strings.Contains(rec.Body.String(), "credential") {
+			t.Errorf("%s: external TURN credential minted: %s", name, rec.Body)
+		}
+	}
+	if got := iceFor(t, cfg, nil, member); len(got) != 1 || got[0].Credential == "" {
+		t.Fatalf("an allowed member gets the external credential: %+v", got)
 	}
 }

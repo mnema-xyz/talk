@@ -1,10 +1,14 @@
 package sfu
 
 import (
+	"errors"
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/internal/safego"
 	"github.com/pion/webrtc/v4"
 )
+
+// errNotAnAnswer refuses a description that is not typed "answer".
+var errNotAnAnswer = errors.New("sfu: the description is not an answer")
 
 // SetAnswer applies the client's answer and runs a pending renegotiation.
 // An answer that cannot be applied leaves the offer outstanding, so its
@@ -13,6 +17,12 @@ import (
 // Candidates inside the answer's SDP get the same vetting and budget as
 // trickled ones (see vetAnswerCandidates).
 func (p *Peer) SetAnswer(answer webrtc.SessionDescription) error {
+	// The type comes from the client. Anything but "answer" (an "offer" is
+	// legal for Pion in the stable state) would skip the answer pinning below
+	// and make the connection take the client's sections as an offer.
+	if answer.Type != webrtc.SDPTypeAnswer {
+		return errNotAnAnswer
+	}
 	vetted, added, err := p.vetAnswerCandidates(answer.SDP)
 	if err != nil {
 		return err

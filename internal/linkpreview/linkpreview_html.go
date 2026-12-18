@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/net/html"
@@ -198,6 +199,33 @@ func absoluteHTTP(base *url.URL, raw string) string {
 		return ""
 	}
 	return u.String()
+}
+
+// absoluteLink is absoluteHTTP for a URL members are offered as a link to
+// click: one with user info, or with a control or invisible format character
+// in its authority (as written or percent-decoded), is dropped. It mirrors the
+// client's Markdown link policy (plainAuthority) and internal/automod.
+func absoluteLink(base *url.URL, raw string) string {
+	out := absoluteHTTP(base, raw)
+	if out == "" {
+		return ""
+	}
+	u, err := url.Parse(out)
+	if err != nil || u.User != nil || u.Hostname() == "" {
+		return ""
+	}
+	authority := u.Host
+	if dec, err := url.PathUnescape(authority); err != nil {
+		return ""
+	} else if dec != authority {
+		authority += dec
+	}
+	for _, r := range authority {
+		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) {
+			return ""
+		}
+	}
+	return out
 }
 
 var hexColor = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)

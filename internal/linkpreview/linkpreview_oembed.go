@@ -48,7 +48,7 @@ func (o *oEmbed) fill(p *Preview, base *url.URL) {
 	}
 	if p.Author == "" {
 		p.Author = clip(o.AuthorName, 100)
-		p.AuthorURL = absoluteHTTP(base, o.AuthorURL)
+		p.AuthorURL = absoluteLink(base, o.AuthorURL)
 	}
 	if p.Image == "" {
 		p.Image = absoluteHTTP(base, o.ThumbnailURL)

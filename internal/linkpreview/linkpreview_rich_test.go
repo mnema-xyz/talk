@@ -361,3 +361,28 @@ func TestTwitterCardFallsBackWhenNoOpenGraph(t *testing.T) {
 		t.Fatalf("parsed = %+v", p)
 	}
 }
+
+func TestOEmbedAuthorLinkNeedsAPlainAuthority(t *testing.T) {
+	base, _ := url.Parse("https://blog.example/post")
+	for _, bad := range []string{
+		"https://mnema.xyz@attacker.example/login",
+		"https://user:pw@attacker.example/",
+		"https://evil.example‮/x",
+		"https://evil​.example/",
+		"https://evil%E2%80%8B.example/",
+		"https://evil.example%00/",
+	} {
+		if got := absoluteLink(base, bad); got != "" {
+			t.Errorf("absoluteLink(%q) = %q, want it dropped", bad, got)
+		}
+	}
+	for raw, want := range map[string]string{
+		"/writer":                       "https://blog.example/writer",
+		"https://www.youtube.com/@Rick": "https://www.youtube.com/@Rick",
+		"https://example.com/a@b?c=d@e": "https://example.com/a@b?c=d@e",
+	} {
+		if got := absoluteLink(base, raw); got != want {
+			t.Errorf("absoluteLink(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
