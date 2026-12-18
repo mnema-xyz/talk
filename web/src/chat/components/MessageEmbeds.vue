@@ -7,6 +7,8 @@ import type { ChatEmbed } from '../../types/rest'
 import { ExternalLink } from '@lucide/vue'
 import { locale } from '../../i18n'
 import { dateTime } from '../../shared/lib/time'
+import { hrefHost, needsConfirm, safeHref } from '../../shared/lib/markdown/link'
+import { openConfirmedUrl } from '../../shared/lib/markdownActions'
 import MarkdownContent from '../../shared/components/MarkdownContent.vue'
 import TalkInviteCard from './TalkInviteCard.vue'
 import CallMissedNote from '../../dm/components/CallMissedNote.vue'
@@ -26,10 +28,23 @@ function accent(color: number): string {
 
 function host(url: string): string {
   try {
-    return new URL(url).hostname.replace(/^www\./, '')
+    return new URL(url).hostname.replace(/^www\./, '').replace(/[\p{Cc}\p{Cf}]/gu, '')
   } catch {
     return url
   }
+}
+
+/** The URL when the Markdown link policy allows it (http(s) with a plain authority), else null: shown as text, not linked. */
+function safe(url: string | undefined): string | null {
+  const href = url ? safeHref(url) : null
+  return href?.toLowerCase().startsWith('mailto:') ? null : href
+}
+
+/** Opens an embed link like a Markdown link: straight when the label names the host, after a confirmation otherwise. */
+function open(event: Event, label: string, href: string): void {
+  if (!needsConfirm(label, href)) return
+  event.preventDefault()
+  void openConfirmedUrl(href, hrefHost(href))
 }
 
 function when(timestamp: string): string {
@@ -49,11 +64,11 @@ function when(timestamp: string): string {
       :style="embed.color === undefined ? undefined : { borderLeftColor: accent(embed.color) }"
     >
       <p v-if="embed.author" class="mb-1 text-xs font-medium text-mnema-muted" data-testid="embed-author">
-        <a v-if="embed.author.url" :href="embed.author.url" target="_blank" rel="noopener noreferrer" class="hover:underline">{{ embed.author.name }}</a>
+        <a v-if="safe(embed.author.url)" :href="safe(embed.author.url)!" target="_blank" rel="noopener noreferrer nofollow" class="hover:underline" @click="open($event, embed.author.name, safe(embed.author.url)!)" @auxclick="open($event, embed.author.name, safe(embed.author.url)!)">{{ embed.author.name }}</a>
         <template v-else>{{ embed.author.name }}</template>
       </p>
       <h4 v-if="embed.title" class="font-semibold text-sm text-mnema-text" data-testid="embed-title">
-        <a v-if="embed.url" :href="embed.url" target="_blank" rel="noopener noreferrer" class="text-mnema-accent hover:underline">{{ embed.title }}</a>
+        <a v-if="safe(embed.url)" :href="safe(embed.url)!" target="_blank" rel="noopener noreferrer nofollow" class="text-mnema-accent hover:underline" @click="open($event, embed.title, safe(embed.url)!)" @auxclick="open($event, embed.title, safe(embed.url)!)">{{ embed.title }}</a>
         <template v-else>{{ embed.title }}</template>
       </h4>
       <MarkdownContent v-if="embed.description" :content="embed.description" class="mt-1 text-sm" />
@@ -65,14 +80,16 @@ function when(timestamp: string): string {
       </dl>
       <ul v-if="embed.image || embed.thumbnail" class="mt-2 space-y-1 text-xs">
         <li v-if="embed.image">
-          <a :href="embed.image.url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-mnema-accent hover:underline" data-testid="embed-image">
+          <a v-if="safe(embed.image.url)" :href="safe(embed.image.url)!" target="_blank" rel="noopener noreferrer nofollow" class="inline-flex items-center gap-1 text-mnema-accent hover:underline" data-testid="embed-image" @click="open($event, $t('chat.embedImage'), safe(embed.image.url)!)" @auxclick="open($event, $t('chat.embedImage'), safe(embed.image.url)!)">
             <ExternalLink class="w-3 h-3" aria-hidden="true" />{{ $t('chat.embedImage') }} ({{ host(embed.image.url) }})
           </a>
+          <span v-else class="inline-flex items-center gap-1 text-mnema-muted" data-testid="embed-image">{{ $t('chat.embedImage') }} ({{ host(embed.image.url) }})</span>
         </li>
         <li v-if="embed.thumbnail">
-          <a :href="embed.thumbnail.url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-mnema-accent hover:underline" data-testid="embed-thumbnail">
+          <a v-if="safe(embed.thumbnail.url)" :href="safe(embed.thumbnail.url)!" target="_blank" rel="noopener noreferrer nofollow" class="inline-flex items-center gap-1 text-mnema-accent hover:underline" data-testid="embed-thumbnail" @click="open($event, $t('chat.embedThumbnail'), safe(embed.thumbnail.url)!)" @auxclick="open($event, $t('chat.embedThumbnail'), safe(embed.thumbnail.url)!)">
             <ExternalLink class="w-3 h-3" aria-hidden="true" />{{ $t('chat.embedThumbnail') }} ({{ host(embed.thumbnail.url) }})
           </a>
+          <span v-else class="inline-flex items-center gap-1 text-mnema-muted" data-testid="embed-thumbnail">{{ $t('chat.embedThumbnail') }} ({{ host(embed.thumbnail.url) }})</span>
         </li>
       </ul>
       <p v-if="embed.footer || embed.timestamp" class="mt-2 text-xs text-mnema-tertiary" data-testid="embed-footer">
