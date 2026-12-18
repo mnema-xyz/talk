@@ -184,3 +184,47 @@ func TestAnAnswerWithASectionOfItsOwnIsRefused(t *testing.T) {
 		t.Fatalf("the client's own answer after the refused one: %v", err)
 	}
 }
+
+// The description type is the client's to write: only "answer" is applied.
+// An "offer" in the stable state is legal for the connection, which would then
+// take the client's sections as an offer of its own.
+func TestAnAnswerMustBeTypedAnswer(t *testing.T) {
+	s := newTestSFU(t)
+	c := newClient(t)
+	c.publishAudio("mic")
+	offers := make(chan webrtc.SessionDescription, 4)
+	_, peer, err := s.Join(uuid.New(), c.id, "", func(o webrtc.SessionDescription) { offers <- o }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-offers
+	<-webrtc.GatheringCompletePromise(peer.PC)
+	if err := c.pc.SetRemoteDescription(*peer.PC.LocalDescription()); err != nil {
+		t.Fatal(err)
+	}
+	answer, err := c.pc.CreateAnswer(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gathered := webrtc.GatheringCompletePromise(c.pc)
+	if err := c.pc.SetLocalDescription(answer); err != nil {
+		t.Fatal(err)
+	}
+	<-gathered
+	honest := c.pc.LocalDescription().SDP
+	for _, typ := range []webrtc.SDPType{webrtc.SDPTypeOffer, webrtc.SDPTypePranswer, webrtc.SDPTypeRollback, 0} {
+		if err := peer.SetAnswer(webrtc.SessionDescription{Type: typ, SDP: honest}); !errors.Is(err, errNotAnAnswer) {
+			t.Fatalf("type %v: %v, want it refused as not an answer", typ, err)
+		}
+	}
+	if err := peer.SetAnswer(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: honest}); err != nil {
+		t.Fatalf("the honest answer after the refused ones: %v", err)
+	}
+	// Now stable: an offer-typed description must not move the connection.
+	if err := peer.SetAnswer(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: honest}); !errors.Is(err, errNotAnAnswer) {
+		t.Fatalf("offer in stable state: %v", err)
+	}
+	if got := peer.PC.SignalingState(); got != webrtc.SignalingStateStable {
+		t.Fatalf("signaling state %v, want stable", got)
+	}
+}

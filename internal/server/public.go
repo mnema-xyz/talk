@@ -132,7 +132,7 @@ func turnCredentials(secret string, userID uuid.UUID, now time.Time, ttl time.Du
 // @Header 429 {integer} Retry-After "Seconds until the client may retry."
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
 // @Router /api/webrtc/config [get]
-func webrtcConfig(cfg *config.Config, relay *turnrelay.Server, sessions sessionBinder) http.HandlerFunc {
+func webrtcConfig(cfg *config.Config, relay *turnrelay.Server, sessions sessionBinder, mayJoin func(uuid.UUID) (bool, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ice := []IceServer{}
 		if len(cfg.WebRTCSTUNURLs) > 0 {
@@ -144,7 +144,7 @@ func webrtcConfig(cfg *config.Config, relay *turnrelay.Server, sessions sessionB
 		sess, bound := bindTURNSession(sessions, r)
 		if member != nil && bound {
 			now := time.Now()
-			if len(cfg.WebRTCTURNURLs) > 0 {
+			if len(cfg.WebRTCTURNURLs) > 0 && mayUseExternalTURN(mayJoin, member.ID) {
 				user, cred := turnCredentials(cfg.WebRTCTURNSecret, member.ID, now, externalTURNTTL(now, sess.Expires))
 				ice = append(ice, IceServer{URLs: cfg.WebRTCTURNURLs, Username: user, Credential: cred})
 			}
@@ -155,6 +155,17 @@ func webrtcConfig(cfg *config.Config, relay *turnrelay.Server, sessions sessionB
 		w.Header().Set("Cache-Control", "no-store")
 		httpx.WriteJSON(w, http.StatusOK, ICEConfig{ICEServers: ice})
 	}
+}
+
+// mayUseExternalTURN applies the may-join-voice gate of the built-in relay to
+// the external (coturn) credential, which cannot be revoked once minted. No
+// predicate, or one that cannot tell, means no credential.
+func mayUseExternalTURN(mayJoin func(uuid.UUID) (bool, error), userID uuid.UUID) bool {
+	if mayJoin == nil {
+		return false
+	}
+	ok, err := mayJoin(userID)
+	return ok && err == nil
 }
 
 // sessionBinder names the sign-in session of a request (*auth.Sessions).

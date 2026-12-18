@@ -13,6 +13,9 @@ import (
 // Candidates inside the answer's SDP get the same vetting and budget as
 // trickled ones (see vetAnswerCandidates).
 func (p *Peer) SetAnswer(answer webrtc.SessionDescription) error {
+	if err := requireAnswerType(answer); err != nil {
+		return err
+	}
 	vetted, added, err := p.vetAnswerCandidates(answer.SDP)
 	if err != nil {
 		return err

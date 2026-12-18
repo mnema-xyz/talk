@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import * as actions from '../lib/markdownActions'
 import LinkPreviewCard from './LinkPreviewCard.vue'
 import { setLocale } from '../../i18n'
 import { resetMediaStatus } from '../lib/mediaStatus'
@@ -58,10 +59,10 @@ describe('LinkPreviewCard', () => {
     const w = await mounted(full, 'https://example.org/input')
     const title = w.get('[data-testid="link-preview-title"]')
     expect(title.attributes('href')).toBe(full.url)
-    expect(title.attributes('rel')).toBe('noopener noreferrer')
+    expect(title.attributes('rel')).toBe('noopener noreferrer nofollow')
     expect(title.attributes('target')).toBe('_blank')
     expect(title.text()).toBe('Article title')
-    expect(w.get('[data-testid="link-preview-provider"]').text()).toBe('Publisher')
+    expect(w.get('[data-testid="link-preview-provider"]').text()).toBe('example.org')
     expect(w.find('p').text()).toBe('Description')
     expect(w.find('img').attributes('src')).toBe(`/api/link-preview/image?url=${encodeURIComponent(full.image ?? '')}`)
     // Taken down at its source (410): the card says so instead of a broken image.
@@ -182,5 +183,83 @@ describe('LinkPreviewCard', () => {
     expect(w.find('[data-testid="link-preview-media"]').exists()).toBe(false)
     expect(w.find('img').classes()).toContain('object-cover')
     expect(w.findAll('img')).toHaveLength(1)
+  })
+
+  describe('link policy', () => {
+    const spoof: LinkPreview = {
+      url: 'https://attacker.example/x',
+      title: 'Mnema security notice',
+      site_name: 'Mnema Talk',
+      author: 'Mnema Support',
+      author_url: 'https://mnema.xyz@attacker.example/login'
+    }
+
+    it('names the real host, not a site_name the host does not carry', async () => {
+      const w = await mounted(spoof)
+      expect(w.get('[data-testid="link-preview-provider"]').text()).toBe('attacker.example')
+    })
+
+    it('shows an author link with userinfo or hidden characters as plain text', async () => {
+      for (const author_url of ['https://mnema.xyz@attacker.example/login', 'https://evil.example\u202e/x', 'https://evil%E2%80%8B.example/']) {
+        const w = await mounted({ ...spoof, author_url })
+        expect(w.find('[data-testid="link-preview-author"] a').exists(), author_url).toBe(false)
+        expect(w.get('[data-testid="link-preview-author"]').text()).toBe('Mnema Support')
+      }
+    })
+
+    it('falls back to the posted link when the preview url fails the policy', async () => {
+      const w = await mounted({ ...spoof, url: 'https://mnema.xyz@attacker.example/' }, 'https://attacker.example/x')
+      expect(w.get('[data-testid="link-preview-title"]').attributes('href')).toBe('https://attacker.example/x')
+    })
+
+    it('confirms an author link to another host, and opens one on the posted host directly', async () => {
+      const spy = vi.spyOn(actions, 'openConfirmedUrl').mockResolvedValue()
+      let w = await mounted({ ...spoof, author_url: 'https://other.example/me' })
+      const ev = new MouseEvent('click', { bubbles: true, cancelable: true })
+      w.get('[data-testid="link-preview-author"] a').element.dispatchEvent(ev)
+      expect(ev.defaultPrevented).toBe(true)
+      expect(spy).toHaveBeenCalledWith('https://other.example/me', 'other.example')
+      spy.mockClear()
+      w = await mounted({ ...spoof, author_url: 'https://www.attacker.example/me' })
+      const same = new MouseEvent('click', { bubbles: true, cancelable: true })
+      w.get('[data-testid="link-preview-author"] a').element.dispatchEvent(same)
+      expect(same.defaultPrevented).toBe(false)
+      expect(spy).not.toHaveBeenCalled()
+      spy.mockRestore()
+    })
+
+    it('confirms a title that leads to a host other than the posted link', async () => {
+      const spy = vi.spyOn(actions, 'openConfirmedUrl').mockResolvedValue()
+      const w = await mounted({ ...spoof, url: 'https://elsewhere.example/p' }, 'https://attacker.example/x')
+      const ev = new MouseEvent('click', { bubbles: true, cancelable: true })
+      w.get('[data-testid="link-preview-title"]').element.dispatchEvent(ev)
+      expect(ev.defaultPrevented).toBe(true)
+      expect(spy).toHaveBeenCalledWith('https://elsewhere.example/p', 'elsewhere.example')
+      spy.mockRestore()
+    })
+
+    it('confirms a middle click on every card link that leads to another host', async () => {
+      const spy = vi.spyOn(actions, 'openConfirmedUrl').mockResolvedValue()
+      const other: LinkPreview = {
+        url: 'https://elsewhere.example/p',
+        title: 'Title',
+        author: 'Author',
+        author_url: 'https://other.example/me',
+        image: 'https://elsewhere.example/i.png'
+      }
+      for (const compact of [false, true]) {
+        const w = await mounted({ ...other, compact }, 'https://attacker.example/x')
+        const links = w.findAll('a')
+        expect(links).toHaveLength(3)
+        for (const link of links) {
+          spy.mockClear()
+          const ev = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
+          link.element.dispatchEvent(ev)
+          expect(ev.defaultPrevented, `${compact} ${link.attributes('href')}`).toBe(true)
+          expect(spy).toHaveBeenCalledTimes(1)
+        }
+      }
+      spy.mockRestore()
+    })
   })
 })

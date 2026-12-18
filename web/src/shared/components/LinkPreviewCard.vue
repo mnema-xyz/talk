@@ -7,6 +7,8 @@ import { useMediaImage } from '../composables/useMediaImage'
 import MediaPlaceholder from './MediaPlaceholder.vue'
 import { t } from '../../i18n'
 import { PLAYER_ALLOW, PLAYER_SANDBOX, playerSrc, safeColor, safeHttpUrl } from '../lib/videoEmbed'
+import { hrefHost, safeHref } from '../lib/markdown/link'
+import { openConfirmedUrl } from '../lib/markdownActions'
 
 const props = defineProps({
   url: {
@@ -34,8 +36,34 @@ function domainFrom(raw: string) {
   }
 }
 
-const href = computed(() => safeHttpUrl(preview.value?.url) || props.url)
-const authorHref = computed(() => safeHttpUrl(preview.value?.author_url))
+// Card links follow the Markdown link policy (no userinfo, no hidden
+// characters in the authority); a link that fails it is shown as text.
+function policyHref(raw: string | undefined): string | null {
+  const href = raw ? safeHref(raw) : null
+  return href && !href.toLowerCase().startsWith('mailto:') ? href : null
+}
+
+const href = computed(() => policyHref(safeHttpUrl(preview.value?.url)) || policyHref(props.url))
+const authorHref = computed(() => policyHref(preview.value?.author_url))
+// The page the member posted: a destination on another host is confirmed first.
+const postedHost = computed(() => hrefHost(props.url).toLowerCase().replace(/^www\./, ''))
+function needsOpenConfirm(target: string): boolean {
+  return hrefHost(target).toLowerCase().replace(/^www\./, '') !== postedHost.value
+}
+// A card must not name a site other than the one its links lead to: the
+// publisher's own site_name is shown only when the host carries it.
+const provider = computed(() => {
+  const host = domainFrom(href.value ?? '')
+  const brand = (preview.value?.site_name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  return brand && host.replace(/[^a-z0-9]/g, '').includes(brand) ? preview.value!.site_name! : host
+})
+
+/** Opens a card link: straight to the posted site, after a confirmation elsewhere. */
+function open(event: Event, target: string) {
+  if (!needsOpenConfirm(target)) return
+  event.preventDefault()
+  void openConfirmedUrl(target, hrefHost(target))
+}
 const accent = computed(() => safeColor(preview.value?.color))
 const embedSrc = computed(() => (playerBlocked.value ? null : playerSrc(preview.value?.embed)))
 // A picture the proxy has nothing usable for ('none') is left out, as before.
@@ -98,21 +126,24 @@ onMounted(async () => {
   >
     <div class="flex gap-3 p-3">
       <div class="min-w-0 flex-1">
-        <div class="text-xs text-mnema-tertiary" data-testid="link-preview-provider">{{ preview.site_name || domainFrom(href) }}</div>
+        <div class="text-xs text-mnema-tertiary" data-testid="link-preview-provider">{{ provider }}</div>
 
         <div v-if="preview.author" class="mt-0.5 text-xs text-mnema-muted" data-testid="link-preview-author">
-          <a v-if="authorHref" :href="authorHref" target="_blank" rel="noopener noreferrer" class="no-underline hover:text-mnema-text hover:underline">{{ preview.author }}</a>
+          <a v-if="authorHref" :href="authorHref" target="_blank" rel="noopener noreferrer nofollow" class="no-underline hover:text-mnema-text hover:underline" data-testid="link-preview-author-link" @click="open($event, authorHref)" @auxclick="open($event, authorHref)">{{ preview.author }}</a>
           <template v-else>{{ preview.author }}</template>
         </div>
 
         <a
-          v-if="preview.title"
+          v-if="preview.title && href"
           :href="href"
           target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener noreferrer nofollow"
           class="mt-1 line-clamp-2 block text-sm font-medium text-mnema-accent no-underline hover:underline"
           data-testid="link-preview-title"
+          @click="open($event, href)"
+          @auxclick="open($event, href)"
         >{{ preview.title }}</a>
+        <div v-else-if="preview.title" class="mt-1 line-clamp-2 text-sm font-medium text-mnema-text" data-testid="link-preview-title">{{ preview.title }}</div>
 
         <p v-if="preview.description" class="mt-1 line-clamp-3 text-xs text-mnema-muted">{{ preview.description }}</p>
 
@@ -126,17 +157,19 @@ onMounted(async () => {
 
       <template v-if="compact && showImage">
         <a
-          v-if="imageState === 'ok'"
+          v-if="imageState === 'ok' && href"
           :href="href"
           target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener noreferrer nofollow"
+          @click="open($event, href)"
+          @auxclick="open($event, href)"
           tabindex="-1"
           aria-hidden="true"
           class="h-16 w-16 shrink-0 overflow-hidden rounded-md bg-mnema-surface"
         >
           <img :key="imageAttempt" :src="imageUrl(preview.image!)" alt="" class="h-full w-full object-cover" loading="lazy" @error="imageError" />
         </a>
-        <MediaPlaceholder v-else :state="placeholderState" compact class="h-16 w-16 shrink-0 rounded-md" @retry="retryImage" />
+        <MediaPlaceholder v-else-if="imageState !== 'ok'" :state="placeholderState" compact class="h-16 w-16 shrink-0 rounded-md" @retry="retryImage" />
       </template>
     </div>
 
@@ -167,10 +200,12 @@ onMounted(async () => {
     </div>
 
     <a
-      v-else-if="!compact && showImage && imageState === 'ok'"
+      v-else-if="!compact && showImage && imageState === 'ok' && href"
       :href="href"
       target="_blank"
-      rel="noopener noreferrer"
+      rel="noopener noreferrer nofollow"
+      @click="open($event, href)"
+      @auxclick="open($event, href)"
       tabindex="-1"
       aria-hidden="true"
       class="block h-44 w-full overflow-hidden bg-mnema-surface"

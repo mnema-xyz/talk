@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/mnema-xyz/talk/internal/events"
 )
 
 const (
@@ -17,6 +18,13 @@ const (
 	maxUserEventsPerSec = 2 * maxEventsPerSec
 	// userBudgetSweepEvery spaces the removal of idle accounts' windows.
 	userBudgetSweepEvery = time.Minute
+	// maxUserAnswersPerSec and maxUserAnswerBytesPerSec bound the SDP answers
+	// of all of one account's connections together. An answer is one per
+	// negotiation and under ~20 KiB; each one costs a vet parse and Pion's
+	// own, so counting frames alone let one account spend ~0.4 core on 64 KiB
+	// answers.
+	maxUserAnswersPerSec     = 10
+	maxUserAnswerBytesPerSec = 256 << 10
 )
 
 type userWindow struct {
@@ -24,6 +32,8 @@ type userWindow struct {
 	frames, events int
 	handshakes     int
 	handshakeBytes int
+	answers        int
+	answerBytes    int
 }
 
 // userBudgets is the per-account, cross-connection flood guard. The
@@ -65,8 +75,9 @@ func (u *userBudgets) allowFrame(userID uuid.UUID, now time.Time) bool {
 	return w.frames <= maxUserFramesPerSec
 }
 
-// allowEvent counts a parsed event of the account. Signaling is metered per
-// connection only: it belongs to one media session.
+// allowEvent counts a parsed event of the account. Candidates are metered per
+// connection only (they belong to one media session and are small); answers
+// are also metered here by count and bytes, because each one is parsed twice.
 func (u *userBudgets) allowEvent(userID uuid.UUID, eventType string, payloadLen int, now time.Time) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -75,6 +86,11 @@ func (u *userBudgets) allowEvent(userID uuid.UUID, eventType string, payloadLen 
 		w.handshakes++
 		w.handshakeBytes += payloadLen
 		return w.handshakes <= maxHandshakesPerSec && w.handshakeBytes <= maxHandshakeBytesPerSec
+	}
+	if eventType == events.ClientWebrtcAnswer {
+		w.answers++
+		w.answerBytes += payloadLen
+		return w.answers <= maxUserAnswersPerSec && w.answerBytes <= maxUserAnswerBytesPerSec
 	}
 	if _, signaling := signalingEvents[eventType]; signaling {
 		return true
