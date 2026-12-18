@@ -57,7 +57,7 @@ func (a *API) Mount(r chi.Router) {
 	r.Delete("/channels/{channelID}/tags/{tagID}", httpx.Handle(a.ServeDeleteForumTag))
 	r.Get("/channels/{channelID}/posts", httpx.Handle(a.ServeListForumPosts))
 	a.Messages.LimitPosts(r).Post("/channels/{channelID}/posts", httpx.Handle(a.ServeCreateForumPost))
-	r.Patch("/channels/{channelID}/posts/{messageID}", httpx.Handle(a.ServeUpdateForumPost))
+	a.Messages.LimitEdits(r).Patch("/channels/{channelID}/posts/{messageID}", httpx.Handle(a.ServeUpdateForumPost))
 	a.MountExtras(r)
 }
 

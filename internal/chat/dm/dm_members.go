@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -57,6 +58,48 @@ func checkAddable(ctx context.Context, tx pgx.Tx, id, adder, target uuid.UUID, n
 	return true, nil
 }
 
+// MaxDMAddsPerDay is how many people one member may bring into conversations
+// (starting a group counts its members) in 24 hours: adding members has the
+// same abuse shape as starting conversations, so it has a daily budget too.
+const MaxDMAddsPerDay = 30
+
+// addBudget counts the people each member brought in, in memory (Talk runs as
+// one instance). The dm_members rows alone cannot be the count: they go when a
+// member leaves or is erased (added_by is cleared), which would give the budget
+// back.
+var addBudget = httpx.NewRateLimiter(MaxDMAddsPerDay, 24*time.Hour).Named("dm_adds")
+
+// chargeAdds takes n additions from adder's daily budget, all or none.
+func chargeAdds(adder uuid.UUID, n int) error {
+	key := adder.String()
+	for i := 0; i < n; i++ {
+		if ok, _ := addBudget.TryAllow(key); !ok {
+			for ; i > 0; i-- {
+				addBudget.Refund(key)
+			}
+			return errDMDayLimit
+		}
+	}
+	return nil
+}
+
+// checkAddBudget refuses adding target when adder has brought MaxDMAddsPerDay
+// people into conversations in the last 24 hours (by the stored rows or by the
+// in-memory budget, which also remembers members who left). Someone already in
+// the conversation is no addition and is left to checkAddable.
+func checkAddBudget(ctx context.Context, tx pgx.Tx, adder, target uuid.UUID) error {
+	var today int
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM dm_members
+		WHERE added_by = $1 AND user_id <> $1 AND joined_at > NOW() - INTERVAL '24 hours'`, adder).Scan(&today); err != nil {
+		return err
+	}
+	if today >= MaxDMAddsPerDay {
+		return errDMDayLimit
+	}
+	return nil
+}
+
 // AddDMMember adds target to a group conversation on behalf of adder, who is
 // in it. Refusals about the target are errDMStart.
 func AddDMMember(ctx context.Context, p *db.Pool, id, adder, target uuid.UUID) (added bool, err error) {
@@ -68,6 +111,9 @@ func AddDMMember(ctx context.Context, p *db.Pool, id, adder, target uuid.UUID) (
 		if !group {
 			return errDMNotGroup
 		}
+		if err := checkAddBudget(ctx, tx, adder, target); err != nil {
+			return err
+		}
 		// The target's group count is checked below; hold their row so a
 		// second add cannot count the same number meanwhile.
 		if err := LockUsers(ctx, tx, []uuid.UUID{target}); err != nil {
@@ -76,7 +122,13 @@ func AddDMMember(ctx context.Context, p *db.Pool, id, adder, target uuid.UUID) (
 		if added, err = checkAddable(ctx, tx, id, adder, target, n); err != nil || !added {
 			return err
 		}
+		if err := chargeAdds(adder, 1); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `INSERT INTO dm_members (channel_id, user_id, added_by) VALUES ($1, $2, $3)`, id, target, adder)
+		if err != nil {
+			addBudget.Refund(adder.String())
+		}
 		return err
 	})
 	return added, err

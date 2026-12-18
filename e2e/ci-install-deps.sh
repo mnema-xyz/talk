@@ -25,7 +25,7 @@ Acquire::https::Timeout "20";
 Dir::Cache::Archives "$ARCHIVES";
 APT
 
-npm ci --no-audit --no-fund
+npm ci --ignore-scripts --no-audit --no-fund
 
 for attempt in $(seq 1 "$ATTEMPTS"); do
   # The runner's resolver has failed for the archive names for over an hour

@@ -45,6 +45,28 @@ type API struct {
 	ForwardLimit *httpx.RateLimiter
 	// PostLimit caps posting messages per member; nil means no cap.
 	PostLimit *httpx.RateLimiter
+	// EditLimit caps message edits per member (each writes a version and an audit entry); nil means no cap.
+	EditLimit *httpx.RateLimiter
+	// ReactionLimit caps reaction toggles per member (each is broadcast); nil means no cap.
+	ReactionLimit *httpx.RateLimiter
+}
+
+// EditsPerMinute is how many message and forum post edits one member may make
+// per minute: every edit keeps the replaced version and an audit entry with
+// the text before and after, so the general write budget is far too generous.
+const EditsPerMinute = 30
+
+// ReactionsPerMinute is how many reaction toggles one member may make per
+// minute; every toggle is broadcast to the channel (and to webhooks and bots).
+const ReactionsPerMinute = 60
+
+// LimitEdits returns r with the edit budget applied (EditLimit), for the
+// routes that edit a message's text for a member.
+func (a *API) LimitEdits(r chi.Router) chi.Router {
+	if a.EditLimit == nil {
+		return r
+	}
+	return r.With(a.EditLimit.By(auth.UserKey))
 }
 
 // PostsPerMinute is how many messages one member may post per minute through
@@ -68,7 +90,7 @@ func (a *API) LimitPosts(r chi.Router) chi.Router {
 func (a *API) Mount(r chi.Router) {
 	r.Get("/channels/{channelID}/messages", httpx.Handle(a.ListMessages))
 	a.LimitPosts(r).Post("/channels/{channelID}/messages", httpx.Handle(a.ServeCreateMessage))
-	r.Put("/channels/{channelID}/messages/{messageID}", httpx.Handle(a.ServeEditMessage))
+	a.LimitEdits(r).Put("/channels/{channelID}/messages/{messageID}", httpx.Handle(a.ServeEditMessage))
 	r.Delete("/channels/{channelID}/messages/{messageID}", httpx.Handle(a.DeleteMessage))
 	a.mountModeration(r)
 	a.mountForward(r)
@@ -77,7 +99,11 @@ func (a *API) Mount(r chi.Router) {
 		history = r.With(a.EditHistoryLimit.By(auth.UserKey))
 	}
 	history.Get("/channels/{channelID}/messages/{messageID}/edits", httpx.Handle(a.getEditHistory))
-	r.Post("/messages/{messageID}/reactions", httpx.Handle(a.ToggleReaction))
+	reactions := r
+	if a.ReactionLimit != nil {
+		reactions = r.With(a.ReactionLimit.By(auth.UserKey))
+	}
+	reactions.Post("/messages/{messageID}/reactions", httpx.Handle(a.ToggleReaction))
 	r.Get("/messages/{messageID}/thread", httpx.Handle(a.GetThread))
 	follow := r
 	if a.FollowLimit != nil {
