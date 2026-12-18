@@ -290,31 +290,39 @@ func countDMMessage(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmState) e
 }
 
 // MaxUnheardGroupMessagesPerHour is how many messages one member may write per
-// hour in a group while somebody they brought into it has not written there
-// yet. The cap on unanswered messages lifts as soon as any member writes, so
-// it cannot protect the members who never answered (a second account of the
-// starter answers for everybody); this rate bound can.
+// hour in a group while another member has not written there yet. The cap on
+// unanswered messages lifts as soon as any member writes, so it cannot protect
+// the members who never answered (a second account of the starter answers for
+// everybody); this rate bound can. It does not matter who brought the silent
+// member in: an accomplice can add the victims as well.
 const MaxUnheardGroupMessagesPerHour = 20
 
+// groupRate counts the messages written under the bound, per conversation and
+// sender, in memory (Talk runs as one instance, like every other limiter). The
+// count is not read from the messages table: authors delete messages, and a
+// count that deleting resets is no bound.
+var groupRate = httpx.NewRateLimiter(MaxUnheardGroupMessagesPerHour, time.Hour).Named("dm_group_unheard")
+
 // checkUnheardGroupRate applies MaxUnheardGroupMessagesPerHour: in a group, a
-// sender who added members that have not written in it is limited to that many
-// messages per hour. Messages are counted whether or not they were deleted.
+// sender is limited to that many messages per hour while any other member has
+// not written in it. Messages count whether or not they are deleted later.
 func checkUnheardGroupRate(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmState) error {
 	if !st.group || nm.Record {
 		return nil
 	}
 	var unheard bool
-	var recent int
 	err := tx.QueryRow(ctx, `
 		SELECT EXISTS (SELECT 1 FROM dm_members gm
-		               WHERE gm.channel_id = $1 AND gm.added_by = $2 AND gm.user_id <> $2
-		                 AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = $1 AND m.user_id = gm.user_id)),
-		       (SELECT COUNT(*) FROM messages WHERE channel_id = $1 AND user_id = $2 AND created_at > NOW() - INTERVAL '1 hour')`,
-		nm.ChannelID, nm.UserID).Scan(&unheard, &recent)
+		               WHERE gm.channel_id = $1 AND gm.user_id <> $2
+		                 AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = $1 AND m.user_id = gm.user_id))`,
+		nm.ChannelID, nm.UserID).Scan(&unheard)
 	if err != nil {
 		return fmt.Errorf("check group rate: %w", err)
 	}
-	if unheard && recent >= MaxUnheardGroupMessagesPerHour {
+	if !unheard {
+		return nil
+	}
+	if ok, _ := groupRate.TryAllow(nm.ChannelID.String() + ":" + nm.UserID.String()); !ok {
 		return errDMWait
 	}
 	return nil

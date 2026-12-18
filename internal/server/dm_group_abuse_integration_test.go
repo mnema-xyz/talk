@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/google/uuid"
 	chatdm "github.com/mnema-xyz/talk/internal/chat/dm"
 	"github.com/mnema-xyz/talk/internal/chat/messages"
 )
@@ -51,4 +52,37 @@ func TestAddingMembersToAGroupHasADailyBudget(t *testing.T) {
 	wantStatus(t, "adding over the daily budget", f.alice.post(members, map[string]any{"user_id": f.dave.user.ID}), http.StatusTooManyRequests)
 	// Somebody else's budget is their own.
 	wantStatus(t, "bob adds", f.bob.post(members, map[string]any{"user_id": f.dave.user.ID}), http.StatusOK)
+}
+
+// Deleting messages does not give the hourly bound back (R11-17).
+func TestDeletingGroupMessagesDoesNotResetTheHourlyBound(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol)
+	wantStatus(t, "accomplice answers", f.bob.dmPost(dm.ID, "hi"), http.StatusCreated)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour; i++ {
+		res := f.alice.dmPost(dm.ID, "spam")
+		if res.status != http.StatusCreated {
+			t.Fatalf("message %d: %d %s", i, res.status, res.body)
+		}
+		var m struct {
+			ID uuid.UUID `json:"id"`
+		}
+		res.decode(t, &m)
+		wantStatus(t, "delete", f.alice.delete("/api/channels/"+dm.ID.String()+"/messages/"+m.ID.String()), http.StatusNoContent)
+	}
+	wantStatus(t, "over the bound after deleting", f.alice.dmPost(dm.ID, "spam"), http.StatusTooManyRequests)
+}
+
+// An accomplice who adds the victims is bound the same as the starter: the
+// bound does not depend on who brought the silent member in (R11-17).
+func TestAnAccompliceAddingTheVictimsDoesNotFreeTheStarter(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol)
+	wantStatus(t, "bob writes", f.bob.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "carol writes", f.carol.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "bob adds dave", f.bob.post("/api/dms/"+dm.ID.String()+"/members", map[string]any{"user_id": f.dave.user.ID}), http.StatusOK)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour; i++ {
+		wantStatus(t, "starter writes", f.alice.dmPost(dm.ID, "spam"), http.StatusCreated)
+	}
+	wantStatus(t, "starter over the bound", f.alice.dmPost(dm.ID, "spam"), http.StatusTooManyRequests)
 }
