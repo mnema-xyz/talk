@@ -131,4 +131,26 @@ describe('embed links follow the Markdown link policy', () => {
     w.get('[data-testid="embed-title"] a').element.dispatchEvent(ev)
     expect(ev.defaultPrevented).toBe(false)
   })
+
+  it('confirms every kind of embed link, on click and on middle click', () => {
+    const spy = vi.spyOn(actions, 'openConfirmedUrl').mockResolvedValue()
+    const url = 'https://evil.example/x'
+    const w = mount(MessageEmbeds, {
+      props: {
+        embeds: [{ title: 'GitHub', url, author: { name: 'GitHub', url }, image: { url }, thumbnail: { url } }]
+      }
+    })
+    const anchors = w.findAll('a')
+    expect(anchors).toHaveLength(4)
+    for (const a of anchors) {
+      for (const type of ['click', 'auxclick']) {
+        const ev = new MouseEvent(type, { bubbles: true, cancelable: true })
+        a.element.dispatchEvent(ev)
+        expect(ev.defaultPrevented, `${type} ${a.attributes('data-testid') ?? a.text()}`).toBe(true)
+      }
+    }
+    expect(spy).toHaveBeenCalledTimes(8)
+    expect(spy).toHaveBeenCalledWith(url, 'evil.example')
+    spy.mockRestore()
+  })
 })
