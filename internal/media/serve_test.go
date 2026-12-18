@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/google/uuid"
 	"time"
 
 	"errors"
@@ -170,5 +172,28 @@ func TestRangeStartMalformedAndZeroSuffix(t *testing.T) {
 		if got := rangeStart(header, 5); got != 0 {
 			t.Fatalf("range %q starts at %d", header, got)
 		}
+	}
+}
+
+// A multi-range request must not fan out into one storage request per range.
+func TestServeMediaIgnoresMultiRange(t *testing.T) {
+	ctx := context.Background()
+	store := &countingStore{MemoryStore: NewMemoryStore()}
+	if err := store.Upload(ctx, "k", strings.NewReader("0123456789"), "text/plain", 10); err != nil {
+		t.Fatal(err)
+	}
+	h := &Handler{Store: store}
+	m := &servedMedia{id: uuid.New(), key: "k", size: 10, mimeType: "text/plain", filename: "a.txt"}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Range", "bytes=0-0,2-2,4-4,6-6,8-8")
+	rec := httptest.NewRecorder()
+	if err := h.serveMedia(rec, req, m, false); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Code != http.StatusOK || rec.Body.String() != "0123456789" {
+		t.Fatalf("status %d body %q, want 200 with the whole object", rec.Code, rec.Body.String())
+	}
+	if n := store.gets.Load(); n != 1 {
+		t.Fatalf("%d storage fetches, want 1", n)
 	}
 }

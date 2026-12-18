@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.28](https://github.com/mnema-xyz/talk/compare/v3.3.27...v3.3.28) (2026-12-18)
+
+
+### Bug Fixes
+
+* **chat:** apply the Markdown link policy to embed links (R9-10) ([#1013](https://github.com/mnema-xyz/talk/issues/1013)) ([0a27c85](https://github.com/mnema-xyz/talk/commit/0a27c8520856b47ab1acbe1d56cd1eb498356eec))
+
 ## [3.3.27](https://github.com/mnema-xyz/talk/compare/v3.3.26...v3.3.27) (2026-12-17)
 
 

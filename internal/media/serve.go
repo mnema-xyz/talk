@@ -170,6 +170,7 @@ func setServeHeaders(hdr http.Header, m *servedMedia, etag string, forceAttachme
 // When forceAttachment is true (bot downloads), Content-Disposition is forced to attachment.
 func (h *Handler) serveMedia(w http.ResponseWriter, r *http.Request, m *servedMedia, forceAttachment bool) error {
 	etag := `"` + m.id.String() + `"`
+	dropMultiRange(r)
 	obj := &objectReader{ctx: r.Context(), store: h.Store, key: m.key, size: m.size}
 	defer obj.Close()
 	if err := prefetchObject(r, obj, etag, m, forceAttachment); err != nil {
@@ -178,4 +179,15 @@ func (h *Handler) serveMedia(w http.ResponseWriter, r *http.Request, m *servedMe
 	setServeHeaders(w.Header(), m, etag, forceAttachment)
 	http.ServeContent(w, r, "", time.Time{}, obj)
 	return nil
+}
+
+// dropMultiRange removes a Range header that asks for several ranges. The
+// object store is remote and objectReader opens one storage request per seek,
+// so up to 200 tiny ranges would cost 200 requests. Without the header
+// http.ServeContent answers 200 with the whole object, which RFC 9110 allows
+// a server to do for any Range it chooses not to honor.
+func dropMultiRange(r *http.Request) {
+	if strings.Contains(r.Header.Get("Range"), ",") {
+		r.Header.Del("Range")
+	}
 }
