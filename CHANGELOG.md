@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.29](https://github.com/mnema-xyz/talk/compare/v3.3.28...v3.3.29) (2026-12-18)
+
+
+### Bug Fixes
+
+* **auth,media:** cap password re-auth lockout, ignore multi-range media requests (R10-05, R10-06) ([#1014](https://github.com/mnema-xyz/talk/issues/1014)) ([2555d22](https://github.com/mnema-xyz/talk/commit/2555d224c6f9e4f9a43db6760178ba511d0f4daa))
+
 ## [3.3.28](https://github.com/mnema-xyz/talk/compare/v3.3.27...v3.3.28) (2026-12-18)
 
 
