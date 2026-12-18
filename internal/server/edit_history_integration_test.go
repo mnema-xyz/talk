@@ -112,8 +112,11 @@ func TestEarlierVersionsAreNotSearchableNorInMessages(t *testing.T) {
 func TestAMessageKeepsAtMostFiftyVersions(t *testing.T) {
 	f := newMessageModerationFixture(t, false)
 	msg := f.a.send(f.user, f.channel, "version 0")
+	// Through the service: the route's edit budget (messages.EditsPerMinute) is below the number of versions kept.
 	for i := 1; i <= messages.MaxEditVersions+5; i++ {
-		f.edit(f.user, msg, fmt.Sprintf("version %d", i))
+		if err := messages.EditMessage(context.Background(), f.a.db, nil, msg, f.user.user.ID, fmt.Sprintf("version %d", i)); err != nil {
+			t.Fatalf("edit %d: %v", i, err)
+		}
 	}
 	var got editVersions
 	f.history(f.mod, msg).decode(t, &got)

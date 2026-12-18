@@ -51,10 +51,10 @@ WEB_DEPS := web/node_modules/.package-lock.json
 E2E_DEPS := e2e/node_modules/.package-lock.json
 
 $(E2E_DEPS): e2e/package-lock.json
-	cd e2e && npm ci --no-audit --no-fund
+	cd e2e && npm ci --ignore-scripts --no-audit --no-fund
 
 $(WEB_DEPS): web/package-lock.json
-	cd web && npm ci --no-audit --no-fund
+	cd web && npm ci --ignore-scripts --no-audit --no-fund
 
 web: $(WEB_DEPS) ## Install frontend deps (npm ci) and build web/dist
 	# `web` is phony, so this always rebuilds; env -u keeps a leftover MNEMA_E2E (test hook) out of a release binary.
@@ -107,6 +107,7 @@ test-scripts: ## Backup/restore syntax and fault-injected lifecycle tests (Pytho
 	python3 scripts/tests/test_nightly_gate.py
 	python3 scripts/tests/test_gate_tool_failure.py
 	python3 scripts/tests/test_repo_guard_skip.py
+	python3 scripts/tests/test_install_policy.py
 	node --test scripts/bench-compare.test.mjs scripts/test-shard.test.mjs
 
 # Minimum total Go coverage (%, decimals allowed, compared on the exact

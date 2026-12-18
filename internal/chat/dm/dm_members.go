@@ -57,6 +57,27 @@ func checkAddable(ctx context.Context, tx pgx.Tx, id, adder, target uuid.UUID, n
 	return true, nil
 }
 
+// MaxDMAddsPerDay is how many people one member may bring into conversations
+// (starting a group counts its members) in 24 hours: adding members has the
+// same abuse shape as starting conversations, so it has a daily budget too.
+const MaxDMAddsPerDay = 30
+
+// checkAddBudget refuses adding target when adder has brought MaxDMAddsPerDay
+// people into conversations in the last 24 hours. Someone already in the
+// conversation is no addition and is left to checkAddable.
+func checkAddBudget(ctx context.Context, tx pgx.Tx, adder, target uuid.UUID) error {
+	var today int
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM dm_members
+		WHERE added_by = $1 AND user_id <> $1 AND joined_at > NOW() - INTERVAL '24 hours'`, adder).Scan(&today); err != nil {
+		return err
+	}
+	if today >= MaxDMAddsPerDay {
+		return errDMDayLimit
+	}
+	return nil
+}
+
 // AddDMMember adds target to a group conversation on behalf of adder, who is
 // in it. Refusals about the target are errDMStart.
 func AddDMMember(ctx context.Context, p *db.Pool, id, adder, target uuid.UUID) (added bool, err error) {
@@ -67,6 +88,9 @@ func AddDMMember(ctx context.Context, p *db.Pool, id, adder, target uuid.UUID) (
 		}
 		if !group {
 			return errDMNotGroup
+		}
+		if err := checkAddBudget(ctx, tx, adder, target); err != nil {
+			return err
 		}
 		// The target's group count is checked below; hold their row so a
 		// second add cannot count the same number meanwhile.

@@ -148,6 +148,9 @@ func gateDM(ctx context.Context, tx pgx.Tx, nm NewMessage, rules sendRules) erro
 	if err := gateNewMemberFirstWrite(nm, st, rules.NewMemberWait); err != nil {
 		return err
 	}
+	if err := checkUnheardGroupRate(ctx, tx, nm, st); err != nil {
+		return err
+	}
 	if err := countDMMessage(ctx, tx, nm, st); err != nil {
 		return err
 	}
@@ -284,6 +287,37 @@ func countDMMessage(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmState) e
 	}
 	_, err := tx.Exec(ctx, `UPDATE channels SET dm_replied = TRUE WHERE id = $1`, nm.ChannelID)
 	return err
+}
+
+// MaxUnheardGroupMessagesPerHour is how many messages one member may write per
+// hour in a group while somebody they brought into it has not written there
+// yet. The cap on unanswered messages lifts as soon as any member writes, so
+// it cannot protect the members who never answered (a second account of the
+// starter answers for everybody); this rate bound can.
+const MaxUnheardGroupMessagesPerHour = 20
+
+// checkUnheardGroupRate applies MaxUnheardGroupMessagesPerHour: in a group, a
+// sender who added members that have not written in it is limited to that many
+// messages per hour. Messages are counted whether or not they were deleted.
+func checkUnheardGroupRate(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmState) error {
+	if !st.group || nm.Record {
+		return nil
+	}
+	var unheard bool
+	var recent int
+	err := tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM dm_members gm
+		               WHERE gm.channel_id = $1 AND gm.added_by = $2 AND gm.user_id <> $2
+		                 AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = $1 AND m.user_id = gm.user_id)),
+		       (SELECT COUNT(*) FROM messages WHERE channel_id = $1 AND user_id = $2 AND created_at > NOW() - INTERVAL '1 hour')`,
+		nm.ChannelID, nm.UserID).Scan(&unheard, &recent)
+	if err != nil {
+		return fmt.Errorf("check group rate: %w", err)
+	}
+	if unheard && recent >= MaxUnheardGroupMessagesPerHour {
+		return errDMWait
+	}
+	return nil
 }
 
 // gateNewMemberFirstWrite keeps a member who is still new from opening a
