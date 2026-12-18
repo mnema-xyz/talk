@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.30](https://github.com/mnema-xyz/talk/compare/v3.3.29...v3.3.30) (2026-12-18)
+
+
+### Bug Fixes
+
+* **sfu,ws,server,web:** audit round 10 realtime and link preview (R10-07..R10-10) ([#1015](https://github.com/mnema-xyz/talk/issues/1015)) ([e788bdb](https://github.com/mnema-xyz/talk/commit/e788bdb831e1ba202311ccf7e6b1e48db47eca12))
+
 ## [3.3.29](https://github.com/mnema-xyz/talk/compare/v3.3.28...v3.3.29) (2026-12-18)
 
 
