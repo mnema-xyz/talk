@@ -82,8 +82,12 @@ RUN adduser -D -H -u 10001 app
 FROM --platform=$TARGETPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS targetbase
 FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS patched
 ARG TARGETARCH
+# The upgrade below is cached by its text, so a package fixed after the layer
+# was first built (busybox r12, 2026-12) is never picked up. Bump the date to
+# force a fresh apk upgrade, e.g. when the image scan reports a fixed CVE here.
+ARG APK_UPGRADE_DATE=2026-12-18
 COPY --from=targetbase / /newroot/
-RUN case "${TARGETARCH}" in amd64) a=x86_64;; arm64) a=aarch64;; *) echo "unsupported ${TARGETARCH}" >&2; exit 1;; esac && \
+RUN echo "apk upgrade ${APK_UPGRADE_DATE}" && case "${TARGETARCH}" in amd64) a=x86_64;; arm64) a=aarch64;; *) echo "unsupported ${TARGETARCH}" >&2; exit 1;; esac && \
     apk --root /newroot --arch "$a" --no-scripts --no-cache upgrade \
       busybox busybox-binsh ssl_client libssl3 libcrypto3
 
