@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as actions from '../../shared/lib/markdownActions'
 import { createPinia, setActivePinia } from 'pinia'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import MessageEmbeds from './MessageEmbeds.vue'
@@ -92,5 +93,42 @@ describe('webhook messages in the timeline', () => {
     const human = mount(MessageRow, { props: { msg: messageFixture({ display_name: 'Ann' }) } })
     expect(human.findComponent(BotBadge).exists()).toBe(false)
     expect(human.find('[data-testid="embeds"]').exists()).toBe(false)
+  })
+})
+
+describe('embed links follow the Markdown link policy', () => {
+  const hostile = [
+    'https://github.com@evil.example/',
+    'https://evil.example\u202e/x',
+    'https://evil%E2%80%8B.example/',
+    'javascript:alert(1)'
+  ]
+
+  it('shows a link with userinfo or hidden characters as plain text, never an anchor', () => {
+    for (const url of hostile) {
+      const w = mount(MessageEmbeds, {
+        props: { embeds: [{ title: 'GitHub', url, author: { name: 'GitHub', url }, image: { url }, thumbnail: { url } }] }
+      })
+      expect(w.find('a').exists(), url).toBe(false)
+      expect(w.find('[data-testid="embed-title"]').text()).toBe('GitHub')
+      expect(w.find('[data-testid="embed-image"]').element.tagName).toBe('SPAN')
+    }
+  })
+
+  it('asks before opening a link whose label does not name the host', async () => {
+    const spy = vi.spyOn(actions, 'openConfirmedUrl').mockResolvedValue()
+    const w = mount(MessageEmbeds, { props: { embeds: [{ title: 'GitHub', url: 'https://evil.example/x' }] } })
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true })
+    w.get('[data-testid="embed-title"] a').element.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(spy).toHaveBeenCalledWith('https://evil.example/x', 'evil.example')
+    spy.mockRestore()
+  })
+
+  it('opens straight when the label names the host', () => {
+    const w = mount(MessageEmbeds, { props: { embeds: [{ title: 'ci.example', url: 'https://ci.example/run' }] } })
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true })
+    w.get('[data-testid="embed-title"] a').element.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
   })
 })

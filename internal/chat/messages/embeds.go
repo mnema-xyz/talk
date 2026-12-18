@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/mnema-xyz/talk/internal/chat/core"
@@ -87,7 +88,41 @@ func embedURLRejected(u *url.URL, err error) bool {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return true
 	}
-	return u.Hostname() == ""
+	return u.Hostname() == "" || embedAuthorityRejected(u)
+}
+
+// embedAuthorityRejected mirrors the client's plainAuthority
+// (web/src/shared/lib/markdown/linkAuthority.ts): no user info, and no control
+// or invisible format character in the authority as parsed, as written or
+// percent-decoded.
+func embedAuthorityRejected(u *url.URL) bool {
+	return u.User != nil || embedHidden(u.Host)
+}
+
+func embedHidden(s string) bool {
+	if dec, err := url.PathUnescape(s); err != nil {
+		return true
+	} else if dec != s {
+		s += dec
+	}
+	for _, r := range s {
+		if unicode.Is(unicode.Cc, r) || unicode.Is(unicode.Cf, r) {
+			return true
+		}
+	}
+	return false
+}
+
+// embedRawAuthority is the authority of an absolute URL as written.
+func embedRawAuthority(s string) string {
+	_, rest, ok := strings.Cut(s, "://")
+	if !ok {
+		return ""
+	}
+	if i := strings.IndexAny(rest, "/?#\\"); i >= 0 {
+		rest = rest[:i]
+	}
+	return rest
 }
 
 func embedURLChar(r rune) bool {
@@ -108,7 +143,7 @@ func embedLink(field, s string) (string, error) {
 		return "", FormError(field + " is too long")
 	}
 	u, err := url.Parse(s)
-	if embedURLRejected(u, err) {
+	if embedURLRejected(u, err) || embedHidden(embedRawAuthority(s)) || strings.Contains(embedRawAuthority(s), "@") {
 		return "", FormError(field + " must be an http or https URL")
 	}
 	for _, r := range s {
