@@ -131,6 +131,8 @@ func NewHandler(s *auth.Sessions, perms *perm.Service, pub events.Publisher) *Ha
 	h.accountFailures.CapLockout(accountLockoutMax)
 	h.twoFactorFails.CapLockout(accountLockoutMax)
 	h.recoveryFails.CapLockout(accountLockoutMax)
+	// A stolen session must not lock the owner out of password-confirmed actions for 30 minutes.
+	h.passwordFails.CapLockout(accountLockoutMax)
 	return h
 }
 

@@ -53,6 +53,17 @@ func (l *LoginFailureLimiter) CapLockout(max time.Duration) {
 	}
 }
 
+// MaxLockout is the longest lockout the limiter can impose.
+func (l *LoginFailureLimiter) MaxLockout() time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var longest time.Duration
+	for _, d := range l.schedule {
+		longest = max(longest, d)
+	}
+	return longest
+}
+
 func (l *LoginFailureLimiter) lockoutFor(n int) time.Duration {
 	idx := n - 1
 	if idx < 0 {

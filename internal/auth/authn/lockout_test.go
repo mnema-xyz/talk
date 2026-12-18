@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/mnema-xyz/talk/internal/httpx"
 	"github.com/mnema-xyz/talk/internal/perm/permtest"
 )
 
@@ -103,5 +104,19 @@ func TestClearLoginLockoutCoversSecondStepLimiters(t *testing.T) {
 	}
 	if ok, _ := h.recoveryFails.IsLockedOut(other.String() + "|203.0.113.9"); ok {
 		t.Error("recovery-code lockout survived clear-all")
+	}
+}
+
+func TestPasswordFailsLockoutIsCapped(t *testing.T) {
+	h := NewHandler(nil, permtest.NewFixture().Service(), nil)
+	for name, l := range map[string]*httpx.LoginFailureLimiter{
+		"passwordFails":   h.passwordFails,
+		"accountFailures": h.accountFailures,
+		"twoFactorFails":  h.twoFactorFails,
+		"recoveryFails":   h.recoveryFails,
+	} {
+		if got := l.MaxLockout(); got > accountLockoutMax {
+			t.Errorf("%s locks out for up to %v, cap is %v", name, got, accountLockoutMax)
+		}
 	}
 }
