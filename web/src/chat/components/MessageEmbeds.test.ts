@@ -51,7 +51,7 @@ describe('MessageEmbeds', () => {
     expect(w.find('[data-testid="embed-author"] a').attributes('href')).toBe('https://ci.example')
     const title = w.find('[data-testid="embed-title"] a')
     expect(title.attributes('href')).toBe('https://ci.example/run/42')
-    expect(title.attributes('rel')).toBe('noopener noreferrer')
+    expect(title.attributes('rel')).toBe('noopener noreferrer nofollow')
     expect(title.attributes('target')).toBe('_blank')
     expect(w.text()).toContain('all green')
     const fields = w.findAll('[data-testid="embed-field"]')
