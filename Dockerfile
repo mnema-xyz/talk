@@ -82,8 +82,14 @@ RUN adduser -D -H -u 10001 app
 FROM --platform=$TARGETPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS targetbase
 FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS patched
 ARG TARGETARCH
+# Bump this date whenever a scan flags a package the list below should already
+# have upgraded: it is part of the layer's cache key, so a cached layer built
+# before Alpine published the fix cannot be reused (CI restores BuildKit layers
+# from earlier runs, which is how busybox 1.38.0-r9 outlived its r13 fix).
+ARG APK_PATCH_DATE=2026-12-18
 COPY --from=targetbase / /newroot/
-RUN case "${TARGETARCH}" in amd64) a=x86_64;; arm64) a=aarch64;; *) echo "unsupported ${TARGETARCH}" >&2; exit 1;; esac && \
+RUN echo "apk patch date ${APK_PATCH_DATE}" && \
+    case "${TARGETARCH}" in amd64) a=x86_64;; arm64) a=aarch64;; *) echo "unsupported ${TARGETARCH}" >&2; exit 1;; esac && \
     apk --root /newroot --arch "$a" --no-scripts --no-cache upgrade \
       busybox busybox-binsh ssl_client libssl3 libcrypto3
 
