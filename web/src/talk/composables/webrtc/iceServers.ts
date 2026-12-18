@@ -23,8 +23,13 @@ export function relayOffered() {
 
 // Loaded on a voice join rather than at import time, and again when the last
 // one is older than MAX_AGE_MS.
+//
+// An answer without a TURN relay is never reused: the server withholds the
+// relay from a member who may not join voice yet (permission withdrawn, rules
+// pending, a transient error), so that answer goes stale the moment the member
+// is allowed in. Each join refetches until a relay is on offer.
 export function loadIceServers() {
-  if (loaded && loadedAt !== null && Date.now() - loadedAt >= MAX_AGE_MS) loaded = null
+  if (loaded && loadedAt !== null && (Date.now() - loadedAt >= MAX_AGE_MS || !relayOffered())) loaded = null
   if (!loaded) {
     loadedAt = null
     const request: Promise<void> = fetch('/api/webrtc/config', { credentials: 'same-origin' })

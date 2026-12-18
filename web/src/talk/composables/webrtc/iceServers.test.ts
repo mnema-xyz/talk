@@ -101,4 +101,21 @@ describe('ICE servers', () => {
     await loadIceServers()
     expect(relayOffered()).toBe(true)
   })
+
+  it('refetches on the next join when the cached answer had no TURN relay', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ice_servers: [{ urls: ['stun:stun.example.com:3478'] }] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => config('cred-1') })
+    vi.stubGlobal('fetch', fetchMock)
+    const { relayOffered, loadIceServers } = await import('./iceServers')
+
+    await loadIceServers()
+    expect(relayOffered()).toBe(false)
+    vi.advanceTimersByTime(60 * 1000)
+    await loadIceServers()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(relayOffered()).toBe(true)
+    await loadIceServers()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
 })
