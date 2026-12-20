@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.3.31](https://github.com/mnema-xyz/talk/compare/v3.3.30...v3.3.31) (2026-12-20)
+
+
+### Bug Fixes
+
+* **chat:** fail safe to DM creator on broken adder chain (R12-02) ([#1021](https://github.com/mnema-xyz/talk/issues/1021)) ([d7a75f9](https://github.com/mnema-xyz/talk/commit/d7a75f91cbd04a05ccdf4e7ece57c74865743d88))
+* **security:** audit round 11 talk fixes (R11-06, R11-16, R11-17, R11-18) ([#1019](https://github.com/mnema-xyz/talk/issues/1019)) ([f578287](https://github.com/mnema-xyz/talk/commit/f578287605d4349326f9b1ebe68bc01a3f85e527))
+* **web:** refetch ICE config when the cached answer had no TURN relay (R11R-14) ([#1020](https://github.com/mnema-xyz/talk/issues/1020)) ([e6eeb39](https://github.com/mnema-xyz/talk/commit/e6eeb392a33599e7e6b9cd060d3d1d3325e54474))
+
 ## [3.3.30](https://github.com/mnema-xyz/talk/compare/v3.3.29...v3.3.30) (2026-12-18)
 
 
