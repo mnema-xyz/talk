@@ -148,6 +148,9 @@ func gateDM(ctx context.Context, tx pgx.Tx, nm NewMessage, rules sendRules) erro
 	if err := gateNewMemberFirstWrite(nm, st, rules.NewMemberWait); err != nil {
 		return err
 	}
+	if err := checkUnheardGroupRate(ctx, tx, nm, st); err != nil {
+		return err
+	}
 	if err := countDMMessage(ctx, tx, nm, st); err != nil {
 		return err
 	}
@@ -284,6 +287,61 @@ func countDMMessage(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmState) e
 	}
 	_, err := tx.Exec(ctx, `UPDATE channels SET dm_replied = TRUE WHERE id = $1`, nm.ChannelID)
 	return err
+}
+
+// MaxUnheardGroupMessagesPerHour is how many messages one member may write per
+// hour in a group while a member they are responsible for has not written
+// there yet. The cap on unanswered messages lifts as soon as any member writes,
+// so it cannot protect the members who never answered (a second account of the
+// starter answers for everybody); this rate bound can. A member is responsible
+// for the silent member they added and for whoever that member's adder chain
+// leads back to, so an accomplice who adds the victims does not free whoever
+// brought the accomplice in, and members who added nobody are never throttled
+// by somebody else's silent account.
+const MaxUnheardGroupMessagesPerHour = 20
+
+// maxAdderChain is how far the adder chain is followed. Groups are small, so a
+// longer chain is a loop or an abuse: it counts against the creator, the root.
+const maxAdderChain = 16
+
+// groupRate counts the messages written under the bound, per conversation and
+// sender, in memory (Talk runs as one instance, like every other limiter). The
+// count is not read from the messages table: authors delete messages, and a
+// count that deleting resets is no bound.
+var groupRate = httpx.NewRateLimiter(MaxUnheardGroupMessagesPerHour, time.Hour).Named("dm_group_unheard")
+
+// checkUnheardGroupRate applies MaxUnheardGroupMessagesPerHour: in a group, a
+// sender is limited to that many messages per hour while a silent member has
+// the sender in their adder chain. Messages count whether or not they are
+// deleted later.
+func checkUnheardGroupRate(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmState) error {
+	if !st.group || nm.Record {
+		return nil
+	}
+	var responsible bool
+	err := tx.QueryRow(ctx, `
+		WITH RECURSIVE chain(adder, depth) AS (
+			SELECT gm.added_by, 1 FROM dm_members gm
+			WHERE gm.channel_id = $1 AND gm.user_id <> $2 AND gm.added_by IS NOT NULL
+			  AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = $1 AND m.user_id = gm.user_id)
+			UNION ALL
+			SELECT gm.added_by, c.depth + 1 FROM chain c
+			JOIN dm_members gm ON gm.channel_id = $1 AND gm.user_id = c.adder
+			WHERE c.depth < $3 AND gm.added_by IS NOT NULL AND gm.added_by <> c.adder)
+		SELECT EXISTS (SELECT 1 FROM chain WHERE adder = $2)
+		    OR (EXISTS (SELECT 1 FROM chain WHERE depth >= $3)
+		        AND EXISTS (SELECT 1 FROM channels WHERE id = $1 AND dm_created_by = $2))`,
+		nm.ChannelID, nm.UserID, maxAdderChain).Scan(&responsible)
+	if err != nil {
+		return fmt.Errorf("check group rate: %w", err)
+	}
+	if !responsible {
+		return nil
+	}
+	if ok, _ := groupRate.TryAllow(nm.ChannelID.String() + ":" + nm.UserID.String()); !ok {
+		return errDMWait
+	}
+	return nil
 }
 
 // gateNewMemberFirstWrite keeps a member who is still new from opening a

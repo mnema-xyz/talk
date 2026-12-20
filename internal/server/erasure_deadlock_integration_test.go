@@ -4,9 +4,11 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -151,8 +153,9 @@ func TestErasureThatKeepsLosingDeadlocksAsksToTryAgain(t *testing.T) {
 	alice := a.register(admin, "alice")
 	ch := a.createChannel(admin, "general", "text")
 	msg := a.send(alice, ch, "to be edited")
+	var n atomic.Int64
 	erasure, _ := eraseDuring(a, hold, alice, longerThanTimeout, func() response {
-		return alice.put("/api/channels/"+ch.String()+"/messages/"+msg.String(), map[string]any{"content": "edited again"})
+		return alice.put("/api/channels/"+ch.String()+"/messages/"+msg.String(), map[string]any{"content": fmt.Sprintf("edited again %d", n.Add(1))})
 	})
 	if erasure.status != http.StatusServiceUnavailable {
 		t.Fatalf("the erasure answered %d %s, want 503", erasure.status, erasure.body)

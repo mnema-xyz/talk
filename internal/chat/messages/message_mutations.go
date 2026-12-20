@@ -36,22 +36,7 @@ func editMessage(ctx context.Context, p *db.Pool, online mentions.OnlineSource, 
 	var before []uuid.UUID
 	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		if before, err = mentionedBy(ctx, tx, messageID); err != nil {
-			return err
-		}
-		channel, err := editTx(ctx, tx, online, messageID, userID, edit)
-		if err != nil {
-			return err
-		}
-		if audited != nil {
-			if err := audited(tx); err != nil {
-				return err
-			}
-		}
-		if msg, err = recordMessageEvent(ctx, p, tx, events.MessageUpdate, channel, messageID, nil); err != nil || msg != nil {
-			return err
-		}
-		msg, err = loadStored(ctx, tx, messageID, nil)
+		msg, before, err = editMessageTx(ctx, p, tx, online, messageID, userID, edit, audited)
 		return err
 	})
 	if err != nil {
@@ -61,52 +46,83 @@ func editMessage(ctx context.Context, p *db.Pool, online mentions.OnlineSource, 
 	return msg, before, nil
 }
 
+func editMessageTx(ctx context.Context, p *db.Pool, tx pgx.Tx, online mentions.OnlineSource, messageID, userID uuid.UUID, edit textEdit, audited func(pgx.Tx) error) (*core.Message, []uuid.UUID, error) {
+	before, err := mentionedBy(ctx, tx, messageID)
+	if err != nil {
+		return nil, nil, err
+	}
+	channel, changed, err := editTx(ctx, tx, online, messageID, userID, edit)
+	if err != nil {
+		return nil, nil, err
+	}
+	// An edit that leaves the text as it was writes no version and no
+	// audit entry (but a bot's own step still runs: it stores more than text).
+	if audited != nil && (changed || edit.alwaysAudit) {
+		if err := audited(tx); err != nil {
+			return nil, nil, err
+		}
+	}
+	msg, err := recordMessageEvent(ctx, p, tx, events.MessageUpdate, channel, messageID, nil)
+	if err != nil || msg != nil {
+		return msg, before, err
+	}
+	msg, err = loadStored(ctx, tx, messageID, nil)
+	return msg, before, err
+}
+
 // EditMessageTx checks that userID may edit the message, keeps the replaced
 // version and stores the new text with its mentions. It returns the message's
 // channel.
 func EditMessageTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource, messageID, userID uuid.UUID, content string) (uuid.UUID, error) {
-	return editTx(ctx, tx, online, messageID, userID, textEdit{content: &content})
+	channel, _, err := editTx(ctx, tx, online, messageID, userID, textEdit{content: &content})
+	return channel, err
 }
 
-func editTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource, messageID, userID uuid.UUID, edit textEdit) (uuid.UUID, error) {
-	var author, channel uuid.UUID
+// editTx stores the edit; changed is false when the text is the one already
+// stored (or the edit keeps it): nothing was written then.
+func editTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource, messageID, userID uuid.UUID, edit textEdit) (channel uuid.UUID, changed bool, err error) {
+	var author uuid.UUID
+	var stored string
 	var hasMedia, isPoll, forwarded bool
-	err := tx.QueryRow(ctx, `
-		SELECT user_id, channel_id, EXISTS (SELECT 1 FROM media WHERE message_id = messages.id),
+	err = tx.QueryRow(ctx, `
+		SELECT user_id, channel_id, content, EXISTS (SELECT 1 FROM media WHERE message_id = messages.id),
 		       EXISTS (SELECT 1 FROM polls WHERE message_id = messages.id), forwarded
-		FROM messages WHERE id = $1 AND `+core.LiveSQL("messages")+` FOR NO KEY UPDATE`, messageID).Scan(&author, &channel, &hasMedia, &isPoll, &forwarded)
+		FROM messages WHERE id = $1 AND `+core.LiveSQL("messages")+` FOR NO KEY UPDATE`, messageID).Scan(&author, &channel, &stored, &hasMedia, &isPoll, &forwarded)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, core.ErrMessageNotFound
+		return uuid.Nil, false, core.ErrMessageNotFound
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("load message: %w", err)
+		return uuid.Nil, false, fmt.Errorf("load message: %w", err)
 	}
 	if author != userID {
-		return uuid.Nil, httpx.ErrForbidden("only the author can edit this message")
+		return uuid.Nil, false, httpx.ErrForbidden("only the author can edit this message")
 	}
 	if isPoll {
-		return uuid.Nil, httpx.ErrInvalidInput("a poll cannot be edited; delete it and ask again")
+		return uuid.Nil, false, httpx.ErrInvalidInput("a poll cannot be edited; delete it and ask again")
 	}
 	if err := checkPairWritable(ctx, tx, channel, userID); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, false, err
 	}
 	if edit.content == nil {
-		return channel, nil
+		return channel, false, nil
 	}
 	content := *edit.content
 	if content == "" && !hasMedia && !forwarded && !edit.mayBeEmpty {
 		_, err := core.ValidateContent(content, false)
-		return uuid.Nil, err
+		return uuid.Nil, false, err
+	}
+	if content == stored && !edit.alwaysAudit {
+		return channel, false, nil
 	}
 	if err := recordReplacedVersion(ctx, tx, messageID); err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, false, err
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE messages SET content = $1, is_edited = TRUE, updated_at = NOW()
 		WHERE id = $2`, content, messageID); err != nil {
-		return uuid.Nil, fmt.Errorf("update message: %w", err)
+		return uuid.Nil, false, fmt.Errorf("update message: %w", err)
 	}
-	return channel, mentions.RecordMentions(ctx, tx, online, messageID, userID, content)
+	return channel, true, mentions.RecordMentions(ctx, tx, online, messageID, userID, content)
 }
 
 // CollectKeys appends the first column of query's rows to keys.

@@ -35,7 +35,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: web
       - name: Web plain forms against the renderer
         working-directory: web

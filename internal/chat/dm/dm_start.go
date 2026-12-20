@@ -1,6 +1,7 @@
 package dm
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -47,4 +48,30 @@ func (a *API) StartDM(r *http.Request, others []uuid.UUID) (dm DirectMessage, cr
 		a.announceDM(dm)
 	}
 	return dm, created, nil
+}
+
+// checkDMStart applies the limits of the starter and the rules about the
+// others, in the transaction that creates the conversation.
+func checkDMStart(ctx context.Context, tx pgx.Tx, nd NewDM, group bool) error {
+	var today, groups, eligible int
+	err := tx.QueryRow(ctx, `
+		SELECT (SELECT COUNT(*) FROM channels WHERE type = 'dm' AND dm_created_by = $2 AND created_at > NOW() - INTERVAL '24 hours'),
+		       (SELECT COUNT(*) FROM dm_members gm JOIN channels gc ON gc.id = gm.channel_id WHERE gm.user_id = $2 AND gc.dm_key IS NULL),
+		       (`+eligibleSQL+`)`, nd.Others, nd.Creator, MaxGroupDMsPerMember, group).Scan(&today, &groups, &eligible)
+	if err != nil {
+		return err
+	}
+	switch {
+	case eligible != len(nd.Others):
+		return ErrDMStart
+	case today >= MaxNewDMsPerDay:
+		return errDMDayLimit
+	case group && groups >= MaxGroupDMsPerMember:
+		return errDMGroupLimit
+	}
+	if group {
+		// The members of a new group are additions like those of AddDMMember.
+		return checkAddBudget(ctx, tx, nd.Creator, len(nd.Others))
+	}
+	return nil
 }

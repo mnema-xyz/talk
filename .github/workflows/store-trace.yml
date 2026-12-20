@@ -61,7 +61,7 @@ jobs:
         run: |
           mkdir -p "$STORE_TRACE_OUT"
           go test -tags=integration -count=1 -timeout=1800s -run 'TestStoreTrace$' ./internal/server
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: web
       - name: Replay them into the stores
         working-directory: web

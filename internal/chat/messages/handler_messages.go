@@ -241,7 +241,7 @@ func (a *API) EditBotMessage(ctx context.Context, msgID, botUser uuid.UUID, e Bo
 		}
 		return a.auditEdit(ctx, tx, msgID)
 	}
-	msg, mentioned, err := editMessage(ctx, a.DB, a.Online, msgID, botUser, textEdit{content: e.Content, mayBeEmpty: true}, also)
+	msg, mentioned, err := editMessage(ctx, a.DB, a.Online, msgID, botUser, textEdit{content: e.Content, mayBeEmpty: true, alwaysAudit: true}, also)
 	if err != nil {
 		return nil, err
 	}
@@ -257,6 +257,9 @@ type textEdit struct {
 	// mayBeEmpty lets the text be emptied without an attachment: a bot's
 	// message may be its embeds or components, which its own step checks.
 	mayBeEmpty bool
+	// alwaysAudit runs the edit's own step (and writes a version) even when
+	// the text is unchanged: a bot's edit stores more than text.
+	alwaysAudit bool
 }
 
 // text is the new text, or "" when the edit keeps it.

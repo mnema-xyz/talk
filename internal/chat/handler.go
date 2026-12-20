@@ -55,6 +55,10 @@ type Handler struct {
 	PinLimit *httpx.RateLimiter
 	// FollowLimit caps thread follow changes per member; nil means no cap.
 	FollowLimit *httpx.RateLimiter
+	// EditLimit caps message edits per member; nil means no cap.
+	EditLimit *httpx.RateLimiter
+	// ReactionLimit caps reaction toggles per member; nil means no cap.
+	ReactionLimit *httpx.RateLimiter
 
 	historyViews messages.HistoryViews
 	// memberList shares concurrent reads of GET /api/members.
@@ -95,7 +99,7 @@ func (h *Handler) messages() *messages.API {
 	return &messages.API{
 		DB: h.DB, Events: h.Events, Posts: h.Posts(), Guard: h.guard(), Objects: h.Objects, Online: h.Online, Audit: h.Audit, Recount: h.Recount,
 		Views: &h.historyViews, EditHistoryLimit: h.EditHistoryLimit, PinLimit: h.PinLimit,
-		FollowLimit: h.FollowLimit, ForwardLimit: h.ForwardLimit, PostLimit: h.PostLimit,
+		FollowLimit: h.FollowLimit, ForwardLimit: h.ForwardLimit, PostLimit: h.PostLimit, EditLimit: h.EditLimit, ReactionLimit: h.ReactionLimit,
 	}
 }
 
