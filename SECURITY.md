@@ -130,9 +130,10 @@ model, in short; the design is in [doc/architecture.md](doc/architecture.md#dire
   `can_send` and every list say nothing about a block.
 - **Abuse limits.** 3 tries a minute and 10 new conversations a day, a cap of
   two messages before the other side has answered (in a group, also 20
-  messages an hour for a member while another member has not written yet,
+  messages an hour for a member while a silent member has them in their adder
+  chain (they added that member, or someone who did),
   counted even if the messages are deleted, and 30 additions a day, also
-  counted when the added members leave), at most 10 members per
+  counted when the added members leave, and when a group is started), at most 10 members per
   conversation and 100 group conversations per member, *Send direct messages* as a permission (default on),
   a community switch (default on) and a per-member `dm_policy`.
 - **Side channels removed.** Private messages do not move the public message

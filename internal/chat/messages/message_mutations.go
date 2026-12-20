@@ -36,24 +36,7 @@ func editMessage(ctx context.Context, p *db.Pool, online mentions.OnlineSource, 
 	var before []uuid.UUID
 	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		var err error
-		if before, err = mentionedBy(ctx, tx, messageID); err != nil {
-			return err
-		}
-		channel, changed, err := editTx(ctx, tx, online, messageID, userID, edit)
-		if err != nil {
-			return err
-		}
-		// An edit that leaves the text as it was writes no version and no
-		// audit entry (but a bot's own step still runs: it stores more than text).
-		if audited != nil && (changed || edit.alwaysAudit) {
-			if err := audited(tx); err != nil {
-				return err
-			}
-		}
-		if msg, err = recordMessageEvent(ctx, p, tx, events.MessageUpdate, channel, messageID, nil); err != nil || msg != nil {
-			return err
-		}
-		msg, err = loadStored(ctx, tx, messageID, nil)
+		msg, before, err = editMessageTx(ctx, p, tx, online, messageID, userID, edit, audited)
 		return err
 	})
 	if err != nil {
@@ -61,6 +44,30 @@ func editMessage(ctx context.Context, p *db.Pool, online mentions.OnlineSource, 
 	}
 	pending.Commit(ctx, messageID)
 	return msg, before, nil
+}
+
+func editMessageTx(ctx context.Context, p *db.Pool, tx pgx.Tx, online mentions.OnlineSource, messageID, userID uuid.UUID, edit textEdit, audited func(pgx.Tx) error) (*core.Message, []uuid.UUID, error) {
+	before, err := mentionedBy(ctx, tx, messageID)
+	if err != nil {
+		return nil, nil, err
+	}
+	channel, changed, err := editTx(ctx, tx, online, messageID, userID, edit)
+	if err != nil {
+		return nil, nil, err
+	}
+	// An edit that leaves the text as it was writes no version and no
+	// audit entry (but a bot's own step still runs: it stores more than text).
+	if audited != nil && (changed || edit.alwaysAudit) {
+		if err := audited(tx); err != nil {
+			return nil, nil, err
+		}
+	}
+	msg, err := recordMessageEvent(ctx, p, tx, events.MessageUpdate, channel, messageID, nil)
+	if err != nil || msg != nil {
+		return msg, before, err
+	}
+	msg, err = loadStored(ctx, tx, messageID, nil)
+	return msg, before, err
 }
 
 // EditMessageTx checks that userID may edit the message, keeps the replaced

@@ -83,18 +83,20 @@ func chargeAdds(adder uuid.UUID, n int) error {
 	return nil
 }
 
-// checkAddBudget refuses adding target when adder has brought MaxDMAddsPerDay
-// people into conversations in the last 24 hours (by the stored rows or by the
-// in-memory budget, which also remembers members who left). Someone already in
-// the conversation is no addition and is left to checkAddable.
-func checkAddBudget(ctx context.Context, tx pgx.Tx, adder, target uuid.UUID) error {
+// checkAddBudget refuses bringing n more people in when adder has already
+// brought so many into conversations in the last 24 hours that MaxDMAddsPerDay
+// would be passed (by the stored rows; chargeAdds adds the in-memory budget,
+// which also remembers members who left). One helper serves adding to a group
+// and starting one, so neither is the way around the other. It reads rows that
+// adder's own adds change: call it with adder's user row locked (LockUsers).
+func checkAddBudget(ctx context.Context, tx pgx.Tx, adder uuid.UUID, n int) error {
 	var today int
 	if err := tx.QueryRow(ctx, `
 		SELECT COUNT(*) FROM dm_members
 		WHERE added_by = $1 AND user_id <> $1 AND joined_at > NOW() - INTERVAL '24 hours'`, adder).Scan(&today); err != nil {
 		return err
 	}
-	if today >= MaxDMAddsPerDay {
+	if today+n > MaxDMAddsPerDay {
 		return errDMDayLimit
 	}
 	return nil
@@ -111,12 +113,14 @@ func AddDMMember(ctx context.Context, p *db.Pool, id, adder, target uuid.UUID) (
 		if !group {
 			return errDMNotGroup
 		}
-		if err := checkAddBudget(ctx, tx, adder, target); err != nil {
+		// Hold the adder's row (the budget below counts what they added) and
+		// the target's (their group count is checked below) before counting, in
+		// the fixed order of LockUsers, so a second add cannot count the same
+		// numbers meanwhile.
+		if err := LockUsers(ctx, tx, []uuid.UUID{adder, target}); err != nil {
 			return err
 		}
-		// The target's group count is checked below; hold their row so a
-		// second add cannot count the same number meanwhile.
-		if err := LockUsers(ctx, tx, []uuid.UUID{target}); err != nil {
+		if err := checkAddBudget(ctx, tx, adder, 1); err != nil {
 			return err
 		}
 		if added, err = checkAddable(ctx, tx, id, adder, target, n); err != nil || !added {

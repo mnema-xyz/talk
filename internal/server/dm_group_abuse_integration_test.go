@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -85,4 +86,130 @@ func TestAnAccompliceAddingTheVictimsDoesNotFreeTheStarter(t *testing.T) {
 		wantStatus(t, "starter writes", f.alice.dmPost(dm.ID, "spam"), http.StatusCreated)
 	}
 	wantStatus(t, "starter over the bound", f.alice.dmPost(dm.ID, "spam"), http.StatusTooManyRequests)
+}
+
+// fillAdds records n members alice brought into dm today, so that only the
+// daily add budget can refuse her next additions.
+func (f *dmFixture) fillAdds(t *testing.T, dm uuid.UUID, n int) {
+	t.Helper()
+	if _, err := f.a.db.Exec(context.Background(), `
+		WITH extra AS (
+		    INSERT INTO users (username, display_name, password_hash)
+		    SELECT 'fill' || n, 'Fill ' || n, 'x' FROM generate_series(1, $2::int) n RETURNING id)
+		INSERT INTO dm_members (channel_id, user_id, added_by) SELECT $1, id, $3 FROM extra`,
+		dm, n, f.alice.user.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Starting a group brings its members in, so it spends the same daily add
+// budget as adding them one by one (R11-17).
+func TestStartingAGroupSpendsTheDailyAddBudget(t *testing.T) {
+	f := newDMFixture(t, false)
+	other := f.alice.mustDM(t, f.bob, f.dave)
+	f.fillAdds(t, other.ID, chatdm.MaxDMAddsPerDay-1)
+	res := f.alice.post("/api/dms", map[string]any{"user_ids": []uuid.UUID{f.bob.user.ID, f.carol.user.ID}})
+	wantStatus(t, "group start over the daily add budget", res, http.StatusTooManyRequests)
+}
+
+// Two adds of one member into different groups at once cannot both pass the
+// last place of the budget: the adder's row is locked before it is counted.
+func TestConcurrentAddsCannotPassTheDailyBudgetTogether(t *testing.T) {
+	f := newDMFixture(t, false)
+	g1 := f.alice.mustDM(t, f.bob, f.carol)
+	g2 := f.alice.mustDM(t, f.bob, f.dave)
+	f.fillAdds(t, g1.ID, chatdm.MaxDMAddsPerDay-5) // the two groups' own members count 4 more, leaving one place
+	var wg sync.WaitGroup
+	statuses := make([]int, 2)
+	for i, add := range []struct {
+		dm   uuid.UUID
+		user uuid.UUID
+	}{{g1.ID, f.dave.user.ID}, {g2.ID, f.carol.user.ID}} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			statuses[i] = f.alice.post("/api/dms/"+add.dm.String()+"/members", map[string]any{"user_id": add.user}).status
+		}()
+	}
+	wg.Wait()
+	ok := 0
+	for _, st := range statuses {
+		if st == http.StatusOK {
+			ok++
+		}
+	}
+	if ok != 1 {
+		t.Fatalf("exactly one add fits the last place of the budget, got statuses %v", statuses)
+	}
+}
+
+// A member who added nobody is not throttled by somebody else's silent member
+// (R11-17).
+func TestAMemberWhoAddedNobodyIsNotBoundedBySilentMembers(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol, f.dave)
+	wantStatus(t, "bob writes", f.bob.dmPost(dm.ID, "hi"), http.StatusCreated)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour+5; i++ {
+		wantStatus(t, "carol is not responsible for dave", f.carol.dmPost(dm.ID, "hello"), http.StatusCreated)
+	}
+	wantStatus(t, "alice added the silent members", f.alice.dmPost(dm.ID, "x"), http.StatusCreated)
+}
+
+// An adder chain that never ends (or is longer than the limit) fails safe: the
+// creator, its root, is bound.
+func TestAnEndlessAdderChainBindsTheCreator(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol)
+	wantStatus(t, "bob writes", f.bob.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "carol writes", f.carol.dmPost(dm.ID, "hi"), http.StatusCreated)
+	ctx := context.Background()
+	var x, y uuid.UUID
+	for _, p := range []*uuid.UUID{&x, &y} {
+		if err := f.a.db.QueryRow(ctx, `INSERT INTO users (username, display_name, password_hash) VALUES ('loop' || left(replace(gen_random_uuid()::text, '-', ''), 16), 'Loop', 'x') RETURNING id`).Scan(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.a.db.Exec(ctx, `
+		INSERT INTO dm_members (channel_id, user_id, added_by) VALUES ($1, $2, $3), ($1, $3, $2)`, dm.ID, x, y); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour; i++ {
+		wantStatus(t, "creator writes", f.alice.dmPost(dm.ID, "x"), http.StatusCreated)
+	}
+	wantStatus(t, "creator over the bound", f.alice.dmPost(dm.ID, "x"), http.StatusTooManyRequests)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour+1; i++ {
+		wantStatus(t, "bob is not the root", f.bob.dmPost(dm.ID, "x"), http.StatusCreated)
+	}
+}
+
+// A linear adder chain longer than maxAdderChain (16) also fails safe and
+// binds the creator, its root, without throttling unrelated members.
+func TestAChainDeeperThanSixteenBindsTheCreator(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol)
+	wantStatus(t, "bob writes", f.bob.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "carol writes", f.carol.dmPost(dm.ID, "hi"), http.StatusCreated)
+	ctx := context.Background()
+	var prev uuid.UUID
+	for i := 0; i < 18; i++ {
+		var u uuid.UUID
+		if err := f.a.db.QueryRow(ctx, `INSERT INTO users (username, display_name, password_hash) VALUES ('ch' || left(replace(gen_random_uuid()::text, '-', ''), 16), 'Chain', 'x') RETURNING id`).Scan(&u); err != nil {
+			t.Fatal(err)
+		}
+		var addedBy any
+		if i > 0 {
+			addedBy = prev
+		}
+		if _, err := f.a.db.Exec(ctx, `INSERT INTO dm_members (channel_id, user_id, added_by) VALUES ($1, $2, $3)`, dm.ID, u, addedBy); err != nil {
+			t.Fatal(err)
+		}
+		prev = u
+	}
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour; i++ {
+		wantStatus(t, "creator writes", f.alice.dmPost(dm.ID, "x"), http.StatusCreated)
+	}
+	wantStatus(t, "creator over the bound", f.alice.dmPost(dm.ID, "x"), http.StatusTooManyRequests)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour+1; i++ {
+		wantStatus(t, "bob is not the root", f.bob.dmPost(dm.ID, "x"), http.StatusCreated)
+	}
 }

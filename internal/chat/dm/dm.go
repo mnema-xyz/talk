@@ -345,9 +345,19 @@ func startDMTx(ctx context.Context, tx pgx.Tx, nd NewDM) (id uuid.UUID, created 
 		VALUES (nextval('dm_number_seq'), '', 'dm', $1, $2) RETURNING id`, key, nd.Creator).Scan(&id); err != nil {
 		return id, false, err
 	}
+	if group {
+		if err := chargeAdds(nd.Creator, len(nd.Others)); err != nil {
+			return id, false, err
+		}
+	}
 	members := append([]uuid.UUID{nd.Creator}, nd.Others...)
 	_, err = tx.Exec(ctx, `
 		INSERT INTO dm_members (channel_id, user_id, added_by) SELECT $1, m, $2 FROM unnest($3::uuid[]) m`, id, nd.Creator, members)
+	if err != nil && group {
+		for range nd.Others {
+			addBudget.Refund(nd.Creator.String())
+		}
+	}
 	return id, true, err
 }
 
@@ -367,26 +377,4 @@ func existingDM(ctx context.Context, tx pgx.Tx, key string, id *uuid.UUID) (foun
 func LockUsers(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) error {
 	_, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE`, ids)
 	return err
-}
-
-// checkDMStart applies the limits of the starter and the rules about the
-// others, in the transaction that creates the conversation.
-func checkDMStart(ctx context.Context, tx pgx.Tx, nd NewDM, group bool) error {
-	var today, groups, eligible int
-	err := tx.QueryRow(ctx, `
-		SELECT (SELECT COUNT(*) FROM channels WHERE type = 'dm' AND dm_created_by = $2 AND created_at > NOW() - INTERVAL '24 hours'),
-		       (SELECT COUNT(*) FROM dm_members gm JOIN channels gc ON gc.id = gm.channel_id WHERE gm.user_id = $2 AND gc.dm_key IS NULL),
-		       (`+eligibleSQL+`)`, nd.Others, nd.Creator, MaxGroupDMsPerMember, group).Scan(&today, &groups, &eligible)
-	if err != nil {
-		return err
-	}
-	switch {
-	case eligible != len(nd.Others):
-		return ErrDMStart
-	case today >= MaxNewDMsPerDay:
-		return errDMDayLimit
-	case group && groups >= MaxGroupDMsPerMember:
-		return errDMGroupLimit
-	}
-	return nil
 }
