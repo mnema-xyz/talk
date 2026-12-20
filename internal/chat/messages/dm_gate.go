@@ -322,15 +322,17 @@ func checkUnheardGroupRate(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmS
 	err := tx.QueryRow(ctx, `
 		WITH RECURSIVE chain(adder, depth) AS (
 			SELECT gm.added_by, 1 FROM dm_members gm
-			WHERE gm.channel_id = $1 AND gm.user_id <> $2 AND gm.added_by IS NOT NULL
+			WHERE gm.channel_id = $1 AND gm.user_id <> $2
 			  AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.channel_id = $1 AND m.user_id = gm.user_id)
 			UNION ALL
 			SELECT gm.added_by, c.depth + 1 FROM chain c
 			JOIN dm_members gm ON gm.channel_id = $1 AND gm.user_id = c.adder
-			WHERE c.depth < $3 AND gm.added_by IS NOT NULL AND gm.added_by <> c.adder)
+			WHERE c.depth < $3 AND c.adder IS NOT NULL AND gm.added_by IS DISTINCT FROM c.adder)
 		SELECT EXISTS (SELECT 1 FROM chain WHERE adder = $2)
-		    OR (EXISTS (SELECT 1 FROM chain WHERE depth >= $3)
-		        AND EXISTS (SELECT 1 FROM channels WHERE id = $1 AND dm_created_by = $2))`,
+		    OR (EXISTS (SELECT 1 FROM channels WHERE id = $1 AND dm_created_by = $2)
+		        AND (EXISTS (SELECT 1 FROM chain WHERE depth >= $3 OR adder IS NULL)
+		             OR EXISTS (SELECT 1 FROM chain c
+		                        WHERE NOT EXISTS (SELECT 1 FROM dm_members gm WHERE gm.channel_id = $1 AND gm.user_id = c.adder))))`,
 		nm.ChannelID, nm.UserID, maxAdderChain).Scan(&responsible)
 	if err != nil {
 		return fmt.Errorf("check group rate: %w", err)

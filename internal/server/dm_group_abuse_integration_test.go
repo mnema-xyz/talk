@@ -116,9 +116,13 @@ func TestStartingAGroupSpendsTheDailyAddBudget(t *testing.T) {
 // last place of the budget: the adder's row is locked before it is counted.
 func TestConcurrentAddsCannotPassTheDailyBudgetTogether(t *testing.T) {
 	f := newDMFixture(t, false)
-	g1 := f.alice.mustDM(t, f.bob, f.carol)
-	g2 := f.alice.mustDM(t, f.bob, f.dave)
-	f.fillAdds(t, g1.ID, chatdm.MaxDMAddsPerDay-5) // the two groups' own members count 4 more, leaving one place
+	// Bob creates g1 and g2 so alice keeps her per-minute DM start budget
+	// (NewDMsPerMinute = 3) for the two concurrent adds below, and the filler
+	// members go into a separate group so neither g1 nor g2 hits MaxDMMembers.
+	g1 := f.bob.mustDM(t, f.alice, f.carol)
+	g2 := f.bob.mustDM(t, f.alice, f.dave)
+	other := f.alice.mustDM(t, f.bob, f.carol, f.dave)
+	f.fillAdds(t, other.ID, chatdm.MaxDMAddsPerDay-4) // other's 3 members count 3 more, leaving one place
 	var wg sync.WaitGroup
 	statuses := make([]int, 2)
 	for i, add := range []struct {
@@ -132,14 +136,17 @@ func TestConcurrentAddsCannotPassTheDailyBudgetTogether(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	ok := 0
+	ok, limited := 0, 0
 	for _, st := range statuses {
-		if st == http.StatusOK {
+		switch st {
+		case http.StatusOK:
 			ok++
+		case http.StatusTooManyRequests:
+			limited++
 		}
 	}
-	if ok != 1 {
-		t.Fatalf("exactly one add fits the last place of the budget, got statuses %v", statuses)
+	if ok != 1 || limited != 1 {
+		t.Fatalf("expected one 200 and one 429 for the last place of the budget, got statuses %v", statuses)
 	}
 }
 
@@ -211,5 +218,45 @@ func TestAChainDeeperThanSixteenBindsTheCreator(t *testing.T) {
 	wantStatus(t, "creator over the bound", f.alice.dmPost(dm.ID, "x"), http.StatusTooManyRequests)
 	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour+1; i++ {
 		wantStatus(t, "bob is not the root", f.bob.dmPost(dm.ID, "x"), http.StatusCreated)
+	}
+}
+
+// When an accomplice leaves the group DM after adding a silent victim, the
+// broken adder chain fails safe and binds the creator without throttling
+// unrelated members (R12-02).
+func TestAccompliceLeavingStillBindsTheCreator(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol)
+	wantStatus(t, "bob writes", f.bob.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "carol writes", f.carol.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "bob adds dave", f.bob.post("/api/dms/"+dm.ID.String()+"/members", map[string]any{"user_id": f.dave.user.ID}), http.StatusOK)
+	wantStatus(t, "bob leaves", f.bob.delete("/api/dms/"+dm.ID.String()+"/members/@me"), http.StatusNoContent)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour; i++ {
+		wantStatus(t, "creator writes", f.alice.dmPost(dm.ID, "spam"), http.StatusCreated)
+	}
+	wantStatus(t, "creator over the bound", f.alice.dmPost(dm.ID, "spam"), http.StatusTooManyRequests)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour+1; i++ {
+		wantStatus(t, "carol is unrelated", f.carol.dmPost(dm.ID, "ok"), http.StatusCreated)
+	}
+}
+
+// When an accomplice's added_by is cleared (simulating erasure ON DELETE SET
+// NULL), the broken adder chain fails safe and binds the creator without
+// throttling unrelated members (R12-02).
+func TestAccompliceWithNullAddedByStillBindsTheCreator(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol)
+	wantStatus(t, "bob writes", f.bob.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "carol writes", f.carol.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "bob adds dave", f.bob.post("/api/dms/"+dm.ID.String()+"/members", map[string]any{"user_id": f.dave.user.ID}), http.StatusOK)
+	if _, err := f.a.db.Exec(context.Background(), `UPDATE dm_members SET added_by = NULL WHERE channel_id = $1 AND user_id = $2`, dm.ID, f.bob.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour; i++ {
+		wantStatus(t, "creator writes", f.alice.dmPost(dm.ID, "spam"), http.StatusCreated)
+	}
+	wantStatus(t, "creator over the bound", f.alice.dmPost(dm.ID, "spam"), http.StatusTooManyRequests)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour+1; i++ {
+		wantStatus(t, "carol is unrelated", f.carol.dmPost(dm.ID, "ok"), http.StatusCreated)
 	}
 }
