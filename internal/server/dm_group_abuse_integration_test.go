@@ -116,9 +116,13 @@ func TestStartingAGroupSpendsTheDailyAddBudget(t *testing.T) {
 // last place of the budget: the adder's row is locked before it is counted.
 func TestConcurrentAddsCannotPassTheDailyBudgetTogether(t *testing.T) {
 	f := newDMFixture(t, false)
-	g1 := f.alice.mustDM(t, f.bob, f.carol)
-	g2 := f.alice.mustDM(t, f.bob, f.dave)
-	f.fillAdds(t, g1.ID, chatdm.MaxDMAddsPerDay-5) // the two groups' own members count 4 more, leaving one place
+	// Bob creates g1 and g2 so alice keeps her per-minute DM start budget
+	// (NewDMsPerMinute = 3) for the two concurrent adds below, and the filler
+	// members go into a separate group so neither g1 nor g2 hits MaxDMMembers.
+	g1 := f.bob.mustDM(t, f.alice, f.carol)
+	g2 := f.bob.mustDM(t, f.alice, f.dave)
+	other := f.alice.mustDM(t, f.bob, f.carol, f.dave)
+	f.fillAdds(t, other.ID, chatdm.MaxDMAddsPerDay-4) // other's 3 members count 3 more, leaving one place
 	var wg sync.WaitGroup
 	statuses := make([]int, 2)
 	for i, add := range []struct {
@@ -132,14 +136,17 @@ func TestConcurrentAddsCannotPassTheDailyBudgetTogether(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	ok := 0
+	ok, limited := 0, 0
 	for _, st := range statuses {
-		if st == http.StatusOK {
+		switch st {
+		case http.StatusOK:
 			ok++
+		case http.StatusTooManyRequests:
+			limited++
 		}
 	}
-	if ok != 1 {
-		t.Fatalf("exactly one add fits the last place of the budget, got statuses %v", statuses)
+	if ok != 1 || limited != 1 {
+		t.Fatalf("expected one 200 and one 429 for the last place of the budget, got statuses %v", statuses)
 	}
 }
 
