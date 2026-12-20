@@ -213,3 +213,43 @@ func TestAChainDeeperThanSixteenBindsTheCreator(t *testing.T) {
 		wantStatus(t, "bob is not the root", f.bob.dmPost(dm.ID, "x"), http.StatusCreated)
 	}
 }
+
+// When an accomplice leaves the group DM after adding a silent victim, the
+// broken adder chain fails safe and binds the creator without throttling
+// unrelated members (R12-02).
+func TestAccompliceLeavingStillBindsTheCreator(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol)
+	wantStatus(t, "bob writes", f.bob.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "carol writes", f.carol.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "bob adds dave", f.bob.post("/api/dms/"+dm.ID.String()+"/members", map[string]any{"user_id": f.dave.user.ID}), http.StatusOK)
+	wantStatus(t, "bob leaves", f.bob.delete("/api/dms/"+dm.ID.String()+"/members/@me"), http.StatusNoContent)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour; i++ {
+		wantStatus(t, "creator writes", f.alice.dmPost(dm.ID, "spam"), http.StatusCreated)
+	}
+	wantStatus(t, "creator over the bound", f.alice.dmPost(dm.ID, "spam"), http.StatusTooManyRequests)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour+1; i++ {
+		wantStatus(t, "carol is unrelated", f.carol.dmPost(dm.ID, "ok"), http.StatusCreated)
+	}
+}
+
+// When an accomplice's added_by is cleared (simulating erasure ON DELETE SET
+// NULL), the broken adder chain fails safe and binds the creator without
+// throttling unrelated members (R12-02).
+func TestAccompliceWithNullAddedByStillBindsTheCreator(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol)
+	wantStatus(t, "bob writes", f.bob.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "carol writes", f.carol.dmPost(dm.ID, "hi"), http.StatusCreated)
+	wantStatus(t, "bob adds dave", f.bob.post("/api/dms/"+dm.ID.String()+"/members", map[string]any{"user_id": f.dave.user.ID}), http.StatusOK)
+	if _, err := f.a.db.Exec(context.Background(), `UPDATE dm_members SET added_by = NULL WHERE channel_id = $1 AND user_id = $2`, dm.ID, f.bob.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour; i++ {
+		wantStatus(t, "creator writes", f.alice.dmPost(dm.ID, "spam"), http.StatusCreated)
+	}
+	wantStatus(t, "creator over the bound", f.alice.dmPost(dm.ID, "spam"), http.StatusTooManyRequests)
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour+1; i++ {
+		wantStatus(t, "carol is unrelated", f.carol.dmPost(dm.ID, "ok"), http.StatusCreated)
+	}
+}
