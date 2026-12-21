@@ -2,7 +2,7 @@ package wire
 
 import (
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/events"
 )
 
 // InteractionDeferred tells the member who caused an interaction that its

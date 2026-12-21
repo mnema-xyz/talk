@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/events"
-	"github.com/mnema-xyz/talk/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
 
 // authenticated writes the refusal and reports false when the cookie is not a session.

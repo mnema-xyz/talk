@@ -7,7 +7,7 @@ import (
 	_ "embed"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 //go:embed migrations/0109_member_invites_permission.sql

@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/events/eventstest"
-	"github.com/mnema-xyz/talk/internal/perm"
-	"github.com/mnema-xyz/talk/internal/testutil"
+	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 func joinFrame(t *testing.T, ch uuid.UUID, takeover bool) json.RawMessage {

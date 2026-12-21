@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/community"
-	"github.com/mnema-xyz/talk/internal/db"
-	"github.com/mnema-xyz/talk/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/community"
+	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
 
 // WebClientAPI is the contract number between a web app and this server. A

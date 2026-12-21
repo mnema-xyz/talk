@@ -17,8 +17,8 @@ import (
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/db"
-	"github.com/mnema-xyz/talk/internal/secretbox"
+	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/secretbox"
 )
 
 // Keys is the server's VAPID key pair in base64url (unpadded). The private key

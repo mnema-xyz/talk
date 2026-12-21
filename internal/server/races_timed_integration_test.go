@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/audit"
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/chat/channels"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
-	"github.com/mnema-xyz/talk/internal/testutil/racetest"
+	"github.com/mnema-xyz/talk/v3/internal/audit"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/testutil/racetest"
 )
 
 // The end of a message's lifetime released together with what members and

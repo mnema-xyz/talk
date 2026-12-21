@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
 
 func TestCleanVanitySlugMatrix(t *testing.T) {

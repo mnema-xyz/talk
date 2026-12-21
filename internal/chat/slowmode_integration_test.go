@@ -12,9 +12,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/mnema-xyz/talk/internal/chat/chattest"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/chat/chattest"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
 )
 
 func TestSlowModePostTimesArePruned(t *testing.T) {

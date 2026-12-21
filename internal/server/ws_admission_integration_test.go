@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/events/eventstest"
-	"github.com/mnema-xyz/talk/internal/ws"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
+	"github.com/mnema-xyz/talk/v3/internal/ws"
 )
 
 // Pausing after the real check returns models a stale authenticated handshake

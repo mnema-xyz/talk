@@ -20,10 +20,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mnema-xyz/talk/internal/db"
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/textcut"
-	"github.com/mnema-xyz/talk/internal/worker"
+	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/textcut"
+	"github.com/mnema-xyz/talk/v3/internal/worker"
 )
 
 // Entry is one thing that happened.

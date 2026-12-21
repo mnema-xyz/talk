@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"io"
 
-	"github.com/mnema-xyz/talk/internal/imgproc"
+	"github.com/mnema-xyz/talk/v3/internal/imgproc"
 )
 
 // WebP: a RIFF container ("RIFF", the length of what follows, "WEBP") of

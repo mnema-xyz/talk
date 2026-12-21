@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/media"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/media"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 type stagedFile struct {

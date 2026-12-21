@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/bot"
-	"github.com/mnema-xyz/talk/internal/chat/channels"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/bot"
+	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // testManifest is a manifest as a bot's README would publish it, with a field

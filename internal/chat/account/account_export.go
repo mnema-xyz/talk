@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/db"
-	"github.com/mnema-xyz/talk/internal/userdata"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/userdata"
 )
 
 // exportEdits lists the earlier versions of the person's own edited messages,

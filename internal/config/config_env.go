@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/ssrf"
-	"github.com/mnema-xyz/talk/internal/stunprobe"
+	"github.com/mnema-xyz/talk/v3/internal/ssrf"
+	"github.com/mnema-xyz/talk/v3/internal/stunprobe"
 )
 
 // FromEnv builds a Config from a lookup function, which keeps it testable.

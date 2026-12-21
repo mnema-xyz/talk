@@ -5,8 +5,8 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
 )
 
 // announceRemoved sends message_update for the message a removed file was

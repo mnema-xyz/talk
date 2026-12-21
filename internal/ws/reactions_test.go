@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/emojitext"
-	"github.com/mnema-xyz/talk/internal/events"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/emojitext"
+	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 func reaction(t *testing.T, c *Client, emoji string) {

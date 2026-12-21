@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/testutil"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 func TestReset2faCommandTurnsTheSecondFactorOffAndIsAudited(t *testing.T) {

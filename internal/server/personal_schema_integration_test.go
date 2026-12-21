@@ -15,7 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mnema-xyz/talk/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/db"
 )
 
 // The schema oracle of the personal data paths. Every column that refers to a

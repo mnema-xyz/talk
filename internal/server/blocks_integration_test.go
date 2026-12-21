@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/chat/blocks"
-	"github.com/mnema-xyz/talk/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/chat/blocks"
+	"github.com/mnema-xyz/talk/v3/internal/events"
 )
 
 type blockedList []struct {

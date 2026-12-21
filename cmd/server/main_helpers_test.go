@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/opwarn"
-	"github.com/mnema-xyz/talk/internal/setupcheck"
-	"github.com/mnema-xyz/talk/internal/sfu"
-	"github.com/mnema-xyz/talk/internal/turnrelay"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/opwarn"
+	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/turnrelay"
 )
 
 // captureLog routes the default logger into a buffer for the test and clears

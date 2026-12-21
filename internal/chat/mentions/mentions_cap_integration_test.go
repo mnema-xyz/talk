@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/chat/chattest"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/chat/chattest"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/db"
 )
 
 func seedMembers(t *testing.T, p *db.Pool, n int) []uuid.UUID {

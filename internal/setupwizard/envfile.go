@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/config"
 )
 
 // Secrets are the generated values.

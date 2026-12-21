@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
 )
 
 func TestAnExportHoldsTheMembersOwnPollVotesAndNobodyElses(t *testing.T) {

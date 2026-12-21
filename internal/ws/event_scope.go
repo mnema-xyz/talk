@@ -2,8 +2,8 @@ package ws
 
 import (
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/events"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // browserBroadcast sends a plain event through the established Broadcast or

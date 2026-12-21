@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/mnema-xyz/talk/internal/events"
+import "github.com/mnema-xyz/talk/v3/internal/events"
 
 // Pong answers a client's ping with the number it sent (pong).
 type Pong struct {

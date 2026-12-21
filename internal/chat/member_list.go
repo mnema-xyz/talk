@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/db"
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 // memberLoadTimeout bounds one shared read of the member list. It is not

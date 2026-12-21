@@ -10,8 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/mdplain"
-	"github.com/mnema-xyz/talk/internal/textcut"
+	"github.com/mnema-xyz/talk/v3/internal/mdplain"
+	"github.com/mnema-xyz/talk/v3/internal/textcut"
 )
 
 // Payload is what the service worker receives (after the browser decrypted

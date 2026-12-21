@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
 )
 
 // presenceUpdates drains c and returns the statuses of presence_update events for userID.

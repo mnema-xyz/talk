@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/mnema-xyz/talk/internal/chat/talks"
-	"github.com/mnema-xyz/talk/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v3/internal/chat/talks"
+	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
 )
 
 var updateRoutes = flag.Bool("update-routes", false, "rewrite testdata/routes.golden")

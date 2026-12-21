@@ -9,7 +9,7 @@ import (
 	"net/textproto"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/media"
+	"github.com/mnema-xyz/talk/v3/internal/media"
 )
 
 func uploadForm() ([]byte, string) { return uploadFormWith(`{"content":"x"}`) }

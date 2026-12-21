@@ -6,7 +6,7 @@ import (
 	"unicode"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/mention"
+	"github.com/mnema-xyz/talk/v3/internal/mention"
 	"golang.org/x/text/unicode/norm"
 )
 

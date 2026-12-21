@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/chat/chattest"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/chat/chattest"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
 )
 
 var errRollBack = errors.New("roll back")

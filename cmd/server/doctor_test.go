@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
 )
 
 // healthyProbes is a server that is up and fully reachable.

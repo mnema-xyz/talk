@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/audit"
-	"github.com/mnema-xyz/talk/internal/testutil/racetest"
+	"github.com/mnema-xyz/talk/v3/internal/audit"
+	"github.com/mnema-xyz/talk/v3/internal/testutil/racetest"
 )
 
 func TestOnlyOneOfParallelDownloadsHoldsTheExport(t *testing.T) {

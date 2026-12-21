@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/fastudp"
-	"github.com/mnema-xyz/talk/internal/metrics"
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/fastudp"
+	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 	"github.com/pion/ice/v4"
 	"github.com/pion/transport/v5"
 	"github.com/pion/transport/v5/packetio"

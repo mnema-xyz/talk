@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/chat/reports"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/chat/reports"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 type reportsFixture struct {

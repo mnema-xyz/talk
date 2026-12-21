@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/imageverify"
+	"github.com/mnema-xyz/talk/v3/internal/imageverify"
 )
 
 func TestTrustSources(t *testing.T) {

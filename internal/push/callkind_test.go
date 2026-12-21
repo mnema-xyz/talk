@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
 )
 
 func TestCallKindTellsACallCardFromAMissedCallAndAnyOtherMessage(t *testing.T) {

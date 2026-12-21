@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	. "github.com/mnema-xyz/talk/internal/perm"
-	"github.com/mnema-xyz/talk/internal/perm/permtest"
+	. "github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
 )
 
 func TestNewMemberWaitsHoldWritingReactingAndSpeakingApart(t *testing.T) {

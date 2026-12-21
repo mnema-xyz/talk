@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
 )
 
 // countingLoads is a member list whose reads are counted and, while gate is

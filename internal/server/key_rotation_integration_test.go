@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/config"
 )
 
 func TestServerAcceptsSessionsSignedWithThePreviousSecret(t *testing.T) {

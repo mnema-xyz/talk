@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/chat/channels"
-	"github.com/mnema-xyz/talk/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
 )
 
 func TestSortOrderBeyondTheColumnIsRefused(t *testing.T) {

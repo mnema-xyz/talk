@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/communityevents"
+	"github.com/mnema-xyz/talk/v3/internal/communityevents"
 )
 
 // Comments through the real router: a member's comments go with their account.

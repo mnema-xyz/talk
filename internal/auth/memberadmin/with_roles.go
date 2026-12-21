@@ -3,7 +3,7 @@ package memberadmin
 import (
 	"net/http"
 
-	"github.com/mnema-xyz/talk/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
 )
 
 // withRoles fills RoleIDs of the given users from the permission state.

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/testutil"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 func TestVanitySignupCodeNeedsAnEnabledLinkAndReportsStorageFailures(t *testing.T) {

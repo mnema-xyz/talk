@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/chat/channels"
-	"github.com/mnema-xyz/talk/internal/chat/readstate"
-	"github.com/mnema-xyz/talk/internal/testutil/presets"
+	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v3/internal/testutil/presets"
 )
 
 // Every slow mode choice of the channel settings is accepted by the channel edit.

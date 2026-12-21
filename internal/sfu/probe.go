@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 	"github.com/pion/sdp/v3"
 	"github.com/pion/webrtc/v4"
 )

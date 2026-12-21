@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 // Mail is one received message.

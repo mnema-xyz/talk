@@ -3,7 +3,7 @@ package sfu
 import (
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 // uploadView is what the upload governor needs to know of one viewer on

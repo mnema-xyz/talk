@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/metrics"
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 func countUnmet() { metrics.SFUUploadUnmet.Inc() }

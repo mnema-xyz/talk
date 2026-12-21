@@ -13,9 +13,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/perm"
-	"github.com/mnema-xyz/talk/internal/perm/permtest"
-	"github.com/mnema-xyz/talk/internal/testutil/pgfault"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v3/internal/testutil/pgfault"
 )
 
 func TestExecuteFailures(t *testing.T) {

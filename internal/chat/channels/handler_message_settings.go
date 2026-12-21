@@ -3,8 +3,8 @@ package channels
 import (
 	"net/http"
 
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
 
 // ServeLifetimeSettings handles GET /api/message-settings.

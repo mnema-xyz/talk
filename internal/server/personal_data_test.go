@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/auth/account"
-	"github.com/mnema-xyz/talk/internal/auth/authn"
-	"github.com/mnema-xyz/talk/internal/perm/permtest"
-	"github.com/mnema-xyz/talk/internal/userdata"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth/account"
+	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v3/internal/userdata"
 )
 
 // previousEraseSteps is the eraseSteps list from internal/auth/account_erase.go

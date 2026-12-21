@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/opwarn"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/opwarn"
 )
 
 // Level is the state of one check.

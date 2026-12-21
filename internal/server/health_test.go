@@ -15,13 +15,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/mnema-xyz/talk/internal/community"
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/db"
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/perm/permtest"
-	"github.com/mnema-xyz/talk/internal/webbundle"
-	"github.com/mnema-xyz/talk/internal/ws"
+	"github.com/mnema-xyz/talk/v3/internal/community"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v3/internal/webbundle"
+	"github.com/mnema-xyz/talk/v3/internal/ws"
 )
 
 func TestHealthCachesThePing(t *testing.T) {

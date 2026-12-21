@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/ssrf"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/ssrf"
 )
 
 const (

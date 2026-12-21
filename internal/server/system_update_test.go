@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/update"
+	"github.com/mnema-xyz/talk/v3/internal/update"
 )
 
 // fakeClock is a settable time source for the update checker.

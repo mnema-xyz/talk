@@ -17,7 +17,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 // Daemon implements the part of the Engine API the updater calls.

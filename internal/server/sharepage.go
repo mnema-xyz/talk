@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/community"
-	"github.com/mnema-xyz/talk/internal/onboarding"
-	"github.com/mnema-xyz/talk/web"
+	"github.com/mnema-xyz/talk/v3/internal/community"
+	"github.com/mnema-xyz/talk/v3/internal/onboarding"
+	"github.com/mnema-xyz/talk/v3/web"
 )
 
 // Link previews of the instance root and of invite links. Messengers and

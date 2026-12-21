@@ -1,6 +1,6 @@
 package discordimport
 
-import "github.com/mnema-xyz/talk/internal/userdata"
+import "github.com/mnema-xyz/talk/v3/internal/userdata"
 
 // accountData is the Discord import history in an account erasure. It exports nothing: the
 // rows only name the account as their creator.

@@ -3,7 +3,7 @@ package sfu
 import (
 	"sync"
 
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 // newest delivers values to a callback in order, one at a time, on a goroutine

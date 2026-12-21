@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
 	"golang.org/x/crypto/bcrypt"
 )
 

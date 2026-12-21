@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 type lockedBuffer struct {
