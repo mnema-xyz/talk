@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/chat/forum"
+	"github.com/mnema-xyz/talk/v3/internal/chat/forum"
 )
 
 func TestForumTagNameConflictIsReported(t *testing.T) {

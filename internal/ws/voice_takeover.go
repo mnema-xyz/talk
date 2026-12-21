@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/events/wire"
-	"github.com/mnema-xyz/talk/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/events/wire"
+	"github.com/mnema-xyz/talk/v3/internal/sfu"
 )
 
 // takeoverMarks remembers which pages' stays a takeover ended, so such a page,

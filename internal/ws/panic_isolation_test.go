@@ -11,11 +11,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/events"
-	"github.com/mnema-xyz/talk/internal/events/eventstest"
-	"github.com/mnema-xyz/talk/internal/metrics"
-	"github.com/mnema-xyz/talk/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
+	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/sfu"
 )
 
 // headerAuth signs a connection in as the user its X-Test-User header names.

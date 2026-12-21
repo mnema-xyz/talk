@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/perm"
-	"github.com/mnema-xyz/talk/internal/safego"
-	"github.com/mnema-xyz/talk/internal/worker"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/worker"
 )
 
 // Scheduler runs periodic checks for event state transitions and reminders.

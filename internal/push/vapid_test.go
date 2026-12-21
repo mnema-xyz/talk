@@ -10,9 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/secretbox"
-	"github.com/mnema-xyz/talk/internal/ssrf"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/secretbox"
+	"github.com/mnema-xyz/talk/v3/internal/ssrf"
 )
 
 var testBox = &secretbox.Box{DataKey: "test-data-key-0123456789abcdef0123"}

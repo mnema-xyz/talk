@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
 )
 
 func TestFavouritesReportOnlyWhatChanged(t *testing.T) {

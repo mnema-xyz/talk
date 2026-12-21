@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	chatdm "github.com/mnema-xyz/talk/internal/chat/dm"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
-	"github.com/mnema-xyz/talk/internal/events"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	chatdm "github.com/mnema-xyz/talk/v3/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 type callWorldDB struct {

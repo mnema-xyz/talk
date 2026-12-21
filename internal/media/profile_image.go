@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/imgproc"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/imgproc"
 )
 
 // profileImage is one sort of picture a member has: the users column that

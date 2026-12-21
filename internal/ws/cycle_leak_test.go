@@ -13,8 +13,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/events"
 )
 
 // Cycle tests (lane 8, brief: "many rounds of join and leave, connect and

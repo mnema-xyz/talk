@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
 
 func previewHandler(perIP, perSite int) (*Handler, http.Handler) {

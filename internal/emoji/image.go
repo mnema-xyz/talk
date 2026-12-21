@@ -13,7 +13,7 @@ import (
 	"image/png"
 	"io"
 
-	"github.com/mnema-xyz/talk/internal/imgproc"
+	"github.com/mnema-xyz/talk/v3/internal/imgproc"
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 )

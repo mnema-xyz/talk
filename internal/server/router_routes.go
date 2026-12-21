@@ -5,16 +5,16 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/bot"
-	"github.com/mnema-xyz/talk/internal/communityevents"
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/media"
-	"github.com/mnema-xyz/talk/internal/onboarding"
-	"github.com/mnema-xyz/talk/internal/perm"
-	"github.com/mnema-xyz/talk/internal/webhook"
-	"github.com/mnema-xyz/talk/internal/wiki"
-	"github.com/mnema-xyz/talk/web"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/bot"
+	"github.com/mnema-xyz/talk/v3/internal/communityevents"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/media"
+	"github.com/mnema-xyz/talk/v3/internal/onboarding"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/webhook"
+	"github.com/mnema-xyz/talk/v3/internal/wiki"
+	"github.com/mnema-xyz/talk/v3/web"
 )
 
 // buildHandler assembles the global middleware, the /api tree and the web app.

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/metrics"
 )
 
 func TestMain(m *testing.M) {

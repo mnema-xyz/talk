@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/testutil/presets"
+	"github.com/mnema-xyz/talk/v3/internal/testutil/presets"
 )
 
 // Every ready-made choice of the web client's moderation menus has to pass the

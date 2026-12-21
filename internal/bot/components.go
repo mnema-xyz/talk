@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // ComponentUse is the body of using a component: a click on a button or a

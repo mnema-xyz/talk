@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math/bits"
 
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // discordBit is one Discord permission and what it becomes in Mnema Talk.

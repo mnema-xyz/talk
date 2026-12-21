@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/db"
 )
 
 // Collect runs a query and maps every row.

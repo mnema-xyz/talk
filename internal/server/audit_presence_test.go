@@ -9,9 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/mnema-xyz/talk/internal/audit"
-	"github.com/mnema-xyz/talk/internal/db"
-	"github.com/mnema-xyz/talk/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/audit"
+	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/metrics"
 )
 
 // With the writer gone the queue fills up, and further events are dropped

@@ -16,11 +16,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/bot"
-	"github.com/mnema-xyz/talk/internal/chat/botapi"
-	"github.com/mnema-xyz/talk/internal/chat/channels"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/bot"
+	"github.com/mnema-xyz/talk/v3/internal/chat/botapi"
+	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // botClient talks to the bot API like a script: a token in the Authorization

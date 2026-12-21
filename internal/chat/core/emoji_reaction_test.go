@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/emojitext"
+	"github.com/mnema-xyz/talk/v3/internal/emojitext"
 )
 
 func TestValidateEmojiAcceptsRealEmojiSequences(t *testing.T) {

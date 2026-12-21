@@ -1,6 +1,6 @@
 package webhook
 
-import "github.com/mnema-xyz/talk/internal/userdata"
+import "github.com/mnema-xyz/talk/v3/internal/userdata"
 
 // accountData is the webhooks an account created in an account erasure. It exports nothing: the
 // rows only name the account as their creator.

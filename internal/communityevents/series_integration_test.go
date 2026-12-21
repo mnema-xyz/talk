@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/communityevents/recurrence"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/communityevents/recurrence"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // occurrences lists the series' events by index: start, status, title.

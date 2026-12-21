@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/events/eventstest"
-	"github.com/mnema-xyz/talk/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
+	"github.com/mnema-xyz/talk/v3/internal/metrics"
 )
 
 func ptr[T any](v T) *T { return &v }

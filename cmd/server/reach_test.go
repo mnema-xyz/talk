@@ -4,7 +4,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/sfu"
 )
 
 func TestProvesOutsideReach(t *testing.T) {

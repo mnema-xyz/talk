@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/mnema-xyz/talk/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
 )
 
 // stuckDatabase answers no query before the caller gives up.

@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mnema-xyz/talk/internal/audit"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/audit"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // H-L6-01. doc/moderation.md, "Access": entries about a channel are read only

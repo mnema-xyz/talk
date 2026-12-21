@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/opwarn"
-	"github.com/mnema-xyz/talk/internal/sfu"
-	"github.com/mnema-xyz/talk/internal/turnrelay"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/opwarn"
+	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/turnrelay"
 )
 
 func freeUDP(t *testing.T) uint16 {

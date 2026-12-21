@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/audit"
-	"github.com/mnema-xyz/talk/internal/chat/channels"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/db"
-	"github.com/mnema-xyz/talk/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/audit"
+	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/events"
 )
 
 type autoDeleteFixture struct {

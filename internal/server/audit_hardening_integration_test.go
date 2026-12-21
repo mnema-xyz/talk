@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/audit"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/audit"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // A body labelled text/plain, or one that does not fit the capture limit,

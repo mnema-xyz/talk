@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/bot"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/bot"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 func (f *botFixture) setSlowMode(t *testing.T, seconds int) {

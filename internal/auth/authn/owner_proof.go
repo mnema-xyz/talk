@@ -3,7 +3,7 @@ package authn
 import (
 	"net/http"
 
-	"github.com/mnema-xyz/talk/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
 )
 
 // ConfirmOwner re-authenticates the signed-in Owner before a takeover action

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 // ErrNotLoopback is returned for an address that would be reachable from the network.

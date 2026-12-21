@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/mnema-xyz/talk/internal/emojitext"
+	"github.com/mnema-xyz/talk/v3/internal/emojitext"
 )
 
 // One emoji can be written with or without the variation selector U+FE0F: the

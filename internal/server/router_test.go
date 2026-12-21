@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
 )
 
 func TestNewRouterRejectsInvalidDependencies(t *testing.T) {

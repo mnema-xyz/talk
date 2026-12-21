@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/testutil"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // A second program on the web port makes the start fail with a message that

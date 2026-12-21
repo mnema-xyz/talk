@@ -11,16 +11,16 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/chat/chattest"
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/chat/forum"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
-	"github.com/mnema-xyz/talk/internal/chat/reports"
-	"github.com/mnema-xyz/talk/internal/chat/saved"
-	"github.com/mnema-xyz/talk/internal/chat/search"
-	"github.com/mnema-xyz/talk/internal/events"
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/chat/chattest"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/chat/forum"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/chat/reports"
+	"github.com/mnema-xyz/talk/v3/internal/chat/saved"
+	"github.com/mnema-xyz/talk/v3/internal/chat/search"
+	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 func requireStatus(t *testing.T, err error, status int) {

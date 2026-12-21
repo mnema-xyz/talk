@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
 
 func TestEndpointsOfPushServicesAreAccepted(t *testing.T) {

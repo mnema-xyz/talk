@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"net/url"
 
-	"github.com/mnema-xyz/talk/internal/ssrf"
+	"github.com/mnema-xyz/talk/v3/internal/ssrf"
 )
 
 // checkResolvedAddress applies the address policy after DNS resolution.

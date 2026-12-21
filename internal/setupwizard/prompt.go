@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/mnema-xyz/talk/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
 )
 
 // errNoInput is returned when a question gets no answer because the input

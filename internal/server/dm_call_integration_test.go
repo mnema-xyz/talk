@@ -4,15 +4,15 @@ package server
 
 import (
 	"encoding/json"
-	"github.com/mnema-xyz/talk/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/config"
 	"net/http"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/chat/dm"
-	"github.com/mnema-xyz/talk/internal/chat/talks"
-	"github.com/mnema-xyz/talk/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v3/internal/chat/talks"
+	"github.com/mnema-xyz/talk/v3/internal/events"
 )
 
 // callFixture is a conversation between Alice and Bob in a fresh community (no

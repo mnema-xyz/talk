@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/events/eventstest"
-	"github.com/mnema-xyz/talk/internal/slash"
+	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
+	"github.com/mnema-xyz/talk/v3/internal/slash"
 )
 
 // The tests in the event_wire_*_integration_test.go files pin the JSON of the

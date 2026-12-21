@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/audit"
+	"github.com/mnema-xyz/talk/v3/internal/audit"
 )
 
 func entriesOf(t *testing.T, f *messageModerationFixture, action string) []audit.Item {

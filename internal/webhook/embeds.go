@@ -1,8 +1,8 @@
 package webhook
 
 import (
-	"github.com/mnema-xyz/talk/internal/chat/core"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
 )
 
 // The embed rules live in package chat (the bot API shares them); these are

@@ -14,9 +14,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/secretbox"
-	"github.com/mnema-xyz/talk/internal/testutil"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/secretbox"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 func sub(path string, b browser) newSubscription {

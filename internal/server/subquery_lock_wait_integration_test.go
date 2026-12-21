@@ -10,10 +10,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/audit"
-	"github.com/mnema-xyz/talk/internal/chat/channels"
-	"github.com/mnema-xyz/talk/internal/chat/forum"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/audit"
+	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v3/internal/chat/forum"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
 )
 
 // Lane 7 of the defect hunt, follow-up probes of the shape behind H-L7-06 and

@@ -4,10 +4,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/chat/dm"
-	"github.com/mnema-xyz/talk/internal/chat/talks"
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v3/internal/chat/talks"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 // newTalks wires Create-a-Talk lobbies: the hub opens a temporary Talk when a

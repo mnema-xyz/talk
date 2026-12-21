@@ -17,8 +17,8 @@ import (
 	"regexp"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // Option types, with the numbers bot commands use (Discord's).

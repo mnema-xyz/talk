@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 func TestEveryPlanHintCarriesAKnownCodeAndKeepsItsEnglishText(t *testing.T) {

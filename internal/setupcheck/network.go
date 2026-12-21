@@ -7,7 +7,7 @@ import (
 	"net/netip"
 	"os"
 
-	"github.com/mnema-xyz/talk/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/config"
 )
 
 // cgnatRange is the shared address space (RFC 6598) providers use for

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/testutil/presets"
+	"github.com/mnema-xyz/talk/v3/internal/testutil/presets"
 )
 
 // Every duration of the poll dialog is accepted by the poll validation, and

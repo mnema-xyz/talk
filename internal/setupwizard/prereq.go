@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/portconflict"
-	"github.com/mnema-xyz/talk/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v3/internal/portconflict"
+	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
 )
 
 // Ports the stack needs on the host, with the setting that moves each.

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/sfu"
 )
 
 const alertRulesFile = "../../deploy/monitoring/mnema-alerts.yml"

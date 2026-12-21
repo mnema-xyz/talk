@@ -18,9 +18,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/imageverify"
-	"github.com/mnema-xyz/talk/internal/safego"
-	"github.com/mnema-xyz/talk/internal/update"
+	"github.com/mnema-xyz/talk/v3/internal/imageverify"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/update"
 )
 
 // ImageVerifier is what the updater needs from imageverify.

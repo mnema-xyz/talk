@@ -8,7 +8,7 @@ import (
 
 	"github.com/joho/godotenv"
 
-	"github.com/mnema-xyz/talk/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/config"
 )
 
 // checkExisting runs the server's required-settings check on the .env in dir,

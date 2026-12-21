@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/moderation"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/moderation"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // H-L6-03. doc/moderation.md, "Access": who was in which Talk is read only by

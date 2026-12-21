@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/config"
 )
 
 func TestRunBindFailure(t *testing.T) {

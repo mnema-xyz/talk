@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/db"
 )
 
 // Product is the name of last resort.

@@ -1,4 +1,4 @@
-module github.com/mnema-xyz/talk
+module github.com/mnema-xyz/talk/v3
 
 go 1.27.0
 

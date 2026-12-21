@@ -15,7 +15,7 @@ import (
 
 	"runtime/debug"
 
-	"github.com/mnema-xyz/talk/internal/opwarn"
+	"github.com/mnema-xyz/talk/v3/internal/opwarn"
 )
 
 var okHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/mnema-xyz/talk/internal/testutil/racetest"
+	"github.com/mnema-xyz/talk/v3/internal/testutil/racetest"
 )
 
 // Lane 7 of the defect hunt: the page cap and "one live page per title"

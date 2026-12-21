@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/metrics"
 )
 
 func TestMetricsExposeProcessBuildAndInstruments(t *testing.T) {

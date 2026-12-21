@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/media"
-	"github.com/mnema-xyz/talk/internal/s3"
-	"github.com/mnema-xyz/talk/internal/safego"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/media"
+	"github.com/mnema-xyz/talk/v3/internal/s3"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 // lazyStore is a media.Store that becomes usable once object storage could be

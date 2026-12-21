@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	chatdm "github.com/mnema-xyz/talk/internal/chat/dm"
-	"github.com/mnema-xyz/talk/internal/chat/messages"
+	chatdm "github.com/mnema-xyz/talk/v3/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
 )
 
 // One account of the starter answering lifts the cap on unanswered messages

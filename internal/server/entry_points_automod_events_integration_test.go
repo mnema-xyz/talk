@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/communityevents"
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/communityevents"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // Automod screens the text of an event like a message (doc/moderation.md,

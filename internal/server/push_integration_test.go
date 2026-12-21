@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/push"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/push"
 )
 
 // fakePushService stands in for every browser vendor's push service: the

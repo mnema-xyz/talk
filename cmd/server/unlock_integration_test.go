@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/db"
-	"github.com/mnema-xyz/talk/internal/testutil"
+	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // applyNextRequest plays the server: it waits for the command's request to

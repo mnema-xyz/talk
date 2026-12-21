@@ -3,8 +3,8 @@ package ws
 import (
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/events"
-	"github.com/mnema-xyz/talk/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/metrics"
 )
 
 const (

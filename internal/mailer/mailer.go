@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/config"
 )
 
 // sendTimeout bounds one delivery from dialing to the server's last answer.

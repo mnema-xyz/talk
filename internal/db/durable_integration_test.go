@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/testutil/pgtest"
+	"github.com/mnema-xyz/talk/v3/internal/testutil/pgtest"
 )
 
 // flushDelay is how long every WAL flush of slowFlushPool's one session takes.

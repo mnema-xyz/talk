@@ -7,8 +7,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/internal/emojitext"
-	"github.com/mnema-xyz/talk/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/emojitext"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
 
 const (

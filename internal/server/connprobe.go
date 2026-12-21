@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/httpx"
-	"github.com/mnema-xyz/talk/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/sfu"
 )
 
 // ConnectionProbeRequest is the body of POST /api/webrtc/probe.

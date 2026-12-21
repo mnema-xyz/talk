@@ -7,9 +7,9 @@ import (
 	"io"
 	"strings"
 
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/config"
-	"github.com/mnema-xyz/talk/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v3/internal/db"
 )
 
 const rotateKeysUsage = "usage: mnema-talk rotate-keys"

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/bot"
+	"github.com/mnema-xyz/talk/v3/internal/bot"
 )
 
 // The follow tap holds a thread reply for its lookup. Taps run in the order

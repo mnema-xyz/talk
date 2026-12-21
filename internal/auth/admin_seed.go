@@ -9,7 +9,7 @@ import (
 	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/db"
 )
 
 // ValidateAdminSeed checks ADMIN_USERNAME and ADMIN_INITIAL_PASSWORD against

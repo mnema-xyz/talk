@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/auth/authn"
-	"github.com/mnema-xyz/talk/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
 )
 
 type lockedUser struct {

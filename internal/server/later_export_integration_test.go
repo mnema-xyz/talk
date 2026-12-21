@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 func TestTheExportAndTheEraseCoverRemindersAndScheduledMessages(t *testing.T) {

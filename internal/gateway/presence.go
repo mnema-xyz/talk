@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mnema-xyz/talk/internal/textcut"
+	"github.com/mnema-xyz/talk/v3/internal/textcut"
 )
 
 // OpPresenceUpdate is Discord's PRESENCE_UPDATE opcode: the bot sets its own

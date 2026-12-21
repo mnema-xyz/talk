@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mnema-xyz/talk/internal/auth"
-	"github.com/mnema-xyz/talk/internal/auth/mailtext"
-	"github.com/mnema-xyz/talk/internal/mailer"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth/mailtext"
+	"github.com/mnema-xyz/talk/v3/internal/mailer"
 )
 
 // The mails are short and plain text; their wording and language rule live in
