@@ -101,7 +101,7 @@ func TestTheRouterWiresThePermissionServiceIntoEveryComponent(t *testing.T) {
 			}
 			v = v.Elem()
 		}
-		if v.Kind() != reflect.Struct || depth > 3 || !strings.Contains(v.Type().PkgPath(), "/talk/internal/") {
+		if v.Kind() != reflect.Struct || depth > 3 || !strings.Contains(v.Type().PkgPath(), "/talk/v3/internal/") {
 			return
 		}
 		for i := range v.NumField() {
