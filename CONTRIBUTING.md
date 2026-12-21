@@ -70,7 +70,8 @@ Run `make check` before you push: it is what CI runs.
 
 ## License
 
-Contributions are accepted under the AGPL-3.0, and their authors agree that
-the Mnema project maintainers may also distribute them under a commercial license (see
-[README](README.md#license)). The official bot SDKs ([TypeScript](https://github.com/mnema-xyz/bot-sdk-js)
-and [Go](https://github.com/mnema-xyz/bot-sdk-go)) are separate repositories under the MIT License.
+Contributions are accepted under the GNU Affero General Public License v3.0
+(AGPL-3.0-only, inbound = outbound; see [README](README.md#license)). The
+official bot SDKs ([TypeScript](https://github.com/mnema-xyz/bot-sdk-js)
+and [Go](https://github.com/mnema-xyz/bot-sdk-go)) are separate repositories
+under the MIT License.

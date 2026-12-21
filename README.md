@@ -528,11 +528,5 @@ the source (the legal dialog in the app links to it; point `SOURCE_URL` in
 
 **Bot SDKs:** the bot SDKs ([TypeScript](https://github.com/mnema-xyz/bot-sdk-js) and [Go](https://github.com/mnema-xyz/bot-sdk-go)) are published under the MIT License, so bots built with them can use any license.
 
-**Commercial license:** to use Mnema Talk, or parts of it, without the AGPL
-obligations (for example in a closed-source product or service), get a
-separate commercial license from the copyright holder. Contact
-<contact@mnema.xyz>.
-
-Contributions are accepted under the AGPL-3.0, and their authors agree that
-the Mnema project maintainers may also distribute them under a commercial license.
+Contributions to Mnema Talk are accepted under the AGPL-3.0-only (inbound = outbound).
 Contributions to the bot SDK repositories are accepted under the MIT License.
