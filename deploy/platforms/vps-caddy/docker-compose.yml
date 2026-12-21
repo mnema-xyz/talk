@@ -1,0 +1,194 @@
+# Zero-Config VPS Stack: Mnema Talk + Caddy 2 (Auto-TLS) + PostgreSQL 18 + SeaweedFS
+#
+# 1. Copy .env.example to .env and fill in DOMAIN and the four secrets.
+# 2. Point DNS A/AAAA for DOMAIN to this VPS.
+# 3. Open TCP 80, TCP 443, UDP 50000-50050, and UDP+TCP 3479 in the firewall.
+# 4. Run: docker compose up -d
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: mnema-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+      - "443:443/udp"
+    environment:
+      DOMAIN: "${DOMAIN:?set DOMAIN in .env, e.g. chat.example.com}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - "no-new-privileges:true"
+    logging: *default-logging
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - mnema-network
+
+  app:
+    image: ${MNEMA_IMAGE:-ghcr.io/mnema-xyz/mnema-talk:3.3}
+    container_name: mnema-talk
+    restart: unless-stopped
+    ports:
+      - "${WEBRTC_UDP_PORT_MIN:-50000}-${WEBRTC_UDP_PORT_MAX:-50050}:${WEBRTC_UDP_PORT_MIN:-50000}-${WEBRTC_UDP_PORT_MAX:-50050}/udp"
+      - "${WEBRTC_BUILTIN_TURN_PORT:-3479}:${WEBRTC_BUILTIN_TURN_PORT:-3479}/udp"
+      - "${WEBRTC_BUILTIN_TURN_PORT:-3479}:${WEBRTC_BUILTIN_TURN_PORT:-3479}/tcp"
+    environment:
+      - PORT=8080
+      - APP_ENV=production
+      - PUBLIC_URL=https://${DOMAIN:?set DOMAIN in .env}
+      - TRUSTED_PROXY_CIDRS=${TRUSTED_PROXY_CIDRS:-}
+      - JWT_SECRET=${JWT_SECRET:?set JWT_SECRET (openssl rand -hex 32)}
+      - DATABASE_URL=postgres://mnema:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/mnema_talk?sslmode=disable
+      - S3_ENDPOINT=http://seaweedfs:8333
+      - S3_REGION=us-east-1
+      - S3_BUCKET=mnema-media
+      - S3_ACCESS_KEY=mnema_admin
+      - S3_SECRET_KEY=${S3_SECRET_KEY:?set S3_SECRET_KEY (openssl rand -hex 16)}
+      - S3_FORCE_PATH_STYLE=true
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_INITIAL_PASSWORD=${ADMIN_INITIAL_PASSWORD:-}
+      - INITIAL_LANGUAGE=${INITIAL_LANGUAGE:-en}
+      - WEBRTC_UDP_PORT_MIN=${WEBRTC_UDP_PORT_MIN:-50000}
+      - WEBRTC_UDP_PORT_MAX=${WEBRTC_UDP_PORT_MAX:-50050}
+      - WEBRTC_BUILTIN_TURN=${WEBRTC_BUILTIN_TURN:-auto}
+      - WEBRTC_BUILTIN_TURN_PORT=${WEBRTC_BUILTIN_TURN_PORT:-3479}
+      - BACKUP_STATUS_FILE=
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: ${APP_MEM_LIMIT:-1g}
+    pids_limit: 512
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    networks:
+      - mnema-network
+
+  postgres:
+    image: postgres:18-alpine
+    container_name: mnema-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mnema
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: mnema_talk
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /run/postgresql:size=8m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: ${POSTGRES_MEM_LIMIT:-1g}
+    pids_limit: 256
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mnema -d mnema_talk"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mnema-network
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57
+    container_name: mnema-seaweedfs
+    restart: unless-stopped
+    environment:
+      S3_ACCESS_KEY: mnema_admin
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        case "$$S3_SECRET_KEY" in
+          *[!A-Za-z0-9._~+/=-]*)
+            echo "S3_SECRET_KEY may only contain letters, digits and . _ ~ + / = -" >&2
+            exit 1 ;;
+        esac
+        if [ "$${#S3_SECRET_KEY}" -lt 8 ]; then
+          echo "S3_SECRET_KEY must be at least 8 characters" >&2
+          exit 1
+        fi
+        umask 077
+        cat > /tmp/s3.json <<EOF
+        {
+          "identities": [
+            {
+              "name": "mnema",
+              "credentials": [{"accessKey": "$$S3_ACCESS_KEY", "secretKey": "$$S3_SECRET_KEY"}],
+              "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+            }
+          ]
+        }
+        EOF
+        exec weed server -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.port=8333 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json -dir=/data
+    volumes:
+      - seaweedfs-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: ${SEAWEEDFS_MEM_LIMIT:-1g}
+    pids_limit: 256
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9333/cluster/status >/dev/null && wget -qO- http://127.0.0.1:8333/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    networks:
+      - mnema-network
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  seaweedfs-data:
+
+networks:
+  mnema-network:
+    driver: bridge

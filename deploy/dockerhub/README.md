@@ -16,7 +16,8 @@ three containers on a NAS, a Raspberry Pi or a small VPS.
 | Registry | Image |
 |---|---|
 | GitHub Container Registry (primary) | `ghcr.io/mnema-xyz/mnema-talk` |
-| Docker Hub | `docker.io/mnemaxyz/mnema-talk`, `docker.io/msch128/mnema-talk` |
+| Docker Hub (official mirror) | `docker.io/mnemaxyz/mnema-talk` |
+| Docker Hub (legacy, deprecated) | `docker.io/msch128/mnema-talk` (kept mirrored for existing installs; use `ghcr.io/mnema-xyz/mnema-talk` or `docker.io/mnemaxyz/mnema-talk` for new setups) |
 
 All of them carry the same multi-arch index (linux/amd64 and linux/arm64)
 with the same digest, BuildKit provenance and an SBOM, and a keyless cosign
@@ -74,7 +75,10 @@ The same command works for the Docker Hub references.
   Microphone, camera and screen are end-to-end encrypted (MLS-derived keys).
   Text is not end-to-end encrypted, by design.
 - Roles, private channels, moderation, webhooks and a bot platform with
-  official SDKs ([`@mnema-xyz/bot-sdk`](https://www.npmjs.com/package/@mnema-xyz/bot-sdk) for TypeScript).
+  official MIT-licensed SDKs
+  ([`@mnema-xyz/bot-sdk`](https://www.npmjs.com/package/@mnema-xyz/bot-sdk) for
+  TypeScript and [`github.com/mnema-xyz/bot-sdk-go`](https://github.com/mnema-xyz/bot-sdk-go)
+  for Go).
 - No telemetry. Every outgoing call of the server can be turned off.
 - Members can export and delete their own data.
 

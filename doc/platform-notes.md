@@ -232,6 +232,72 @@ Debian or Ubuntu with Docker.
    with the same ports.
 4. On a VPS the public IP is on the machine itself, so voice needs no
    forwarding and no `WEBRTC_NAT_1TO1_IP`.
+5. **Zero-config Caddy Compose stack:** if you prefer Caddy inside the same
+   Compose project instead of installing it on the host, copy
+   `deploy/platforms/vps-caddy/` (`docker-compose.yml`, `Caddyfile`,
+   `.env.example`), fill in `.env` and start it with `docker compose up -d`.
+
+## Portainer
+
+Use `deploy/platforms/portainer/docker-compose.yml` under **Stacks > Add stack**
+(Web editor or Git repository). Set the five required variables (`PUBLIC_URL`,
+`JWT_SECRET`, `POSTGRES_PASSWORD`, `S3_SECRET_KEY`, `ADMIN_INITIAL_PASSWORD`)
+in Portainer's environment section. Put a reverse proxy in front of port `8080`
+(set `PUBLISH_ADDR=0.0.0.0` only if the proxy runs in another container or on
+another host, and add its IP to `TRUSTED_PROXY_CIDRS`). Never forward port
+`8080` on your router; forward UDP `50000-50050` and UDP+TCP `3479`.
+
+## TrueNAS
+
+TrueNAS runs Docker Compose stacks under **Apps > Discover Apps > Custom App
+(YAML)** (Electric Eel / Fangtooth and newer) or via Dockge / Portainer on
+TrueNAS:
+
+1. Start from `deploy/platforms/portainer/docker-compose.yml` and replace the
+   named volumes with host datasets (for example `/mnt/pool/apps/mnema-talk/postgres`
+   and `/mnt/pool/apps/mnema-talk/seaweedfs`) so ZFS snapshots cover both.
+2. Put a reverse proxy (Caddy or Nginx Proxy Manager) in front of port `8080`
+   with WebSockets enabled, and set `TRUSTED_PROXY_CIDRS` to the proxy address.
+3. Forward UDP `50000-50050` and UDP+TCP `3479` on your router to the TrueNAS
+   LAN IP, and set `WEBRTC_LAN_IP` to that LAN IP for local members.
+
+## Umbrel
+
+All three images (`ghcr.io/mnema-xyz/mnema-talk`, `postgres:18-alpine`, and
+`chrislusf/seaweedfs`) ship native `linux/amd64` and `linux/arm64` manifests,
+so Umbrel on x86 and Raspberry Pi / ARM64 boards works directly.
+
+1. Run Mnema Talk with Docker Compose (or once published, install from the
+   Umbrel App Store).
+2. Always serve it over HTTPS via a reverse proxy (Caddy, Nginx Proxy Manager,
+   or a reverse proxy in front of your public domain) and set `PUBLIC_URL` to
+   that HTTPS address: browsers require HTTPS for microphone, camera, screen
+   sharing, and Web Push.
+3. Forward UDP `50000-50050` and UDP+TCP `3479` on your router to the Umbrel
+   host and set `WEBRTC_LAN_IP` to its LAN IP.
+
+## CasaOS / ZimaOS
+
+Import a custom Compose stack in **App Store > Custom Install > Import**
+starting from `deploy/platforms/portainer/docker-compose.yml`:
+
+1. Map persistent bind paths under `/DATA/AppData/mnema-talk/postgres` and
+   `/DATA/AppData/mnema-talk/seaweedfs`.
+2. Fill in `PUBLIC_URL`, `JWT_SECRET`, `POSTGRES_PASSWORD`, `S3_SECRET_KEY`,
+   and `ADMIN_INITIAL_PASSWORD`.
+3. Put HTTPS in front of port `8080` and forward UDP `50000-50050` and
+   UDP+TCP `3479` to the CasaOS/ZimaOS LAN IP.
+
+## Coolify / Dokploy
+
+Use `deploy/platforms/coolify/docker-compose.yml` as a Docker Compose resource:
+
+1. Attach your HTTPS domain to the `app` service (internal port `8080`) and set
+   `PUBLIC_URL` to that exact `https://` address.
+2. Set `JWT_SECRET`, `POSTGRES_PASSWORD`, `S3_SECRET_KEY`, and
+   `ADMIN_INITIAL_PASSWORD` in the environment settings.
+3. Open UDP `50000-50050` and UDP+TCP `3479` in the server firewall and cloud
+   security group so WebRTC media connects directly outside the HTTP proxy.
 
 ## Raspberry Pi and other ARM boards
 
