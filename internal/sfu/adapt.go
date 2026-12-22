@@ -32,8 +32,14 @@ const (
 	// two reports; adaptLossSevere is trouble at once.
 	adaptLossHigh   = 0.05
 	adaptLossSevere = 0.15
-	// adaptLossClear is the loss fraction below which a report is clean.
-	adaptLossClear = 0.01
+	// adaptLossClear is the smoothed loss below which the viewer counts as clean.
+	// A report covers about a second, so steady random loss of one percent reads
+	// 0 or 2 percent at random: judged per report such a link was never clean
+	// for adaptCleanFor and a viewer that once stepped down never climbed back.
+	// NACK repairs this much; real trouble shows in adaptLossHigh, RTT, bandwidth.
+	adaptLossClear = 0.02
+	// adaptLossSmooth is the weight of a new report in the smoothed loss.
+	adaptLossSmooth = 0.25
 	// adaptRTTRise is how far the round trip time may rise above its lowest
 	// recent value before the queues on the path count as filling up.
 	adaptRTTRise = 250 * time.Millisecond
@@ -130,6 +136,8 @@ type adapter struct {
 	plis    [adaptPLIs]time.Time
 	nPLI    int
 	flooded bool
+	// lossAvg is the exponentially smoothed loss fraction of the reports.
+	lossAvg float64
 }
 
 func newAdapter(now time.Time, floor int) *adapter {
@@ -271,11 +279,14 @@ func (a *adapter) hasTrouble(s adaptSignals) bool {
 func (a *adapter) observe(now time.Time, loss float64, rtt time.Duration) (int, bool) {
 	rise := a.recordRTT(rtt)
 	if now.Before(a.graceUntil) {
+		// A new layer starts with a clean slate: what it lost while its keyframe came is not its loss.
+		a.lossAvg = 0
 		a.bw = bwSample{}
 		a.narrowed = false
 		a.flooded = false
 		return a.layer, false
 	}
+	a.lossAvg += (loss - a.lossAvg) * adaptLossSmooth
 	narrow := a.bandwidthTrouble()
 	a.narrowed = false
 	sig := adaptSignals{
@@ -287,9 +298,10 @@ func (a *adapter) observe(now time.Time, loss float64, rtt time.Duration) (int, 
 	trouble := a.hasTrouble(sig)
 	a.flooded = false
 	if trouble {
+		a.lossAvg = 0 // acted on: the wait starts again from here (stepDown), not from a decaying average
 		return a.layer, a.stepDown(now, narrow)
 	}
-	if loss >= adaptLossClear {
+	if a.lossAvg >= adaptLossClear {
 		// Not trouble, but not clean either: the wait for the next try restarts.
 		a.cleanSince = now
 		return a.layer, false

@@ -164,8 +164,8 @@ func TestAdapterAnythingButCleanRestartsTheWait(t *testing.T) {
 	now := epoch.Add(10 * time.Second)
 	a.observe(now, 0.5, 0)
 	end, _ := feed(a, now, 10*time.Second, 0, 0)
-	// Mild loss (not trouble, not clean) at second ten.
-	if _, changed := a.observe(end.Add(time.Second), 0.02, 0); changed {
+	// Mild loss (not trouble, not clean) at second ten: a burst of 8 % in one report.
+	if _, changed := a.observe(end.Add(time.Second), 0.08, 0); changed {
 		t.Fatal("mild loss moved the viewer")
 	}
 	_, changes := feed(a, end.Add(time.Second), adaptCleanFor-time.Second, 0, 0)
