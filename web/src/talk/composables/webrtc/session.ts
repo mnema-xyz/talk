@@ -7,7 +7,7 @@ import { usePermissionsStore } from '../../../stores/permissions'
 import { mediaCall } from '../../../lib/media/api'
 import { t } from '../../../i18n'
 import type { SubscribeRequest, ServerEventPayloads } from '../../../types/events'
-import { iceServersExpired, loadIceServers } from './iceServers'
+import { iceServersExpired, loadIceServersWithin } from './iceServers'
 import { withAudioSettings } from './audioNotice'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
@@ -171,7 +171,7 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   voice.setChannel(channelId)
   startMediaCall(cx, channelId)
   voiceSession.track(channelId)
-  await loadIceServers()
+  await loadIceServersWithin()
   if (superseded()) return
 
   const sendStream = await prepareAudioPipeline(cx, superseded)
@@ -210,9 +210,6 @@ export function sendMuteState(cx: Cx) {
   chat.sendWSEvent('voice_mute_state', { muted: !!voice.isMuted, deafened: !!voice.isDeafened })
 }
 
-// How long a resume waits for a fresh ICE config before it goes on without.
-export const ICE_RELOAD_LIMIT_MS = 4000
-
 // How long the room state after a rejoin gets to arrive.
 const ROOM_STATE_GRACE_MS = 5000
 
@@ -237,14 +234,9 @@ export function rejoinAfterReconnect(cx: Cx) {
   // A stalled request must not keep the call from resuming: after the limit
   // it resumes with the config it has, and a late answer only updates the cache.
   const gen = st.joinGeneration
-  let resumed = false
-  const resume = () => {
-    if (resumed || gen !== st.joinGeneration || voice.currentChannelId !== channelId) return
-    resumed = true
-    resumeCall(cx, channelId)
-  }
-  const limit = setTimeout(resume, ICE_RELOAD_LIMIT_MS)
-  void loadIceServers().then(() => { clearTimeout(limit); resume() })
+  void loadIceServersWithin().then(() => {
+    if (gen === st.joinGeneration && voice.currentChannelId === channelId) resumeCall(cx, channelId)
+  })
 }
 
 function resumeCall(cx: Cx, channelId: string) {

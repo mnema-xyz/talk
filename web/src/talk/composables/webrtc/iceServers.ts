@@ -52,3 +52,18 @@ export function loadIceServers() {
   }
   return loaded
 }
+
+/** How long a join or a resume waits for the config before it goes on with what it has. */
+export const ICE_WAIT_MS = 4000
+
+/**
+ * loadIceServers that gives up waiting after ICE_WAIT_MS: a stalled request
+ * must not hold a call back. The caller then uses the servers it has (none
+ * on a first join: the browser's defaults); a late answer only updates the
+ * cache for the next one. Resolves true when the config arrived in time.
+ */
+export function loadIceServersWithin(ms = ICE_WAIT_MS): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const limit = new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), ms) })
+  return Promise.race([loadIceServers().then(() => true), limit]).finally(() => clearTimeout(timer))
+}
