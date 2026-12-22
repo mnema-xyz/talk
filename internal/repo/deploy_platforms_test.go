@@ -1,0 +1,51 @@
+package repo
+
+import (
+	"net/netip"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func platformCompose(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(repoRoot(t), "deploy", "platforms", name, "docker-compose.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// The Caddy stack puts the proxy on a fixed address and trusts exactly that
+// address by default; with an empty list every member would share the proxy's
+// address (login lockouts and rate limits would hit everybody at once).
+func TestVPSCaddyStackTrustsOnlyItsProxy(t *testing.T) {
+	compose := platformCompose(t, "vps-caddy")
+	m := regexp.MustCompile(`TRUSTED_PROXY_CIDRS=\$\{TRUSTED_PROXY_CIDRS:-([^}]*)\}`).FindStringSubmatch(compose)
+	if m == nil || m[1] == "" {
+		t.Fatal("vps-caddy must default TRUSTED_PROXY_CIDRS to the proxy's address")
+	}
+	prefix, err := netip.ParsePrefix(m[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prefix.Bits() != prefix.Addr().BitLen() {
+		t.Fatalf("default %s trusts a range, not the one proxy", m[1])
+	}
+	if !strings.Contains(compose, "ipv4_address: "+prefix.Addr().String()) {
+		t.Fatalf("caddy does not have the fixed address %s that the default trusts", prefix.Addr())
+	}
+}
+
+// Every template publishes the app port the same way, so PUBLISH_ADDR (which
+// the platform notes tell the user to set) works in all of them that publish it.
+func TestPlatformTemplatesPublishTheAppPortThroughPublishAddr(t *testing.T) {
+	const line = `"${PUBLISH_ADDR:-127.0.0.1}:${PORT:-8080}:8080/tcp"`
+	for _, name := range []string{"portainer", "synology"} {
+		if !strings.Contains(platformCompose(t, name), line) {
+			t.Errorf("%s: the app port line must be %s", name, line)
+		}
+	}
+}
