@@ -1,10 +1,22 @@
 name: Production probe
 
 # Tells us when the public server is unhealthy, without a third-party service:
-# every 15 minutes a GitHub-hosted runner (outside our network, like a member)
-# runs scripts/prod-probe.sh against the public URL. A failing probe opens one
-# issue labelled `prod-down` (later failures comment on it); the first passing
-# probe closes it. GitHub's issue notification is the alert.
+# a GitHub-hosted runner (outside our network, like a member) runs
+# scripts/prod-probe.sh against the public URL. A failing probe opens one issue
+# labelled `prod-down` (later failures comment on it); the first passing probe
+# closes it. GitHub's issue notification is the alert, when a run happens.
+#
+# How often it runs is not ours to say. The workflow asks GitHub for a run every
+# 15 minutes, but GitHub starts scheduled workflows when it has capacity and does
+# not guarantee the time: on this repository it ran about once every five hours
+# (30 runs in 160 hours between 15 and 22 December 2026, gaps of 2.7 to 11.5
+# hours). The minutes below are off the busy marks (:00, :15, :30, :45), where
+# GitHub documents the most delay; that may help and cannot promise anything.
+# Treat this probe as a slow second opinion that finds an outage within hours.
+# No run is no news: a schedule that stopped looks like a healthy server. For an
+# alert to rely on, run scripts/prod-probe.sh from cron on a machine of your own
+# outside the server's network (every 5 minutes is fine) and let that machine
+# notify you; doc/operations.md, "Monitoring and alerts".
 #
 # What it sees: /api/health, the web client, the TLS certificate and whether
 # the self-updater is keeping up with releases. What it cannot see: anything
@@ -17,7 +29,7 @@ name: Production probe
 # workflow.
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 permissions: {}
