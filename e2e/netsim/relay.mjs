@@ -16,6 +16,28 @@ import dgram from 'node:dgram'
 import http from 'node:http'
 
 const cfg = { loss: 0, upLoss: 0, delayMs: 20, jitterMs: 0, rateKbps: 0, queueMs: 200, burstEveryMs: 0, burstMs: 0, serverPort: 0 }
+// What POST /set may set, with the largest value each takes. Numbers are parsed
+// once, here, and clamped: a timer is never started with a duration the caller
+// chose without a bound, and anything that is not a finite number is refused.
+const LIMITS = {
+  loss: 1, upLoss: 1, delayMs: 2000, jitterMs: 2000, rateKbps: 1_000_000, queueMs: 5000,
+  burstEveryMs: 600_000, burstMs: 600_000, serverPort: 65535
+}
+const MAX_BODY = 4096
+
+/** The validated settings in `input`, or throws an Error with the reason. */
+function parseSettings(input) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) throw new Error('the body must be a JSON object')
+  const out = {}
+  for (const [key, value] of Object.entries(input)) {
+    if (!Object.hasOwn(LIMITS, key)) throw new Error(`unknown setting: ${key}`)
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${key} must be a finite number`)
+    const clamped = Math.min(Math.max(value, 0), LIMITS[key])
+    out[key] = key === 'serverPort' ? Math.trunc(clamped) : clamped
+  }
+  return out
+}
+
 const stat = { down: 0, downBytes: 0, dropLoss: 0, dropQueue: 0, dropBurst: 0, up: 0 }
 let client = null
 let busyUntil = 0
@@ -56,8 +78,21 @@ const [clientPort, serverPort] = await Promise.all([bind(toClient), bind(toServe
 const ctl = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/set') {
     let body = ''
-    req.on('data', (c) => { body += c })
-    req.on('end', () => { Object.assign(cfg, JSON.parse(body || '{}')); res.end('ok') })
+    let tooBig = false
+    req.on('data', (c) => {
+      if (body.length + c.length > MAX_BODY) tooBig = true
+      else body += c
+    })
+    req.on('end', () => {
+      try {
+        if (tooBig) throw new Error('the body is too large')
+        Object.assign(cfg, parseSettings(JSON.parse(body || '{}')))
+        res.end('ok')
+      } catch (error) {
+        res.statusCode = 400
+        res.end(String(error.message))
+      }
+    })
     return
   }
   res.setHeader('content-type', 'application/json')
