@@ -34,6 +34,8 @@ describe('taking a call over from another device', () => {
     const dialog = present(pendingConfirm.value)
     expect(dialog.title).toBe(t('voice.takeoverTitle'))
     expect(dialog.confirmLabel).toBe(t('voice.takeoverConfirm'))
+    // The other session may be a window of this very device (a hard close stays listed for the grace period).
+    expect(dialog.body).toContain('anderen Fenster')
     expect(voiceJoins(sent)).toHaveLength(0)
   })
 
