@@ -128,6 +128,9 @@ type Dispatcher struct {
 	qmu     sync.Mutex
 	queued  map[uuid.UUID]int
 	dropped atomic.Int64
+	// flight counts the attempts running per webhook; guarded by flightMu.
+	flightMu sync.Mutex
+	flight   map[uuid.UUID]int
 	// capsDue says rows were written by a transaction since the caps were
 	// last applied. True at the start: a crash may have left some.
 	capsDue atomic.Bool
@@ -140,7 +143,7 @@ type Dispatcher struct {
 
 // NewDispatcher returns a Dispatcher; call Run to start it.
 func NewDispatcher(p *db.Pool, client *http.Client, version string) *Dispatcher {
-	d := &Dispatcher{DB: p, Client: client, Version: version, queue: make(chan job, queueSize), queued: map[uuid.UUID]int{}, ReloadEvery: reloadEvery, PollEvery: pollEvery, PruneEvery: pruneEvery, wake: make(chan struct{}, 1), done: make(chan struct{})}
+	d := &Dispatcher{DB: p, Client: client, Version: version, queue: make(chan job, queueSize), queued: map[uuid.UUID]int{}, flight: map[uuid.UUID]int{}, ReloadEvery: reloadEvery, PollEvery: pollEvery, PruneEvery: pruneEvery, wake: make(chan struct{}, 1), done: make(chan struct{})}
 	empty := []route{}
 	d.routes.Store(&empty)
 	d.capsDue.Store(true)
