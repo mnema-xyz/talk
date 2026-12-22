@@ -6,6 +6,7 @@ import TalkControlBar from './TalkControlBar.vue'
 import TalkReactButton from './TalkReactButton.vue'
 import TalkReactionFloat from './TalkReactionFloat.vue'
 import CreateChannelModal from '../../admin/components/CreateChannelModal.vue'
+import { useStage } from '../composables/useStage'
 import { buildChannelItems } from '../../chat/composables/useNavMenus'
 import { createReactionLimiter, splitStage } from '../lib/stage'
 import { api } from '../../shared/lib/api'
@@ -46,6 +47,11 @@ function inStage(bits: number, seat: Partial<ReturnType<typeof voiceUserFixture>
   return voice
 }
 
+/** The call's own watcher (webrtc/mediaRights.ts, installed with useWebRTC, which is mocked here). */
+function callWatches(voice: ReturnType<typeof useVoiceStore>) {
+  useStage(() => voice.currentChannelId).muteWhenSilenced(() => voice.isConnected)
+}
+
 const SPEAKING = PERMISSION_BITS.connect | PERMISSION_BITS.speak | PERMISSION_BITS.video | PERMISSION_BITS.add_reactions
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); setLocale('en'); sent.mockClear(); vi.mocked(api).mockReset() })
@@ -54,6 +60,7 @@ afterEach(() => { wrapper?.unmount(); document.body.innerHTML = '' })
 describe('the call controls on a Stage', () => {
   it('keep the audience off the microphone, camera and screen and say why', async () => {
     const voice = inStage(SPEAKING)
+    callWatches(voice)
     wrapper = mount(TalkControlBar)
     await nextTick()
     expect(wrapper.get('[data-testid="talk-mute"]').attributes('aria-disabled')).toBe('true')
@@ -73,6 +80,7 @@ describe('the call controls on a Stage', () => {
 
   it('give a member with talk power their microphone back, still muted until they choose', async () => {
     const voice = inStage(SPEAKING)
+    callWatches(voice)
     wrapper = mount(TalkControlBar)
     voice.handleStageTalkPower({ channel_id: room, user_id: 'me', granted: true })
     await nextTick()
@@ -84,6 +92,7 @@ describe('the call controls on a Stage', () => {
 
   it('treat a holder of Manage stage as a speaker', async () => {
     const voice = inStage(SPEAKING | PERMISSION_BITS.manage_stage)
+    callWatches(voice)
     wrapper = mount(TalkControlBar)
     await nextTick()
     expect(wrapper.get('[data-testid="talk-mute"]').attributes('disabled')).toBeUndefined()
@@ -93,6 +102,7 @@ describe('the call controls on a Stage', () => {
   it('leave an ordinary Talk alone', async () => {
     const voice = inStage(SPEAKING)
     useChatStore().uncategorized = [channelFixture({ id: room, type: 'voice' })]
+    callWatches(voice)
     wrapper = mount(TalkControlBar)
     await nextTick()
     expect(wrapper.get('[data-testid="talk-mute"]').attributes('disabled')).toBeUndefined()

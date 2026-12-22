@@ -111,10 +111,22 @@ export function stopSpeakingDetection(cx: Cx) {
   endSpeakingRing(cx)
 }
 
+// Without a meter (no audio graph in this browser) there is no voice activity
+// to follow, but mute, the mic test and push-to-talk still decide what is sent:
+// the track is never left open against them.
+function gateWithoutMeter({ voice, st }: Cx) {
+  const track = st.localAudioStream.value?.getAudioTracks()[0]
+  if (!track) return
+  setMicTrackEnabled(track, !voice.isMicTesting && (voice.inputMode !== 'ptt' || voice.isPttPressed), voice)
+}
+
 export function startSpeakingDetection(cx: Cx) {
   const { voice, st } = cx
   stopSpeakingDetection(cx)
-  if (!st.analyser) return
+  if (!st.analyser) {
+    st.speakingInterval = setInterval(() => gateWithoutMeter(cx), 60)
+    return
+  }
 
   const tick: SpeakingTick = {
     buffer: new Uint8Array(st.analyser.fftSize),

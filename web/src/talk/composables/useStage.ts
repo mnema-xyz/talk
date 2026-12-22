@@ -28,6 +28,9 @@ export function useStage(channelId: () => string | null) {
   const canManage = computed(() => isStage.value && permissions.canIn(channelId() ?? '', 'manage_stage'))
   /** Outside a Stage everyone may; in one, holders of Manage stage and members with talk power. */
   const iAmSpeaker = computed(() => !isStage.value || canManage.value || voice.hasTalkPower(channelId(), myId.value))
+  /** What the member may send: Speak (Video) and, in a Stage, talk power on top. The server drops the rest. */
+  const canSpeak = computed(() => permissions.canIn(channelId() ?? '', 'speak') && iAmSpeaker.value)
+  const canVideo = computed(() => permissions.canIn(channelId() ?? '', 'video') && iAmSpeaker.value)
   const myHandRaised = computed(() => {
     const id = channelId()
     return !!id && !!myId.value && !!voice.channelUsers[id]?.[myId.value]?.hand_raised_at
@@ -37,15 +40,15 @@ export function useStage(channelId: () => string | null) {
     chat.sendWSEvent(type, payload)
   }
 
-  /** In a Stage without talk power the microphone is off; it stays off when talk power arrives. */
-  function muteWithoutTalkPower(connected: () => boolean) {
-    watch(() => connected() && !iAmSpeaker.value, silent => {
+  /** Without Speak, or without talk power in a Stage, the microphone is off; it stays off when the right comes back. */
+  function muteWhenSilenced(connected: () => boolean) {
+    watch(() => connected() && !canSpeak.value, silent => {
       if (silent && !voice.isMuted) voice.toggleMute()
     }, { immediate: true })
   }
 
   return {
-    isStage, canManage, iAmSpeaker, myHandRaised, muteWithoutTalkPower,
+    isStage, canManage, iAmSpeaker, canSpeak, canVideo, myHandRaised, muteWhenSilenced,
     raiseHand: () => send('stage_hand', { raised: true }),
     lowerHand: () => send('stage_hand', { raised: false }),
     dismissHand: (userId: string) => send('stage_hand', { user_id: userId, raised: false }),
