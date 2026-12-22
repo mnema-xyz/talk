@@ -236,6 +236,9 @@ Debian or Ubuntu with Docker.
    Compose project instead of installing it on the host, copy
    `deploy/platforms/vps-caddy/` (`docker-compose.yml`, `Caddyfile`,
    `.env.example`), fill in `.env` and start it with `docker compose up -d`.
+   The stack gives Caddy the fixed address `172.28.0.2` and trusts exactly that
+   address in `TRUSTED_PROXY_CIDRS`, so the app sees each member's own address.
+   Keep that default unless you change the network.
 
 ## Portainer
 
