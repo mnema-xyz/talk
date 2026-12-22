@@ -23,7 +23,11 @@ func platformCompose(t *testing.T, name string) string {
 // address (login lockouts and rate limits would hit everybody at once).
 func TestVPSCaddyStackTrustsOnlyItsProxy(t *testing.T) {
 	compose := platformCompose(t, "vps-caddy")
-	m := regexp.MustCompile(`TRUSTED_PROXY_CIDRS=\$\{TRUSTED_PROXY_CIDRS:-([^}]*)\}`).FindStringSubmatch(compose)
+	m := regexp.MustCompile(`TRUSTED_PROXY_CIDRS=\$\{TRUSTED_PROXY_CIDRS:-(.*)\}`).FindStringSubmatch(compose)
+	if m != nil {
+		// The default names the proxy address variable; resolve it with its own default.
+		m[1] = regexp.MustCompile(`\$\{CADDY_IPV4:-([^}]*)\}`).ReplaceAllString(m[1], "$1")
+	}
 	if m == nil || m[1] == "" {
 		t.Fatal("vps-caddy must default TRUSTED_PROXY_CIDRS to the proxy's address")
 	}
@@ -34,7 +38,7 @@ func TestVPSCaddyStackTrustsOnlyItsProxy(t *testing.T) {
 	if prefix.Bits() != prefix.Addr().BitLen() {
 		t.Fatalf("default %s trusts a range, not the one proxy", m[1])
 	}
-	if !strings.Contains(compose, "ipv4_address: "+prefix.Addr().String()) {
+	if !strings.Contains(compose, "ipv4_address: ${CADDY_IPV4:-"+prefix.Addr().String()+"}") {
 		t.Fatalf("caddy does not have the fixed address %s that the default trusts", prefix.Addr())
 	}
 }
