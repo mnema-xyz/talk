@@ -5,7 +5,7 @@
 import { t } from '../../../i18n'
 import type { Block, FormatKind, Inline, ListItem } from './types'
 import { escapeHtml } from './escape'
-import { codeHtml } from './highlight'
+import { codeHtml } from './codeHtml'
 import { hrefHost } from './link'
 
 const FORMAT_TAGS: Record<FormatKind, string> = {
