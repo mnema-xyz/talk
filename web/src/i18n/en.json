@@ -1380,6 +1380,7 @@
     "noMediaConnectionRelay": "No media connection. Your network seems to block the relay as well. Try another network or turn off a VPN, or ask the server’s operator.",
     "mediaUnavailable": "The Talk could not set up its media connection. Try joining again.",
     "joinedElsewhere": "You joined this Talk from another window or device.",
+    "busy": "You are joining and leaving too fast. Try again in a moment.",
     "takeoverTitle": "Take over this Talk here?",
     "takeoverPrompt": "You are in “{channel}” on another device. Take over here? Your call moves to this device.",
     "takeoverConfirm": "Take over here",

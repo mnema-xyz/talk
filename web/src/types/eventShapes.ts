@@ -205,7 +205,7 @@ export type AuthUserUpdate = AuthUser
 export type WireUserDisabled = { disabled: boolean; id: string }
 
 /** voice_kicked, as the server's wire.VoiceKicked writes it. */
-export type WireVoiceKicked = { channel_id: string; reason?: 'room_full' | 'missing_permission' | 'rules_not_accepted' | 'talk_rate_limited' | 'talk_unavailable' | 'connection_lost' | 'media_unavailable' | 'joined_elsewhere' | 'voice_taken_over' }
+export type WireVoiceKicked = { channel_id: string; reason?: 'room_full' | 'missing_permission' | 'rules_not_accepted' | 'talk_rate_limited' | 'talk_unavailable' | 'connection_lost' | 'media_unavailable' | 'joined_elsewhere' | 'voice_taken_over' | 'voice_busy' }
 
 /** voice_mute_state, as the server's wire.VoiceMuteState writes it. */
 export type WireVoiceMuteState = { channel_id: string; deafened: boolean; muted: boolean; user_id: string }

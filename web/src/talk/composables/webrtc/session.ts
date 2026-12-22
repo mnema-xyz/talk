@@ -193,7 +193,8 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   st.joinPendingGen = null
   st.joinSent = true
   st.leaveUnsent = null
-  chat.sendWSEvent('voice_join', takeover ? { channel_id: channelId, takeover: true, tab: tabId() } : { channel_id: channelId, tab: tabId() })
+  // busy_reason: this client can say "try again in a moment" when the server throttles the join (older servers ignore it).
+  chat.sendWSEvent('voice_join', takeover ? { channel_id: channelId, takeover: true, tab: tabId(), busy_reason: true } : { channel_id: channelId, tab: tabId(), busy_reason: true })
   openMediaRoom()
   attachSubscriptions(cx)
 
@@ -319,6 +320,7 @@ const KICK_NOTICE: Record<string, string> = {
   connection_lost: 'voice.connectionLost',
   media_unavailable: 'voice.mediaUnavailable',
   joined_elsewhere: 'voice.joinedElsewhere',
+  voice_busy: 'voice.busy',
 }
 
 // An admin removed me, or the server refused a full room. The server has

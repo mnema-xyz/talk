@@ -93,7 +93,7 @@ const examples: Record<ServerEventType, unknown[]> = {
   cameras_capped: [{ channel_id: id, user_ids: [] }, { channel_id: id, user_ids: [id, fixtureId(2)] }],
   voice_speaking: [{ ...room, active: true }],
   voice_mute_state: [{ ...room, muted: true, deafened: false }],
-  voice_kicked: [{ channel_id: id }, { channel_id: id, reason: 'room_full' }, { channel_id: id, reason: 'missing_permission' }, { channel_id: id, reason: 'talk_rate_limited' }, { channel_id: id, reason: 'talk_unavailable' }, { channel_id: id, reason: 'connection_lost' }, { channel_id: id, reason: 'media_unavailable' }, { channel_id: id, reason: 'joined_elsewhere' }, { channel_id: id, reason: 'voice_taken_over' }],
+  voice_kicked: [{ channel_id: id }, { channel_id: id, reason: 'room_full' }, { channel_id: id, reason: 'missing_permission' }, { channel_id: id, reason: 'talk_rate_limited' }, { channel_id: id, reason: 'talk_unavailable' }, { channel_id: id, reason: 'connection_lost' }, { channel_id: id, reason: 'media_unavailable' }, { channel_id: id, reason: 'joined_elsewhere' }, { channel_id: id, reason: 'voice_taken_over' }, { channel_id: id, reason: 'voice_busy' }],
   talk_leader: [{ channel_id: id, leader_id: id }, { channel_id: id, leader_id: null }],
   talk_moved: [{ from_channel_id: id, channel_id: fixtureId(2) }],
   stage_hand: [{ ...room, raised: true, at: FIXTURE_TIMESTAMP }, { ...room, raised: false }],

@@ -54,7 +54,9 @@ func (h *Hub) takeOverVoice(c *Client, ch *core.ChannelInfo) {
 // The voice_kicked reasons of a connection that gave its voice to another.
 const (
 	kickJoinedElsewhere = "joined_elsewhere"
-	kickTakenOver       = "voice_taken_over"
+	// kickVoiceBusy answers a voice_join over the join/leave allowance.
+	kickVoiceBusy = "voice_busy"
+	kickTakenOver = "voice_taken_over"
 )
 
 // seatVoice is the join behind joinVoice, takeOverVoice and resumeVoice. It

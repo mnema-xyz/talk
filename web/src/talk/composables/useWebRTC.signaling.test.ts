@@ -24,7 +24,7 @@ describe('useWebRTC join and leave', () => {
     const join = rtc.joinVoiceChannel('ch-1')
     await grantMic()
     await join
-    expect(sent.filter(e => e.type === 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String) } }])
+    expect(sent.filter(e => e.type === 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String), busy_reason: true } }])
     expect(voice.currentChannelId).toBe('ch-1')
     // We send on the SFU's own mic, screen and camera lines (never on lines
     // added locally, which a browser would not match to the offer); only
@@ -141,6 +141,21 @@ describe('kicked from voice', () => {
       rtc.rejoinAfterReconnect()
       expect(sent.filter(event => event.type === 'voice_join')).toHaveLength(joins)
     } finally { setLocale('de') }
+  })
+
+  it('says a throttled join is a matter of trying again, not a removal', async () => {
+    const { rtc, chat, voice } = setup()
+    const { useToastStore } = await import('../../stores/toast')
+    const { t } = await import('../../i18n')
+    const join = rtc.joinVoiceChannel('ch-2')
+    await grantMic()
+    await join
+    chat.handleWSEvent({ type: 'voice_kicked', payload: { channel_id: 'ch-2', reason: 'voice_busy' } })
+    expect(voice.currentChannelId).toBeNull()
+    const texts = useToastStore().toasts.map(toast => toast.text)
+    expect(texts).toContain(t('voice.busy'))
+    expect(texts).not.toContain(t('voice.kicked'))
+    expect(t('voice.busy')).not.toBe('voice.busy')
   })
 
   it('refuses to start a join the member may not make', async () => {

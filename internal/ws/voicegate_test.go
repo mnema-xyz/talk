@@ -1,6 +1,7 @@
 package ws
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -46,22 +47,34 @@ func TestVoiceGateAllowsABurstThenOnePerSecond(t *testing.T) {
 }
 
 func TestVoiceJoinOverTheAllowanceIsRefusedWithAKick(t *testing.T) {
-	h := NewHub(nil, nil, nil, nil, openPerms())
-	c := &Client{hub: h, User: auth.User{ID: uuid.New()}, send: make(chan []byte, 64)}
-	h.register(c)
-	ch := uuid.New()
-	for range int(voiceChurnBurst) {
-		h.voiceGate.take(c.User.ID, time.Now())
-	}
-	for len(c.send) > 0 {
-		<-c.send
-	}
-	c.handle("voice_join", []byte(`{"channel_id":"`+ch.String()+`"}`))
-	got := sentEvents(t, c, "voice_kicked")
-	if len(got) != 1 || got[0]["channel_id"] != ch.String() {
-		t.Fatalf("voice_kicked = %+v", got)
-	}
-	if c.currentVoice() != nil {
-		t.Fatal("refused join seated the user")
+	for _, tc := range []struct {
+		name, payload, reason string
+	}{
+		{"an old client gets the plain kick", `{"channel_id":"%s"}`, ""},
+		{"a client that asked is told the server is busy", `{"channel_id":"%s","busy_reason":true}`, "voice_busy"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := NewHub(nil, nil, nil, nil, openPerms())
+			c := &Client{hub: h, User: auth.User{ID: uuid.New()}, send: make(chan []byte, 64)}
+			h.register(c)
+			ch := uuid.New()
+			for range int(voiceChurnBurst) {
+				h.voiceGate.take(c.User.ID, time.Now())
+			}
+			for len(c.send) > 0 {
+				<-c.send
+			}
+			c.handle("voice_join", []byte(fmt.Sprintf(tc.payload, ch)))
+			got := sentEvents(t, c, "voice_kicked")
+			if len(got) != 1 || got[0]["channel_id"] != ch.String() {
+				t.Fatalf("voice_kicked = %+v", got)
+			}
+			if reason, _ := got[0]["reason"].(string); reason != tc.reason {
+				t.Fatalf("reason = %q, want %q", reason, tc.reason)
+			}
+			if c.currentVoice() != nil {
+				t.Fatal("refused join seated the user")
+			}
+		})
 	}
 }

@@ -1380,6 +1380,7 @@
     "noMediaConnectionRelay": "Keine Medienverbindung. Dein Netzwerk blockiert vermutlich auch das Relay. Probiere ein anderes Netzwerk, schalte ein VPN aus oder frage die Betreiberin oder den Betreiber des Servers.",
     "mediaUnavailable": "Der Talk konnte keine Medienverbindung aufbauen. Versuche es erneut.",
     "joinedElsewhere": "Du bist diesem Talk in einem anderen Fenster oder auf einem anderen Gerät beigetreten.",
+    "busy": "Du trittst zu schnell bei und verlässt den Talk wieder. Versuche es gleich noch einmal.",
     "takeoverTitle": "Talk hier übernehmen?",
     "takeoverPrompt": "Du bist in „{channel}“ auf einem anderen Gerät verbunden. Hier übernehmen? Dein Gespräch wechselt auf dieses Gerät.",
     "takeoverConfirm": "Hier übernehmen",

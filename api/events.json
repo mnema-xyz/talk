@@ -1948,7 +1948,8 @@
                   "connection_lost",
                   "media_unavailable",
                   "joined_elsewhere",
-                  "voice_taken_over"
+                  "voice_taken_over",
+                  "voice_busy"
                 ]
               }
             }

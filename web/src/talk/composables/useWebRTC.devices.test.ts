@@ -279,7 +279,7 @@ describe('permission and microphone switching outcomes', () => {
     const { rtc, voice, sent } = setup()
     await rtc.joinVoiceChannel('silent')
     expect(voice.localAudioStream).toBeNull()
-    expect(sent).toContainEqual({ type: 'voice_join', payload: { channel_id: 'silent', tab: expect.any(String) } })
+    expect(sent).toContainEqual({ type: 'voice_join', payload: { channel_id: 'silent', tab: expect.any(String), busy_reason: true } })
     const pc = await negotiate()
     expect(pc.senders.every(sender => sender.track === null)).toBe(true)
   })

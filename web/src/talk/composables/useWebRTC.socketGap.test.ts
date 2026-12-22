@@ -47,7 +47,7 @@ describe('a reconnect during the microphone prompt', () => {
     rtc.rejoinAfterReconnect()
     await grantMic()
     await join
-    expect(of(sent, 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String) } }])
+    expect(of(sent, 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String), busy_reason: true } }])
   })
 
   it('resumes the call after its join went out', async () => {
