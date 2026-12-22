@@ -194,11 +194,18 @@ func (c *Client) handleSpeaking(active bool) {
 	if cur == nil {
 		return
 	}
-	// A muted or deafened member is never shown as speaking.
-	active = active && !c.hub.isMuted(c.User.ID, *cur)
+	// A muted or deafened member is never shown as speaking, nor one whose
+	// voice the SFU drops (no Speak, or no talk power in a Stage).
+	active = active && !c.hub.isMuted(c.User.ID, *cur) && c.mayBeHeard(*cur)
 	if c.speakingChanged(active, time.Now()) {
 		c.emitApplicationEvent(wire.VoiceSpeaking{ChannelID: *cur, UserID: c.User.ID, Active: active}, false, cur, uuid.Nil)
 	}
+}
+
+// mayBeHeard reports whether the permissions let c's voice reach the Talk ch.
+func (c *Client) mayBeHeard(ch uuid.UUID) bool {
+	snap, ok := c.hub.permSnapshot(ch)
+	return ok && !c.mediaDenied(snap, ch).Has(sfu.SourceAudio)
 }
 
 func (c *Client) handleAnswer(payload json.RawMessage) {

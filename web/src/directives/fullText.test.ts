@@ -72,10 +72,11 @@ describe('v-full-text', () => {
   it('shows a cut name in the tooltip when the keyboard reaches it, and hides it on leaving', async () => {
     const { span, button, wrapper } = row('a-channel-with-a-very-long-name')
     sized(span, 300, 120)
-    await button.trigger('focusin')
+    button.element.focus()
     const tip = document.getElementById('mnema-tooltip')
+    expect(tip?.hidden).toBe(false)
     expect(tip?.textContent).toBe('a-channel-with-a-very-long-name')
-    await button.trigger('focusout')
+    button.element.blur()
     expect(tip?.hidden).toBe(true)
     wrapper.unmount()
   })

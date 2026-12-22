@@ -37,7 +37,7 @@ func (h *Handler) hiddenMessageCounts(r *http.Request) (map[uuid.UUID]int64, err
 
 // MessageCountByAuthor counts one author's messages inside the channels that
 // are part of the public total (the messages in a conversation's call are not,
-// see migration 0098; the messages_user_idx index leads with the author).
+// see migration 0098; the messages_user_channel_idx index leads with the author).
 func MessageCountByAuthor(ctx context.Context, q db.Querier, author uuid.UUID, channels []uuid.UUID) (int64, error) {
 	var n int64
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM messages WHERE user_id = $1 AND counted AND channel_id = ANY($2::uuid[])`, author, channels).Scan(&n); err != nil {

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
 	chatdm "github.com/mnema-xyz/talk/v3/internal/chat/dm"
 	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
 )
@@ -72,6 +73,28 @@ func TestDeletingGroupMessagesDoesNotResetTheHourlyBound(t *testing.T) {
 		wantStatus(t, "delete", f.alice.delete("/api/channels/"+dm.ID.String()+"/messages/"+m.ID.String()), http.StatusNoContent)
 	}
 	wantStatus(t, "over the bound after deleting", f.alice.dmPost(dm.ID, "spam"), http.StatusTooManyRequests)
+}
+
+// A send the unanswered-message cap refuses does not use up one of the hourly
+// messages (the hit is given back when nothing is stored).
+func TestRefusedGroupSendsDoNotUseUpTheHourlyBound(t *testing.T) {
+	f := newDMFixture(t, false)
+	dm := f.alice.mustDM(t, f.bob, f.carol)
+	for i := 0; i < core.MaxUnansweredDMMessages; i++ {
+		wantStatus(t, "within the unanswered cap", f.alice.dmPost(dm.ID, "hi"), http.StatusCreated)
+	}
+	for i := 0; i < messages.MaxUnheardGroupMessagesPerHour+5; i++ {
+		wantStatus(t, "over the unanswered cap", f.alice.dmPost(dm.ID, "more"), http.StatusTooManyRequests)
+	}
+	wantStatus(t, "bob answers", f.bob.dmPost(dm.ID, "hello"), http.StatusCreated)
+	// Carol is still silent, so the hourly bound applies: the refused sends
+	// above must not have used it up.
+	for i := core.MaxUnansweredDMMessages; i < messages.MaxUnheardGroupMessagesPerHour; i++ {
+		if res := f.alice.dmPost(dm.ID, "spam"); res.status != http.StatusCreated {
+			t.Fatalf("message %d: %d %s", i, res.status, res.body)
+		}
+	}
+	wantStatus(t, "now over the bound", f.alice.dmPost(dm.ID, "spam"), http.StatusTooManyRequests)
 }
 
 // An accomplice who adds the victims is bound the same as the starter: the

@@ -945,6 +945,11 @@ BACKUP_DIR=/srv/backups/mnema ./scripts/backup.sh
   the backup. `SEAWEED_LIVE=1` is refused because it cannot guarantee this boundary.
   This cold mode is the default; [`BACKUP_MODE=online`](#online-backup) keeps
   the app running.
+- A failed backup removes its own incomplete folder, so a full disk does not
+  fill up further with every attempt. Before it replaces anything, `restore.sh`
+  saves the live database to `BACKUP_DIR/pre-restore-<timestamp>.sql.gz`
+  (default `~/mnema-talk-backups`) and stops if that copy fails; delete the
+  file once the restored data is checked.
 - Success and failure resume only services that were running before backup.
   Restore resumes them after success; a failure after replacing data leaves
   app and SeaweedFS stopped to avoid serving a partial restore. Resolve the

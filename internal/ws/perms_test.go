@@ -317,3 +317,28 @@ func TestMediaPolicyIsDecidedAfterThePeerIsAttached(t *testing.T) {
 		t.Fatal("the seat survived a Connect revoke between the peer and the policy")
 	}
 }
+
+func TestSpeakingIsNotShownForVoiceTheSFUDrops(t *testing.T) {
+	w := newPermWorld(t)
+	c := w.outsider
+	ch := w.public.ID
+	w.h.mu.Lock()
+	w.h.voice[ch] = map[uuid.UUID]auth.User{c.User.ID: c.User}
+	w.h.mu.Unlock()
+	c.setVoice(&ch)
+	drainTypes(t, c)
+
+	speak := func(active bool) []map[string]any {
+		c.handle("voice_speaking", []byte(`{"active":`+map[bool]string{true: "true", false: "false"}[active]+`}`))
+		return sentEvents(t, c, "voice_speaking")
+	}
+	if got := speak(true); len(got) != 1 || got[0]["active"] != true {
+		t.Fatalf("speaking with Speak = %v, want active true", got)
+	}
+	speak(false)
+
+	w.f.Everyone(perm.DefaultEveryone &^ perm.Speak)
+	if got := speak(true); len(got) != 0 {
+		t.Fatalf("speaking without Speak = %v, want no event: the SFU drops that audio", got)
+	}
+}

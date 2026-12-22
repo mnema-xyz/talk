@@ -385,6 +385,8 @@ describe('voice activity, loopback and window lifecycle', () => {
     expect(present(FakeAudioContext.gains.at(-1)).gain.value).toBe(0)
     expect(sent.at(-1)).toEqual({ type: 'voice_speaking', payload: { active: false } })
     rtc.stopMicTest()
+    // Not open between the stop and the gate's next tick, whatever the input mode.
+    expect(track.enabled).toBe(false)
     await vi.advanceTimersByTimeAsync(60)
     expect(track.enabled).toBe(false)
   })

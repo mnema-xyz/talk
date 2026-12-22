@@ -38,9 +38,7 @@ const permissions = usePermissionsStore()
 const room = computed(() => voiceStore.currentChannelId ?? '')
 // In a Stage, talk power comes on top of Speak and Video.
 const stage = useStage(() => voiceStore.currentChannelId)
-stage.muteWithoutTalkPower(() => voiceStore.isConnected)
-const canSpeak = computed(() => permissions.canIn(room.value, 'speak') && stage.iAmSpeaker.value)
-const canVideo = computed(() => permissions.canIn(room.value, 'video') && stage.iAmSpeaker.value)
+const { canSpeak, canVideo } = stage
 const speakHint = computed(() => {
   if (stage.isStage.value && !stage.iAmSpeaker.value) return t('stage.noPower')
   // A new member who has to wait is told until when, not just that they may not.

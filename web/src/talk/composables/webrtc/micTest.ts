@@ -181,7 +181,9 @@ function stopMicLoopback(cx: Cx) {
   disconnectLoopback(cx)
   if (st.localAudioStream.value) {
     const track = st.localAudioStream.value.getAudioTracks()[0]
-    setMicTrackEnabled(track, true, voice)
+    // Stays closed until the speaking gate's next tick decides: push-to-talk
+    // or voice activity must not open it for up to 60 ms.
+    setMicTrackEnabled(track, false, voice)
     updateRemoteVolume(voice)
   }
 }

@@ -26,10 +26,30 @@ var errDMWait = httpx.NewAPIError(http.StatusTooManyRequests, httpx.CodeRateLimi
 // The author's exemption from slow mode and their wait as a new member are
 // read from ctx (see rulesFrom).
 func GatePost(ctx context.Context, tx pgx.Tx, nm NewMessage) error {
-	return gatePost(ctx, tx, nm, rulesFrom(ctx))
+	var gc groupCharge
+	err := gatePost(ctx, tx, nm, rulesFrom(ctx), &gc)
+	if err != nil {
+		gc.refund()
+	}
+	return err
 }
 
-func gatePost(ctx context.Context, tx pgx.Tx, nm NewMessage, rules sendRules) error {
+// groupCharge remembers the hit a send took from groupRate, so the caller can
+// give it back when the transaction that was to store the message fails.
+type groupCharge struct {
+	key  string
+	held bool
+}
+
+// refund gives the hit back, once.
+func (c *groupCharge) refund() {
+	if c.held {
+		groupRate.Refund(c.key)
+		c.held = false
+	}
+}
+
+func gatePost(ctx context.Context, tx pgx.Tx, nm NewMessage, rules sendRules, gc *groupCharge) error {
 	var kind string
 	var seconds int
 	var talkOf *uuid.UUID
@@ -46,7 +66,7 @@ func gatePost(ctx context.Context, tx pgx.Tx, nm NewMessage, rules sendRules) er
 		return err
 	}
 	if kind == core.ChannelKindDM {
-		return gateDM(ctx, tx, nm, rules)
+		return gateDM(ctx, tx, nm, rules, gc)
 	}
 	return gateCommunityPost(ctx, tx, nm, rules, channelGate{kind: kind, slowMode: seconds, talkOf: talkOf})
 }
@@ -122,7 +142,7 @@ func loadDMState(ctx context.Context, tx pgx.Tx, id uuid.UUID) (dmState, error) 
 // gateDM decides whether nm may be written in a conversation. Everything that
 // concerns another member (a block, a closed or disabled account) answers
 // errDMSend, which says nothing about why.
-func gateDM(ctx context.Context, tx pgx.Tx, nm NewMessage, rules sendRules) error {
+func gateDM(ctx context.Context, tx pgx.Tx, nm NewMessage, rules sendRules, gc *groupCharge) error {
 	if nm.WebhookID != nil {
 		return core.ErrDMSend // webhooks and bots never write in a conversation
 	}
@@ -148,7 +168,7 @@ func gateDM(ctx context.Context, tx pgx.Tx, nm NewMessage, rules sendRules) erro
 	if err := gateNewMemberFirstWrite(nm, st, rules.NewMemberWait); err != nil {
 		return err
 	}
-	if err := checkUnheardGroupRate(ctx, tx, nm, st); err != nil {
+	if err := checkUnheardGroupRate(ctx, tx, nm, st, gc); err != nil {
 		return err
 	}
 	if err := countDMMessage(ctx, tx, nm, st); err != nil {
@@ -313,8 +333,8 @@ var groupRate = httpx.NewRateLimiter(MaxUnheardGroupMessagesPerHour, time.Hour).
 // checkUnheardGroupRate applies MaxUnheardGroupMessagesPerHour: in a group, a
 // sender is limited to that many messages per hour while a silent member has
 // the sender in their adder chain. Messages count whether or not they are
-// deleted later.
-func checkUnheardGroupRate(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmState) error {
+// deleted later; a send that then fails to be stored does not count (gc).
+func checkUnheardGroupRate(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmState, gc *groupCharge) error {
 	if !st.group || nm.Record {
 		return nil
 	}
@@ -340,9 +360,11 @@ func checkUnheardGroupRate(ctx context.Context, tx pgx.Tx, nm NewMessage, st dmS
 	if !responsible {
 		return nil
 	}
-	if ok, _ := groupRate.TryAllow(nm.ChannelID.String() + ":" + nm.UserID.String()); !ok {
+	key := nm.ChannelID.String() + ":" + nm.UserID.String()
+	if ok, _ := groupRate.TryAllow(key); !ok {
 		return errDMWait
 	}
+	gc.key, gc.held = key, true
 	return nil
 }
 

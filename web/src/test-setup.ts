@@ -3,7 +3,7 @@ import { config } from '@vue/test-utils'
 import { beforeEach } from 'vitest'
 import { clearAllDrafts } from './chat/lib/drafts'
 import { clearAllTrays } from './chat/composables/attachmentTrayState'
-import { i18nPlugin, setLocale } from './i18n'
+import { i18nPlugin, resetChosenLocale, setLocale } from './i18n'
 import { maxChars } from './directives/maxChars'
 import { tooltip } from './directives/tooltip'
 import { fullText } from './directives/fullText'
@@ -33,6 +33,9 @@ installMediaCall({
 config.global.plugins = [i18nPlugin]
 config.global.directives = { tooltip, maxChars, fullText, entering }
 setLocale('de')
+
+// The language chosen on the login screen and the persisted settings are the page's state: no test inherits another's.
+beforeEach(() => { resetChosenLocale(); globalThis.localStorage?.clear() })
 
 // Unsent drafts live in the page's storage: no test inherits another's.
 beforeEach(() => clearAllDrafts())

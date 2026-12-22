@@ -84,21 +84,26 @@ func TestCascadingForeignKeysAreIndexedOnTheReferencingColumn(t *testing.T) {
 }
 
 // messages.user_id is looked up by the inbox, the from: search filter, the
-// account export and erasure and every user delete. It must lead its own index,
-// plain: a (user_id, created_at) index tempts the direct message list into a
-// merge anti join that takes seconds.
-func TestMessagesUserIdLeadsAPlainIndex(t *testing.T) {
+// account export and erasure and every user delete, and "has this member
+// written in this channel" is a lookup by both. It must lead its own index,
+// with channel_id second and nothing else: a (user_id, created_at) index
+// tempts the direct message list into a merge anti join that takes seconds.
+func TestMessagesUserIdLeadsItsIndex(t *testing.T) {
 	p := scratchPool(t)
 	ctx := context.Background()
 	if err := p.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
 	var def string
-	err := p.QueryRow(ctx, `SELECT indexdef FROM pg_indexes WHERE tablename = 'messages' AND indexname = 'messages_user_idx'`).Scan(&def)
+	err := p.QueryRow(ctx, `SELECT indexdef FROM pg_indexes WHERE tablename = 'messages' AND indexname = 'messages_user_channel_idx'`).Scan(&def)
 	if err != nil {
-		t.Fatalf("messages_user_idx missing: %v", err)
+		t.Fatalf("messages_user_channel_idx missing: %v", err)
 	}
-	if !strings.HasSuffix(def, "(user_id)") {
-		t.Errorf("messages_user_idx = %s, want a plain (user_id) index", def)
+	if !strings.HasSuffix(def, "(user_id, channel_id)") {
+		t.Errorf("messages_user_channel_idx = %s, want a (user_id, channel_id) index", def)
+	}
+	var old int
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM pg_indexes WHERE tablename = 'messages' AND indexname = 'messages_user_idx'`).Scan(&old); err != nil || old != 0 {
+		t.Errorf("messages_user_idx still exists (err %v): the new index replaces it", err)
 	}
 }

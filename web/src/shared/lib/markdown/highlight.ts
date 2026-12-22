@@ -32,7 +32,6 @@ import swift from 'highlight.js/lib/languages/swift'
 import typescript from 'highlight.js/lib/languages/typescript'
 import xml from 'highlight.js/lib/languages/xml'
 import yaml from 'highlight.js/lib/languages/yaml'
-import { escapeHtml } from './escape'
 
 const LANGUAGES = { bash, c, cpp, csharp, css, diff, dockerfile, go, ini, java, javascript, json, kotlin, lua, makefile, markdown, php, powershell, python, ruby, rust, shell, sql, swift, typescript, xml, yaml }
 for (const [name, definition] of Object.entries(LANGUAGES)) hljs.registerLanguage(name, definition)
@@ -85,9 +84,4 @@ export function highlightCode(code: string, lang: string): string | null {
   } catch {
     return null
   }
-}
-
-/** The inner HTML of a <code> element: highlighted when possible, else escaped. */
-export function codeHtml(code: string, lang: string): string {
-  return highlightCode(code, lang) ?? escapeHtml(code)
 }

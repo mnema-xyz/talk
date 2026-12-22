@@ -18,7 +18,8 @@ import { useCompactLayout } from './shared/composables/useCompactLayout'
 import { openEvents, closeEvents } from './events/lib/eventsDialog'
 
 const rtc = vi.hoisted(() => ({ resumeVoiceSession: vi.fn(async () => false), resumeRemoteAudio: vi.fn(), leaveVoiceChannel: vi.fn(), rejoinAfterReconnect: vi.fn() }))
-vi.mock('./talk/composables/useWebRTC', () => ({ useWebRTC: () => rtc }))
+const preloadCallMedia = vi.hoisted(() => vi.fn())
+vi.mock('./talk/composables/useWebRTC', () => ({ useWebRTC: () => rtc, preloadCallMedia }))
 const channels = [channelFixture({ id: 'ch1' }), channelFixture({ id: 'ch2' }), channelFixture({ id: 'ch3' }), channelFixture({ id: 'v1', type: 'voice' }), channelFixture({ id: 'v2', type: 'voice' })]
 let wrapper: VueWrapper | undefined
 beforeEach(() => {
@@ -398,6 +399,8 @@ describe('App routing and session lifecycle: session changes', () => {
     chat.isConnected = true
     chat.reconnectCount++
     await flushPromises()
+    // Signed in: the call media is fetched in the background before anyone joins.
+    expect(preloadCallMedia).toHaveBeenCalledOnce()
     expect(rtc.resumeVoiceSession).toHaveBeenCalledOnce()
     expect(rtc.rejoinAfterReconnect).toHaveBeenCalledOnce()
     voice.currentChannelId = 'v1'

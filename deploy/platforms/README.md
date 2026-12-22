@@ -10,6 +10,17 @@ manifests:
 - `postgres:18-alpine`
 - `chrislusf/seaweedfs:4.57`
 
+## Image tags and digests
+
+The templates pin a minor version tag (`mnema-talk:3.3`, `postgres:18-alpine`,
+`caddy:2-alpine`, `seaweedfs:4.57`), which moves when a patch release is
+published. Run `docker compose pull && docker compose up -d` to update. To
+freeze an image, pin it by digest: `docker buildx imagetools inspect <image>`
+prints the digest, and `image: <image>@sha256:<digest>` (or `MNEMA_IMAGE` for
+Mnema Talk) keeps that exact build until you change it. Mnema Talk release
+images are signed with cosign and carry SLSA provenance, so you can verify a
+digest before you pin it (see `SECURITY.md`).
+
 ## Available Templates
 
 | Platform | Folder | Notes |

@@ -8,6 +8,8 @@ import { applyAudioSettings } from './audioSettings'
 import { syncCameraLayers } from './cameraLayerSync'
 import { stopScreenLayerClones, syncLayers } from './layers'
 import { applyScreenQuality, liveScreenAudioTrack } from './senders'
+import { installDeviceChangeWatcher } from './deviceChange'
+import { installMediaRightsWatchers } from './mediaRights'
 import { sendMuteState } from './session'
 import { setGamingPttLease } from './voiceAudio'
 
@@ -26,6 +28,8 @@ export function installWatchers(cx: Cx) {
     st.watcherScope.run(() => {
       installAudioWatchers(cx)
       installMediaCallWatchers(cx)
+      installMediaRightsWatchers(cx)
+      installDeviceChangeWatcher(cx)
     })
   }
 }

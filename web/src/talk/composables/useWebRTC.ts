@@ -1,6 +1,6 @@
 import { useVoiceStore } from '../../stores/voice'
 import { useChatStore } from '../../stores/chat'
-import { browserMediaCall } from '../../lib/media/browserCall'
+import { lazyBrowserMediaCall, preloadCallMedia } from '../../lib/media/lazyCall'
 import { installMediaCallFactory } from '../../lib/media/api'
 import type { StreamQuality } from '../lib/streamQuality'
 import { onMediaUnprotected } from './webrtc/mediaRoom'
@@ -15,11 +15,12 @@ import { startCamera, stopCamera, toggleCamera, restartCamera } from './webrtc/c
 import { joinVoiceChannel, leaveVoiceChannel, rejoinAfterReconnect, resumeRemoteAudio, resumeVoiceSession } from './webrtc/session'
 import { installWatchers } from './webrtc/watchers'
 
+export { preloadCallMedia }
 export { CAPTURE_POLL_MS, CAPTURE_SETTLE_MS } from './webrtc/layers'
 export { CAMERA_MAX_BITRATE, SCREEN_MAX_BITRATE, screenAudioConstraints } from './webrtc/senderTuning'
 
 // Tests install a double first. This only supplies the call when none is installed.
-installMediaCallFactory(browserMediaCall)
+installMediaCallFactory(() => lazyBrowserMediaCall())
 
 // Shared by every component that calls useWebRTC(): one call, one state.
 const rtc = createRtcState()

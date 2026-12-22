@@ -28,8 +28,13 @@ export function relayOffered() {
 // relay from a member who may not join voice yet (permission withdrawn, rules
 // pending, a transient error), so that answer goes stale the moment the member
 // is allowed in. Each join refetches until a relay is on offer.
+/** True when a fetched config is old enough that its TURN credential may have run out. */
+export function iceServersExpired() {
+  return loadedAt !== null && Date.now() - loadedAt >= MAX_AGE_MS
+}
+
 export function loadIceServers() {
-  if (loaded && loadedAt !== null && (Date.now() - loadedAt >= MAX_AGE_MS || !relayOffered())) loaded = null
+  if (loaded && loadedAt !== null && (iceServersExpired() || !relayOffered())) loaded = null
   if (!loaded) {
     loadedAt = null
     const request: Promise<void> = fetch('/api/webrtc/config', { credentials: 'same-origin' })

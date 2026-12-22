@@ -22,7 +22,7 @@ services:
     container_name: mnema-talk
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${PORT:-8080}:8080/tcp"
+      - "${PUBLISH_ADDR:-127.0.0.1}:${PORT:-8080}:8080/tcp"
       - "${WEBRTC_UDP_PORT_MIN:-50000}-${WEBRTC_UDP_PORT_MAX:-50050}:${WEBRTC_UDP_PORT_MIN:-50000}-${WEBRTC_UDP_PORT_MAX:-50050}/udp"
       - "${WEBRTC_BUILTIN_TURN_PORT:-3479}:${WEBRTC_BUILTIN_TURN_PORT:-3479}/udp"
       - "${WEBRTC_BUILTIN_TURN_PORT:-3479}:${WEBRTC_BUILTIN_TURN_PORT:-3479}/tcp"

@@ -40,7 +40,7 @@ export interface MediaCall {
   protectIncoming(receiver: RTCRtpReceiver | undefined, senderId: string, source: FrameSource): boolean
   /**
    * Whether this browser can seal call media. Asked before a join; when it
-   * answers false the join is refused. A call without this method is taken to
+   * answers false the join is refused (it rejects when the code that seals could not be loaded: the join is refused as well, with another message). A call without this method is taken to
    * be able, and the per-line protect calls above still refuse unsealed media.
    */
   canSeal?(): Promise<boolean>

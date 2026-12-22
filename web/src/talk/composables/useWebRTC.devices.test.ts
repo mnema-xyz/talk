@@ -162,7 +162,7 @@ describe('webcam', () => {
 })
 
 describe('mic test and loopback', () => {
-  it('mutes outgoing mic in channel during mic test and restores on stop', async () => {
+  it('mutes outgoing mic in channel during mic test and stays closed until the gate decides on stop', async () => {
     const { rtc, voice } = await joined()
     const track = present(present(voice.localAudioStream).getAudioTracks()[0])
     expect(track.enabled).toBe(true)
@@ -173,7 +173,8 @@ describe('mic test and loopback', () => {
 
     rtc.toggleMicTest()
     expect(voice.isMicTesting).toBe(false)
-    expect(track.enabled).toBe(true)
+    // The speaking gate opens it on its next tick; stopping does not.
+    expect(track.enabled).toBe(false)
   })
 
   it('toggles mic test loopback state', async () => {

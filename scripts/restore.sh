@@ -58,6 +58,30 @@ if [ "$mode" != --yes ]; then
   read -r -p 'Replace live database and media? Type restore: ' answer
   [ "$answer" = restore ] || backup_fail 'aborted'
 fi
+# The live database is about to be dropped. Keep a copy first: when the import
+# below fails halfway (full disk, a dropped SSH session, a dump that only
+# fails on this server), the restore point is the only other copy and the data
+# written since it was made would be gone. A failing copy stops before anything
+# is changed, and so does an unusable place for it (checked before any service stops).
+safety_dir=${BACKUP_DIR:-$HOME/mnema-talk-backups}
+backup_refuse_in_repo "$safety_dir" BACKUP_DIR
+safety="$safety_dir/pre-restore-$(date -u +%Y%m%d-%H%M%S).sql.gz"
+# Backups are encrypted when a recipient is set; this copy is made the same way.
+# Without one it is still made (an emergency restore is not blocked): plain, in a
+# directory only the owner can enter, files readable only by the owner.
+recipient=${BACKUP_AGE_RECIPIENT:-}
+[[ "$recipient" =~ [^[:space:]] ]] || recipient=''
+age_args=()
+if [ -n "$recipient" ]; then
+  backup_recipients_ok "$recipient"
+  for key in $recipient; do age_args+=(-r "$key"); done
+  safety=$safety.age
+fi
+(umask 077 && mkdir -p "$safety_dir") || backup_fail "cannot create $safety_dir for the pre-restore copy"
+save_live() {
+  docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' </dev/null | gzip |
+    if [ -n "$recipient" ]; then age "${age_args[@]}" -o "$safety"; else cat > "$safety"; fi
+}
 maintenance_lock
 app_resume=false seaweed_resume=false mutated=false
 cleanup_restore() {
@@ -91,6 +115,15 @@ seaweed_resume=$(service_running "$seaweed")
 if [ "$app_resume" = true ]; then docker compose stop -t 60 app >/dev/null; fi
 if [ "$seaweed_resume" = true ]; then docker compose stop -t 60 seaweedfs >/dev/null; fi
 [ "$(service_running "$app")" = false ] && [ "$(service_running "$seaweed")" = false ] || backup_fail 'writers did not stop'
+if ! (umask 077 && save_live); then
+  rm -f -- "$safety"
+  backup_fail 'could not save the live database before replacing it; nothing was changed'
+fi
+if [ -n "$recipient" ]; then
+  echo "live database saved, encrypted, to $safety (kept; delete it once the restored data is checked)"
+else
+  echo "WARNING: live database saved to $safety, NOT ENCRYPTED (no BACKUP_AGE_RECIPIENT); it holds all data of the community. Keep the folder private and delete the file as soon as the restored data is checked." >&2
+fi
 mutated=true
 docker compose exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --if-exists --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"' </dev/null
 gunzip -c "$src/postgres.sql.gz" | docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q' >/dev/null
