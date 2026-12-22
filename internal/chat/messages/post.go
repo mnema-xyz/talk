@@ -2,6 +2,7 @@ package messages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -95,6 +96,9 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 	var id uuid.UUID
 	var stored *core.Message
 	var gc groupCharge
+	// ranToEnd is set when the callback finished: a later error is then the
+	// commit's, and may still mean the message was stored.
+	ranToEnd := false
 	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		// The channel row is locked until the commit (insertMessageTx): the
 		// next post must not wait for this one's WAL flush too (AwaitDurable).
@@ -111,10 +115,13 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 			}
 		}
 		stored, err = finishInsert(ctx, in, tx, nm, id)
+		ranToEnd = err == nil
 		return err
 	})
 	if err != nil {
-		gc.refund() // nothing was stored: the send does not use up the hourly bound
+		if !ranToEnd || errors.Is(err, pgx.ErrTxCommitRollback) {
+			gc.refund() // certainly nothing was stored: the send does not use up the hourly bound
+		}
 		return uuid.Nil, nil, err
 	}
 	// Nobody hears of the message (the answer, message_create) before it is

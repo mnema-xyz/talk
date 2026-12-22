@@ -91,6 +91,13 @@ func refundAdds(adder uuid.UUID, n int) {
 	}
 }
 
+// refundable says whether a failed transaction certainly stored nothing: its
+// callback failed, or the commit was rolled back. Any other commit error may
+// still have committed, and then the charge stays.
+func refundable(err error, callbackRanToEnd bool) bool {
+	return !callbackRanToEnd || errors.Is(err, pgx.ErrTxCommitRollback)
+}
+
 // checkAddBudget refuses bringing n more people in when adder has already
 // brought so many into conversations in the last 24 hours that MaxDMAddsPerDay
 // would be passed (by the stored rows; chargeAdds adds the in-memory budget,
@@ -113,9 +120,9 @@ func checkAddBudget(ctx context.Context, tx pgx.Tx, adder uuid.UUID, n int) erro
 // AddDMMember adds target to a group conversation on behalf of adder, who is
 // in it. Refusals about the target are errDMStart.
 func AddDMMember(ctx context.Context, p *db.Pool, id, adder, target uuid.UUID) (added bool, err error) {
-	charged := 0
+	charged, ranToEnd := 0, false
 	defer func() {
-		if err != nil {
+		if err != nil && refundable(err, ranToEnd) {
 			refundAdds(adder, charged) // nothing was added: the budget is not used up
 		}
 	}()
@@ -145,6 +152,7 @@ func AddDMMember(ctx context.Context, p *db.Pool, id, adder, target uuid.UUID) (
 		}
 		charged = 1
 		_, err = tx.Exec(ctx, `INSERT INTO dm_members (channel_id, user_id, added_by) VALUES ($1, $2, $3)`, id, target, adder)
+		ranToEnd = err == nil
 		return err
 	})
 	return added, err

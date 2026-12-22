@@ -307,14 +307,15 @@ func cleanDMMembers(nd NewDM) ([]uuid.UUID, error) {
 }
 
 func createDMOnce(ctx context.Context, p *db.Pool, nd NewDM) (id uuid.UUID, created bool, err error) {
-	charged := 0
+	charged, ranToEnd := 0, false
 	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) (err error) {
-		if id, created, err = startDMTx(ctx, tx, nd, &charged); err != nil || nd.Load == nil {
-			return err
+		if id, created, err = startDMTx(ctx, tx, nd, &charged); err == nil && nd.Load != nil {
+			err = nd.Load(tx, id)
 		}
-		return nd.Load(tx, id)
+		ranToEnd = err == nil
+		return err
 	})
-	if err != nil {
+	if err != nil && refundable(err, ranToEnd) {
 		refundAdds(nd.Creator, charged) // nothing was created: the budget is not used up
 	}
 	return id, created, err
