@@ -6,6 +6,48 @@ import (
 	"github.com/pion/rtcp"
 )
 
+// noLossSample is the loss a report carries when it has no new loss
+// measurement (see lossWindow); the adapter then judges the other signals only.
+const noLossSample = -1.0
+
+const (
+	// lossWindowEvery is the shortest stretch a loss measurement covers.
+	lossWindowEvery = time.Second
+	// lossWindowPackets is the fewest packets a loss measurement covers.
+	lossWindowPackets = 30
+)
+
+// lossWindow measures a viewer's loss over a stretch of at least
+// lossWindowEvery and lossWindowPackets packets from the cumulative counters of
+// its receiver reports. Browsers send a report with nearly every feedback
+// packet, about every 60 ms, and its fraction lost covers only the packets
+// since the last one: one lost packet in a window of five reads 20 percent, so
+// a link with 0.5 percent random loss looked "severe" again and again and a
+// viewer was held on the worst layer. Counting over a second reads the loss
+// the link has.
+type lossWindow struct {
+	started   bool
+	at        time.Time
+	lost, top uint32
+}
+
+// add takes a reception report of the viewer's stream and returns the loss of
+// the window when one has just been completed, else noLossSample.
+func (w *lossWindow) add(now time.Time, r rtcp.ReceptionReport) float64 {
+	if !w.started {
+		w.started, w.at, w.lost, w.top = true, now, r.TotalLost, r.LastSequenceNumber
+		return noLossSample
+	}
+	expected := r.LastSequenceNumber - w.top
+	if now.Sub(w.at) < lossWindowEvery || expected < lossWindowPackets || expected > 1<<30 {
+		return noLossSample
+	}
+	// The cumulative count is 24 bits wide and signed: a repaired packet takes one off.
+	lost := int32((r.TotalLost-w.lost)<<8) >> 8
+	w.at, w.lost, w.top = now, r.TotalLost, r.LastSequenceNumber
+	return min(max(float64(lost), 0)/float64(expected), 1)
+}
+
 // receiverReportOf extracts what the adapter needs from a viewer's receiver
 // report for the stream with the given SSRC: the loss fraction and the round
 // trip time (zero when it cannot be told). ok is false when the report says
@@ -36,4 +78,38 @@ func ntpMiddle32(t time.Time) uint32 {
 	secs := uint64(t.Unix()) + ntpEpochOffset
 	frac := uint64(t.Nanosecond()) << 32 / 1_000_000_000
 	return uint32((secs<<32 | frac) >> 16)
+}
+
+type adaptSignals struct {
+	loss   float64
+	sample bool // loss is a new measurement
+	rise   bool
+	narrow bool
+	recent int
+}
+
+func (a *adapter) updateLossStreak(loss float64) (severe bool) {
+	if loss >= adaptLossHigh {
+		a.highStreak++
+	} else {
+		a.highStreak = 0
+	}
+	return loss >= adaptLossSevere
+}
+
+func (a *adapter) hasTrouble(s adaptSignals) bool {
+	severe := false
+	if s.sample {
+		severe = a.updateLossStreak(s.loss)
+	}
+	switch {
+	case severe, a.highStreak >= 2:
+		return true
+	case s.rise, a.flooded:
+		return true
+	case s.recent >= adaptPLIs, s.narrow:
+		return true
+	default:
+		return false
+	}
 }

@@ -199,19 +199,25 @@ func TestReceiverReportsOfARealViewerMoveItDown(t *testing.T) {
 	track := waitTrack(t, viewer)
 	checkOneStream(t, waitLayer(t, viewer, 0))
 
-	report := func(loss uint8) {
+	// The loss is measured over the window between two reports, from the
+	// cumulative counters (adapt_report.go): the first report opens it.
+	var highest, lost uint32
+	report := func(packets, losses uint32) {
 		t.Helper()
+		highest, lost = highest+packets, lost+losses
 		err := viewer.pc.WriteRTCP([]rtcp.Packet{&rtcp.ReceiverReport{
 			SSRC:    uint32(track.SSRC()) + 1,
-			Reports: []rtcp.ReceptionReport{{SSRC: uint32(track.SSRC()), FractionLost: loss}},
+			Reports: []rtcp.ReceptionReport{{SSRC: uint32(track.SSRC()), LastSequenceNumber: highest, TotalLost: lost}},
 		}})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
+	report(0, 0)
+	time.Sleep(300 * time.Millisecond) // the report travels through a real connection and must be read before the clock moves
 	for want := 1; want <= 2; want++ {
 		clock.advance(10 * time.Second)
-		report(200)
+		report(100, 50)
 		checkOneStream(t, waitLayer(t, viewer, want))
 		st, ok := r.ScreenQuality(viewer.id, pub.id)
 		if !ok || st.Layer != want || !st.Auto {

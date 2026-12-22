@@ -243,39 +243,10 @@ func (a *adapter) resetPLIs() {
 	a.flooded = false
 }
 
-type adaptSignals struct {
-	loss   float64
-	rise   bool
-	narrow bool
-	recent int
-}
-
-func (a *adapter) updateLossStreak(loss float64) (severe bool) {
-	if loss >= adaptLossHigh {
-		a.highStreak++
-	} else {
-		a.highStreak = 0
-	}
-	return loss >= adaptLossSevere
-}
-
-func (a *adapter) hasTrouble(s adaptSignals) bool {
-	severe := a.updateLossStreak(s.loss)
-	switch {
-	case severe, a.highStreak >= 2:
-		return true
-	case s.rise, a.flooded:
-		return true
-	case s.recent >= adaptPLIs, s.narrow:
-		return true
-	default:
-		return false
-	}
-}
-
-// observe takes one report: the loss fraction (0..1) and the round trip time
-// (zero when the report did not carry it). It returns the layer to receive
-// and whether that changed.
+// observe takes one report: the loss fraction (0..1; noLossSample when this
+// report carries no new loss measurement, see lossWindow) and the round trip
+// time (zero when the report did not carry it). It returns the layer to
+// receive and whether that changed.
 func (a *adapter) observe(now time.Time, loss float64, rtt time.Duration) (int, bool) {
 	rise := a.recordRTT(rtt)
 	if now.Before(a.graceUntil) {
@@ -286,11 +257,15 @@ func (a *adapter) observe(now time.Time, loss float64, rtt time.Duration) (int, 
 		a.flooded = false
 		return a.layer, false
 	}
-	a.lossAvg += (loss - a.lossAvg) * adaptLossSmooth
+	sample := loss >= 0
+	if sample {
+		a.lossAvg += (loss - a.lossAvg) * adaptLossSmooth
+	}
 	narrow := a.bandwidthTrouble()
 	a.narrowed = false
 	sig := adaptSignals{
 		loss:   loss,
+		sample: sample,
 		rise:   rise,
 		narrow: narrow,
 		recent: a.recentPLIs(now),
@@ -301,7 +276,7 @@ func (a *adapter) observe(now time.Time, loss float64, rtt time.Duration) (int, 
 		a.lossAvg = 0 // acted on: the wait starts again from here (stepDown), not from a decaying average
 		return a.layer, a.stepDown(now, narrow)
 	}
-	if a.lossAvg >= adaptLossClear {
+	if a.lossAvg >= adaptLossClear || (sample && loss >= adaptLossHigh) {
 		// Not trouble, but not clean either: the wait for the next try restarts.
 		a.cleanSince = now
 		return a.layer, false
