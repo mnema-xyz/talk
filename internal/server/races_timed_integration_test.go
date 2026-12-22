@@ -28,7 +28,8 @@ import (
 
 type timedRace struct {
 	name string
-	// fresh gives every round a new author (the action ends the account).
+	// fresh gives every round a new author (the action ends the account, or the
+	// edit rate is per author).
 	fresh bool
 	// freshBob gives every round a new acting member (the report and forward limits).
 	freshBob bool
@@ -48,7 +49,7 @@ type timedRaceWorld struct {
 }
 
 var timedRaces = []timedRace{
-	{name: "edit", act: func(f *timedRaceWorld, m uuid.UUID, au *client) response {
+	{name: "edit", fresh: true, act: func(f *timedRaceWorld, m uuid.UUID, au *client) response {
 		return au.put("/api/channels/"+f.ch.String()+"/messages/"+m.String(), map[string]any{"content": "edited"})
 	}, ok: []int{200, 404}, left: `SELECT COUNT(*) FROM message_edits WHERE message_id = $1`},
 	{name: "thread reply", act: func(f *timedRaceWorld, m uuid.UUID, _ *client) response {

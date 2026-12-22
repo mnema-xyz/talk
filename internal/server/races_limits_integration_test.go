@@ -75,10 +75,6 @@ func TestParallelReactionsStayWithinBothCaps(t *testing.T) {
 	ch := a.createChannel(admin, "general", "text")
 	msg := a.send(admin, ch, "react to me")
 	path := "/api/messages/" + msg.String() + "/reactions"
-	members := make([]*client, raceCallers)
-	for i := range members {
-		members[i] = a.register(admin, fmt.Sprintf("reactor%d", i))
-	}
 	clear := func() { a.runSQL(`DELETE FROM message_reactions WHERE message_id = $1`, msg) }
 
 	t.Run("per member", func(t *testing.T) {
@@ -102,9 +98,14 @@ func TestParallelReactionsStayWithinBothCaps(t *testing.T) {
 			})).FailOnViolation(t)
 	})
 	t.Run("distinct per message", func(t *testing.T) {
+		// Members of their own per round: the reaction rate is per member.
+		members := make([]*client, raceCallers)
 		racetest.Sweep(t, racetest.Rounds(10, 200), raceCallers,
-			func(int) {
+			func(round int) {
 				clear()
+				for i := range members {
+					members[i] = a.sqlMember(fmt.Sprintf("reactor%d_%d", round, i))
+				}
 				a.runSQL(`INSERT INTO message_reactions (message_id, user_id, emoji)
 					SELECT $1, $2, 'f' || g FROM generate_series(1, $3) g`, msg, admin.user.ID, messages.MaxReactionsPerUser)
 				a.runSQL(`INSERT INTO message_reactions (message_id, user_id, emoji)

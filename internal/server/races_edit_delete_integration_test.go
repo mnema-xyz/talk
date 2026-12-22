@@ -38,14 +38,16 @@ func TestAnEditAndADeleteOfOneMessageAgreeWithTheWebhookOrder(t *testing.T) {
 		_, _ = a.db.Exec(ctx, `DROP TRIGGER IF EXISTS lane7_log ON outgoing_queue; DROP FUNCTION IF EXISTS lane7_log(); DROP TABLE IF EXISTS lane7_queue_log`)
 	})
 	var msg uuid.UUID
+	var author *client
 	edits := 0
-	// The deep count stays under the member's write rate (about 300 writes a
-	// minute), which would otherwise answer 429.
 	racetest.Sweep(t, racetest.Rounds(30, 250), 2,
 		func(round int) {
-			// With SQL: the message rate would refuse a sweep of many rounds.
+			// An author of its own per round, and the message by SQL: the edit
+			// rate (messages.EditsPerMinute) is per member and the message rate
+			// would refuse a sweep of many rounds.
+			author = a.sqlMember(fmt.Sprintf("editor%d", round))
 			if err := a.db.QueryRow(ctx, `INSERT INTO messages (channel_id, user_id, content) VALUES ($1, $2, $3) RETURNING id`,
-				ch, admin.user.ID, fmt.Sprintf("round %d", round)).Scan(&msg); err != nil {
+				ch, author.user.ID, fmt.Sprintf("round %d", round)).Scan(&msg); err != nil {
 				t.Fatal(err)
 			}
 			a.runSQL(`DELETE FROM lane7_queue_log`)
@@ -53,9 +55,9 @@ func TestAnEditAndADeleteOfOneMessageAgreeWithTheWebhookOrder(t *testing.T) {
 		func(round, i int) error {
 			path := "/api/channels/" + ch.String() + "/messages/" + msg.String()
 			if i == 0 {
-				return statusErr(admin.put(path, map[string]any{"content": "edited"}), http.StatusOK)
+				return statusErr(author.put(path, map[string]any{"content": "edited"}), http.StatusOK)
 			}
-			return statusErr(admin.delete(path), http.StatusNoContent)
+			return statusErr(author.delete(path), http.StatusNoContent)
 		},
 		func(round int, r racetest.Round) string {
 			if r.Errs[1] != nil {
