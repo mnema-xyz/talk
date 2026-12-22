@@ -23,7 +23,6 @@ import { api } from '../shared/lib/api'
 import { notifyShowsText } from '../shared/lib/notifyPreview'
 
 // These tests look at the notification text, which is shown when the member's setting allows it.
-notifyShowsText.value = true
 function deferred<T>() {
   let resolve: (value: T) => void = () => { throw new Error('Uninitialized deferred') }
   let reject: (reason: unknown) => void = () => { throw new Error('Uninitialized deferred') }
@@ -62,6 +61,8 @@ class BrowserNotification {
   constructor(public title: string, public options?: NotificationOptions) { BrowserNotification.items.push(this) }
 }
 beforeEach(() => {
+  // Signing out hides the text again, so each test states what it needs.
+  notifyShowsText.value = true
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-01-01T12:00:00Z'))
   setActivePinia(createPinia())

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { formatClock, secondsSince, totalParts } from './clock'
 
 describe('clock', () => {
@@ -19,6 +19,23 @@ describe('clock', () => {
     expect(totalParts(45 * 60)).toEqual({ key: 'activity.minutes', params: { m: 45 } })
     expect(totalParts(12 * 3600 + 4 * 60)).toEqual({ key: 'activity.hoursMinutes', params: { h: 12, m: 4 } })
   })
+})
+
+// Every fresh import of the clock registers its own visibilitychange listener on the shared document:
+// those of an earlier test must not tick (or arm timers) in a later one.
+const visibilityListeners: EventListener[] = []
+beforeEach(() => {
+  const add = document.addEventListener.bind(document)
+  vi.spyOn(document, 'addEventListener').mockImplementation((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+    if (type === 'visibilitychange' && typeof listener === 'function') visibilityListeners.push(listener)
+    add(type, listener, options)
+  })
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  for (const listener of visibilityListeners.splice(0)) document.removeEventListener('visibilitychange', listener)
+  Reflect.deleteProperty(document, 'visibilityState')
+  vi.useRealTimers()
 })
 
 describe('server clock synchronization', () => {
