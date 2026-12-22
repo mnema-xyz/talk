@@ -109,13 +109,19 @@ func (h *systemHandler) capacityStatus(w http.ResponseWriter, _ *http.Request) e
 }
 
 func (h *systemHandler) capacitySnapshot() CapacityStatus {
+	return h.capacitySnapshotOn(capacity.Cores(cgroupRoot), capacity.MemoryLimit(cgroupRoot))
+}
+
+// capacitySnapshotOn is the snapshot for a host with the given cores and
+// memory limit; capacitySnapshot reads them from the machine.
+func (h *systemHandler) capacitySnapshotOn(cores float64, memoryLimit uint64) CapacityStatus {
 	var samples []OpsSample
 	if h.ops != nil {
 		samples = h.ops.ring.Snapshot()
 	}
 	st := averageSamples(samples[max(0, len(samples)-capacityWindow):])
-	st.CPUCores = capacity.Cores(cgroupRoot)
-	st.MemoryLimitBytes = capacity.MemoryLimit(cgroupRoot)
+	st.CPUCores = cores
+	st.MemoryLimitBytes = memoryLimit
 	upload := 0
 	if h.cfg != nil {
 		upload = h.cfg.VoiceUploadLimitMbit
