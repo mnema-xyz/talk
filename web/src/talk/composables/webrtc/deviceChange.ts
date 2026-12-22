@@ -1,0 +1,28 @@
+import { onScopeDispose } from 'vue'
+import { applyAudioSettings } from './audioSettings'
+import { refreshAudioDevices } from './micPipeline'
+import type { Cx } from './state'
+
+/** The microphone in use ended: the device was unplugged or taken away. */
+function microphoneEnded({ st }: Cx): boolean {
+  const track = (st.rawMicStream ?? st.localAudioStream.value)?.getAudioTracks()[0]
+  return track?.readyState === 'ended'
+}
+
+/**
+ * The device list changed (a headset was plugged in or pulled out). The lists
+ * in the audio settings follow, and a call whose microphone is gone captures
+ * again: the capture falls back to the default device and says so
+ * (requestMicrophone), instead of leaving the member with a mic that looks
+ * open and sends silence.
+ */
+export function installDeviceChangeWatcher(cx: Cx) {
+  const devices = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices
+  if (!devices?.addEventListener) return
+  const onChange = () => {
+    void refreshAudioDevices(cx)
+    if (cx.voice.currentChannelId && cx.st.localAudioStream.value && microphoneEnded(cx)) void applyAudioSettings(cx)
+  }
+  devices.addEventListener('devicechange', onChange)
+  onScopeDispose(() => devices.removeEventListener('devicechange', onChange))
+}
