@@ -13,7 +13,7 @@ import (
 // Whether a member has written in a conversation is a point lookup on
 // (channel_id, user_id); the group send check runs it under the conversation's
 // row lock, so it must not walk the member's messages in every channel.
-func TestHasMemberWrittenHereLookupUsesTheChannelAuthorIndex(t *testing.T) {
+func TestHasMemberWrittenHereLookupUsesTheAuthorChannelIndex(t *testing.T) {
 	f := newChatFixture(t)
 	ctx := context.Background()
 	tx, err := f.p.Begin(ctx)
@@ -37,7 +37,7 @@ func TestHasMemberWrittenHereLookupUsesTheChannelAuthorIndex(t *testing.T) {
 		plan.WriteString(line + "\n")
 	}
 	rows.Close()
-	if !strings.Contains(plan.String(), "messages_channel_author_idx") {
-		t.Fatalf("plan does not use messages_channel_author_idx:\n%s", plan.String())
+	if !strings.Contains(plan.String(), "messages_user_channel_idx") {
+		t.Fatalf("plan does not use messages_user_channel_idx:\n%s", plan.String())
 	}
 }
