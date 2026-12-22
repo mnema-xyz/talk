@@ -87,6 +87,28 @@ test('the main surfaces meet WCAG AA: chat, menus, settings, admin', async ({ pa
   }
 })
 
+test('the search and the shortcuts dialogs meet WCAG AA and keep Tab inside', async ({ page }) => {
+  await signIn(page)
+  const id = responseString(await apiFetch(page, 'POST', '/api/admin/channels', { name: `${CHANNEL}-dlg`, type: 'text' }), 'id')
+  await page.goto(`/c/${id}`)
+  await expect(page.getByRole('textbox').first()).toBeVisible()
+  await page.waitForTimeout(1500) // the shortcuts are installed once the app has loaded
+  await page.keyboard.press('Control+k')
+  const search = page.getByRole('dialog')
+  await expect(search).toBeVisible()
+  await expectNoViolations(page, 'the search dialog')
+  // Tab walks the dialog's own tab order and wraps: it never lands on the page behind.
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), `Tab press ${i + 1} stays in the search dialog`).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(search).toBeHidden()
+  await page.keyboard.press('Control+/')
+  await expect(page.getByTestId('shortcuts-dialog')).toBeVisible()
+  await expectNoViolations(page, 'the shortcuts dialog')
+})
+
 test('adding a bot from its manifest meets WCAG AA: the confirm screen and the token', async ({ page }) => {
   await signIn(page)
   const channel = await apiFetch(page, 'POST', '/api/admin/channels', { name: `${CHANNEL}-bots`, type: 'text' })

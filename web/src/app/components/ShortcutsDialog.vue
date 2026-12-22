@@ -17,7 +17,8 @@ const combosOf = (item: Shortcut): readonly KeyCombo[] => (item.id === 'ptt' ? p
 
 <template>
   <BaseDialog :title="$t('shortcuts.title')" :subtitle="$t('shortcuts.subtitle', { keys: formatShortcut(['mod', '/'], mac) })" panel-class="max-w-3xl" sheet @close="emit('close')">
-    <div class="min-h-0 flex-1 overflow-y-auto p-6 max-md:p-4" data-testid="shortcuts-dialog">
+    <!-- Focusable, so that the keyboard can scroll the list when it is longer than the window. -->
+    <div class="min-h-0 flex-1 overflow-y-auto p-6 max-md:p-4" role="region" :aria-label="$t('shortcuts.title')" tabindex="0" data-testid="shortcuts-dialog">
       <div class="grid gap-x-10 gap-y-7 md:grid-cols-2">
         <section v-for="group in SHORTCUT_GROUPS" :key="group.id" :aria-labelledby="`shortcuts-${group.id}`" :data-testid="`shortcuts-group-${group.id}`">
           <h3 :id="`shortcuts-${group.id}`" class="settings-label">{{ $t(`shortcuts.group.${group.id}`) }}</h3>

@@ -12,8 +12,9 @@ const FOCUSABLE = [
 // Open dialogs, innermost last. Only the last one reacts to keys.
 const stack: object[] = []
 
+/** What Tab reaches: a button of a roving group with tabindex="-1" is focusable by script only, and must not count as the end of the dialog. */
 export function focusableIn(root: HTMLElement) {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => !el.hasAttribute('inert') && el.getAttribute('aria-hidden') !== 'true')
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => !el.hasAttribute('inert') && el.getAttribute('aria-hidden') !== 'true' && el.getAttribute('tabindex') !== '-1')
 }
 
 function trapFocus(e: KeyboardEvent, root: HTMLElement) {

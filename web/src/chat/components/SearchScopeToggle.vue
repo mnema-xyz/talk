@@ -14,7 +14,7 @@ const emit = defineEmits<{ 'update:scope': [scope: SearchScope] }>()
       type="button"
       :aria-pressed="scope === s ? 'true' : 'false'"
       :data-scope="s"
-      :class="['rounded-full px-2.5 py-0.5 text-xs font-medium transition max-md:min-h-8', scope === s ? 'bg-mnema-accent/15 text-mnema-accent' : 'text-mnema-muted hover:text-mnema-text']"
+      :class="['rounded-full px-2.5 py-0.5 text-xs font-medium transition max-md:min-h-8', scope === s ? 'bg-mnema-accent/15 text-mnema-accent-hover' : 'text-mnema-muted hover:text-mnema-text']"
       @mousedown.prevent
       @click="emit('update:scope', s)"
     >{{ $t(s === 'dm' ? 'dm.section' : 'sidebar.channels') }}</button>
