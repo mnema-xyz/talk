@@ -28,13 +28,7 @@ BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-}
 [ -z "$BACKUP_AGE_RECIPIENT" ] || backup_recipients_ok "$BACKUP_AGE_RECIPIENT"
 [ "${SEAWEED_LIVE:-0}" = 0 ] || backup_fail 'SEAWEED_LIVE is incompatible with consistent backups; unset it'
 [ -f .env ] && [ ! -L .env ] || backup_fail 'a regular .env is required'
-if [ "${BACKUP_ALLOW_IN_REPO:-0}" != 1 ] && command -v git >/dev/null 2>&1; then
-  probe=$BACKUP_DIR
-  while [ ! -d "$probe" ]; do probe=$(dirname "$probe"); done
-  if git -C "$probe" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    backup_fail 'BACKUP_DIR is inside a git work tree; backups contain secrets (.env)'
-  fi
-fi
+backup_refuse_in_repo "$BACKUP_DIR" BACKUP_DIR
 umask 077
 mkdir -p "$BACKUP_DIR"
 maintenance_lock
@@ -78,7 +72,21 @@ cleanup() {
     if ! service_start app; then status=1; fi
   fi
   rmdir .mnema-maintenance.lock
-  [ "$status" = 0 ] || [ "$complete" = true ] || echo 'backup failed; incomplete directories are not restore points' >&2
+  # A failed run leaves no restore point; its partial files would only use up
+  # the space the next run needs (old backups are pruned only after a success).
+  # Only the directory this run created and did not complete is removed: a
+  # completed, verified backup stays whatever fails afterwards.
+  if [ "$status" != 0 ] && [ "$complete" != true ] && [ -n "$dest" ] && [ -d "$dest" ]; then rm -rf -- "$dest"; fi
+  if [ "$status" != 0 ] && [ "$complete" = true ]; then
+    # A run that stopped before its own encryption step must not leave the plain copy behind.
+    if [ -n "$BACKUP_AGE_RECIPIENT" ] && [ -d "$dest" ]; then
+      if backup_encrypt "$dest" "$BACKUP_AGE_RECIPIENT"; then dest=$dest.tar.age
+      else echo "WARNING: the kept backup $dest is NOT ENCRYPTED (encryption failed); protect or delete it" >&2; fi
+    fi
+    echo "backup is complete and verified and was KEPT: $dest (a step after it failed, for example restarting a service; check the messages above)" >&2
+  elif [ "$status" != 0 ]; then
+    echo 'backup failed; the incomplete directory was removed' >&2
+  fi
   exit "$status"
 }
 trap cleanup EXIT
@@ -131,10 +139,11 @@ created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 chmod 600 "$dest"/*
 backup_validate "$dest" 0 preparing
 printf 'mnema-backup-v1\n' > "$dest/COMPLETE"
+complete=true
 # Recover service availability before pruning; failure leaves older backups intact.
 if [ "$seaweed_resume" = true ]; then service_start seaweedfs; seaweed_resume=false; fi
 if [ "$app_resume" = true ]; then service_start app; app_resume=false; fi
-complete=true restore_test=skipped restore_at=''
+restore_test=skipped restore_at=''
 if [ "$RESTORE_TEST" = 1 ]; then
   echo "restore test: importing $dest into a throwaway database"
   if bash "$(dirname "${BASH_SOURCE[0]}")/restore.sh" "$dest" --verify; then restore_test=passed; else restore_test=failed; fi

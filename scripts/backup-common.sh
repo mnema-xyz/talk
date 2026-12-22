@@ -148,6 +148,18 @@ backup_validate() {
   validate_compressed_archives "$src" || return 1
 }
 
+# Backups and pre-restore copies hold secrets (.env, the database): refuse a
+# directory inside a git work tree unless BACKUP_ALLOW_IN_REPO=1.
+backup_refuse_in_repo() {
+  local probe=$1 what=$2
+  [ "${BACKUP_ALLOW_IN_REPO:-0}" != 1 ] && command -v git >/dev/null 2>&1 || return 0
+  while [ ! -d "$probe" ]; do probe=$(dirname "$probe"); done
+  if git -C "$probe" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    backup_fail "$what is inside a git work tree; backups contain secrets (.env)"
+    return 1
+  fi
+}
+
 # Optional encryption (BACKUP_AGE_RECIPIENT): the finished backup directory
 # becomes one age file, <directory>.tar.age, and the directory is removed.
 backup_recipients_ok() {

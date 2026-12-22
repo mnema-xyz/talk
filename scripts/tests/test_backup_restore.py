@@ -142,6 +142,26 @@ class MaintenanceTests(Fixture):
         self.assertFalse(any(c[:2]==['compose','start'] and c[-1]=='app' for c in self.calls()))
         self.assertFalse(json.loads(self.state.read_text())['app'])
         self.assertFalse(json.loads(self.state.read_text())['seaweedfs'])
+    def test_a_completed_backup_is_kept_when_a_service_fails_to_restart_afterwards(self):
+        r=self.run_script('backup.sh',fail='resume-seaweed'); self.assertNotEqual(r.returncode,0)
+        kept=[p for p in self.backups.iterdir() if (p/'COMPLETE').exists()]
+        self.assertEqual(len(kept),1,list(self.backups.iterdir()))
+        self.assertIn('KEPT',r.stderr)
+        self.assertNotIn('was removed',r.stderr)
+    def test_restore_copy_without_a_recipient_is_private_and_says_it_is_not_encrypted(self):
+        backup=self.good_backup(); safety=self.root/'safety'
+        r=self.run_script('restore.sh',backup,'--yes',BACKUP_DIR=safety); self.assertEqual(r.returncode,0,r.stderr)
+        saved=[p for p in safety.iterdir() if p.name.startswith('pre-restore-')]
+        self.assertEqual(len(saved),1)
+        self.assertEqual(safety.stat().st_mode&0o777,0o700); self.assertEqual(saved[0].stat().st_mode&0o777,0o600)
+        self.assertIn('NOT ENCRYPTED',r.stderr); self.assertIn(str(saved[0]),r.stderr)
+    def test_restore_refuses_a_safety_folder_in_a_git_work_tree_before_stopping_anything(self):
+        backup=self.good_backup(); repo=self.root/'repo'; repo.mkdir()
+        subprocess.run(['git','init','-q',str(repo)],check=True); self.log.write_text('')
+        r=self.run_script('restore.sh',backup,'--yes',BACKUP_DIR=repo/'saves'); self.assertNotEqual(r.returncode,0)
+        self.assertIn('git work tree',r.stderr)
+        self.assertFalse(any(c[:2]==['compose','stop'] for c in self.calls()))
+        self.assertFalse((repo/'saves').exists())
     def test_missing_config_rejects_restore_before_mutation(self):
         backup=self.good_backup(); (backup/'env').unlink(); self.log.write_text('')
         self.assertNotEqual(self.run_script('restore.sh',backup,'--yes').returncode,0)
@@ -169,6 +189,28 @@ class MaintenanceTests(Fixture):
         self.assertNotEqual(r.returncode,0)
         self.assertFalse(json.loads(self.state.read_text())['app'])
         self.assertFalse(json.loads(self.state.read_text())['seaweedfs'])
+    def test_restore_saves_the_live_database_before_dropping_it(self):
+        backup=self.good_backup(); self.log.write_text('')
+        r=self.run_script('restore.sh',backup,'--yes'); self.assertEqual(r.returncode,0,r.stderr)
+        calls=self.calls()
+        dump=next(i for i,c in enumerate(calls) if 'pg_dump' in ' '.join(c))
+        drop=next(i for i,c in enumerate(calls) if 'dropdb' in ' '.join(c))
+        self.assertLess(dump,drop)
+        saved=[p for p in self.backups.iterdir() if p.name.startswith('pre-restore-')]
+        self.assertEqual(len(saved),1)
+        with gzip.open(saved[0],'rt') as f: self.assertIn('fixture dump',f.read())
+    def test_failed_live_save_stops_the_restore_before_anything_changes(self):
+        backup=self.good_backup(); self.log.write_text('')
+        r=self.run_script('restore.sh',backup,'--yes',fail='dump'); self.assertNotEqual(r.returncode,0)
+        self.assertFalse(any('dropdb' in ' '.join(c) for c in self.calls()))
+        self.assertFalse(any(p.name.startswith('pre-restore-') for p in self.backups.iterdir()))
+        state=json.loads(self.state.read_text()); self.assertTrue(state['app']); self.assertTrue(state['seaweedfs'])
+    def test_failed_backup_removes_its_partial_directory_and_keeps_the_others(self):
+        previous=self.good_backup(); old=self.backups/'20200101-000000'; previous.rename(old)
+        before=set(self.backups.iterdir())
+        for failure in ('dump','archive'):
+            r=self.run_script('backup.sh',fail=failure); self.assertNotEqual(r.returncode,0)
+            self.assertEqual(set(self.backups.iterdir()),before)
     def test_media_extraction_failure_keeps_writers_stopped(self):
         backup=self.good_backup(); r=self.run_script('restore.sh',backup,'--yes',fail='extract')
         self.assertNotEqual(r.returncode,0)
@@ -327,13 +369,24 @@ class EncryptedBackupTests(Fixture):
     def encrypted(self, **extra):
         r=self.run_script('backup.sh',BACKUP_AGE_RECIPIENT=self.RECIPIENT,**extra); self.assertEqual(r.returncode,0,r.stderr)
         return next(p for p in self.backups.iterdir() if p.name.endswith('.tar.age'))
+    def test_the_copy_of_the_live_database_is_encrypted_when_backups_are(self):
+        backup=self.good_backup(); self.log.write_text('')
+        r=self.run_script('restore.sh',backup,'--yes',BACKUP_AGE_RECIPIENT=self.RECIPIENT); self.assertEqual(r.returncode,0,r.stderr)
+        saved=[p.name for p in self.backups.iterdir() if p.name.startswith('pre-restore-')]
+        self.assertEqual(len(saved),1); self.assertTrue(saved[0].endswith('.sql.gz.age'),saved)
+        self.assertEqual((self.backups/saved[0]).read_bytes()[:9],b'FAKE-AGE\n')
+    def test_a_kept_backup_after_a_failed_restart_is_encrypted_too(self):
+        r=self.run_script('backup.sh',fail='resume-seaweed',BACKUP_AGE_RECIPIENT=self.RECIPIENT); self.assertNotEqual(r.returncode,0)
+        self.assertEqual([p.name for p in self.backups.iterdir() if p.is_dir()],[])
+        kept=[p for p in self.backups.iterdir() if p.name.endswith('.tar.age')]
+        self.assertEqual(len(kept),1); self.assertIn('KEPT',r.stderr)
     def test_without_a_recipient_nothing_is_encrypted(self):
         (self.bin/'age').write_text('#!/bin/sh\nexit 99\n')
         backup=self.good_backup(BACKUP_AGE_RECIPIENT='  ')
         self.assertEqual((backup/'env').read_text(),'DUMMY_ONLY=placeholder\n')
     def test_a_recipient_leaves_one_unreadable_file_and_no_plain_copy(self):
         file=self.encrypted()
-        self.assertEqual([p.name for p in self.backups.iterdir() if p.name!='recipients'],[file.name])
+        self.assertEqual([p.name for p in self.backups.iterdir() if p.name!='recipients' and not p.name.startswith('pre-restore-')],[file.name])
         self.assertNotIn(b'DUMMY_ONLY',file.read_bytes()); self.assertEqual(file.stat().st_mode&0o777,0o600)
         self.assertEqual((self.backups/'recipients').read_text(),self.RECIPIENT)
         # The restore test ran on the plain files first; the status reports what is stored.
@@ -342,14 +395,14 @@ class EncryptedBackupTests(Fixture):
         file=self.encrypted(BACKUP_MODE='online')
         for mode in ('--verify','--yes'):
             r=self.run_script('restore.sh',file,mode,BACKUP_AGE_IDENTITY=str(self.identity)); self.assertEqual(r.returncode,0,r.stderr)
-            self.assertEqual([p.name for p in self.backups.iterdir() if p.name!='recipients'],[file.name])
+            self.assertEqual([p.name for p in self.backups.iterdir() if p.name!='recipients' and not p.name.startswith('pre-restore-')],[file.name])
         self.assertTrue(any('wget' in c[-1] for c in self.calls() if c[0]=='exec'))
         self.assertFalse((self.deploy/'.mnema-maintenance.lock').exists())
     def test_without_the_right_identity_nothing_is_touched(self):
         file=self.encrypted(); wrong=self.root/'wrong'; wrong.write_text('other\n'); self.log.write_text('')
         for env in ({},{'BACKUP_AGE_IDENTITY':str(wrong)}):
             self.assertNotEqual(self.run_script('restore.sh',file,'--yes',**env).returncode,0)
-        self.assertEqual(self.calls(),[]); self.assertEqual([p.name for p in self.backups.iterdir() if p.name!='recipients'],[file.name])
+        self.assertEqual(self.calls(),[]); self.assertEqual([p.name for p in self.backups.iterdir() if p.name!='recipients' and not p.name.startswith('pre-restore-')],[file.name])
     def test_an_encrypted_file_with_unsafe_paths_is_rejected(self):
         raw=io.BytesIO()
         with tarfile.open(fileobj=raw,mode='w') as t:
