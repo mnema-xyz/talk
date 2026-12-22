@@ -1,3 +1,4 @@
+import { setMicTrackEnabled } from '../../lib/micEnable'
 import { t } from '../../../i18n'
 import { useToastStore } from '../../../stores/toast'
 import { createNoiseSuppressorNode, isNoiseSuppressionSupported } from '../../lib/noiseSuppressor'
@@ -180,7 +181,7 @@ function stopMicLoopback(cx: Cx) {
   disconnectLoopback(cx)
   if (st.localAudioStream.value) {
     const track = st.localAudioStream.value.getAudioTracks()[0]
-    if (track) track.enabled = !voice.isMuted
+    setMicTrackEnabled(track, true, voice)
     updateRemoteVolume(voice)
   }
 }

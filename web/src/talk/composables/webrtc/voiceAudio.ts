@@ -1,3 +1,4 @@
+import { setMicTrackEnabled } from '../../lib/micEnable'
 import { createVoiceGate } from '../../lib/levelMeter'
 import { gamingMicLease } from '../../lib/gamingMicLease'
 import { useVoiceStore } from '../../../stores/voice'
@@ -70,8 +71,8 @@ function gateTransmission(cx: Cx, tick: SpeakingTick, level: number) {
   if (st.localAudioStream.value) {
     const track = st.localAudioStream.value.getAudioTracks()[0]
     const send = shouldTransmit || gateBroken
-    if (track && track.enabled !== send) {
-      track.enabled = send
+    if (track && track.enabled !== (send && !voice.isMuted && !voice.isDeafened)) {
+      setMicTrackEnabled(track, send, voice)
     }
   }
 
@@ -96,7 +97,7 @@ function speakingTick(cx: Cx, tick: SpeakingTick) {
   watchRawSilence(cx)
 
   if (voice.isMicTesting) gateMicTestLoopback(cx, tick, level)
-  else if (voice.isMuted) stopTransmitting(cx)
+  else if (voice.isMuted || voice.isDeafened) stopTransmitting(cx)
   else gateTransmission(cx, tick, level)
 }
 
