@@ -104,7 +104,11 @@ func (im *Importer) Preview(ctx context.Context, sub perm.Subject, link string, 
 	if err != nil {
 		return nil, err
 	}
-	return BuildPlan(tpl, in), nil
+	plan := BuildPlan(tpl, in)
+	if err := checkRoleRoom(len(in.ExistingRoles), len(plan.Roles)); err != nil {
+		return nil, err
+	}
+	return plan, nil
 }
 
 // ApplyRequest is the body of the apply call: the three confirmations and the
@@ -242,6 +246,16 @@ func (im *Importer) insertPlan(ctx context.Context, tx pgx.Tx, plan *Plan, sub p
 	return rec, nil
 }
 
+// checkRoleRoom refuses an import that would take the server past its role
+// limit; the preview asks too, so the administrator hears of it before the
+// three confirmations and not after them.
+func checkRoleRoom(existing, adding int) error {
+	if existing+adding > perm.MaxRoles {
+		return httpx.ErrConflict(fmt.Sprintf("too many roles: this server has %d and the import adds %d (at most %d)", existing, adding, perm.MaxRoles))
+	}
+	return nil
+}
+
 // insertRoles creates the roles below every existing role: the existing ones
 // move up by the number of new roles, so their order is untouched.
 func insertRoles(ctx context.Context, tx pgx.Tx, plan *Plan, c *created) error {
@@ -253,8 +267,8 @@ func insertRoles(ctx context.Context, tx pgx.Tx, plan *Plan, c *created) error {
 	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM roles`).Scan(&existing); err != nil {
 		return fmt.Errorf("count roles: %w", err)
 	}
-	if existing+n > perm.MaxRoles {
-		return httpx.ErrConflict(fmt.Sprintf("too many roles: this server has %d and the import adds %d (at most %d)", existing, n, perm.MaxRoles))
+	if err := checkRoleRoom(existing, n); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE roles SET position = position + $1 WHERE NOT is_everyone`, n); err != nil {
 		return fmt.Errorf("make room for roles: %w", err)
