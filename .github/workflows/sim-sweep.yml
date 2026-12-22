@@ -48,19 +48,38 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Sweep shard ${{ matrix.shard }} of 8
+        id: sweep
         env:
           SIM_SWEEP: "1"
           SIM_SHARD: ${{ matrix.shard }}/8
           SIM_POOL_OUT: ${{ runner.temp }}/pool
         run: npx vitest run src/lib/media/groupSim.sweep.test.ts
+      # The artifact service had an outage of several minutes in the night of
+      # 2026-12-22 (the upload ended with an HTML error page after its own five
+      # retries) and one shard's lost upload turned the whole night red. One
+      # more attempt after a pause; a shard whose sweep failed is red anyway.
       - name: Keep the shard's availability sums for the pooled budget
+        id: pool
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pool-${{ matrix.shard }}
           path: ${{ runner.temp }}/pool
           if-no-files-found: error
           # A rerun of one shard replaces its upload; the content is deterministic.
+          overwrite: true
+          retention-days: 7
+      - name: Wait before the second upload attempt
+        if: always() && steps.pool.outcome == 'failure' && steps.sweep.outcome == 'success'
+        run: sleep 120
+      - name: Keep the shard's availability sums for the pooled budget (second attempt)
+        if: always() && steps.pool.outcome == 'failure' && steps.sweep.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pool-${{ matrix.shard }}
+          path: ${{ runner.temp }}/pool
+          if-no-files-found: error
           overwrite: true
           retention-days: 7
 
@@ -76,6 +95,12 @@ jobs:
       run:
         working-directory: web
     steps:
+      # A missing shard would show up below as a pooled-budget failure; say what it is.
+      - name: Every sweep shard must have succeeded
+        if: needs.sweep.result != 'success'
+        run: |
+          echo "::error::the sweep job ended ${{ needs.sweep.result }}: a shard failed or its upload is missing, so the pooled availability is not judged (see the sweep shards)"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -94,6 +119,37 @@ jobs:
         env:
           SIM_POOL_DIR: ${{ runner.temp }}/pool
         run: npx vitest run src/lib/media/groupAvailability.pool.test.ts
+
+  # The web unit tests in a random order, with a new seed every night, so a test
+  # that depends on the order or the state another one leaves is found. It informs
+  # and does not gate: continue-on-error keeps this run (and so the release gate
+  # of scripts/nightly-gate.py) green while the step shows the failure and the
+  # seed that reproduces it. To be promoted to a gating job after two quiet weeks.
+  shuffle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Unit tests in random order
+        run: |
+          seed="$(date -u +%Y%m%d)"
+          echo "shuffle seed: $seed" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! npx vitest run --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed="$seed"; then
+            echo "::error::order-dependent test; reproduce with: cd web && npx vitest run --sequence.shuffle.files --sequence.shuffle.tests --sequence.seed=$seed"
+            exit 1
+          fi
 
   links:
     runs-on: ubuntu-latest

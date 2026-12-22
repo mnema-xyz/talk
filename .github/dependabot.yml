@@ -1,4 +1,6 @@
-# Weekly dependency updates, grouped so each ecosystem yields one PR.
+# Weekly dependency updates, grouped so each ecosystem yields one PR. Each
+# ecosystem has its own day and hour (UTC): a PR runs the whole CI (about 190
+# runner minutes), and nine at once queued for over two hours.
 # Security updates are opened immediately regardless of this schedule.
 # Every ecosystem waits 5 days after a release (cooldown) so a hijacked or
 # yanked version is usually caught before it reaches a PR.
@@ -9,6 +11,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
+      time: "03:00"
     cooldown:
       default-days: 5
     open-pull-requests-limit: 5
@@ -26,7 +29,8 @@ updates:
     directory: /loadtest/viewer
     schedule:
       interval: weekly
-      day: monday
+      day: friday
+      time: "05:00"
     cooldown:
       default-days: 5
     open-pull-requests-limit: 2
@@ -41,7 +45,8 @@ updates:
     directory: /e2e
     schedule:
       interval: weekly
-      day: monday
+      day: thursday
+      time: "03:00"
     cooldown:
       default-days: 5
     open-pull-requests-limit: 2
@@ -60,7 +65,8 @@ updates:
     directory: /web
     schedule:
       interval: weekly
-      day: monday
+      day: tuesday
+      time: "03:00"
     cooldown:
       default-days: 5
     open-pull-requests-limit: 5
@@ -100,7 +106,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: monday
+      day: friday
+      time: "03:00"
     cooldown:
       default-days: 5
     commit-message:
@@ -113,7 +120,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: monday
+      day: wednesday
+      time: "03:00"
     cooldown:
       default-days: 5
     commit-message:
@@ -130,7 +138,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: monday
+      day: wednesday
+      time: "05:00"
     cooldown:
       default-days: 5
     commit-message:
@@ -149,7 +158,8 @@ updates:
     directory: /e2e
     schedule:
       interval: weekly
-      day: monday
+      day: thursday
+      time: "05:00"
     cooldown:
       default-days: 5
     commit-message:

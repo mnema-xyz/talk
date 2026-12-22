@@ -39,6 +39,8 @@ export default defineConfig({
     baseURL,
     // A page that does not load fails within this, with the requests it waited for (tests/navigation-diagnostics.ts), instead of waiting for the test timeout.
     navigationTimeout: 45_000,
+    // An action (click, fill, press) that cannot be done fails within this, naming its locator, instead of waiting out the whole test timeout (a 240 s test lost 4 minutes and ended as "browser has been closed").
+    actionTimeout: 20_000,
     locale: 'de-DE',
     // Every attempt is traced and the failed ones are kept, so a first attempt that fails and a retry that passes still leaves its trace (CI uploads test-results even on a green job).
     trace: 'retain-on-failure',

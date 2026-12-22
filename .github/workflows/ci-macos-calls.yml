@@ -7,13 +7,20 @@ name: CI (macOS calls)
 on:
   push:
     branches: [main]
+  # A pull request runs the call specs only when it can change what they
+  # exercise. Hosted macOS runners are scarce: a Dependabot wave of compose,
+  # Dockerfile or workflow bumps queued 54 of these jobs for over two hours and
+  # GitHub cancelled them ("not acquired by Runner of type hosted").
   pull_request:
-    paths-ignore:
-      - doc/**
-      - '*.md'
-      - CHANGELOG.md
-      - version.txt
-      - .release-please-manifest.json
+    paths:
+      - web/**
+      - e2e/**
+      - internal/sfu/**
+      - internal/ws/**
+      - internal/turnrelay/**
+      - go.mod
+      - go.sum
+      - .github/workflows/ci-macos-calls.yml
 
 permissions:
   contents: read
