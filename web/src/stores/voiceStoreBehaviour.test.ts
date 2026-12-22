@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setMicTrackEnabled } from '../talk/lib/micEnable'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import { useVoiceStore } from './voice'
@@ -222,6 +223,12 @@ describe('voice membership events and moderator profile updates', () => {
   })
 })
 
+function trackFor(isMuted: boolean, isDeafened: boolean, wanted: boolean) {
+  const track = new TestTrack()
+  setMicTrackEnabled(track, wanted, { isMuted, isDeafened })
+  return track.enabled
+}
+
 describe('local mute, deafen and call controls', () => {
   it('mutes actual outgoing tracks, keeps local marks authoritative, and does not unmute on undeafen', () => {
     auth.useAuthStore().user = userFixture({ id: 'me' })
@@ -247,6 +254,28 @@ describe('local mute, deafen and call controls', () => {
     expect(voice.isMuted).toBe(true)
     expect(vi.mocked(playSoundEffect)).toHaveBeenCalledWith('unmute')
     expect(vi.mocked(playSoundEffect)).toHaveBeenCalledWith('undeafen')
+  })
+
+  it('unmuting while deafened also undeafens, so the microphone is never live under a deafened mark', () => {
+    auth.useAuthStore().user = userFixture({ id: 'me' })
+    const voice = useVoiceStore()
+    const stream = streamFixture()
+    const track = new TestTrack()
+    stream.addTrack(track)
+    voice.localAudioStream = stream
+    voice.toggleDeafen()
+    voice.toggleMute()
+    expect(voice.isDeafened).toBe(false)
+    expect(voice.isMuted).toBe(false)
+    expect(track.enabled).toBe(true)
+    expect(voice.muteStateOf('me')).toEqual({ muted: false, deafened: false })
+  })
+
+  it('never enables a track while muted or deafened', () => {
+    expect(trackFor(true, false, true)).toBe(false)
+    expect(trackFor(false, true, true)).toBe(false)
+    expect(trackFor(false, false, false)).toBe(false)
+    expect(trackFor(false, false, true)).toBe(true)
   })
 
   it('toggles stream audio independently and joining or leaving changes the active view', () => {

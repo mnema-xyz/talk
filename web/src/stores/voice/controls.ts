@@ -1,3 +1,4 @@
+import { setMicTrackEnabled } from '../../talk/lib/micEnable'
 import { playSoundEffect } from '../../talk/lib/soundEffects'
 import { DEFAULT_STREAM_QUALITY, normalizeQuality, SCREEN_QUALITY_STORAGE_KEY } from '../../talk/lib/streamQuality'
 import type { ScreenQuality } from '../../talk/lib/streamQuality'
@@ -15,13 +16,20 @@ export function recordPing(cs: VoiceState, rtt: number) {
 }
 
 export function toggleMute(cs: VoiceState) {
-  cs.isMuted.value = !cs.isMuted.value
-  playSoundEffect(cs.isMuted.value ? 'mute' : 'unmute')
-  if (cs.localAudioStream.value) {
-    cs.localAudioStream.value.getAudioTracks().forEach(track => {
-      track.enabled = !cs.isMuted.value
-    })
+  // Unmuting while deafened also undeafens: the microphone never goes live under a deafened mark.
+  if (cs.isDeafened.value) {
+    cs.isDeafened.value = false
+    cs.isMuted.value = false
+  } else {
+    cs.isMuted.value = !cs.isMuted.value
   }
+  playSoundEffect(cs.isMuted.value ? 'mute' : 'unmute')
+  applyMicTracks(cs)
+}
+
+function applyMicTracks(cs: VoiceState) {
+  cs.localAudioStream.value?.getAudioTracks().forEach(track =>
+    setMicTrackEnabled(track, true, { isMuted: cs.isMuted.value, isDeafened: cs.isDeafened.value }))
 }
 
 export function toggleDeafen(cs: VoiceState) {
@@ -29,11 +37,7 @@ export function toggleDeafen(cs: VoiceState) {
   playSoundEffect(cs.isDeafened.value ? 'deafen' : 'undeafen')
   if (cs.isDeafened.value) {
     cs.isMuted.value = true
-    if (cs.localAudioStream.value) {
-      cs.localAudioStream.value.getAudioTracks().forEach(track => {
-        track.enabled = false
-      })
-    }
+    applyMicTracks(cs)
   }
 }
 
