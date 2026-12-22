@@ -6,7 +6,6 @@ import { usePermissionsStore } from './stores/permissions'
 import { useChatStore } from './stores/chat'
 import { useVoiceStore } from './stores/voice'
 import { useAccountStore } from './stores/account'
-import { useBlocksStore } from './stores/blocks'
 import { useServerFeaturesStore } from './stores/serverFeatures'
 import { recoveryFromLocation } from './app/lib/recoveryLink'
 import { currentRoute, navigate, consumePendingRoute, savePendingRoute } from './shared/lib/router'
@@ -29,6 +28,7 @@ import BotModalDialog from './chat/components/BotModalDialog.vue'
 import ConnectionStatsModal from './talk/components/ConnectionStatsModal.vue'
 import { openSettings } from './shared/lib/settingsDialog'
 import { installGlobalSearch } from './chat/lib/globalSearch'
+import { loadCommunityData } from './app/lib/communityLoad'
 import { notifyDialogOpen } from './shared/lib/notifyDialog'
 import EventsModal from './events/components/EventsModal.vue'
 import { closeEvents, eventsRequest } from './events/lib/eventsDialog'
@@ -146,13 +146,7 @@ async function initializeApp() {
   // What the server can do decides what is fetched next and how the socket opens.
   await useServerFeaturesStore().load()
   if (!alive) return
-  await Promise.all([
-    chatStore.fetchChannels(),
-    chatStore.fetchMembers(),
-    chatStore.fetchReadState(),
-    chatStore.fetchNotificationSettings(),
-    useBlocksStore().load()
-  ])
+  await loadCommunityData(chatStore)
   if (!alive) return
   chatStore.dmsLoaded = false
   chatStore.initWebSocket()

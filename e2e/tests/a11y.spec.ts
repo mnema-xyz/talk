@@ -92,7 +92,6 @@ test('the search and the shortcuts dialogs meet WCAG AA and keep Tab inside', as
   const id = responseString(await apiFetch(page, 'POST', '/api/admin/channels', { name: `${CHANNEL}-dlg`, type: 'text' }), 'id')
   await page.goto(`/c/${id}`)
   await expect(page.getByRole('textbox').first()).toBeVisible()
-  await page.waitForTimeout(1500) // the shortcuts are installed once the app has loaded
   await page.keyboard.press('Control+k')
   const search = page.getByRole('dialog')
   await expect(search).toBeVisible()
