@@ -1,7 +1,10 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { summarizeStats, rateJitter } from './rtcStats'
 import { micStatus } from './rtcFlowRows'
 import { setLocale, t } from '../../i18n'
+
+// The suite assumes the default language (German); the one test that switches must not leave it behind.
+afterEach(() => setLocale('de'))
 
 function report({ bytesSent = 10000, bytesReceived = 20000, timestamp = 1000 } = {}) {
   return [

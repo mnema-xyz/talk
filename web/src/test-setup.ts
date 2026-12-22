@@ -34,8 +34,8 @@ config.global.plugins = [i18nPlugin]
 config.global.directives = { tooltip, maxChars, fullText, entering }
 setLocale('de')
 
-// Language and persisted settings are the page's state: no test inherits another's.
-beforeEach(() => { setLocale('de'); resetChosenLocale(); localStorage.clear() })
+// The language chosen on the login screen and the persisted settings are the page's state: no test inherits another's.
+beforeEach(() => { resetChosenLocale(); globalThis.localStorage?.clear() })
 
 // Unsent drafts live in the page's storage: no test inherits another's.
 beforeEach(() => clearAllDrafts())
