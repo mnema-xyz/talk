@@ -1,11 +1,7 @@
 package ws
 
 import (
-	"crypto/rand"
-	"encoding/hex"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
 	"log/slog"
-	"net/http"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -45,6 +41,8 @@ type Client struct {
 	// revalidateFails counts consecutive revalidation database errors.
 	revalidateFails int
 	closeOnce       sync.Once
+	// policyMu serialises applyMediaPolicy for this member.
+	policyMu sync.Mutex
 	// closing is set by the first deliver that finds the buffer full, so a
 	// slow client's later events don't each start another close.
 	closing atomic.Bool
@@ -334,67 +332,3 @@ func (c *Client) joinRefusal(snap *perm.Snapshot) string {
 	}
 	return "missing_permission"
 }
-
-// connIDAttr names a connection in the log: every line the hub and the SFU
-// write for one WebSocket carries it, which is what tells two sessions of one
-// member apart (doc/operations.md). It stays in the log: no event carries it
-// and no other member learns it.
-const connIDAttr = "conn_id"
-
-// newConnID mints the id of a connection that has no upgrade request to take
-// one from: 8 random bytes, enough to stay unique among the connections of a
-// log's lifetime.
-func newConnID() string {
-	var b [8]byte
-	_, _ = rand.Read(b[:]) // never fails (crypto/rand)
-	return hex.EncodeToString(b[:])
-}
-
-// nameConnFor names the connection of the upgrade request r. The request id
-// the server made up for r becomes the connection's id, which puts its "http"
-// access line and everything the connection logs later under one id. A
-// request id that came with the request (X-Request-Id, which the middleware
-// accepted as it was) never does: whoever sends it could pick the id of
-// another session, or one id for many. Such a connection gets a random id,
-// and the value it sent is logged once, when it connects.
-func (c *Client) nameConnFor(r *http.Request) {
-	id := httpx.RequestIDFromContext(r.Context())
-	if id != "" && id == r.Header.Get("X-Request-Id") {
-		c.clientRequestID, id = id, ""
-	}
-	c.nameConn(id)
-}
-
-// connectedAttrs are the attributes of the "ws connected" line.
-func (c *Client) connectedAttrs() []any {
-	attrs := []any{"user", c.User.Username}
-	if c.clientRequestID != "" {
-		// Bounded and free of anything but letters, digits, ".", "_" and "-":
-		// the middleware accepts nothing else as a request id.
-		attrs = append(attrs, "client_request_id", c.clientRequestID)
-	}
-	return attrs
-}
-
-// nameConn gives the connection its id and binds it to the connection's
-// logger once, so no log call builds the attribute again.
-func (c *Client) nameConn(id string) {
-	if id == "" {
-		id = newConnID()
-	}
-	c.connID = id
-	c.log = slog.With(connIDAttr, id)
-}
-
-// logger is the connection's logger. A client made without an id (tests)
-// logs like the rest of the server.
-func (c *Client) logger() *slog.Logger {
-	if c == nil || c.log == nil {
-		return slog.Default()
-	}
-	return c.log
-}
-
-// panics is the connection's id for the panic line of its goroutines, timers
-// and callbacks.
-func (c *Client) panics() safego.Conn { return safego.Conn(c.connID) }

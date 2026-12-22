@@ -57,6 +57,64 @@ describe('a reconnect during the microphone prompt', () => {
   })
 })
 
+describe('a resume after the TURN credential may have run out', () => {
+  it('fetches a fresh ICE config before the new connection is set up', async () => {
+    const { rtc, sent } = await joined()
+    const fetchMock = vi.mocked(fetch)
+    fetchMock.mockClear()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60 * 60 * 1000 })
+    try {
+      rtc.rejoinAfterReconnect()
+      await flushPromises()
+      expect(fetchMock).toHaveBeenCalledWith('/api/webrtc/config', expect.anything())
+      expect(of(sent, 'voice_join').at(-1)).toEqual({ type: 'voice_join', payload: { channel_id: 'ch-1', resume: true, tab: expect.any(String) } })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('a resume whose ICE config request stalls', () => {
+  const resumes = (sent: { type: string, payload?: unknown }[]) => of(sent, 'voice_join').filter(e => (e.payload as { resume?: boolean }).resume)
+
+  async function oldCall() {
+    const ctx = await joined()
+    vi.mocked(fetch).mockClear()
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.now() + 2 * 60 * 60 * 1000 })
+    return ctx
+  }
+
+  it('resumes with the config it has when the request never settles', async () => {
+    const { rtc, sent } = await oldCall()
+    try {
+      let answer: (res: Response) => void = () => {}
+      vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(resolve => { answer = resolve }))
+      rtc.rejoinAfterReconnect()
+      await vi.advanceTimersByTimeAsync(3900)
+      expect(resumes(sent)).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(resumes(sent)).toHaveLength(1)
+      // The request is cached module-wide: settle it so later tests do not wait for it.
+      answer(new Response('{}', { status: 500 }))
+      await vi.advanceTimersByTimeAsync(10)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('resumes once when the answer comes after the limit', async () => {
+    const { rtc, sent } = await oldCall()
+    try {
+      let answer: (res: Response) => void = () => {}
+      vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(resolve => { answer = resolve }))
+      rtc.rejoinAfterReconnect()
+      await vi.advanceTimersByTimeAsync(4100)
+      expect(resumes(sent)).toHaveLength(1)
+      answer(new Response(JSON.stringify({ ice_servers: [] }), { status: 200 }))
+      await vi.advanceTimersByTimeAsync(10)
+      expect(resumes(sent)).toHaveLength(1)
+    } finally { vi.useRealTimers() }
+  })
+})
+
 describe('leaving while connected', () => {
   it('sends voice_leave with channel_id and tab when join was sent', async () => {
     const { rtc, sent } = await joined()

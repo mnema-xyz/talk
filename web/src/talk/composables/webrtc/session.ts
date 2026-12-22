@@ -7,7 +7,7 @@ import { usePermissionsStore } from '../../../stores/permissions'
 import { mediaCall } from '../../../lib/media/api'
 import { t } from '../../../i18n'
 import type { SubscribeRequest, ServerEventPayloads } from '../../../types/events'
-import { loadIceServers } from './iceServers'
+import { iceServersExpired, loadIceServers } from './iceServers'
 import { withAudioSettings } from './audioNotice'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
@@ -198,6 +198,9 @@ export function sendMuteState(cx: Cx) {
   chat.sendWSEvent('voice_mute_state', { muted: !!voice.isMuted, deafened: !!voice.isDeafened })
 }
 
+// How long a resume waits for a fresh ICE config before it goes on without.
+export const ICE_RELOAD_LIMIT_MS = 4000
+
 // How long the room state after a rejoin gets to arrive.
 const ROOM_STATE_GRACE_MS = 5000
 
@@ -216,6 +219,24 @@ export function rejoinAfterReconnect(cx: Cx) {
     }
     return
   }
+  // The TURN credential minted at the join may have expired by now (a call
+  // can outlive it): a stale config is refetched before the new connection uses it.
+  if (!iceServersExpired()) { resumeCall(cx, channelId); return }
+  // A stalled request must not keep the call from resuming: after the limit
+  // it resumes with the config it has, and a late answer only updates the cache.
+  const gen = st.joinGeneration
+  let resumed = false
+  const resume = () => {
+    if (resumed || gen !== st.joinGeneration || voice.currentChannelId !== channelId) return
+    resumed = true
+    resumeCall(cx, channelId)
+  }
+  const limit = setTimeout(resume, ICE_RELOAD_LIMIT_MS)
+  void loadIceServers().then(() => { clearTimeout(limit); resume() })
+}
+
+function resumeCall(cx: Cx, channelId: string) {
+  const { voice, chat } = cx
   // The server keeps the roster across a short disconnect, so nobody else
   // joins or leaves and a handshake that was dropped is not sent again.
   setupPeerConnection(cx)
