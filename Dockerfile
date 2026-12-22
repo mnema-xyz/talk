@@ -67,7 +67,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # --- Stage 3: runtime files, prepared on the build machine ---
 # CA bundle, time zone data and /etc/passwd are the same on every
 # architecture, so they are assembled here and copied into the target image.
-FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS rootfs
+FROM --platform=$BUILDPLATFORM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS rootfs
 RUN apk add --no-cache ca-certificates tzdata
 # Least-privilege runtime user. The binary writes nothing to disk except
 # multipart upload temp files in /tmp; media lives in S3, data in PostgreSQL.
@@ -79,8 +79,8 @@ RUN adduser -D -H -u 10001 app
 # build machine's apk upgrades only the named packages inside it, with
 # --no-scripts (nothing of the target architecture runs). Drop a package from
 # the list once the pinned base ships its fixed version.
-FROM --platform=$TARGETPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS targetbase
-FROM --platform=$BUILDPLATFORM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS patched
+FROM --platform=$TARGETPLATFORM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS targetbase
+FROM --platform=$BUILDPLATFORM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS patched
 ARG TARGETARCH
 # The upgrade below is cached by its text, so a package fixed after the layer
 # was first built (busybox r12, 2026-12) is never picked up. Bump the date to
@@ -92,7 +92,7 @@ RUN echo "apk upgrade ${APK_UPGRADE_DATE}" && case "${TARGETARCH}" in amd64) a=x
       busybox busybox-binsh ssl_client libssl3 libcrypto3
 
 # --- Stage 5: runtime ---
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 COPY --from=patched /newroot/ /
 COPY --from=rootfs /etc/passwd /etc/group /etc/shadow /etc/
 COPY --from=rootfs /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
