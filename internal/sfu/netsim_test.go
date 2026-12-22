@@ -56,12 +56,12 @@ type simViewer struct {
 	plis                  int
 	dups                  int
 	// what the SFU handed the viewer, before the link: numbering must stay one stream
-	sunkAny                            bool
-	sunkSeq                            uint16
-	sunkTS                             uint32
-	seqJumps, seqBack, tsBack, layerSw int
-	seenExt                            map[int64]bool
-	ext                                int64
+	sunkAny                   bool
+	sunkSeq                   uint16
+	sunkTS                    uint32
+	seqJumps, seqBack, tsBack int
+	seenExt                   map[int64]bool
+	ext                       int64
 }
 
 type late struct {
@@ -253,9 +253,8 @@ func (v *simViewer) report(now time.Time, start time.Time) {
 }
 
 type simResult struct {
-	viewers    []*simViewer
-	pliPerSec  [3]float64
-	goroutines int
+	viewers   []*simViewer
+	pliPerSec [3]float64
 }
 
 func runSim(t *testing.T, seed uint64, dur time.Duration, links []simLink, prefs []int, pubDead func(time.Duration) bool, uplink ...float64) simResult {
