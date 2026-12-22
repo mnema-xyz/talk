@@ -45,6 +45,8 @@ type Client struct {
 	// revalidateFails counts consecutive revalidation database errors.
 	revalidateFails int
 	closeOnce       sync.Once
+	// policyMu serialises applyMediaPolicy for this member.
+	policyMu sync.Mutex
 	// closing is set by the first deliver that finds the buffer full, so a
 	// slow client's later events don't each start another close.
 	closing atomic.Bool

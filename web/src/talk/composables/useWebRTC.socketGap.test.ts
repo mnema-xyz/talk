@@ -57,6 +57,23 @@ describe('a reconnect during the microphone prompt', () => {
   })
 })
 
+describe('a resume after the TURN credential may have run out', () => {
+  it('fetches a fresh ICE config before the new connection is set up', async () => {
+    const { rtc, sent } = await joined()
+    const fetchMock = vi.mocked(fetch)
+    fetchMock.mockClear()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60 * 60 * 1000 })
+    try {
+      rtc.rejoinAfterReconnect()
+      await flushPromises()
+      expect(fetchMock).toHaveBeenCalledWith('/api/webrtc/config', expect.anything())
+      expect(of(sent, 'voice_join').at(-1)).toEqual({ type: 'voice_join', payload: { channel_id: 'ch-1', resume: true, tab: expect.any(String) } })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('leaving while connected', () => {
   it('sends voice_leave with channel_id and tab when join was sent', async () => {
     const { rtc, sent } = await joined()

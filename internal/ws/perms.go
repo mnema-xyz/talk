@@ -99,6 +99,12 @@ func (c *Client) mediaDenied(snap *perm.Snapshot, ch uuid.UUID) sfu.SourceSet {
 // applyMediaPolicy sets which sources c's media peer may publish, from the
 // current permissions, and unpublishes whatever it may no longer send. Used
 // after joining and whenever permissions change.
+//
+// Two callers can run at once for one member (a talk-power change and the
+// permission sweep). Each computes and stores under c.policyMu from a snapshot
+// read inside the lock, so the last writer always holds the newest state and
+// an older snapshot cannot widen the set again. snap is only the fallback when
+// the permissions cannot be loaded.
 func (h *Hub) applyMediaPolicy(c *Client, snap *perm.Snapshot) {
 	cur := c.currentVoice()
 	if cur == nil {
@@ -107,6 +113,11 @@ func (h *Hub) applyMediaPolicy(c *Client, snap *perm.Snapshot) {
 	peer := c.peer()
 	if peer == nil {
 		return
+	}
+	c.policyMu.Lock()
+	defer c.policyMu.Unlock()
+	if fresh, ok := h.permSnapshot(*cur); ok {
+		snap = fresh
 	}
 	denied := c.mediaDenied(snap, *cur)
 	peer.SetDeniedSources(denied)

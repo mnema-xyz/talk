@@ -7,7 +7,7 @@ import { usePermissionsStore } from '../../../stores/permissions'
 import { mediaCall } from '../../../lib/media/api'
 import { t } from '../../../i18n'
 import type { SubscribeRequest, ServerEventPayloads } from '../../../types/events'
-import { loadIceServers } from './iceServers'
+import { iceServersExpired, loadIceServers } from './iceServers'
 import { withAudioSettings } from './audioNotice'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
@@ -216,6 +216,17 @@ export function rejoinAfterReconnect(cx: Cx) {
     }
     return
   }
+  // The TURN credential minted at the join may have expired by now (a call
+  // can outlive it): a stale config is refetched before the new connection uses it.
+  if (!iceServersExpired()) { resumeCall(cx, channelId); return }
+  const gen = st.joinGeneration
+  void loadIceServers().then(() => {
+    if (gen === st.joinGeneration && voice.currentChannelId === channelId) resumeCall(cx, channelId)
+  })
+}
+
+function resumeCall(cx: Cx, channelId: string) {
+  const { voice, chat } = cx
   // The server keeps the roster across a short disconnect, so nobody else
   // joins or leaves and a handshake that was dropped is not sent again.
   setupPeerConnection(cx)
