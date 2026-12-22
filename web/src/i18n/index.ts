@@ -49,6 +49,11 @@ export function chooseLocale(l: unknown): void {
   setLocale(l)
 }
 
+/** Forgets the language picked on purpose; used by tests, which must not inherit each other's choice. */
+export function resetChosenLocale(): void {
+  explicitChoice = null
+}
+
 export function explicitLocale(): Locale | null {
   return explicitChoice
 }

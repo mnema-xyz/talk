@@ -23,7 +23,7 @@ function invoke(item: ContextMenuItem) {
   return item.action()
 }
 beforeEach(() => { setActivePinia(createPinia()); vi.useFakeTimers() })
-afterEach(() => vi.useRealTimers())
+afterEach(() => { vi.useRealTimers(); setLocale('de') })
 
 describe('stream quality menu and sampling', () => {
   it('keeps Custom selected when its values are edited to a preset\'s', () => {

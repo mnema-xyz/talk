@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../components/GlobalSearch.vue', () => ({ default: { template: '<div data-search-host>Search</div>' } }))
+const searchHost = vi.hoisted(() => () => ({ default: { template: '<div data-search-host>Search</div>' } }))
+vi.mock('../components/GlobalSearch.vue', searchHost)
 import { searchOpen, searchText, openSearch, installGlobalSearch, uninstallGlobalSearch } from './globalSearch'
 
 afterEach(() => {
@@ -11,8 +12,8 @@ afterEach(() => {
 describe('global search keyboard lifecycle', () => {
   it('installs once, mounts one modal, toggles Ctrl/Meta+K and removes the listener at logout', async () => {
     uninstallGlobalSearch()
+    // The modal is mounted once per page (even when an earlier test opened it): exactly one host, however often it opens.
     const count = () => document.querySelectorAll('[data-search-host]').length
-    const initial = count()
     const add = vi.spyOn(window, 'addEventListener')
     installGlobalSearch()
     installGlobalSearch()
@@ -30,11 +31,11 @@ describe('global search keyboard lifecycle', () => {
     expect(open.defaultPrevented).toBe(true)
     await vi.dynamicImportSettled()
     expect(searchOpen.value).toBe(true)
-    expect(count()).toBe(initial + 1)
+    expect(count()).toBe(1)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))
     await vi.dynamicImportSettled()
     expect(searchOpen.value).toBe(false)
-    expect(count()).toBe(initial + 1)
+    expect(count()).toBe(1)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
     await vi.dynamicImportSettled()
     expect(searchOpen.value).toBe(true)
@@ -86,10 +87,12 @@ describe('failed lazy load', () => {
     await fresh.openSearch()
     expect(fresh.searchOpen.value).toBe(false)
     expect(log).toHaveBeenCalled()
-    vi.doMock('../components/GlobalSearch.vue', () => ({ default: { template: '<div data-search-host>Search</div>' } }))
+    vi.doMock('../components/GlobalSearch.vue', searchHost)
     await fresh.openSearch()
     expect(fresh.searchOpen.value).toBe(true)
-    vi.doUnmock('../components/GlobalSearch.vue')
+    // The host of this private module copy must not count in the tests of the page's own module.
+    document.querySelectorAll('[data-search-host]').forEach(host => host.parentElement?.remove())
+    // Back to the stub of the file: unmocking would hand later tests the real component.
     log.mockRestore()
   })
 })

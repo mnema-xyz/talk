@@ -5,6 +5,11 @@ import { decodeServerEvent } from '../../types/events'
 import { fixtureId } from '../../test-fixtures.fixture'
 import { useWebRTC } from './useWebRTC'
 import { useChatStore } from '../../stores/chat'
+import { useToastStore } from '../../stores/toast'
+import { usePermissionsStore } from '../../stores/permissions'
+import { setLocale, t } from '../../i18n'
+import { installMediaCall } from '../../lib/media/api'
+import { recent } from '../lib/voiceSession'
 import { installHarness, permissiveMediaCall, type ClientSentEvent, FakeAudioContext, FakePC, SFU_OFFER, fakeStream, fakeTrack, grantMic, joined, micRequests, negotiate, remoteStreamFor, setup } from './useWebRTC.harness.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
@@ -90,9 +95,6 @@ describe('shared watchers', () => {
 describe('kicked from voice', () => {
   it('ends the call locally without a leave and does not rejoin', async () => {
     const { rtc, chat, voice, sent } = setup()
-    const { useToastStore } = await import('../../stores/toast')
-    const { t } = await import('../../i18n')
-    const { recent } = await import('../lib/voiceSession')
     const join = rtc.joinVoiceChannel('ch-1')
     const mic = await grantMic()
     await join
@@ -113,9 +115,6 @@ describe('kicked from voice', () => {
 
   it.each(['de', 'en'] as const)('ends a refused full-room join with the %s capacity message and no retry', async language => {
     const { rtc, chat, voice, sent } = setup()
-    const { useToastStore } = await import('../../stores/toast')
-    const { setLocale, t } = await import('../../i18n')
-    const { recent } = await import('../lib/voiceSession')
     setLocale(language)
     try {
       const channelId = fixtureId(301)
@@ -145,9 +144,6 @@ describe('kicked from voice', () => {
 
   it('refuses to start a join the member may not make', async () => {
     const { rtc, sent, voice } = setup()
-    const { useToastStore } = await import('../../stores/toast')
-    const { usePermissionsStore } = await import('../../stores/permissions')
-    const { t } = await import('../../i18n')
     vi.spyOn(usePermissionsStore(), 'canIn').mockReturnValue(false)
     await rtc.joinVoiceChannel('ch-1')
     expect(voice.currentChannelId).toBeNull()
@@ -157,9 +153,6 @@ describe('kicked from voice', () => {
 
   it('refuses to join with a browser that cannot seal call media, and asks for no microphone', async () => {
     const { rtc, sent, voice } = setup()
-    const { useToastStore } = await import('../../stores/toast')
-    const { installMediaCall } = await import('../../lib/media/api')
-    const { t } = await import('../../i18n')
     installMediaCall({ ...permissiveMediaCall, canSeal: () => Promise.resolve(false) })
     try {
       await rtc.joinVoiceChannel('ch-1')
@@ -172,8 +165,6 @@ describe('kicked from voice', () => {
 
   it('ends a call whose connect permission was withdrawn', async () => {
     const { rtc, chat, voice } = setup()
-    const { useToastStore } = await import('../../stores/toast')
-    const { t } = await import('../../i18n')
     const join = rtc.joinVoiceChannel('ch-2')
     await grantMic()
     await join
@@ -184,7 +175,6 @@ describe('kicked from voice', () => {
 
   it('ignores a stale full-room refusal for a different channel', async () => {
     const { rtc, chat, voice } = setup()
-    const { useToastStore } = await import('../../stores/toast')
     const join = rtc.joinVoiceChannel('ch-2')
     await grantMic()
     await join
