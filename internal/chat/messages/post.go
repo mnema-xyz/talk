@@ -2,9 +2,8 @@ package messages
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"log/slog"
-	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -20,7 +19,6 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/events/wire"
 	"github.com/mnema-xyz/talk/v3/internal/httpx"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/worker"
 )
 
 // Posting a message is shared by plain messages and uploads (media package).
@@ -94,6 +92,10 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 	}
 	var id uuid.UUID
 	var stored *core.Message
+	var gc groupCharge
+	// ranToEnd is set when the callback finished: a later error is then the
+	// commit's, and may still mean the message was stored.
+	ranToEnd := false
 	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		// The channel row is locked until the commit (insertMessageTx): the
 		// next post must not wait for this one's WAL flush too (AwaitDurable).
@@ -101,7 +103,7 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 			return err
 		}
 		var err error
-		if id, err = insertMessageTx(ctx, tx, in.online, nm, rules); err != nil {
+		if id, err = insertMessageTx(ctx, tx, in.online, nm, rules, &gc); err != nil {
 			return err
 		}
 		if also != nil {
@@ -110,9 +112,13 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 			}
 		}
 		stored, err = finishInsert(ctx, in, tx, nm, id)
+		ranToEnd = err == nil
 		return err
 	})
 	if err != nil {
+		if !ranToEnd || errors.Is(err, pgx.ErrTxCommitRollback) {
+			gc.refund() // certainly nothing was stored: the send does not use up the hourly bound
+		}
 		return uuid.Nil, nil, err
 	}
 	// Nobody hears of the message (the answer, message_create) before it is
@@ -181,8 +187,8 @@ func ScreenText(ctx context.Context, p *db.Pool, channelID, userID, messageID uu
 // holds the channel row and waits for the user's row (the mention's foreign
 // key). One of the two is aborted and fails once; it needs the Talk's leader
 // to erase their account while being mentioned in it.
-func insertMessageTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource, nm NewMessage, rules sendRules) (uuid.UUID, error) {
-	if err := gatePost(ctx, tx, nm, rules); err != nil { // locks the channel row
+func insertMessageTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource, nm NewMessage, rules sendRules, gc *groupCharge) (uuid.UUID, error) {
+	if err := gatePost(ctx, tx, nm, rules, gc); err != nil { // locks the channel row
 		return uuid.Nil, err
 	}
 	id, err := CreateMessage(ctx, tx, nm) // and notes its number on the row
@@ -201,71 +207,6 @@ func insertMessageTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSourc
 		}
 	}
 	return id, nil
-}
-
-// enforceSlowMode refuses a message that comes too soon after the author's
-// last one in the channel and otherwise records this post as the last one.
-// The time of the last post lives in its own table, so deleting a message does
-// not reset the wait, and the upsert runs in the insert's transaction: its row
-// lock makes a concurrent post wait and then see the new time, so two requests
-// cannot both slip through the same gap.
-func enforceSlowMode(ctx context.Context, tx pgx.Tx, channelID, userID uuid.UUID, seconds int) error {
-	if seconds == 0 {
-		return nil
-	}
-	tag, err := tx.Exec(ctx, `
-		INSERT INTO slow_mode_posts (channel_id, user_id, last_post_at) VALUES ($1, $2, clock_timestamp())
-		ON CONFLICT (channel_id, user_id) DO UPDATE SET last_post_at = clock_timestamp()
-		WHERE slow_mode_posts.last_post_at + make_interval(secs => $3) <= clock_timestamp()`,
-		channelID, userID, float64(seconds))
-	if err != nil {
-		return fmt.Errorf("record post for slow mode: %w", err)
-	}
-	if tag.RowsAffected() == 1 {
-		return nil
-	}
-	var wait float64
-	if err := tx.QueryRow(ctx, `
-		SELECT EXTRACT(EPOCH FROM (last_post_at + make_interval(secs => $3) - clock_timestamp()))
-		FROM slow_mode_posts WHERE channel_id = $1 AND user_id = $2`, channelID, userID, float64(seconds)).Scan(&wait); err != nil {
-		return fmt.Errorf("check slow mode: %w", err)
-	}
-	wait = math.Max(wait, 0.001)
-	return &httpx.APIError{
-		Status: http.StatusTooManyRequests, Code: httpx.CodeRateLimited, RetryAfter: time.Duration(wait * float64(time.Second)),
-		Message: fmt.Sprintf("slow mode: wait %d s before posting again", int(math.Ceil(wait))),
-	}
-}
-
-// PruneSlowMode forgets post times older than the longest slow mode: they can
-// no longer hold anybody back.
-func PruneSlowMode(ctx context.Context, q db.Querier) (int64, error) {
-	tag, err := q.Exec(ctx, `DELETE FROM slow_mode_posts WHERE last_post_at < clock_timestamp() - make_interval(secs => $1)`, float64(core.MaxSlowModeSeconds))
-	return tag.RowsAffected(), err
-}
-
-// RunSlowModePrune prunes slow mode post times and old send nonces every
-// interval until ctx ends.
-func RunSlowModePrune(ctx context.Context, q db.Querier, every time.Duration) {
-	t := time.NewTicker(every)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			worker.Tick(worker.JobSlowMode, func() error {
-				_, err := PruneSlowMode(ctx, q)
-				if err == nil {
-					_, err = PruneNonces(ctx, q)
-				}
-				if err != nil && ctx.Err() == nil {
-					slog.Warn("slow mode prune failed", "err", err)
-				}
-				return worker.IgnoreDone(ctx, err)
-			})
-		}
-	}
 }
 
 // PublishMessage loads a stored message, broadcasts message_create, moves the
