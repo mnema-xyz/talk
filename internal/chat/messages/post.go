@@ -94,6 +94,7 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 	}
 	var id uuid.UUID
 	var stored *core.Message
+	var gc groupCharge
 	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		// The channel row is locked until the commit (insertMessageTx): the
 		// next post must not wait for this one's WAL flush too (AwaitDurable).
@@ -101,7 +102,7 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 			return err
 		}
 		var err error
-		if id, err = insertMessageTx(ctx, tx, in.online, nm, rules); err != nil {
+		if id, err = insertMessageTx(ctx, tx, in.online, nm, rules, &gc); err != nil {
 			return err
 		}
 		if also != nil {
@@ -113,6 +114,7 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 		return err
 	})
 	if err != nil {
+		gc.refund() // nothing was stored: the send does not use up the hourly bound
 		return uuid.Nil, nil, err
 	}
 	// Nobody hears of the message (the answer, message_create) before it is
@@ -181,8 +183,8 @@ func ScreenText(ctx context.Context, p *db.Pool, channelID, userID, messageID uu
 // holds the channel row and waits for the user's row (the mention's foreign
 // key). One of the two is aborted and fails once; it needs the Talk's leader
 // to erase their account while being mentioned in it.
-func insertMessageTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource, nm NewMessage, rules sendRules) (uuid.UUID, error) {
-	if err := gatePost(ctx, tx, nm, rules); err != nil { // locks the channel row
+func insertMessageTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource, nm NewMessage, rules sendRules, gc *groupCharge) (uuid.UUID, error) {
+	if err := gatePost(ctx, tx, nm, rules, gc); err != nil { // locks the channel row
 		return uuid.Nil, err
 	}
 	id, err := CreateMessage(ctx, tx, nm) // and notes its number on the row

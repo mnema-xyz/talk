@@ -307,17 +307,23 @@ func cleanDMMembers(nd NewDM) ([]uuid.UUID, error) {
 }
 
 func createDMOnce(ctx context.Context, p *db.Pool, nd NewDM) (id uuid.UUID, created bool, err error) {
+	charged := 0
 	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) (err error) {
-		if id, created, err = startDMTx(ctx, tx, nd); err != nil || nd.Load == nil {
+		if id, created, err = startDMTx(ctx, tx, nd, &charged); err != nil || nd.Load == nil {
 			return err
 		}
 		return nd.Load(tx, id)
 	})
+	if err != nil {
+		refundAdds(nd.Creator, charged) // nothing was created: the budget is not used up
+	}
 	return id, created, err
 }
 
-// startDMTx finds the conversation of a pair or inserts the new one in tx.
-func startDMTx(ctx context.Context, tx pgx.Tx, nd NewDM) (id uuid.UUID, created bool, err error) {
+// startDMTx finds the conversation of a pair or inserts the new one in tx. It
+// adds what it took from the daily add budget to *charged, for the caller to
+// give back when the transaction fails.
+func startDMTx(ctx context.Context, tx pgx.Tx, nd NewDM, charged *int) (id uuid.UUID, created bool, err error) {
 	// One member's starts are serialized, so the limits hold; so are the
 	// starts that count the others' group conversations.
 	group := len(nd.Others) > 1
@@ -349,15 +355,11 @@ func startDMTx(ctx context.Context, tx pgx.Tx, nd NewDM) (id uuid.UUID, created 
 		if err := chargeAdds(nd.Creator, len(nd.Others)); err != nil {
 			return id, false, err
 		}
+		*charged = len(nd.Others)
 	}
 	members := append([]uuid.UUID{nd.Creator}, nd.Others...)
 	_, err = tx.Exec(ctx, `
 		INSERT INTO dm_members (channel_id, user_id, added_by) SELECT $1, m, $2 FROM unnest($3::uuid[]) m`, id, nd.Creator, members)
-	if err != nil && group {
-		for range nd.Others {
-			addBudget.Refund(nd.Creator.String())
-		}
-	}
 	return id, true, err
 }
 
