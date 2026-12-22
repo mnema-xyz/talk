@@ -1,6 +1,6 @@
 // Real browsers and the real bandwidth estimator on a bad link: one sharer with
 // three layers, viewer A behind a userspace UDP relay with loss, burst loss,
-// delay and a rate limit (e2e/netsim/relay.mjs), viewer B on a clean path as a
+// delay and a rate limit (e2e/netsim/relay.ts), viewer B on a clean path as a
 // control. Not part of the suite: it runs only with NETSIM=1 and writes one JSON
 // line per second and scenario to NETSIM_OUT (see doc/netsim.md).
 //   NETSIM=1 NETSIM_OUT=/tmp/out.jsonl NETSIM_SCENARIOS=loss0,loss1 e2e/run.sh
@@ -96,7 +96,7 @@ const rewriteCandidate = (line: string, port: number) => line.replace(/^(candida
 test('layers over a bad link, real browsers', async ({ browser }) => {
   test.skip(!process.env.NETSIM, 'a measurement, not a test: run it with NETSIM=1')
   test.setTimeout(3 * 60 * 60 * 1000)
-  const relay = spawn('node', ['netsim/relay.mjs'], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'inherit'] })
+  const relay = spawn('node', ['netsim/relay.ts'], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'inherit'] })
   const ports: { client: number, server: number, ctl: number } = await new Promise((resolve) => relay.stdout.once('data', d => resolve(JSON.parse(String(d)))))
   const setLink = (link: Link) => fetch(`http://127.0.0.1:${ports.ctl}/set`, { method: 'POST', body: JSON.stringify(link) })
   const relayState = async () => (await fetch(`http://127.0.0.1:${ports.ctl}/state`)).json() as Promise<{ stat: Record<string, number> }>

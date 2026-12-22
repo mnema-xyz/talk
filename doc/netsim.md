@@ -17,7 +17,7 @@ back on a link with steady random loss of up to 1 percent.
 ## Real browsers behind a UDP relay (on demand)
 
 `e2e/tests/netsim-layers.spec.ts` shares a screen in three layers from one
-browser and watches it from two: viewer A through `e2e/netsim/relay.mjs`, a
+browser and watches it from two: viewer A through `e2e/netsim/relay.ts`, a
 userspace UDP relay with loss, burst loss, delay, jitter and a rate limit,
 viewer B directly. The spec rewrites the ICE candidates of A so that both
 directions go through the relay and writes one JSON line per second (received
