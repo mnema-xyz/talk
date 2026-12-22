@@ -44,7 +44,7 @@ describe('taking a call over from another device', () => {
     present(pendingConfirm.value).resolve(true)
     await grantMic()
     await join
-    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', takeover: true, tab: expect.any(String) } }])
+    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', takeover: true, tab: expect.any(String), busy_reason: true } }])
     expect(voice.currentChannelId).toBe('ch-1')
   })
 
@@ -68,7 +68,7 @@ describe('taking a call over from another device', () => {
     expect(pendingConfirm.value).toBeNull()
     await grantMic()
     await join
-    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-2', tab: expect.any(String) } }])
+    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-2', tab: expect.any(String), busy_reason: true } }])
   })
 
   it('a rejoin after a reload never asks', async () => {
@@ -79,7 +79,7 @@ describe('taking a call over from another device', () => {
     expect(pendingConfirm.value).toBeNull()
     await grantMic()
     await resumed
-    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String) } }])
+    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String), busy_reason: true } }])
   })
 
   it('a rejoin after a WebSocket reconnect says it resumes', async () => {
@@ -144,7 +144,7 @@ describe('the session whose call was taken over', () => {
     void present(present(useToastStore().toasts.at(-1)).action).onClick()
     expect(pendingConfirm.value).toBeNull()
     await grantMic()
-    await vi.waitFor(() => expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', takeover: true, tab: expect.any(String) } }]))
+    await vi.waitFor(() => expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', takeover: true, tab: expect.any(String), busy_reason: true } }]))
   })
 
   it('ignores a takeover notice for a Talk it is not in', async () => {

@@ -128,4 +128,15 @@ mutated=true
 docker compose exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" --if-exists --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"' </dev/null
 gunzip -c "$src/postgres.sql.gz" | docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q' >/dev/null
 docker run --rm --network none --volumes-from "$seaweed" -v "$src":/in:ro alpine:3.24.4@sha256:93b41ef40b1677fce8fcc64ff4af09daddfacf5040afde618bc46c1e2d1cc7d4 sh -c 'find /data -mindepth 1 -delete && tar xzf /in/seaweedfs.tar.gz -C /data'
+# Plain pre-restore copies hold the whole database and nothing removes them on
+# its own. Only when asked (PRUNE_PRE_RESTORE_DAYS=<days>), and only the plain
+# ones older than that (encrypted copies and the one just made stay).
+prune_days=${PRUNE_PRE_RESTORE_DAYS:-}
+if [ -n "$prune_days" ]; then
+  if [[ "$prune_days" =~ ^[0-9]+$ ]]; then
+    find "$safety_dir" -mindepth 1 -maxdepth 1 -type f -name 'pre-restore-*.sql.gz' ! -path "$safety" -mtime +"$prune_days" -exec rm -f -- {} +
+  else
+    echo 'PRUNE_PRE_RESTORE_DAYS must be a nonnegative integer; nothing was pruned' >&2
+  fi
+fi
 echo 'data restore complete; current .env and compose configuration were preserved. Review backed-up env/compose.yaml manually before changing secrets, endpoints or service definitions.'

@@ -90,16 +90,21 @@ func capQueue(ctx context.Context, p *db.Pool) (perWebhook, global int64, err er
 
 // claimJob takes the oldest due row under a lease; ok is false when none is
 // due. FOR UPDATE SKIP LOCKED lets several processes claim at once without
-// ever getting the same row.
-func claimJob(ctx context.Context, p *db.Pool) (j job, ok bool, err error) {
+// ever getting the same row. Rows of the webhooks in skip are left alone (the
+// dispatcher's busy ones, see Dispatcher.claim).
+func claimJob(ctx context.Context, p *db.Pool, skip ...uuid.UUID) (j job, ok bool, err error) {
+	if skip == nil {
+		skip = []uuid.UUID{} // an SQL NULL array would match nothing
+	}
 	err = p.QueryRow(ctx, `
 		UPDATE outgoing_queue SET claimed_until = NOW() + make_interval(secs => $1)
 		WHERE seq = (
 		    SELECT seq FROM outgoing_queue
 		    WHERE next_attempt_at <= NOW() AND (claimed_until IS NULL OR claimed_until < NOW())
+		      AND webhook_id <> ALL($2::uuid[])
 		    ORDER BY next_attempt_at, seq LIMIT 1
 		    FOR UPDATE SKIP LOCKED)
-		RETURNING seq, webhook_id, channel_id, event_id, event_type, event_time, data, attempt`, claimLease.Seconds()).
+		RETURNING seq, webhook_id, channel_id, event_id, event_type, event_time, data, attempt`, claimLease.Seconds(), skip).
 		Scan(&j.seq, &j.webhook, &j.event.Channel, &j.event.ID, &j.event.Type, &j.event.Time, &j.event.Data, &j.attempt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return job{}, false, nil

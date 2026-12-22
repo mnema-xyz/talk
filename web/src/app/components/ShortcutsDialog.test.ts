@@ -16,6 +16,13 @@ beforeEach(() => {
 })
 
 describe('ShortcutsDialog', () => {
+  it('can be scrolled with the keyboard: the list is a labelled, focusable region', () => {
+    const list = mountDialog().get('[data-testid="shortcuts-dialog"]')
+    expect(list.attributes('tabindex')).toBe('0')
+    expect(list.attributes('role')).toBe('region')
+    expect(list.attributes('aria-label')).toBe(t('shortcuts.title'))
+  })
+
   it('lists every group with a heading and a sentence for every shortcut, in both languages', () => {
     for (const locale of ['en', 'de'] as const) {
       setLocale(locale)

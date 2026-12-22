@@ -20,20 +20,21 @@ func (r *Room) forwardRTCP(sender *webrtc.RTPSender, keyframe func(), report fun
 			ssrc = uint32(encodings[0].SSRC)
 		}
 	}
+	var window lossWindow
 	for {
 		pkts, attrs, err := sender.ReadRTCP()
 		if err != nil {
 			return err
 		}
 		for _, p := range pkts {
-			handleFeedback(p, attrs, ssrc, keyframe, report)
+			handleFeedback(p, attrs, ssrc, &window, keyframe, report)
 		}
 	}
 }
 
 // handleFeedback acts on one RTCP packet from a subscriber: keyframe requests
 // go to keyframe, receiver reports for ssrc to report (when set).
-func handleFeedback(p rtcp.Packet, attrs interceptor.Attributes, ssrc uint32, keyframe func(), report func(loss float64, rtt time.Duration, bandwidth int)) {
+func handleFeedback(p rtcp.Packet, attrs interceptor.Attributes, ssrc uint32, window *lossWindow, keyframe func(), report func(loss float64, rtt time.Duration, bandwidth int)) {
 	switch p := p.(type) {
 	case *rtcp.PictureLossIndication, *rtcp.FullIntraRequest:
 		keyframe()
@@ -41,9 +42,15 @@ func handleFeedback(p rtcp.Packet, attrs interceptor.Attributes, ssrc uint32, ke
 		if report == nil {
 			return
 		}
-		loss, rtt, ok := receiverReportOf(p, ssrc, layerNow())
+		_, rtt, ok := receiverReportOf(p, ssrc, layerNow())
 		if !ok {
 			return
+		}
+		loss := noLossSample
+		for _, block := range p.Reports {
+			if block.SSRC == ssrc {
+				loss = window.add(layerNow(), block)
+			}
 		}
 		bandwidth := 0
 		if src, ok := attrs.Get(bweKey{}).(bandwidthSource); ok {

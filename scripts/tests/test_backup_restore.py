@@ -155,6 +155,14 @@ class MaintenanceTests(Fixture):
         self.assertEqual(len(saved),1)
         self.assertEqual(safety.stat().st_mode&0o777,0o700); self.assertEqual(saved[0].stat().st_mode&0o777,0o600)
         self.assertIn('NOT ENCRYPTED',r.stderr); self.assertIn(str(saved[0]),r.stderr)
+    def test_old_plain_pre_restore_copies_are_pruned_only_when_asked(self):
+        backup=self.good_backup(); safety=self.root/'safety'; safety.mkdir()
+        old=safety/'pre-restore-20200101-000000.sql.gz'; old.write_bytes(b'x'); os.utime(old,(0,0))
+        enc=safety/'pre-restore-20200101-000001.sql.gz.age'; enc.write_bytes(b'x'); os.utime(enc,(0,0))
+        r=self.run_script('restore.sh',backup,'--yes',BACKUP_DIR=safety); self.assertEqual(r.returncode,0,r.stderr)
+        self.assertTrue(old.exists())
+        self.run_script('restore.sh',backup,'--yes',BACKUP_DIR=safety,PRUNE_PRE_RESTORE_DAYS='30')
+        self.assertFalse(old.exists()); self.assertTrue(enc.exists())
     def test_restore_refuses_a_safety_folder_in_a_git_work_tree_before_stopping_anything(self):
         backup=self.good_backup(); repo=self.root/'repo'; repo.mkdir()
         subprocess.run(['git','init','-q',str(repo)],check=True); self.log.write_text('')

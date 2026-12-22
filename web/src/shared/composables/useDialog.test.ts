@@ -79,6 +79,16 @@ describe('useDialog', () => {
     expect(document.activeElement?.id).toBe('last')
   })
 
+  it('wraps at the last control Tab reaches, not at a roving button that only a script can focus', async () => {
+    const { wrapper } = setup('<button id="first">first</button><button id="stop" tabindex="0">stop</button><button id="rover" tabindex="-1">rover</button>')
+    await nextTick()
+    wrapper.find<HTMLButtonElement>('#stop').element.focus()
+    expect(key('Tab').defaultPrevented).toBe(true)
+    expect(document.activeElement?.id).toBe('first')
+    expect(key('Tab', true).defaultPrevented).toBe(true)
+    expect(document.activeElement?.id).toBe('stop')
+  })
+
   it('focuses the container with no controls and ignores keys after its ref disappears', async () => {
     const { root, close, wrapper } = setup('plain')
     await nextTick()

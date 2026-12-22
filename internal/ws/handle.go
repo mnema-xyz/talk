@@ -22,8 +22,10 @@ type clientEvent struct {
 	Idle      bool      `json:"idle"`
 	Takeover  bool      `json:"takeover"`
 	Resume    bool      `json:"resume"`
-	Tab       string    `json:"tab"`
-	T         float64   `json:"t"`
+	// BusyReason: this client understands the voice_busy reason of voice_kicked (older ones drop an event with a reason they do not know).
+	BusyReason bool    `json:"busy_reason"`
+	Tab        string  `json:"tab"`
+	T          float64 `json:"t"`
 }
 
 func (c *Client) handle(eventType string, payload json.RawMessage) {
@@ -147,9 +149,15 @@ func (c *Client) handleVoiceJoin(ctx context.Context, p clientEvent) {
 	}
 	if !h.voiceGate.take(c.User.ID, time.Now()) {
 		// Over the join/leave allowance: refused, and the client ends
-		// the attempt on voice_kicked.
+		// the attempt on voice_kicked. A client that asked for it (busy_reason)
+		// hears why, so it can say "try again in a moment" instead of announcing
+		// a removal; any other gets the plain kick it always got.
 		metrics.WSDropped.With("voice_churn").Inc()
-		c.SendEvent(wire.VoiceKicked{ChannelID: channelID})
+		kick := wire.VoiceKicked{ChannelID: channelID}
+		if p.BusyReason {
+			kick.Reason = kickVoiceBusy
+		}
+		c.SendEvent(kick)
 		return
 	}
 	ch, ok := h.voiceChannel(ctx, channelID)

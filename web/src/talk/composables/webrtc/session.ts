@@ -7,7 +7,7 @@ import { usePermissionsStore } from '../../../stores/permissions'
 import { mediaCall } from '../../../lib/media/api'
 import { t } from '../../../i18n'
 import type { SubscribeRequest, ServerEventPayloads } from '../../../types/events'
-import { iceServersExpired, loadIceServers } from './iceServers'
+import { iceServersExpired, loadIceServersWithin } from './iceServers'
 import { withAudioSettings } from './audioNotice'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
@@ -171,7 +171,7 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   voice.setChannel(channelId)
   startMediaCall(cx, channelId)
   voiceSession.track(channelId)
-  await loadIceServers()
+  await loadIceServersWithin()
   if (superseded()) return
 
   const sendStream = await prepareAudioPipeline(cx, superseded)
@@ -193,7 +193,8 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   st.joinPendingGen = null
   st.joinSent = true
   st.leaveUnsent = null
-  chat.sendWSEvent('voice_join', takeover ? { channel_id: channelId, takeover: true, tab: tabId() } : { channel_id: channelId, tab: tabId() })
+  // busy_reason: this client can say "try again in a moment" when the server throttles the join (older servers ignore it).
+  chat.sendWSEvent('voice_join', takeover ? { channel_id: channelId, takeover: true, tab: tabId(), busy_reason: true } : { channel_id: channelId, tab: tabId(), busy_reason: true })
   openMediaRoom()
   attachSubscriptions(cx)
 
@@ -209,9 +210,6 @@ export function sendMuteState(cx: Cx) {
   if (!voice.currentChannelId) return
   chat.sendWSEvent('voice_mute_state', { muted: !!voice.isMuted, deafened: !!voice.isDeafened })
 }
-
-// How long a resume waits for a fresh ICE config before it goes on without.
-export const ICE_RELOAD_LIMIT_MS = 4000
 
 // How long the room state after a rejoin gets to arrive.
 const ROOM_STATE_GRACE_MS = 5000
@@ -237,14 +235,9 @@ export function rejoinAfterReconnect(cx: Cx) {
   // A stalled request must not keep the call from resuming: after the limit
   // it resumes with the config it has, and a late answer only updates the cache.
   const gen = st.joinGeneration
-  let resumed = false
-  const resume = () => {
-    if (resumed || gen !== st.joinGeneration || voice.currentChannelId !== channelId) return
-    resumed = true
-    resumeCall(cx, channelId)
-  }
-  const limit = setTimeout(resume, ICE_RELOAD_LIMIT_MS)
-  void loadIceServers().then(() => { clearTimeout(limit); resume() })
+  void loadIceServersWithin().then(() => {
+    if (gen === st.joinGeneration && voice.currentChannelId === channelId) resumeCall(cx, channelId)
+  })
 }
 
 function resumeCall(cx: Cx, channelId: string) {
@@ -327,6 +320,7 @@ const KICK_NOTICE: Record<string, string> = {
   connection_lost: 'voice.connectionLost',
   media_unavailable: 'voice.mediaUnavailable',
   joined_elsewhere: 'voice.joinedElsewhere',
+  voice_busy: 'voice.busy',
 }
 
 // An admin removed me, or the server refused a full room. The server has

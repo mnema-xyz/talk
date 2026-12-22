@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/metrics"
 )
 
@@ -110,7 +111,7 @@ func (d *Dispatcher) paceWork(ctx context.Context, j job, tick <-chan time.Time)
 // of the global rate limiter.
 func (d *Dispatcher) work(ctx context.Context, tick <-chan time.Time) {
 	for ctx.Err() == nil {
-		j, ok, err := claimJob(ctx, d.DB)
+		j, ok, err := d.claim(ctx)
 		if err != nil && ctx.Err() == nil {
 			slog.Warn("outgoing webhooks: claim", "err", err)
 		}
@@ -122,10 +123,47 @@ func (d *Dispatcher) work(ctx context.Context, tick <-chan time.Time) {
 		}
 		d.signal() // there may be more: let an idle worker look too
 		if !d.paceWork(ctx, j, tick) {
+			d.landed(j)
 			return
 		}
 		d.process(ctx, j)
+		d.landed(j)
 	}
+}
+
+// maxInFlightPerWebhook is how many attempts one webhook may have running at
+// once. Rows are handed out oldest first, so a receiver that never answers
+// would otherwise hold every worker for a full request timeout per queued
+// event, and the other webhooks would wait for its whole backlog.
+const maxInFlightPerWebhook = 2
+
+// claim takes the oldest due row of a webhook that has a free slot and counts
+// it in flight; the claim runs under the lock so the cap holds exactly.
+func (d *Dispatcher) claim(ctx context.Context) (job, bool, error) {
+	d.flightMu.Lock()
+	defer d.flightMu.Unlock()
+	var busy []uuid.UUID
+	for id, n := range d.flight {
+		if n >= maxInFlightPerWebhook {
+			busy = append(busy, id)
+		}
+	}
+	j, ok, err := claimJob(ctx, d.DB, busy...)
+	if ok {
+		d.flight[j.webhook]++
+	}
+	return j, ok, err
+}
+
+// landed frees the slot of a claimed row once its attempt is over, and wakes a
+// worker that may have found only this webhook's rows.
+func (d *Dispatcher) landed(j job) {
+	d.flightMu.Lock()
+	if d.flight[j.webhook]--; d.flight[j.webhook] <= 0 {
+		delete(d.flight, j.webhook)
+	}
+	d.flightMu.Unlock()
+	d.signal()
 }
 
 func (d *Dispatcher) enqueue(j job) {

@@ -47,7 +47,7 @@ describe('a reconnect during the microphone prompt', () => {
     rtc.rejoinAfterReconnect()
     await grantMic()
     await join
-    expect(of(sent, 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String) } }])
+    expect(of(sent, 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String), busy_reason: true } }])
   })
 
   it('resumes the call after its join went out', async () => {
@@ -111,6 +111,28 @@ describe('a resume whose ICE config request stalls', () => {
       answer(new Response(JSON.stringify({ ice_servers: [] }), { status: 200 }))
       await vi.advanceTimersByTimeAsync(10)
       expect(resumes(sent)).toHaveLength(1)
+    } finally { vi.useRealTimers() }
+  })
+})
+
+describe('a new join whose ICE config request stalls', () => {
+  it('joins with the servers it has after the limit, and a late answer changes nothing', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.now() + 3 * 60 * 60 * 1000 })
+    try {
+      const { rtc, sent } = setup()
+      let answer: (res: Response) => void = () => {}
+      vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>(resolve => { answer = resolve }))
+      const join = rtc.joinVoiceChannel('ch-1')
+      await vi.advanceTimersByTimeAsync(3900)
+      expect(of(sent, 'voice_join')).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(200)
+      await grantMic()
+      await join
+      expect(of(sent, 'voice_join')).toHaveLength(1)
+      // The request is cached module-wide: settle it so later tests do not wait for it.
+      answer(new Response('{}', { status: 500 }))
+      await vi.advanceTimersByTimeAsync(10)
+      expect(of(sent, 'voice_join')).toHaveLength(1)
     } finally { vi.useRealTimers() }
   })
 })

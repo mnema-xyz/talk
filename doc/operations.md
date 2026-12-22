@@ -230,7 +230,7 @@ logs at 3 x 10 MB.
 | Script | Variables |
 |---|---|
 | [`scripts/backup.sh`](../scripts/backup.sh) | `BACKUP_DIR` (default `$HOME/mnema-talk-backups`), `KEEP_DAYS` (14), `BACKUP_ALLOW_IN_REPO=1`, `RESTORE_TEST` (1; 0 skips the restore test), `BACKUP_STATUS_DIR` (default `./backup-status`), `BACKUP_MODE` (`cold`; `online` keeps the app running), `BACKUP_LOCK_WAIT` (600 s, online mode), `BACKUP_AGE_RECIPIENT` (empty = not encrypted) |
-| [`scripts/restore.sh`](../scripts/restore.sh) | `BACKUP_AGE_IDENTITY` (identity file for an encrypted backup), `SEAWEEDFS_VERIFY_IMAGE` (image for the media check of `--verify`, default: the one the backup names) |
+| [`scripts/restore.sh`](../scripts/restore.sh) | `BACKUP_AGE_IDENTITY` (identity file for an encrypted backup), `PRUNE_PRE_RESTORE_DAYS` (unset = keep every plain `pre-restore-*.sql.gz`; a number deletes plain ones older than that many days after a successful restore), `SEAWEEDFS_VERIFY_IMAGE` (image for the media check of `--verify`, default: the one the backup names) |
 | [`scripts/health-check.sh`](../scripts/health-check.sh) | `MNEMA_URL` (default `http://127.0.0.1:8080`), `HEALTH_TIMEOUT` (5 s), `ALERT_WEBHOOK_URL` |
 
 ## Reverse proxy and `TRUSTED_PROXY_CIDRS`

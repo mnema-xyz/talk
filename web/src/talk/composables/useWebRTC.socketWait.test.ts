@@ -20,7 +20,7 @@ describe('a Talk join before the realtime socket is up', () => {
     expect(sent.some(e => e.type === 'voice_join')).toBe(false)
     chat.isConnected = true
     await join
-    expect(sent).toContainEqual({ type: 'voice_join', payload: { channel_id: 'early', tab: expect.any(String) } })
+    expect(sent).toContainEqual({ type: 'voice_join', payload: { channel_id: 'early', tab: expect.any(String), busy_reason: true } })
   })
 
   it('sends no resume beside a held join when the socket comes back', async () => {
@@ -32,7 +32,7 @@ describe('a Talk join before the realtime socket is up', () => {
     rtc.rejoinAfterReconnect()
     chat.isConnected = true
     await join
-    expect(sent.filter(e => e.type === 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'back', tab: expect.any(String) } }])
+    expect(sent.filter(e => e.type === 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'back', tab: expect.any(String), busy_reason: true } }])
   })
 
   it('drops a held join when the member left meanwhile', async () => {

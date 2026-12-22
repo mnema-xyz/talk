@@ -10,6 +10,10 @@ on:
       - CHANGELOG.md
       - version.txt
       - .release-please-manifest.json
+  # Started by dependabot-notices.yml for a Dependabot branch whose notices it
+  # just updated: a push made with GITHUB_TOKEN leaves the pull request's own
+  # runs waiting for approval, a dispatch with it does not.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -911,6 +915,22 @@ jobs:
           set -euo pipefail
           scripts/backup-drill.sh mnema-talk:ci | tee "$RUNNER_TEMP/backup-drill.log"
           echo "- restore ${{ matrix.from }}: $(grep -E '^==> backup drill passed' "$RUNNER_TEMP/backup-drill.log")" >> "$GITHUB_STEP_SUMMARY"
+
+  # The one required check for all legs: the ruleset names "upgrade-drill", so a
+  # leg added to or dropped from the matrix needs no ruleset change.
+  upgrade-drill-all:
+    name: upgrade-drill
+    needs: [upgrade-drill]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All upgrade drill legs succeeded
+        env:
+          RESULT: ${{ needs.upgrade-drill.result }}
+        run: |
+          echo "result: $RESULT"
+          [ "$RESULT" = success ]
 
   # The Playwright jobs run on ubuntu-24.04, not ubuntu-latest: the latest label moved
   # to 26.04, where Playwright's WebKit build does not start (missing libicu 74).
