@@ -31,3 +31,16 @@ describe('code block highlighting loads on demand', () => {
     expect(codeHtml('<b>', 'nope')).toBe('&lt;b&gt;')
   })
 })
+
+describe('a highlighter that cannot be fetched', () => {
+  it('leaves the code as escaped text and is asked for again by the next block', async () => {
+    vi.doMock('./highlight', () => { throw new Error('chunk failed') })
+    const { codeHtml, loadHighlighter } = await fresh()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await loadHighlighter()
+    expect(log).toHaveBeenCalled()
+    expect(codeHtml('a < b', 'js')).toBe('a &lt; b')
+    log.mockRestore()
+    vi.doUnmock('./highlight')
+  })
+})

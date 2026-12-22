@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { MediaCall } from './api'
+import { SOURCE_MIC } from './frame'
 import { ENGINE_WAIT_MS, lazyBrowserMediaCall, MAX_QUEUED, preloadCallMedia } from './lazyCall'
 
 function engineCall(): MediaCall & { log: string[] } {
@@ -40,13 +41,13 @@ describe('lazy call media', () => {
 
   it('arms no line before the engine is here and every line after', async () => {
     const { call } = lazy()
-    expect(call.protectSender(undefined as never, 'mic')).toBe(false)
+    expect(call.protectSender(undefined as never, SOURCE_MIC)).toBe(false)
     expect(call.prepareIncoming(undefined as never)).toBe(false)
-    expect(call.protectIncoming(undefined, 'u', 'mic')).toBe(false)
+    expect(call.protectIncoming(undefined, 'u', SOURCE_MIC)).toBe(false)
     await call.canSeal?.()
-    expect(call.protectSender(undefined as never, 'mic')).toBe(true)
+    expect(call.protectSender(undefined as never, SOURCE_MIC)).toBe(true)
     expect(call.prepareIncoming(undefined as never)).toBe(true)
-    expect(call.protectIncoming(undefined, 'u', 'mic')).toBe(true)
+    expect(call.protectIncoming(undefined, 'u', SOURCE_MIC)).toBe(true)
   })
 
   it('hands the engine listeners and early calls, in the order they came', async () => {
@@ -123,12 +124,53 @@ describe('an engine that cannot be had', () => {
     let arrive: (e: { browserMediaCall: () => MediaCall }) => void = () => {}
     const call = lazyBrowserMediaCall(() => new Promise(resolve => { arrive = resolve }))
     for (let i = 0; i < MAX_QUEUED + 500; i++) call.receive('a', 'wire')
-    expect(call.protectSender(undefined as never, 'mic')).toBe(false)
-    expect(call.protectIncoming(undefined, 'u', 'mic')).toBe(false)
+    expect(call.protectSender(undefined as never, SOURCE_MIC)).toBe(false)
+    expect(call.protectIncoming(undefined, 'u', SOURCE_MIC)).toBe(false)
     const sealed = call.canSeal?.()
     arrive({ browserMediaCall: () => engine })
     await sealed
     expect(engine.log.filter(line => line.startsWith('receive'))).toHaveLength(MAX_QUEUED)
+  })
+})
+
+describe('an engine that arrives late or without a seal check', () => {
+  it('builds the engine once when a slower earlier download arrives after a newer one', async () => {
+    vi.useFakeTimers()
+    try {
+      const engine = engineCall()
+      const build = vi.fn(() => engine)
+      let late: (e: { browserMediaCall: () => MediaCall }) => void = () => {}
+      const load = vi.fn()
+        .mockReturnValueOnce(new Promise(resolve => { late = resolve }))
+        .mockResolvedValue({ browserMediaCall: build })
+      const call = lazyBrowserMediaCall(load)
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const first = expect(call.canSeal?.()).rejects.toThrow()
+      await vi.advanceTimersByTimeAsync(ENGINE_WAIT_MS + 1)
+      await first
+      log.mockRestore()
+      expect(await call.canSeal?.()).toBe(true)
+      late({ browserMediaCall: build })
+      await vi.advanceTimersByTimeAsync(1)
+      expect(build).toHaveBeenCalledTimes(1)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('takes an engine without a seal check as able, and stops it once it is here', async () => {
+    const engine = engineCall()
+    const { canSeal: _unused, ...withoutCheck } = engine
+    void _unused
+    const call = lazyBrowserMediaCall(() => Promise.resolve({ browserMediaCall: () => withoutCheck as MediaCall }))
+    expect(await call.canSeal?.()).toBe(true)
+    call.stop()
+    expect(engine.log).toEqual(['stop'])
+  })
+
+  it('runs the idle fetch of the preload', () => {
+    const idle = vi.fn((run: () => void) => run())
+    vi.stubGlobal('requestIdleCallback', idle)
+    try { preloadCallMedia() } finally { vi.unstubAllGlobals() }
+    expect(idle).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -90,35 +90,8 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 	if err != nil {
 		return uuid.Nil, nil, err
 	}
-	var id uuid.UUID
-	var stored *core.Message
-	var gc groupCharge
-	// ranToEnd is set when the callback finished: a later error is then the
-	// commit's, and may still mean the message was stored.
-	ranToEnd := false
-	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
-		// The channel row is locked until the commit (insertMessageTx): the
-		// next post must not wait for this one's WAL flush too (AwaitDurable).
-		if err := db.AsyncCommit(ctx, tx); err != nil {
-			return err
-		}
-		var err error
-		if id, err = insertMessageTx(ctx, tx, in.online, nm, rules, &gc); err != nil {
-			return err
-		}
-		if also != nil {
-			if err := also(tx, id); err != nil {
-				return err
-			}
-		}
-		stored, err = finishInsert(ctx, in, tx, nm, id)
-		ranToEnd = err == nil
-		return err
-	})
+	id, stored, err := storeMessage(ctx, in, nm, rules, also)
 	if err != nil {
-		if !ranToEnd || errors.Is(err, pgx.ErrTxCommitRollback) {
-			gc.refund() // certainly nothing was stored: the send does not use up the hourly bound
-		}
 		return uuid.Nil, nil, err
 	}
 	// Nobody hears of the message (the answer, message_create) before it is
@@ -132,6 +105,49 @@ func insertMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRu
 		return uuid.Nil, nil, durable
 	}
 	return id, stored, nil
+}
+
+// storeMessage inserts the message in one transaction. A hit the send took from
+// the hourly bound in a group is given back when nothing was certainly stored:
+// the callback failed, or the commit was rolled back. Any other commit error may
+// still have committed, and then the charge stays.
+func storeMessage(ctx context.Context, in inserter, nm NewMessage, rules sendRules, also func(tx pgx.Tx, messageID uuid.UUID) error) (uuid.UUID, *core.Message, error) {
+	var id uuid.UUID
+	var stored *core.Message
+	var gc groupCharge
+	ranToEnd := false
+	err := pgx.BeginFunc(ctx, in.db, func(tx pgx.Tx) (err error) {
+		id, stored, err = insertInTx(ctx, tx, in, nm, rules, also, &gc)
+		ranToEnd = err == nil
+		return err
+	})
+	if err != nil {
+		if !ranToEnd || errors.Is(err, pgx.ErrTxCommitRollback) {
+			gc.refund()
+		}
+		return uuid.Nil, nil, err
+	}
+	return id, stored, nil
+}
+
+// insertInTx is the body of storeMessage's transaction.
+func insertInTx(ctx context.Context, tx pgx.Tx, in inserter, nm NewMessage, rules sendRules, also func(tx pgx.Tx, messageID uuid.UUID) error, gc *groupCharge) (uuid.UUID, *core.Message, error) {
+	// The channel row is locked until the commit (insertMessageTx): the
+	// next post must not wait for this one's WAL flush too (AwaitDurable).
+	if err := db.AsyncCommit(ctx, tx); err != nil {
+		return uuid.Nil, nil, err
+	}
+	id, err := insertMessageTx(ctx, tx, in.online, nm, rules, gc)
+	if err != nil {
+		return uuid.Nil, nil, err
+	}
+	if also != nil {
+		if err := also(tx, id); err != nil {
+			return uuid.Nil, nil, err
+		}
+	}
+	stored, err := finishInsert(ctx, in, tx, nm, id)
+	return id, stored, err
 }
 
 // finishInsert records message_create for the channel's outgoing webhooks

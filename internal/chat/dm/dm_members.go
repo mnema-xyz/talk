@@ -121,40 +121,45 @@ func checkAddBudget(ctx context.Context, tx pgx.Tx, adder uuid.UUID, n int) erro
 // in it. Refusals about the target are errDMStart.
 func AddDMMember(ctx context.Context, p *db.Pool, id, adder, target uuid.UUID) (added bool, err error) {
 	charged, ranToEnd := 0, false
-	defer func() {
-		if err != nil && refundable(err, ranToEnd) {
-			refundAdds(adder, charged) // nothing was added: the budget is not used up
-		}
-	}()
-	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
-		group, n, err := lockGroupDM(ctx, tx, id, adder)
-		if err != nil {
-			return err
-		}
-		if !group {
-			return errDMNotGroup
-		}
-		// Hold the adder's row (the budget below counts what they added) and
-		// the target's (their group count is checked below) before counting, in
-		// the fixed order of LockUsers, so a second add cannot count the same
-		// numbers meanwhile.
-		if err := LockUsers(ctx, tx, []uuid.UUID{adder, target}); err != nil {
-			return err
-		}
-		if err := checkAddBudget(ctx, tx, adder, 1); err != nil {
-			return err
-		}
-		if added, err = checkAddable(ctx, tx, id, adder, target, n); err != nil || !added {
-			return err
-		}
-		if err := chargeAdds(adder, 1); err != nil {
-			return err
-		}
-		charged = 1
-		_, err = tx.Exec(ctx, `INSERT INTO dm_members (channel_id, user_id, added_by) VALUES ($1, $2, $3)`, id, target, adder)
+	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) (err error) {
+		added, err = addMemberTx(ctx, tx, id, adder, target, &charged)
 		ranToEnd = err == nil
 		return err
 	})
+	if err != nil && refundable(err, ranToEnd) {
+		refundAdds(adder, charged) // nothing was added: the budget is not used up
+	}
+	return added, err
+}
+
+// addMemberTx is the body of AddDMMember's transaction. It sets *charged to what
+// it took from the adder's daily budget, for the caller to give back on failure.
+func addMemberTx(ctx context.Context, tx pgx.Tx, id, adder, target uuid.UUID, charged *int) (added bool, err error) {
+	group, n, err := lockGroupDM(ctx, tx, id, adder)
+	if err != nil {
+		return false, err
+	}
+	if !group {
+		return false, errDMNotGroup
+	}
+	// Hold the adder's row (the budget below counts what they added) and
+	// the target's (their group count is checked below) before counting, in
+	// the fixed order of LockUsers, so a second add cannot count the same
+	// numbers meanwhile.
+	if err := LockUsers(ctx, tx, []uuid.UUID{adder, target}); err != nil {
+		return false, err
+	}
+	if err := checkAddBudget(ctx, tx, adder, 1); err != nil {
+		return false, err
+	}
+	if added, err = checkAddable(ctx, tx, id, adder, target, n); err != nil || !added {
+		return added, err
+	}
+	if err := chargeAdds(adder, 1); err != nil {
+		return false, err
+	}
+	*charged = 1
+	_, err = tx.Exec(ctx, `INSERT INTO dm_members (channel_id, user_id, added_by) VALUES ($1, $2, $3)`, id, target, adder)
 	return added, err
 }
 

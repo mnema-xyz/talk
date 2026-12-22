@@ -50,6 +50,31 @@ describe('what a call keeps running when a permission is taken away', () => {
   })
 })
 
+describe('what stops when only one of the media is running', () => {
+  it('stops just the camera, or just the screen share, and nothing when neither runs', async () => {
+    grant(ALL)
+    const { voice } = setup()
+    voice.setChannel('ch-1')
+    voice.isConnected = true
+    voice.isCameraOn = true
+    await nextTick()
+    grant(ALL & ~PERMISSION_BITS.video)
+    await nextTick()
+    expect(voice.isCameraOn).toBe(false)
+    grant(ALL)
+    await nextTick()
+    voice.isScreenSharing = true
+    grant(ALL & ~PERMISSION_BITS.video)
+    await nextTick()
+    expect(voice.isScreenSharing).toBe(false)
+    grant(ALL)
+    await nextTick()
+    grant(ALL & ~PERMISSION_BITS.video)
+    await nextTick()
+    expect(voice.isCameraOn).toBe(false)
+  })
+})
+
 describe('a browser that cannot build the audio graph', () => {
   it('still honours a mute carried over from the last call and push-to-talk', async () => {
     vi.stubGlobal('AudioContext', function NoAudioGraph() { throw new Error('no audio graph') })
