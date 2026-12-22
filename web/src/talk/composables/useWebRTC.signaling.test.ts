@@ -6,6 +6,7 @@ import { fixtureId } from '../../test-fixtures.fixture'
 import { useWebRTC } from './useWebRTC'
 import { useChatStore } from '../../stores/chat'
 import { useToastStore } from '../../stores/toast'
+import { useAuthStore } from '../../stores/auth'
 import { usePermissionsStore } from '../../stores/permissions'
 import { setLocale, t } from '../../i18n'
 import { installMediaCall } from '../../lib/media/api'
@@ -161,6 +162,84 @@ describe('kicked from voice', () => {
     expect(micRequests).toHaveLength(0)
     expect(sent.some(event => event.type === 'voice_join')).toBe(false)
     expect(useToastStore().toasts.map(toast => toast.text)).toContain(t('voice.mediaUnsupported'))
+  })
+
+  it('refuses to join with its own message when the code that seals media cannot be loaded', async () => {
+    const { rtc, sent, voice } = setup()
+    installMediaCall({ ...permissiveMediaCall, canSeal: () => Promise.reject(new Error('chunk failed')) })
+    try {
+      await rtc.joinVoiceChannel('ch-1')
+    } finally { installMediaCall(permissiveMediaCall) }
+    expect(voice.currentChannelId).toBeNull()
+    expect(micRequests).toHaveLength(0)
+    expect(sent.some(event => event.type === 'voice_join')).toBe(false)
+    const texts = useToastStore().toasts.map(toast => toast.text)
+    expect(texts).toContain(t('voice.mediaLoadFailed'))
+    expect(texts).not.toContain(t('voice.mediaUnsupported'))
+  })
+
+  describe('a join that waits for the check that call media can be sealed', () => {
+    function slowSeal() {
+      let release: (able: boolean) => void = () => {}
+      installMediaCall({ ...permissiveMediaCall, canSeal: () => new Promise<boolean>(resolve => { release = resolve }) })
+      return (able: boolean) => release(able)
+    }
+    function signedInAs(id: string) {
+      useAuthStore().user = { id } as never
+    }
+    async function expectNothingStarted(sent: ClientSentEvent[], voice: { currentChannelId: string | null }) {
+      await Promise.resolve()
+      expect(micRequests).toHaveLength(0)
+      expect(sent.some(event => event.type === 'voice_join')).toBe(false)
+      expect(voice.currentChannelId).toBeNull()
+      expect(FakePC.instances).toHaveLength(0)
+    }
+
+    it('ends when the member signs out meanwhile', async () => {
+      const { rtc, sent, voice } = setup()
+      signedInAs('u1')
+      const release = slowSeal()
+      const join = rtc.joinVoiceChannel('ch-1')
+      useAuthStore().user = null
+      release(true)
+      await join
+      installMediaCall(permissiveMediaCall)
+      await expectNothingStarted(sent, voice)
+    })
+
+    it('ends when another account signed in meanwhile', async () => {
+      const { rtc, sent, voice } = setup()
+      signedInAs('u1')
+      const release = slowSeal()
+      const join = rtc.joinVoiceChannel('ch-1')
+      signedInAs('u2')
+      release(true)
+      await join
+      installMediaCall(permissiveMediaCall)
+      await expectNothingStarted(sent, voice)
+    })
+
+    it('ends when the join was cancelled by leaving meanwhile', async () => {
+      const { rtc, sent, voice } = setup()
+      const release = slowSeal()
+      const join = rtc.joinVoiceChannel('ch-1')
+      rtc.leaveVoiceChannel()
+      release(true)
+      await join
+      installMediaCall(permissiveMediaCall)
+      await expectNothingStarted(sent, voice)
+    })
+
+    it('ends when the right to connect was withdrawn meanwhile', async () => {
+      const { rtc, sent, voice } = setup()
+      const release = slowSeal()
+      const join = rtc.joinVoiceChannel('ch-1')
+      vi.spyOn(usePermissionsStore(), 'canIn').mockReturnValue(false)
+      release(true)
+      await join
+      installMediaCall(permissiveMediaCall)
+      await expectNothingStarted(sent, voice)
+    })
   })
 
   it('ends a call whose connect permission was withdrawn', async () => {

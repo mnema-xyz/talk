@@ -97,6 +97,12 @@ export interface RtcState {
   pendingCandidates: RTCIceCandidateInit[]
   /** Bumped by every join and leave: an older join that is still awaiting the microphone sees the change and backs out instead of finishing. */
   joinGeneration: number
+  /**
+   * Bumped by every call to join and by ending a call, before the join's first
+   * wait (a take-over question, the check that call media can be sealed): a
+   * join that was replaced or cancelled meanwhile backs out.
+   */
+  joinAttempt: number
   /** The join (by its generation) that has not been sent yet: it sends itself, so a reconnect must not resume beside it (see socketGap.ts). */
   joinPendingGen: number | null
   /** Whether the voice_join frame of this call was sent over the socket. */
@@ -187,7 +193,7 @@ export function createRtcState(): RtcState {
     audioSettingsBusy: 0,
     signalingChain: Promise.resolve(),
     pendingCandidates: [],
-    joinGeneration: 0, joinPendingGen: null, joinSent: false, leaveUnsent: null, dtx: null,
+    joinGeneration: 0, joinAttempt: 0, joinPendingGen: null, joinSent: false, leaveUnsent: null, dtx: null,
     pendingLobby: null,
     screenAudioGuard: null,
     warnedScreenAudioTracks: new WeakSet(),

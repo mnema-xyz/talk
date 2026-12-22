@@ -1386,6 +1386,7 @@
     "takenOver": "Dein Gespräch wurde auf ein anderes Gerät verschoben.",
     "takenOverBack": "Zurück hierher",
     "mediaUnsupported": "Dieser Browser kann die Medien eines Talks nicht schützen und kann deshalb nicht beitreten. Nutze Chrome oder Edge ab 137, Safari ab 17 oder Firefox ab 129.",
+    "mediaLoadFailed": "Der Teil der App, der die Medien eines Talks schützt, konnte nicht geladen werden. Prüfe deine Verbindung, lade die Seite neu und tritt erneut bei.",
     "mediaUnprotected": "Dieser Browser kann den Talk nicht schützen. Mikrofon, Kamera und Bildschirm bleiben aus.",
     "mediaRekeyed": "Die Medienschlüssel dieses Talks wurden von jemandem im Talk oder vom Server zurückgesetzt. Der Talk richtet neue Schlüssel selbst ein.",
     "mediaOutdatedClient": "Jemand in diesem Talk nutzt einen veralteten Mnema-Client, der nicht mehr sicher an Talks teilnehmen kann, deshalb kannst du ihn weder hören noch sehen. Bitte ihn, die App zu aktualisieren oder neu zu laden.",

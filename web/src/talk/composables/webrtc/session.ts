@@ -76,14 +76,17 @@ function stopStreams(...streams: (MediaStream | null | undefined)[]) {
   }
 }
 
-async function prepareAudioPipeline(cx: Cx, gen: number): Promise<MediaStream | null | false> {
+/** Whether the join that started as `me` (generation `gen`) was replaced, ended, or its account signed out or changed. */
+type Superseded = () => boolean
+
+async function prepareAudioPipeline(cx: Cx, superseded: Superseded): Promise<MediaStream | null | false> {
   const stream = await captureMicrophone(cx)
-  if (gen !== cx.st.joinGeneration) {
+  if (superseded()) {
     stopStreams(stream)
     return false
   }
   const sendStream = stream ? await setupMicPipeline(cx, stream) : null
-  if (gen !== cx.st.joinGeneration) {
+  if (superseded()) {
     stopStreams(sendStream, stream)
     return false
   }
@@ -100,6 +103,10 @@ function sealingRefusal(): Promise<boolean> | null {
   return probe.then(able => {
     if (!able) useToastStore().error(t('voice.mediaUnsupported'))
     return !able
+  }, () => {
+    // The code that seals did not load (network, an old tab after a deploy): not the browser's fault.
+    useToastStore().error(t('voice.mediaLoadFailed'))
+    return true
   })
 }
 
@@ -120,10 +127,15 @@ export interface JoinOptions { auto?: boolean, takeover?: boolean }
 
 export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOptions = {}): Promise<void> {
   if (!canJoinVoiceChannel(cx, channelId)) return
+  // Every wait below can outlast a sign-out, an account switch, a leave or a
+  // newer join: after each, the join goes on only if none of them happened.
+  const me = myUserId()
+  const attempt = ++cx.st.joinAttempt
+  const ended = () => attempt !== cx.st.joinAttempt || myUserId() !== me || !usePermissionsStore().canIn(channelId, 'connect')
   let takeover = !!opts.takeover
   const ask = opts.auto || takeover ? null : askTakeover(cx)
   if (ask) {
-    if (!await ask) return
+    if (!await ask || ended()) return
     takeover = true
   }
   if (isLobby(cx, channelId)) {
@@ -133,7 +145,7 @@ export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOpti
   // A lobby join still waiting for its Talk must not pull the member away from this one later.
   cancelPendingLobby(cx)
   const refusal = sealingRefusal()
-  if (refusal && await refusal) return
+  if (refusal && (await refusal || ended())) return
   const { st } = cx
   st.joinSent = false
   resetMediaAnnouncements()
@@ -148,28 +160,28 @@ export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOpti
   // that follows would be a second one (see socketGap.ts).
   st.joinPendingGen = gen
   try {
-    await runJoin(cx, channelId, gen, takeover)
+    await runJoin(cx, channelId, gen, takeover, () => gen !== st.joinGeneration || ended())
   } finally {
     if (st.joinPendingGen === gen) st.joinPendingGen = null
   }
 }
 
-async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean) {
+async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean, superseded: Superseded) {
   const { voice, chat, st } = cx
   voice.setChannel(channelId)
   startMediaCall(cx, channelId)
   voiceSession.track(channelId)
   await loadIceServers()
-  if (gen !== st.joinGeneration) return
+  if (superseded()) return
 
-  const sendStream = await prepareAudioPipeline(cx, gen)
+  const sendStream = await prepareAudioPipeline(cx, superseded)
   if (sendStream === false) return
 
   // A join sent before the realtime socket is up would be dropped and the call
   // would wait for an answer forever (a Talk picked right after the page
   // loaded): it waits for the socket instead.
   if (!chat.isConnected) await socketUp(cx)
-  if (gen !== st.joinGeneration) {
+  if (superseded()) {
     // A capture that was not routed through the pipeline is stopped by nobody else.
     stopStreams(sendStream)
     return
@@ -265,6 +277,7 @@ function attachSubscriptions(cx: Cx) {
 function endCall(cx: Cx, { notifyServer }: { notifyServer: boolean }) {
   const { voice, chat, st } = cx
   st.joinGeneration++
+  st.joinAttempt++
   st.dtx = null
   resetMediaAnnouncements()
   closeMediaRoom()

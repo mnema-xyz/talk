@@ -54,7 +54,7 @@ import WikiDialog from './wiki/components/WikiDialog.vue'
 import { ModerationDialog, MessageModerationDialog, EditHistoryDialog, ReportDialog, ForwardDialog, LaterDialog, TalkSettingsHost, ChannelInviteHost } from './app/components/overlayHosts'
 import PipHost from './talk/components/PipHost.vue'
 import { useResizable } from './shared/composables/useResizable'
-import { useWebRTC } from './talk/composables/useWebRTC'
+import { preloadCallMedia, useWebRTC } from './talk/composables/useWebRTC'
 import { useAppRouting } from './app/composables/useAppRouting'
 import { useAppBadge } from './app/composables/useAppBadge'
 import { useDesktopBusy } from './app/composables/useDesktopBusy'
@@ -219,6 +219,7 @@ onMounted(async () => {
   if (!alive) return
   authChecked.value = true
   if (isAuthed) {
+    preloadCallMedia()
     await onAuthSuccess()
   } else {
     savePendingRoute()
