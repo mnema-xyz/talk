@@ -11,7 +11,7 @@ import { useServerFeaturesStore } from '../serverFeatures'
 import { useLaterStore } from '../later'
 import { useSavedStore } from '../saved'
 import { closeSocket, installSocketRetry, openSocket, retrySocketNow, sendSocketEvent, type SocketHost, type SocketState } from '../socket'
-import { installGlobalSearch, uninstallGlobalSearch } from '../../chat/lib/globalSearch'
+import { uninstallGlobalSearch } from '../../chat/lib/globalSearch'
 import type { Cx } from './state'
 import { fetchChannels } from './channels'
 import { fetchDms } from './dms'
@@ -85,7 +85,6 @@ function hostOf(cx: Cx): SocketHost {
     url: socketUrl,
     opening: () => {
       restoreOutbox(cx)
-      installGlobalSearch()
     },
     connected: () => { if (cs.isIdle) sendWSEvent(cx, 'presence_idle', { idle: true }) },
     resync: () => resyncState(cx),

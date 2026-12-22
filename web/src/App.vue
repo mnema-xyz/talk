@@ -28,6 +28,7 @@ import AdminDashboard from './admin/components/AdminDashboard.vue'
 import BotModalDialog from './chat/components/BotModalDialog.vue'
 import ConnectionStatsModal from './talk/components/ConnectionStatsModal.vue'
 import { openSettings } from './shared/lib/settingsDialog'
+import { installGlobalSearch } from './chat/lib/globalSearch'
 import { notifyDialogOpen } from './shared/lib/notifyDialog'
 import EventsModal from './events/components/EventsModal.vue'
 import { closeEvents, eventsRequest } from './events/lib/eventsDialog'
@@ -141,6 +142,7 @@ let resumeAttempted = false
 async function initializeApp() {
   if (!alive) return
   routing.beginFirstRoute()
+  installGlobalSearch() // Ctrl/Cmd+K before the socket opens; sign-out removes it
   // What the server can do decides what is fetched next and how the socket opens.
   await useServerFeaturesStore().load()
   if (!alive) return
