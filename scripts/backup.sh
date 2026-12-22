@@ -78,7 +78,10 @@ cleanup() {
     if ! service_start app; then status=1; fi
   fi
   rmdir .mnema-maintenance.lock
-  [ "$status" = 0 ] || [ "$complete" = true ] || echo 'backup failed; incomplete directories are not restore points' >&2
+  # A failed run leaves no restore point; its partial files would only use up
+  # the space the next run needs (old backups are pruned only after a success).
+  if [ "$status" != 0 ] && [ "$complete" != true ] && [ -n "$dest" ] && [ -d "$dest" ]; then rm -rf -- "$dest"; fi
+  [ "$status" = 0 ] || [ "$complete" = true ] || echo 'backup failed; the incomplete directory was removed' >&2
   exit "$status"
 }
 trap cleanup EXIT
