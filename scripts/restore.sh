@@ -98,8 +98,21 @@ if [ "$seaweed_resume" = true ]; then docker compose stop -t 60 seaweedfs >/dev/
 # is changed.
 safety_dir=${BACKUP_DIR:-$HOME/mnema-talk-backups}
 safety="$safety_dir/pre-restore-$(date -u +%Y%m%d-%H%M%S).sql.gz"
+# Backups are encrypted when a recipient is set; this copy is made the same way.
+recipient=${BACKUP_AGE_RECIPIENT:-}
+[[ "$recipient" =~ [^[:space:]] ]] || recipient=''
+age_args=()
+if [ -n "$recipient" ]; then
+  backup_recipients_ok "$recipient"
+  for key in $recipient; do age_args+=(-r "$key"); done
+  safety=$safety.age
+fi
 (umask 077 && mkdir -p "$safety_dir") || backup_fail "cannot create $safety_dir for the pre-restore copy"
-if ! (umask 077 && docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' </dev/null | gzip > "$safety"); then
+save_live() {
+  docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' </dev/null | gzip |
+    if [ -n "$recipient" ]; then age "${age_args[@]}" -o "$safety"; else cat > "$safety"; fi
+}
+if ! (umask 077 && save_live); then
   rm -f -- "$safety"
   backup_fail 'could not save the live database before replacing it; nothing was changed'
 fi

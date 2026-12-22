@@ -349,6 +349,12 @@ class EncryptedBackupTests(Fixture):
     def encrypted(self, **extra):
         r=self.run_script('backup.sh',BACKUP_AGE_RECIPIENT=self.RECIPIENT,**extra); self.assertEqual(r.returncode,0,r.stderr)
         return next(p for p in self.backups.iterdir() if p.name.endswith('.tar.age'))
+    def test_the_copy_of_the_live_database_is_encrypted_when_backups_are(self):
+        backup=self.good_backup(); self.log.write_text('')
+        r=self.run_script('restore.sh',backup,'--yes',BACKUP_AGE_RECIPIENT=self.RECIPIENT); self.assertEqual(r.returncode,0,r.stderr)
+        saved=[p.name for p in self.backups.iterdir() if p.name.startswith('pre-restore-')]
+        self.assertEqual(len(saved),1); self.assertTrue(saved[0].endswith('.sql.gz.age'),saved)
+        self.assertEqual((self.backups/saved[0]).read_bytes()[:9],b'FAKE-AGE\n')
     def test_without_a_recipient_nothing_is_encrypted(self):
         (self.bin/'age').write_text('#!/bin/sh\nexit 99\n')
         backup=self.good_backup(BACKUP_AGE_RECIPIENT='  ')
