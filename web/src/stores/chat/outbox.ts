@@ -353,6 +353,8 @@ function adoptFromStorage(cx: Cx, event: StorageEvent) {
 
 /** Drops everything that waits in memory (another community or account); what this browser stored for the account stays for its next sign-in. */
 export function resetOutbox(cx: Cx) {
+  // A request that was out is given up here, and nobody settles its "sending" mark any more. Under a new id the mark counts as another tab's and lapses; as this tab's own it would hold its conversation back until a reload.
+  cx.cs.tabId = newNonce()
   cx.cs.outboxRestoredFor = null
   cx.cs.echoed.clear()
   cx.cs.outboxStop?.()

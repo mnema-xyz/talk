@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { watch } from 'vue'
 import { useChatStore } from './chat'
 import { useAuthStore } from './auth'
 import { useServerFeaturesStore } from './serverFeatures'
@@ -73,6 +74,12 @@ function openPage() {
 }
 
 const waitingOnDisk = () => Object.keys(localStorage).filter(k => k.startsWith('mnema.outbox.')).map(k => JSON.parse(localStorage.getItem(k) ?? '{}').content as string)
+
+/** The nonce of every try to post this text, refused and lost ones included. */
+const noncesSent = (content: string) => vi.mocked(fetch).mock.calls
+  .map(([, init]) => typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, string> : {})
+  .filter(body => body['content'] === content)
+  .map(body => body['nonce'])
 
 beforeEach(() => {
   localStorage.clear()
@@ -170,6 +177,25 @@ describe.each(paths)('a waiting message when the session ends behind $name', pat
     await connect()
     await vi.advanceTimersByTimeAsync(60000)
     expect(server.posted).toEqual(['me: written on the train'])
+    expect(waitingOnDisk()).toEqual([])
+  })
+
+  it('goes out once, before what is written after it, when its own send finds out and the account signs in again on the same page', async () => {
+    const auth = await waitingMessage(path)
+    // As in App.vue: the reset comes while the refusal is still on its way back to the outbox.
+    const stop = watch(() => auth.isAuthenticated, signedIn => { if (!signedIn) useChatStore().resetCommunityState() })
+    server.account = null
+    server.online = true
+    await vi.advanceTimersByTimeAsync(6000) // the outbox tries again and meets the 401
+    stop()
+    expect(auth.user).toBeNull()
+    await auth.login('me', 'pw')
+    await connect()
+    await useChatStore().sendMessage('written after the sign-in', null, null, [], ch.id)
+    expect(server.posted).toEqual([]) // for the page, the refused request may still be out
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(server.posted).toEqual(['me: written on the train', 'me: written after the sign-in'])
+    expect(new Set(noncesSent('written on the train')).size).toBe(1) // a repeat the server recognises
     expect(waitingOnDisk()).toEqual([])
   })
 })
