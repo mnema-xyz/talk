@@ -350,18 +350,6 @@ func lastSuccessSet(e *env, user uuid.UUID) bool {
 	return set
 }
 
-func waitFor(t *testing.T, ok func() bool, what string) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if ok() {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	t.Fatalf("timed out waiting for %s", what)
-}
-
 // A device lives and dies with the session that registered it.
 func TestADeviceStopsReceivingWhenItsSessionEnds(t *testing.T) {
 	cases := map[string]string{

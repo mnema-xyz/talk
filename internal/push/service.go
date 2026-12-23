@@ -40,7 +40,6 @@ const (
 
 	sendWorkers  = 8
 	queueSize    = 512
-	sendQueue    = 1024
 	sweepEvery   = time.Minute
 	defaultBurst = 5 * time.Second
 )
@@ -67,7 +66,7 @@ type Service struct {
 
 	once     sync.Once
 	messages chan core.Message
-	jobs     chan job
+	jobs     *sendQueue
 	co       *coalescer
 	ctx      context.Context
 }
@@ -76,6 +75,7 @@ type job struct {
 	target  target
 	payload []byte
 	opts    Options
+	retried bool
 }
 
 func (s *Service) init() {
@@ -88,7 +88,7 @@ func (s *Service) init() {
 			burst = defaultBurst
 		}
 		s.messages = make(chan core.Message, queueSize)
-		s.jobs = make(chan job, sendQueue)
+		s.jobs = newSendQueue()
 		s.co = newCoalescer(burst, s.Now)
 	})
 }
@@ -140,8 +140,11 @@ func (s *Service) sendLoop(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case j := <-s.jobs:
-			s.deliver(ctx, j)
+		case <-s.jobs.ready:
+			if j, ok := s.jobs.take(); ok {
+				s.deliver(ctx, j)
+				s.jobs.done(j.target.userID)
+			}
 		}
 	}
 }
@@ -324,12 +327,11 @@ func (s *Service) enqueue(h held, targets []target) {
 	s.queue(targets, body, opts)
 }
 
-// queue hands one job per device to the senders; a full queue drops it.
+// queue hands one job per device to the senders; a full queue, or a full
+// share of the member's, drops it.
 func (s *Service) queue(targets []target, body []byte, opts Options) {
 	for _, t := range targets {
-		select {
-		case s.jobs <- job{target: t, payload: body, opts: opts}:
-		default:
+		if !s.jobs.add(job{target: t, payload: body, opts: opts}) {
 			metrics.PushDeliveries.With("dropped").Inc()
 		}
 	}
@@ -347,22 +349,18 @@ func topic(channel uuid.UUID, mention bool) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:16])
 }
 
-// deliver sends one job, retrying once after a temporary refusal, and records
-// what came of it.
+// deliver sends one job and records what came of it. After a temporary refusal
+// it goes back to the queue once; the sender does not wait for it.
 func (s *Service) deliver(ctx context.Context, j job) {
 	res := s.Sender.Send(ctx, j.target, j.payload, j.opts)
-	if res.Outcome == Retry {
+	if res.Outcome == Retry && !j.retried {
 		wait := s.RetryWait
 		if wait <= 0 {
 			wait = retryWait
 		}
-		wait = min(max(res.RetryAfter, wait), maxRetryDelay)
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(wait):
-		}
-		res = s.Sender.Send(ctx, j.target, j.payload, j.opts)
+		j.retried = true
+		s.jobs.addLater(j, min(max(res.RetryAfter, wait), maxRetryDelay))
+		return
 	}
 	s.record(ctx, j.target.id, res)
 }

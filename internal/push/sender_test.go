@@ -28,7 +28,8 @@ type received struct {
 }
 
 // pushService is a fake push service on a local TLS port. It answers every
-// request with status (and Retry-After when set) and records what came in.
+// request with status (and Retry-After when set) and records what came in. A
+// request below /slow/ gets no answer until its sender gives up.
 type pushService struct {
 	*httptest.Server
 	mu         sync.Mutex
@@ -46,6 +47,10 @@ func newPushService(t *testing.T, status int) *pushService {
 		p.mu.Lock()
 		p.got = append(p.got, received{path: r.URL.Path, header: r.Header.Clone(), body: body})
 		p.mu.Unlock()
+		if strings.HasPrefix(r.URL.Path, "/slow/") {
+			<-r.Context().Done()
+			return
+		}
 		if v, _ := p.retryAfter.Load().(string); v != "" {
 			w.Header().Set("Retry-After", v)
 		}
