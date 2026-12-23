@@ -166,16 +166,18 @@ function expectCorruptedFieldsRejected(type: string, valid: unknown) {
 }
 
 describe('WebSocket runtime event contracts', () => {
-  it('preserves capacity rejection reasons while rejecting malformed or future reason values', () => {
+  it('preserves capacity rejection reasons while rejecting malformed reason values and keeping future ones', () => {
     const event = decodeServerEvent({ type: 'voice_kicked', payload: { channel_id: id, reason: 'room_full' } })
     expect(event?.type).toBe('voice_kicked')
     if (event?.type !== 'voice_kicked') throw new Error('Expected voice rejection')
     expect(event.payload.reason).toBe('room_full')
     const denied = decodeServerEvent({ type: 'voice_kicked', payload: { channel_id: id, reason: 'missing_permission' } })
     expect(denied?.type === 'voice_kicked' && denied.payload.reason).toBe('missing_permission')
-    for (const reason of [undefined, null, '', 'admin', 'unknown']) {
+    for (const reason of [undefined, null, '', 7, 'x'.repeat(65)]) {
       expect(() => decodeServerEvent({ type: 'voice_kicked', payload: { channel_id: id, reason } })).toThrow(ContractError)
     }
+    // A reason of a newer server is kept, so that the Talk can say it was refused.
+    expect(decodeServerEvent({ type: 'voice_kicked', payload: { channel_id: id, reason: 'something_new' } })).toEqual({ type: 'voice_kicked', payload: { channel_id: id, reason: 'something_new' } })
     expect(decodeServerEvent({ type: 'voice_kicked', payload: { channel_id: id } })).toEqual({ type: 'voice_kicked', payload: { channel_id: id } })
   })
   for (const [type, variants] of Object.entries(examples)) {

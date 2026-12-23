@@ -335,6 +335,9 @@ const KICK_NOTICE: Record<string, string> = {
   voice_busy: 'voice.busy',
 }
 
+// Reasons this version knows and that are told by the general text of a removal.
+const GENERAL_KICK = new Set(['rules_not_accepted', 'talk_rate_limited', 'talk_unavailable'])
+
 // An admin removed me, or the server refused a full room. The server has
 // already ended or rejected membership, so no voice_leave goes out.
 function handleKicked(cx: Cx, payload: ServerEventPayloads['voice_kicked']) {
@@ -351,7 +354,9 @@ function handleKicked(cx: Cx, payload: ServerEventPayloads['voice_kicked']) {
     announceTakenOver(payload.channel_id, id => { void joinVoiceChannel(cx, id, { takeover: true }) })
     return
   }
-  useToastStore().info(t(KICK_NOTICE[payload.reason ?? ''] ?? 'voice.kicked'))
+  // A reason of a newer server is a refusal too: said in general words, never dropped.
+  const known = payload.reason === undefined || payload.reason in KICK_NOTICE || GENERAL_KICK.has(payload.reason)
+  useToastStore().info(t(KICK_NOTICE[payload.reason ?? ''] ?? (known ? 'voice.kicked' : 'voice.refused')))
 }
 
 // Rejoins the channel of a call interrupted by a reload less than 30 s ago.
