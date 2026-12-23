@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/mnema-xyz/talk/v3/internal/auth"
 	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
 
@@ -72,5 +73,17 @@ func TestAWaitingSummaryEndsWithItsRequestAndTheQueueIsBounded(t *testing.T) {
 	_, err := s.acquire(context.Background(), alice)
 	if ae, ok := httpx.AsAPIError(err); !ok || ae.Status != http.StatusTooManyRequests {
 		t.Fatalf("a full queue: %v", err)
+	}
+}
+
+func TestAPanicGivesThePlaceBack(t *testing.T) {
+	alice := &auth.User{ID: uuid.New()}
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = API{}.countUnread(context.Background(), alice) // no database
+		t.Error("the summary did not panic")
+	}()
+	if counting.users[alice.ID] != nil {
+		t.Error("the place is still taken")
 	}
 }
