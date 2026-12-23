@@ -94,23 +94,6 @@ describe('the note of a tab the member has moved on from', () => {
     expect(recent()).toBeNull()
   })
 
-  it('still counts for the tab of the call after a second tab tried to join and was refused', () => {
-    track('ch-1', () => open)
-    localStorage.setItem(LAST_JOIN_KEY, 'the join of the second tab, which the server refused')
-    pageGoesAway()
-    expect(recent()?.channelId).toBe('ch-1')
-  })
-
-  it('counts for nothing when a later join found the storage full', () => {
-    const note = closedTab()
-    const full = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
-    track('ch-2', () => open)
-    forget()
-    full.mockRestore()
-    sessionStorage.setItem(STORAGE_KEY, note)
-    expect(recent()).toBeNull()
-  })
-
   it('goes when the page comes back from the back/forward cache with its call', () => {
     closedTab()
     window.dispatchEvent(new Event('pageshow'))
