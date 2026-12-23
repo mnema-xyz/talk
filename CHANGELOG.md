@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.33](https://github.com/mnema-xyz/talk/compare/v3.3.32...v3.3.33) (2026-12-23)
+
+
+### Bug Fixes
+
+* **server:** hold one database connection per request and bound the wait for one ([#1052](https://github.com/mnema-xyz/talk/issues/1052)) ([5cd4177](https://github.com/mnema-xyz/talk/commit/5cd4177f17388351032c17a5414adcf77337487d))
+
 ## [3.3.32](https://github.com/mnema-xyz/talk/compare/v3.3.31...v3.3.32) (2026-12-23)
 
 
