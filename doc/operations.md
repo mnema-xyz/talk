@@ -1006,7 +1006,11 @@ atomically and world-readable, without secrets:
 ```
 
 `result` is `passed`, `failed` or `skipped`. A failed restore test keeps the
-backup, prunes nothing and makes the script exit non-zero, so cron reports it.
+backup and makes the script exit non-zero, so cron reports it. The last backup
+that passed its test then stays however old it is (`.last-restorable` in
+`BACKUP_DIR` names it); the others older than `KEEP_DAYS` are pruned as usual, so
+a test that fails for lack of space cannot fill the disk. While no backup has
+passed yet, nothing is pruned.
 A failed backup leaves the previous status file as it was. The bundled
 `docker-compose.yml` mounts `./backup-status` read-only at `/backup-status` and
 sets `BACKUP_STATUS_FILE`; with your own compose file add both:

@@ -5,7 +5,8 @@
 # scripts/backup-online.sh. BACKUP_AGE_RECIPIENT=<age public key> encrypts the
 # finished backup into <timestamp>.tar.age; unset (default) = not encrypted.
 # Run from the deployment directory. BACKUP_DIR defaults outside the checkout;
-# KEEP_DAYS=14 prunes only complete validated older backups after success.
+# KEEP_DAYS=14 prunes only complete validated older backups after success; when
+# the restore test failed, the last backup that passed it stays however old it is.
 # RESTORE_TEST=1 (default) then imports the dump into a throwaway database
 # (restore.sh --verify, never the live one); 0 skips it. The result goes to
 # BACKUP_STATUS_DIR/status.json (default ./backup-status), which the app reads
@@ -168,15 +169,29 @@ if ! write_backup_status "$restore_test" "$restore_at"; then
   status_written=false
   echo "WARNING: could not write $BACKUP_STATUS_DIR/status.json; Admin > Status will not show this backup" >&2
 fi
-# A backup that failed its restore test is no reason to drop the older ones.
-if [ "$restore_test" != failed ]; then
+# A backup that failed its restore test is no reason to drop the last one that
+# passed. Without a known one, everything stays; with it, the rest is pruned as
+# usual, or a test that fails for lack of space would fill the disk for good.
+# The name is written next to the old one and renamed, so a full disk cannot
+# leave it empty; anything but the name of a backup that exists counts as none.
+last_good=$BACKUP_DIR/.last-restorable keep='' prune=true
+if [ "$restore_test" = passed ]; then
+  if ! basename "$stored" > "$last_good.new" || ! mv -f "$last_good.new" "$last_good"; then
+    rm -f "$last_good.new"
+    echo 'WARNING: could not note this backup as the last restorable one' >&2
+  fi
+elif [ "$restore_test" = failed ]; then
+  name=$(cat "$last_good" 2>/dev/null || true)
+  if [[ "$name" =~ ^20[0-9A-Za-z.-]+$ ]] && [ -e "$BACKUP_DIR/$name" ]; then keep=$BACKUP_DIR/$name; else prune=false; fi
+fi
+if [ "$prune" = true ]; then
   while IFS= read -r -d '' old; do
-    [ "$old" != "$dest" ] || continue
+    [ "$old" != "$dest" ] && [ "$old" != "$keep" ] || continue
     if backup_validate "$old" 0 >/dev/null 2>&1; then rm -rf -- "$old"; fi
   done < <(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*' -mtime +"$KEEP_DAYS" -print0)
   # Encrypted backups cannot be opened here; each was validated before it was encrypted.
-  find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type f -name '20*.tar.age' ! -path "$stored" -mtime +"$KEEP_DAYS" -exec rm -f -- {} +
+  find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type f -name '20*.tar.age' ! -path "$stored" ! -path "$keep" -mtime +"$KEEP_DAYS" -exec rm -f -- {} +
 fi
 echo "backup complete: $stored (restore test: $restore_test)"
-[ "$restore_test" != failed ] || backup_fail 'restore test FAILED: this backup may not be restorable; older backups were kept'
+[ "$restore_test" != failed ] || backup_fail 'restore test FAILED: this backup may not be restorable; the last one that passed was kept'
 [ "$status_written" = true ] || exit 1

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -280,8 +281,31 @@ class MaintenanceTests(Fixture):
         self.assertNotIn('incomplete directories',r.stderr)
         self.assertEqual(self.status()['restore_test']['result'],'failed')
         self.assertTrue(old.exists())
-        self.assertTrue(all((p/'COMPLETE').exists() for p in self.backups.iterdir()))
+        self.assertTrue(all((p/'COMPLETE').exists() for p in self.backups.glob('20*')))
         self.assertTrue(json.loads(self.state.read_text())['app'])
+    def test_retention_goes_on_while_restore_tests_fail_and_keeps_the_last_that_passed(self):
+        def aged(backup,days):
+            when=time.time()-days*86400; os.utime(backup,(when,when)); return backup
+        def failed_night():
+            before=set(self.backups.glob('20*'))
+            self.assertNotEqual(self.run_script('backup.sh',fail='verify-import').returncode,0)
+            return next(iter(set(self.backups.glob('20*'))-before))
+        first=aged(self.good_backup(),40)
+        before=set(self.backups.glob('20*')); self.assertEqual(self.run_script('backup.sh',KEEP_DAYS='90').returncode,0)
+        passed=aged(next(iter(set(self.backups.glob('20*'))-before)),30)
+        self.assertTrue(first.exists())
+        bad=aged(failed_night(),20)
+        self.assertFalse(first.exists()); self.assertTrue(passed.exists())
+        latest=failed_night()
+        self.assertFalse(bad.exists()); self.assertTrue(passed.exists()); self.assertTrue(latest.exists())
+        self.assertEqual(self.run_script('backup.sh').returncode,0)
+        self.assertFalse(passed.exists())
+    def test_nothing_is_pruned_when_the_last_restorable_backup_is_not_known(self):
+        old=self.good_backup(); os.utime(old,(0,0))
+        for name in ('','\n','.','20200101-000000-gone','../'+self.backups.name+'/'+old.name):
+            (self.backups/'.last-restorable').write_text(name)
+            self.assertNotEqual(self.run_script('backup.sh',fail='verify-import').returncode,0)
+            self.assertTrue(old.exists(),repr(name))
     def test_services_are_back_before_the_archives_are_checked(self):
         # Reading the archives again needs tar; a cold backup must not hold the app down for it.
         real=shutil.which('tar'); tar=self.bin/'tar'
@@ -384,6 +408,11 @@ class EncryptedBackupTests(Fixture):
     def encrypted(self, **extra):
         r=self.run_script('backup.sh',BACKUP_AGE_RECIPIENT=self.RECIPIENT,**extra); self.assertEqual(r.returncode,0,r.stderr)
         return next(p for p in self.backups.iterdir() if p.name.endswith('.tar.age'))
+    def left_behind(self):
+        # The note on the last restorable backup is plain, so it may hold nothing but that name.
+        note=self.backups/'.last-restorable'
+        self.assertRegex(note.read_text(),r'^20[0-9]{6}-[0-9]{6}-[A-Za-z0-9]+\.tar\.age\n$')
+        return [p.name for p in self.backups.iterdir() if p!=note and p.name!='recipients' and not p.name.startswith('pre-restore-')]
     def test_the_copy_of_the_live_database_is_encrypted_when_backups_are(self):
         backup=self.good_backup(); self.log.write_text('')
         r=self.run_script('restore.sh',backup,'--yes',BACKUP_AGE_RECIPIENT=self.RECIPIENT); self.assertEqual(r.returncode,0,r.stderr)
@@ -401,7 +430,7 @@ class EncryptedBackupTests(Fixture):
         self.assertEqual((backup/'env').read_text(),'DUMMY_ONLY=placeholder\n')
     def test_a_recipient_leaves_one_unreadable_file_and_no_plain_copy(self):
         file=self.encrypted()
-        self.assertEqual([p.name for p in self.backups.iterdir() if p.name!='recipients' and not p.name.startswith('pre-restore-')],[file.name])
+        self.assertEqual(self.left_behind(),[file.name])
         self.assertNotIn(b'DUMMY_ONLY',file.read_bytes()); self.assertEqual(file.stat().st_mode&0o777,0o600)
         self.assertEqual((self.backups/'recipients').read_text(),self.RECIPIENT)
         # The restore test ran on the plain files first; the status reports what is stored.
@@ -410,14 +439,14 @@ class EncryptedBackupTests(Fixture):
         file=self.encrypted(BACKUP_MODE='online')
         for mode in ('--verify','--yes'):
             r=self.run_script('restore.sh',file,mode,BACKUP_AGE_IDENTITY=str(self.identity)); self.assertEqual(r.returncode,0,r.stderr)
-            self.assertEqual([p.name for p in self.backups.iterdir() if p.name!='recipients' and not p.name.startswith('pre-restore-')],[file.name])
+            self.assertEqual(self.left_behind(),[file.name])
         self.assertTrue(any('wget' in c[-1] for c in self.calls() if c[0]=='exec'))
         self.assertFalse((self.deploy/'.mnema-maintenance.lock').exists())
     def test_without_the_right_identity_nothing_is_touched(self):
         file=self.encrypted(); wrong=self.root/'wrong'; wrong.write_text('other\n'); self.log.write_text('')
         for env in ({},{'BACKUP_AGE_IDENTITY':str(wrong)}):
             self.assertNotEqual(self.run_script('restore.sh',file,'--yes',**env).returncode,0)
-        self.assertEqual(self.calls(),[]); self.assertEqual([p.name for p in self.backups.iterdir() if p.name!='recipients' and not p.name.startswith('pre-restore-')],[file.name])
+        self.assertEqual(self.calls(),[]); self.assertEqual(self.left_behind(),[file.name])
     def test_an_encrypted_file_with_unsafe_paths_is_rejected(self):
         raw=io.BytesIO()
         with tarfile.open(fileobj=raw,mode='w') as t:
