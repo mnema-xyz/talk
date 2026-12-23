@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/metrics"
@@ -69,17 +71,51 @@ func topic(channel uuid.UUID, mention bool) string {
 // deliver sends one job and records what came of it. After a temporary refusal
 // it goes back to its queue once; the sender does not wait for it.
 func (s *Service) deliver(ctx context.Context, q *sendQueue, j job) {
-	res := s.Sender.Send(ctx, j.target, j.payload, j.opts)
+	res, cut := s.send(ctx, q, j)
+	if cut {
+		again(q, j, 0)
+		return
+	}
 	if res.Outcome == Retry && !j.retried {
 		wait := s.RetryWait
 		if wait <= 0 {
 			wait = retryWait
 		}
 		j.retried = true
-		q.addLater(j, min(max(res.RetryAfter, wait), maxRetryDelay))
+		again(q, j, min(max(res.RetryAfter, wait), maxRetryDelay))
 		return
 	}
 	s.record(ctx, j.target.id, res)
+}
+
+// errNoLateSender ends a push that is overdue while every late sender is taken.
+var errNoLateSender = errors.New("no late sender is free")
+
+// send sends j. A push without an answer after answerWithin leaves the
+// ordinary senders to the others. When there is no place for it among the late
+// ones it is cut short, to be sent again when there is.
+func (s *Service) send(ctx context.Context, q *sendQueue, j job) (res Result, cut bool) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	start := time.Now()
+	overdue := safego.AfterFunc("push_overdue", answerWithin, safego.Crash, func() {
+		if !q.overdue(j) {
+			cancel(errNoLateSender)
+		}
+	})
+	res = s.Sender.Send(ctx, j.target, j.payload, j.opts)
+	overdue.Stop()
+	if time.Since(start) < answerWithin {
+		q.inTime(j)
+	}
+	return res, res.Outcome == Failed && errors.Is(context.Cause(ctx), errNoLateSender)
+}
+
+// again queues j once more and counts it when a newer push made it outdated.
+func again(q *sendQueue, j job, wait time.Duration) {
+	if !q.addLater(j, wait) {
+		metrics.PushDeliveries.With("dropped").Inc()
+	}
 }
 
 // record keeps the subscription's books: delivered resets the failure count,

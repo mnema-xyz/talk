@@ -78,6 +78,7 @@ type job struct {
 	opts    Options
 	retried bool
 	due     time.Time // not to be sent before; zero is at once
+	slot    *slot     // while it is being sent
 }
 
 func (s *Service) init() {

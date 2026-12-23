@@ -601,13 +601,22 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   by hand), unless the member is addressed by name, role or reply.
   A message in a direct message conversation counts as a mention for push and
   is sent urgently; its push names the sender and never a channel.
-- **Slow devices.** Eight pushes are sent at once, two per member and one per
-  device; members take turns, so one member's devices that do not answer (10
-  seconds each) delay that member's messages only. Four such members at once
-  use all eight. A call that rings has senders of its
-  own, one for every device, and waits for none of this. It replaces a message
-  of the same conversation that still waits for the device, because a device
-  shows one notification per conversation.
+- **Slow devices.** 32 pushes are sent at once, two per member and one per
+  device, and members take turns. A push without an answer after one second
+  makes room for the next one and goes on among 128 senders for late devices,
+  for up to 10 seconds in all. Until it answers within a second again, its
+  device is sent to by those only, so devices that do not answer hold up each
+  other and not the rest. At most 4096 pushes wait; when that is full, late
+  devices give up theirs first. When a push service stops answering, the
+  server needs a second for every 32 of its devices to notice, once, and other
+  pushes are late for that long. Measured with 500 such devices at once,
+  a working one for each of the same members and a message every five seconds:
+  nothing was lost, pushes came up to 22 seconds late at first and within
+  about 3 seconds after half a minute. With 1000, part of the pushes of the
+  first half minute was lost, and none after that. A call that rings has
+  senders of its own, one for every device, and waits for none of this. It
+  replaces a message of the same conversation that still waits for the device,
+  because a device shows one notification per conversation.
 - **What a push contains.** Channel name (for a direct message only the sender), channel slug (for direct navigation) and sender are always in it; the start
   of the message (140 characters) only if the member keeps "Show message text"
   on and `PUSH_PREVIEWS` is `user`. The payload is encrypted for the member's
@@ -640,8 +649,8 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   step.
 - **Housekeeping.** A push service answering 404 or 410 removes the device at
   once; any other refusal (4xx) counts, and ten in a row remove it. A push
-  service that is in trouble (429, 5xx or no answer) counts at most once an
-  hour per device, so an outage of some hours costs nobody the subscription. An
+  service that is in trouble (429, 5xx or no answer) counts at most once a
+  day per device, so an outage of some days costs nobody the subscription. An
   account has at most 10 devices. Deleting a member removes theirs. Signing out
   in the browser removes that browser's device first; registering the same
   browser under another account moves it. An endpoint held by another account
@@ -1679,7 +1688,7 @@ Counters only go up (use `rate()` or `increase()`); gauges are current values.
 | `mnema_storage_up` | gauge | 1 when object storage answers (the same check as `/api/health`), else 0. |
 | `mnema_s3_operations_total{op,result}` | counter | Object storage calls (`upload`, `get`, `delete`, `list`) by `ok`/`error`. |
 | `mnema_webhook_events_dropped_total{reason}` | counter | Outgoing webhook events dropped or expired unsent: `webhook_cap` and `global_cap` (queue limits), `buffer_full`, `channel_share` and `store_error` (only `VOICE_STATE_UPDATE` passes the in-memory buffer; message and reaction events are written with their change), `expired` (older than the retry window), `message_ended` (the creation or edit of a message whose lifetime ended before it went out) and `private_channel` (an event queued for a webhook of a conversation or its call Talk, which only an edited database holds; dropped, never sent). A rising count means a receiver is down or too slow. |
-| `mnema_push_deliveries_total{outcome}` | counter | Web Push deliveries: `ok`, `gone` (the browser ended the subscription; it is removed), `retry` (temporary refusal, retried once), `rejected`, `error` (no answer: blocked address, DNS, connection, TLS, timeout) and `dropped` (a full queue, the oldest push of a member with more than 64 waiting, or one that a call or missed call made outdated). A rising `rejected` share right after a restore means the VAPID key changed. |
+| `mnema_push_deliveries_total{outcome}` | counter | Web Push deliveries: `ok`, `gone` (the browser ended the subscription; it is removed), `retry` (temporary refusal, retried once), `rejected`, `error` (no answer: blocked address, DNS, connection, TLS, timeout) and `dropped` (a full queue, where devices that do not answer give up theirs first, the oldest push of a member with more than 64 waiting, or one that a call or missed call made outdated). A rising `rejected` share right after a restore means the VAPID key changed. |
 | `mnema_job_duration_seconds{job}` | histogram | How long one run of a periodic maintenance job took. `job` is `session_sweep`, `status_expiry`, `ban_expiry`, `unlock`, `export_sweep`, `slow_mode_prune`, `edit_history`, `auto_delete`, `message_expiry`, `poll_fold`, `later`, `audit_retention`, `community_events`, `push_sweep` or `avatar_reencode`. |
 | `mnema_job_errors_total{job}` | counter | Runs of those jobs that returned an error. Stopping the process is not counted. |
 | `mnema_job_panics_total{job}` | counter | Runs that panicked. The panic is logged and the job keeps its schedule; it is not also counted as an error. |

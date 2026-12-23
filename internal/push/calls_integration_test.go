@@ -65,7 +65,7 @@ func TestACallThatRingsGoesOutAtOnce(t *testing.T) {
 	e.silentDevices(bob, 9)
 	e.subscribe(bob, "/device/bob")
 	mentioned := []member{bob}
-	for i := range 5 {
+	for i := range sendWorkers / memberSenders {
 		m := e.member(fmt.Sprintf("other%d", i))
 		e.silentDevices(m, 9)
 		mentioned = append(mentioned, m)

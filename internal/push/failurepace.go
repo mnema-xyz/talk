@@ -10,8 +10,8 @@ import (
 // failurePause is how long after a counted failure the next one without an
 // answer from the push service counts. maxFailures of them in a row end a
 // subscription, and a member has to turn push on again by hand, so an outage
-// of some hours must not add up to that.
-const failurePause = time.Hour
+// of some days must not add up to that.
+const failurePause = 24 * time.Hour
 
 // failurePace remembers when a subscription's last such failure was counted.
 // It is in memory: after a restart the next failure counts at once. The zero

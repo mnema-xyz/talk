@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestAnOutageCountsOnceAnHour(t *testing.T) {
+func TestAnOutageCountsOnceADay(t *testing.T) {
 	var p failurePace
 	id, now := uuid.New(), time.Now()
 	for _, step := range []struct {
