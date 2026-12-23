@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.35](https://github.com/mnema-xyz/talk/compare/v3.3.34...v3.3.35) (2026-12-23)
+
+
+### Bug Fixes
+
+* **talk:** keep a Talk together after reloads and restarts, and join it after a reload in Firefox ([#1051](https://github.com/mnema-xyz/talk/issues/1051)) ([da1c1f1](https://github.com/mnema-xyz/talk/commit/da1c1f10999fe3563095a40782983a766191341e))
+
 ## [3.3.34](https://github.com/mnema-xyz/talk/compare/v3.3.33...v3.3.34) (2026-12-23)
 
 
