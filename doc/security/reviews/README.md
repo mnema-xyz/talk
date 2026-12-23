@@ -135,6 +135,16 @@ below (#954, #957, #962) fix or recheck each finding.
 | [954](2026-12/954.md), [954-delta](2026-12/954-delta.md) | #954 | TURN credentials bound to the session, the known-device lockout key, one open two-factor challenge per account |
 | [982](2026-12/982.md) | #982 | the media group on ts-mls 2.0.0: wire interoperability with 1.x in both directions (frozen bytes of each), credential check on every operation, lifetime limit lifted for 1.x packages; no saved state to convert; both should-fix findings fixed in the same pull request |
 
+## 2026-12: small changes after 3.3.32
+
+Both reports are shortened from the reviewers' records, rejected rounds
+included.
+
+| Report | Change | Subject |
+|---|---|---|
+| [probe-and-migration-test](2026-12/probe-and-migration-test.md) | the pull request that adds both reports | a test that keeps the migrations of `main`, two tests that depended on the machine they ran on, and what the production probe can promise |
+| [hsts-subdomains](2026-12/hsts-subdomains.md) | a pull request of its own | HSTS covers the names below the host only with `HSTS_INCLUDE_SUBDOMAINS=true`; three rounds, every blocker fixed in the same branch |
+
 ## 2026-12: findings of an external review
 
 | Report | Change | Subject |

@@ -45,8 +45,8 @@ test('vanity invite link: Owner activates it for sign-ups and switches it off to
     await activeSwitch.click()
     await expect(activeSwitch).toHaveAttribute('aria-checked', 'false')
     await admin.getByTestId('vanity-save').click()
-    // Saved when the bar has nothing left to save: the reload below must see the stored state.
-    await expect(admin.getByTestId('vanity-save')).toBeDisabled()
+    // Reset goes once the change is stored; Save is disabled already while it is on its way.
+    await expect(admin.getByTestId('vanity-link').getByTestId('unsaved-reset')).toHaveCount(0)
 
     // The same visitor reloads and sees "Dieser Link ist nicht aktiv".
     await visitor.reload()
@@ -56,7 +56,7 @@ test('vanity invite link: Owner activates it for sign-ups and switches it off to
     // Leave no link behind, so a second run against the same database starts clean.
     await admin.getByTestId('vanity-slug').fill('')
     await admin.getByTestId('vanity-save').click()
-    await expect(admin.getByTestId('vanity-save')).toBeDisabled()
+    await expect(admin.getByTestId('vanity-link').getByTestId('unsaved-reset')).toHaveCount(0)
     await adminCtx.close()
     await visitorCtx.close()
   }

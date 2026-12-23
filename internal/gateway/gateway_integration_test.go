@@ -133,6 +133,10 @@ func TestAdoptEndsSessionsOfRevokedTokens(t *testing.T) {
 	if g.adopt(dead, s, tok[2]) || !s.conn.closed() {
 		t.Fatal("an unverifiable token must not keep a session")
 	}
+	// It says nothing against the token: the bot may identify again.
+	if s.conn.closeCode != CloseUnknownError {
+		t.Fatalf("an unverifiable token closed with %d, want %d", s.conn.closeCode, CloseUnknownError)
+	}
 	if (&Gateway{}).stillGood(ctx, &session{id: "x", conn: newConnection(nil)}) {
 		t.Fatal("without a database nothing can be verified")
 	}

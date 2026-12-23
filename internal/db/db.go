@@ -4,6 +4,7 @@ package db
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"embed"
@@ -42,19 +43,6 @@ func (p *Pool) QueriesDone() int64 {
 		return 0
 	}
 	return p.done.Load()
-}
-
-// doneTracer counts the queries that ended without an error.
-type doneTracer struct{ done *atomic.Int64 }
-
-func (doneTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
-	return ctx
-}
-
-func (t doneTracer) TraceQueryEnd(_ context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {
-	if data.Err == nil {
-		t.done.Add(1)
-	}
 }
 
 // Querier is satisfied by both *Pool and pgx.Tx, so data functions can run
@@ -96,7 +84,7 @@ func ConnectWith(ctx context.Context, databaseURL string, opts Options) (*Pool, 
 	disableJIT(config.ConnConfig.RuntimeParams)
 	config.PrepareConn = statementLimit{base: opts.StatementTimeout}.prepare
 	done := new(atomic.Int64)
-	config.ConnConfig.Tracer = doneTracer{done: done}
+	config.ConnConfig.Tracer = &poolTracer{acquireLimit: acquireLimit{wait: cmp.Or(opts.AcquireTimeout, DefaultAcquireTimeout)}, done: done}
 
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {

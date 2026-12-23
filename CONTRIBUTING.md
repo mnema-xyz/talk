@@ -59,10 +59,11 @@ Run `make check` before you push: it is what CI runs.
 - Use conventional commits: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`,
   `test:`. release-please derives versions and the changelog from them, so the
   subject should say what changed for the user.
-- Changes land through a pull request with green checks and a squash merge.
-  Work goes into `main`; while a release is being prepared a `release/x.y.z`
-  branch exists and pull requests for that release target it. Ask on the issue
-  which branch to use. Never force-push or rewrite `main` or a release tag.
+- Changes land through a pull request with green checks, the approval of
+  somebody who wrote none of it, and a squash merge. Work goes into `main`;
+  while a release is being prepared a `release/x.y.z` branch exists and pull
+  requests for that release target it. Ask on the issue which branch to use.
+  Never force-push or rewrite `main` or a release tag.
 - Keep a pull request to one topic and fill in the template.
 - **No AI attribution.** Do not add `Co-Authored-By` lines for AI tools, or
   "generated with" footers, to commits or pull request descriptions. You are

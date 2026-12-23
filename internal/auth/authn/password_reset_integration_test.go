@@ -69,3 +69,38 @@ func TestPasswordResetFollowUpNeverGetsLostToALaterReadFailure(t *testing.T) {
 		t.Fatalf("audit entries = %d (%v)", n, err)
 	}
 }
+
+// Hashing the new password waits for its turn; a reset that waits holds no
+// database connection meanwhile.
+func TestPasswordResetHoldsNoConnectionWhileItHashes(t *testing.T) {
+	p, _, member := authFixture(t)
+	token, err := auth.IssueAccountToken(context.Background(), p, member.ID, auth.PurposePasswordReset, "", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewHandler(&auth.Sessions{DB: p, Secret: secret, TTL: time.Hour}, permtest.NewFixture().Service(), nil)
+	h.Audit = &audit.Log{DB: p}
+
+	release := auth.OccupyHashingSlots()
+	answered := make(chan int, 1)
+	go func() { answered <- confirmResetRequest(t, h, token).Code }()
+	held, looks := 0, 0
+	for code := 0; code == 0; {
+		select {
+		case code = <-answered:
+			release()
+			if code != http.StatusServiceUnavailable {
+				t.Fatalf("with every hashing slot taken: %d, want 503", code)
+			}
+		case <-time.After(5 * time.Millisecond):
+			looks++
+			held += int(min(p.Stat().AcquiredConns(), 1))
+		}
+	}
+	if held*2 > looks {
+		t.Errorf("a connection was held in %d of %d looks while the reset waited", held, looks)
+	}
+	if w := confirmResetRequest(t, h, token); w.Code != http.StatusNoContent {
+		t.Fatalf("retry with the same link: %d %s", w.Code, w.Body.String())
+	}
+}

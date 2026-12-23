@@ -40,14 +40,13 @@ func (h *API) kickUser(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	// The target check and the kick run under the permission lock, like every
-	// other moderation action, so a role change cannot slip in between.
-	kicked := false
-	err = h.Moderated(r, id, func(db.Querier) (err error) {
-		kicked, err = h.kickUserFromVoice(r, id, uuid.Nil)
-		return err
-	})
-	return h.finishTalkKick(w, err, kicked)
+	// The target and the Talks are judged on the state read under the
+	// permission lock, like every other moderation action.
+	state, err := h.ModeratedState(r, id)
+	if err != nil {
+		return h.finishTalkKick(w, err, false)
+	}
+	return h.finishTalkKick(w, nil, h.kickUserFromVoice(r, state, id, uuid.Nil))
 }
 
 // finishTalkKick maps the outcome of a Talk kick to the response.
@@ -93,22 +92,38 @@ func (h *API) disconnectFromTalk(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	kicked, audited := false, false
-	err = h.Moderated(r, id, func(db.Querier) (err error) {
-		// Refused before anything is said about who sits in the Talk.
-		if err := h.Perms.RequireChannel(r.Context(), auth.UserFrom(r.Context()).Subject(), ch, perm.ViewChannel|perm.DisconnectMembers); err != nil {
-			return err
-		}
-		// Decided before the removal, while the Talk exists: a call Talk
-		// left empty may be deleted by the time the entry is written.
-		audited = auditableTalk(r.Context(), h.Sessions.DB, ch)
-		kicked, err = h.kickUserFromVoice(r, id, ch)
+	ctx := r.Context()
+	actor := auth.UserFrom(ctx).Subject()
+	// Refused before anything is said about who sits in the Talk, and before
+	// the permission lock is asked for.
+	if err := h.Perms.RequireChannel(ctx, actor, ch, talkKickNeeds); err != nil {
 		return err
-	})
-	if err == nil && kicked && audited {
+	}
+	// Decided before the removal, while the Talk exists: a call Talk left
+	// empty may be deleted by the time the entry is written. Which kind a Talk
+	// is never changes.
+	audited := auditableTalk(ctx, h.Sessions.DB, ch)
+	state, err := h.ModeratedState(r, id)
+	if err != nil {
+		return h.finishTalkKick(w, err, false)
+	}
+	// Asked again on the locked state: the permission may be gone by now.
+	if err := denyTalkKick(state, actor, ch); err != nil {
+		return err
+	}
+	kicked := h.kickUserFromVoice(r, state, id, ch)
+	if kicked && audited {
 		h.auditTalkRemoval(r, id, ch)
 	}
-	return h.finishTalkKick(w, err, kicked)
+	return h.finishTalkKick(w, nil, kicked)
+}
+
+// talkKickNeeds is what removing somebody from a Talk takes in that Talk.
+const talkKickNeeds = perm.ViewChannel | perm.DisconnectMembers
+
+// denyTalkKick is Perms.RequireChannel on a state the caller already has.
+func denyTalkKick(state *perm.Snapshot, actor perm.Subject, ch uuid.UUID) error {
+	return state.DenyIn(actor, ch, state.Channel(actor, ch), talkKickNeeds)
 }
 
 // auditableTalk says whether a removal from the Talk may be audited. A
@@ -139,11 +154,13 @@ func (h *API) auditTalkRemoval(r *http.Request, id, ch uuid.UUID) {
 	h.Audit.RecordOrLog(ctx, e)
 }
 
-// kickUserFromVoice removes id from the Talks the caller may moderate; with
-// only set, from that Talk alone.
-func (h *API) kickUserFromVoice(r *http.Request, id, only uuid.UUID) (bool, error) {
+// kickUserFromVoice removes id from the Talks the caller may moderate in the
+// given permission state; with only set, from that Talk alone. It runs after
+// the permission lock is released: ending a seat writes voice time and tells
+// every client, both of which need the database.
+func (h *API) kickUserFromVoice(r *http.Request, state *perm.Snapshot, id, only uuid.UUID) bool {
 	if h.Live == nil {
-		return false, nil
+		return false
 	}
 	actor := auth.UserFrom(r.Context()).Subject()
 	kicked := false
@@ -151,28 +168,13 @@ func (h *API) kickUserFromVoice(r *http.Request, id, only uuid.UUID) (bool, erro
 		if only != uuid.Nil && ch != only {
 			continue
 		}
-		allowed, err := h.canModerateVoiceChannel(r, actor, ch)
-		if err != nil {
-			return false, err
-		}
-		if !allowed {
+		if denyTalkKick(state, actor, ch) != nil {
 			continue
 		}
 		h.Live.KickFromChannel(id, ch)
 		kicked = true
 	}
-	return kicked, nil
-}
-
-func (h *API) canModerateVoiceChannel(r *http.Request, actor perm.Subject, ch uuid.UUID) (bool, error) {
-	err := h.Perms.RequireChannel(r.Context(), actor, ch, perm.ViewChannel|perm.DisconnectMembers)
-	if err == nil {
-		return true, nil
-	}
-	if _, refused := httpx.AsAPIError(err); !refused {
-		return false, err
-	}
-	return false, nil
+	return kicked
 }
 
 // MountAuthenticated registers the one voice-admin route that lives beside the

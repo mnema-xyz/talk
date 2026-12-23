@@ -544,7 +544,7 @@ when they happened.
 
 | code | meaning |
 |---|---|
-| `4000` | session taken over by another connection, or an internal error while starting the session (identify again) |
+| `4000` | session taken over by another connection, or an internal error while starting or resuming the session (identify again) |
 | `4001`, `4002` | unknown opcode, undecodable frame |
 | `4003` | not authenticated (no IDENTIFY in time) |
 | `4004` | authentication failed: bad, revoked or expired token, bot disabled or deleted. Revoking a token or disabling a bot closes its open connections with this code **immediately** |
@@ -553,6 +553,7 @@ when they happened.
 | `4009` | session timed out (missed heartbeats) |
 | `4013`, `4014` | invalid intents; intents the admin has not allowed for this bot |
 | `1009`, `1013` | frame too large; the bot reads too slowly (resume) |
+| `1011` | internal error, for example the token could not be checked: nothing is wrong with the token (connect again and resume) |
 
 These are the bot gateway's codes. The member WebSocket (`/api/ws`) has codes of
 its own: there `4002` means "renew the media connection: reconnect and resume

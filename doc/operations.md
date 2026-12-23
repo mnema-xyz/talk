@@ -873,13 +873,15 @@ cannot work. Your options:
 
 ## Database limits
 
-The server sets three limits and one planner setting on its own database
-connections. They are session settings of those connections, not of the
-database or the role, so `pg_dump`, `psql` and the backup and restore scripts
+The server sets four limits and one planner setting on its own database
+connections. Apart from the pool's they are session settings of those connections, not of
+the database or the role, so `pg_dump`, `psql` and the backup and restore scripts
 are not affected.
 
 - **Pool size** (`DB_MAX_CONNS`, default 25). A request that finds no free
-  connection waits for one; `mnema_db_acquires_waited_total` counts those.
+  connection waits for one; `mnema_db_acquires_waited_total` counts those. After
+  10 seconds (fixed) it is answered 503 with `Retry-After` instead of waiting
+  on, and the log says `no database connection became available in time`.
 - **Statement timeout** (`DB_STATEMENT_TIMEOUT`, default `15s`). One slow
   statement can no longer hold a connection, and the locks it took, for as
   long as it likes. A cancelled statement is logged with `SQLSTATE 57014`. If
@@ -1554,9 +1556,19 @@ receiver that speaks its webhook format (ntfy, Gotify, email); without one,
 ### A probe from outside, with GitHub Actions only
 
 If you run a public server and keep your fork on GitHub, no extra service is
-needed to learn that it is down. [`prod-probe.yml`](../.github/workflows/prod-probe.yml)
-runs [`scripts/prod-probe.sh`](../scripts/prod-probe.sh) every 15 minutes from a
-GitHub-hosted runner, so it sees what a member outside your network sees:
+needed to learn that it is down, but do not rely on it to be quick.
+[`prod-probe.yml`](../.github/workflows/prod-probe.yml) asks GitHub to run
+[`scripts/prod-probe.sh`](../scripts/prod-probe.sh) every 15 minutes from a
+GitHub-hosted runner. GitHub starts scheduled workflows when it has capacity and
+does not guarantee the time: on the project's own repository it ran about once
+every five hours (30 runs in 160 hours, gaps of 2.7 to 11.5 hours). Treat it as
+a slow second opinion that finds an outage within hours, not minutes, and
+remember that no run is no news: a schedule that stopped looks like a healthy
+server. For an alert you can rely on, run `scripts/prod-probe.sh` from cron on a
+machine of your own outside the server's network (every 5 minutes is fine) and
+let that machine notify you, for example through the Unraid notification or the
+webhook of `scripts/health-check.sh`. When it runs, it sees what a member outside
+your network sees:
 
 - `/api/health` answers `{"status":"ok"}` (three tries before it counts),
 - `/` serves the web client,
