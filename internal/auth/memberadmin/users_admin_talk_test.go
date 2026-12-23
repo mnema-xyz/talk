@@ -3,11 +3,16 @@ package memberadmin
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
 )
 
 // talkRow answers the dm_id lookup: a public Talk, a call Talk, or an error.
@@ -53,5 +58,30 @@ func TestOnlyAPublicTalkThatExistsIsAudited(t *testing.T) {
 		if got := auditableTalk(context.Background(), talkQuerier{tc.row}, uuid.New()); got != tc.want {
 			t.Errorf("%s: audited %v, want %v", name, got, tc.want)
 		}
+	}
+}
+
+// seats is the live state of a member who sits in some Talks.
+type seats struct {
+	auth.LiveControl
+	in, left []uuid.UUID
+}
+
+func (s *seats) VoiceChannels(uuid.UUID) []uuid.UUID { return s.in }
+
+func (s *seats) KickFromChannel(_, talk uuid.UUID) { s.left = append(s.left, talk) }
+
+// A Talk opened after the state was read may be a conversation's call, which
+// is out of reach even for the Owner.
+func TestARemovalSkipsATalkNewerThanTheState(t *testing.T) {
+	f := permtest.NewFixture()
+	owner := &auth.User{ID: uuid.New()}
+	f.Owner(owner.ID)
+	known, newer := f.Channel(f.Category()), uuid.New()
+	live := &seats{in: []uuid.UUID{newer, known}}
+	r := httptest.NewRequest("POST", "/", nil)
+	r = r.WithContext(auth.WithUser(r.Context(), owner))
+	if !(&API{Handler: &authn.Handler{Live: live}}).kickUserFromVoice(r, f.Snapshot(), uuid.New(), uuid.Nil) || !slices.Equal(live.left, []uuid.UUID{known}) {
+		t.Fatalf("removed from %v, want only %v", live.left, known)
 	}
 }

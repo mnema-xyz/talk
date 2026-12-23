@@ -151,8 +151,10 @@ func ErrServer(err error) *APIError {
 const busyRetryAfter = 5 * time.Second
 
 // serverFailure is the answer to a failure that is not the client's: 503 with
-// Retry-After when no database connection became free in time (the request did
-// not get that far and may be sent again), 500 for everything else.
+// Retry-After when no database connection became free in time, 500 for
+// everything else. The 503 speaks only of the statement that got no
+// connection: a request with several steps may have saved an earlier one, so
+// repeating it is safe only where the route is idempotent.
 func serverFailure(err error) *APIError {
 	if !db.IsBusy(err) {
 		return ErrInternal("internal server error")

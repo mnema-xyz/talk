@@ -157,7 +157,8 @@ func (h *API) auditTalkRemoval(r *http.Request, id, ch uuid.UUID) {
 // kickUserFromVoice removes id from the Talks the caller may moderate in the
 // given permission state; with only set, from that Talk alone. It runs after
 // the permission lock is released: ending a seat writes voice time and tells
-// every client, both of which need the database.
+// every client, both of which need the database. A Talk newer than the state is
+// skipped, for the Owner too: nothing was decided about it.
 func (h *API) kickUserFromVoice(r *http.Request, state *perm.Snapshot, id, only uuid.UUID) bool {
 	if h.Live == nil {
 		return false
@@ -168,7 +169,7 @@ func (h *API) kickUserFromVoice(r *http.Request, state *perm.Snapshot, id, only 
 		if only != uuid.Nil && ch != only {
 			continue
 		}
-		if denyTalkKick(state, actor, ch) != nil {
+		if !state.KnowsChannel(ch) || denyTalkKick(state, actor, ch) != nil {
 			continue
 		}
 		h.Live.KickFromChannel(id, ch)
