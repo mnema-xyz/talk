@@ -6476,6 +6476,13 @@
             },
             "type": "array"
           },
+          "not_carried_over": {
+            "description": "NotCarriedOver names what this community's @everyone may do although\nDiscord's could not, and what the import does not take away on the new\nchannels either: permission keys, and codes such as write_in_threads for\nwhat is part of another permission here.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "permission_keys": {
             "items": {
               "type": "string"

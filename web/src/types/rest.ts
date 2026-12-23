@@ -3795,6 +3795,7 @@ export const decodeDiscordimportDetail = decoder("discordimport.Detail", isDisco
 export type DiscordimportEveryoneInfo = {
   applied: boolean
   dropped: Array<string>
+  not_carried_over?: Array<string>
   permission_keys: Array<string>
 }
 
@@ -3802,6 +3803,7 @@ export function isDiscordimportEveryoneInfo(value: unknown): value is Discordimp
   return isRecord(value)
     && (hasOwn(value, "applied") && typeof value["applied"] === 'boolean')
     && (hasOwn(value, "dropped") && isArrayOf(value["dropped"], item => isString(item)))
+    && (!hasOwn(value, "not_carried_over") || isArrayOf(value["not_carried_over"], item => isString(item)))
     && (hasOwn(value, "permission_keys") && isArrayOf(value["permission_keys"], item => isString(item)))
 }
 

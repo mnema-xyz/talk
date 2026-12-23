@@ -1,6 +1,8 @@
 package discordimport
 
 import (
+	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -14,8 +16,10 @@ import (
 )
 
 const (
-	dView    = 1 << 10
-	dConnect = 1 << 20
+	dAdministrator = 1 << 3
+	dView          = 1 << 10
+	dSend          = 1 << 11
+	dConnect       = 1 << 20
 )
 
 func num(n int) flexNum { return flexNum(strconv.Itoa(n)) }
@@ -24,17 +28,19 @@ func roleOverwrite(role, allow, deny int) SrcOverwrite {
 	return SrcOverwrite{ID: num(role), Type: []byte("0"), Allow: num(allow), Deny: num(deny)}
 }
 
-// verified is a server whose @everyone may do nothing: role 1 "Verified" views
-// and joins server-wide, role 2 "Staff" only where a channel allows it.
+// verified is a server whose @everyone may only write where it gets in: role 1
+// "Verified" views and joins server-wide, role 2 "Staff" only where a channel allows it.
 func verified(chans ...SrcChan) *Template {
 	return &Template{Guild: Guild{Channels: chans, Roles: []SrcRole{
-		{ID: "0", Name: "@everyone", Permissions: "0"},
+		{ID: "0", Name: "@everyone", Permissions: num(dSend)},
 		{ID: "1", Name: "Verified", Permissions: num(dView | dConnect), Position: 1},
 		{ID: "2", Name: "Staff", Permissions: "0", Position: 2},
 	}}}
 }
 
-func planOf(tpl *Template) *Plan { return BuildPlan(tpl, Inputs{Grantable: grantable(perm.All)}) }
+func planOf(tpl *Template) *Plan {
+	return BuildPlan(tpl, Inputs{Grantable: grantable(perm.All), Everyone: perm.DefaultEveryone})
+}
 
 // allowed says who the plan lets into a channel: the names of the roles whose
 // overwrite allows bit, and whether @everyone is denied it.
@@ -87,7 +93,7 @@ func TestAChannelDiscordHidesByDefaultIsImportedClosed(t *testing.T) {
 func TestATalkDiscordLetsOnlySomeRolesJoinIsImportedClosed(t *testing.T) {
 	tpl := verified(SrcChan{ID: "10", Type: typeVoice, Name: "Staff Talk", Overwrite: []SrcOverwrite{roleOverwrite(2, dConnect, 0)}},
 		SrcChan{ID: "11", Name: "chat"})
-	tpl.Guild.Roles[0].Permissions = num(dView)
+	tpl.Guild.Roles[0].Permissions = num(dView | dSend)
 	p := planOf(tpl)
 	chat, talk := p.Channels[0], p.Channels[1]
 	roles, closed := allowed(talk.Overwrites, perm.Connect)
@@ -127,11 +133,14 @@ func TestAMappedRoleIsLetInUnderItsNewName(t *testing.T) {
 }
 
 // discordLets is Discord's own rule for one member and one channel; a category
-// has no say there. Administrators are left out: that permission is not imported.
+// has no say there.
 func discordLets(g Guild, c SrcChan, member map[string]bool, bit uint64) bool {
 	has := false
 	for _, r := range g.Roles {
 		if r.ID == "0" || member[string(r.ID)] {
+			if r.Permissions.Bits()&dAdministrator != 0 {
+				return true
+			}
 			has = has || r.Permissions.Bits()&bit != 0
 		}
 	}
@@ -182,35 +191,82 @@ func imported(p *Plan, member map[string]bool) (*perm.Snapshot, perm.Subject, ma
 	return perm.NewSnapshot(st, time.Now()), who, chans
 }
 
-// Whatever the roles and overwrites are, nobody gets into an imported channel
-// who does not get into it at Discord.
-func TestNoImportedChannelIsMoreOpenThanAtDiscord(t *testing.T) {
-	rnd := rand.New(rand.NewPCG(1, 2))
-	bits := func() int { return rnd.IntN(2)*dView | rnd.IntN(2)*dConnect }
+// randomServer has a category and two Talks, and rights and overwrites of
+// @everyone and three roles drawn from the given Discord bits.
+func randomServer(rnd *rand.Rand, from []int) *Template {
+	draw := func() (bits int) {
+		for _, b := range from {
+			bits |= rnd.IntN(2) * b
+		}
+		return bits
+	}
 	overwrites := func() (out []SrcOverwrite) {
 		for role := range 4 {
 			if rnd.IntN(2) == 0 {
-				allow := bits()
-				out = append(out, roleOverwrite(role, allow, bits()&^allow))
+				allow := draw()
+				out = append(out, roleOverwrite(role, allow, draw()&^allow))
 			}
 		}
 		return out
 	}
+	admin := []int{0, 0, 0, dAdministrator}[rnd.IntN(4)]
+	return &Template{Guild: Guild{
+		Roles: []SrcRole{{ID: "0", Name: "@everyone", Permissions: num(draw())}, {ID: "1", Name: "a", Permissions: num(draw())},
+			{ID: "2", Name: "b", Permissions: num(draw())}, {ID: "3", Name: "c", Permissions: num(draw() | admin)}},
+		Channels: []SrcChan{{ID: "20", Type: typeCategory, Name: "cat", Overwrite: overwrites()},
+			{ID: "10", Type: typeVoice, Name: "in", ParentID: "20", Overwrite: overwrites()}, {ID: "11", Type: typeVoice, Name: "out", Overwrite: overwrites()}},
+	}}
+}
+
+// Whatever the roles and overwrites are, nobody gets into an imported channel,
+// joins it or writes there who does not at Discord. Every other permission a
+// member has here and not at Discord is named in the preview.
+func TestWhoGetsInAndWritesIsNeverMoreOpenAndTheRestIsNamed(t *testing.T) {
+	bits := map[perm.Set]int{perm.ViewChannel: dView, perm.Connect: dConnect, perm.SendMessages: dSend, perm.AttachFiles: 1 << 15,
+		perm.AddReactions: 1 << 6, perm.MentionEveryone: 1 << 17, perm.Speak: 1 << 21, perm.Video: 1 << 9}
+	from := slices.Sorted(maps.Values(bits))
+	rnd := rand.New(rand.NewPCG(1, 2))
 	for range 3000 {
-		tpl := &Template{Guild: Guild{
-			Roles: []SrcRole{{ID: "0", Name: "@everyone", Permissions: num(bits())}, {ID: "1", Name: "a", Permissions: num(bits())},
-				{ID: "2", Name: "b", Permissions: num(bits())}, {ID: "3", Name: "c", Permissions: num(bits())}},
-			Channels: []SrcChan{{ID: "20", Type: typeCategory, Name: "cat", Overwrite: overwrites()},
-				{ID: "10", Type: typeVoice, Name: "in", ParentID: "20", Overwrite: overwrites()}, {ID: "11", Type: typeVoice, Name: "out", Overwrite: overwrites()}},
-		}}
+		tpl := randomServer(rnd, from)
 		member := map[string]bool{"1": rnd.IntN(2) == 0, "2": rnd.IntN(2) == 0, "3": rnd.IntN(2) == 0}
-		snap, who, chans := imported(planOf(tpl), member)
+		plan := planOf(tpl)
+		snap, who, chans := imported(plan, member)
 		for _, c := range tpl.Guild.Channels[1:] {
+			got, view := snap.Channel(who, chans[string(c.ID)]), discordLets(tpl.Guild, c, member, dView)
+			for p, bit := range bits {
+				if !got.Has(p) || view && discordLets(tpl.Guild, c, member, uint64(bit)) {
+					continue
+				}
+				if carriedOver.Has(p) || !slices.Contains(plan.Everyone.NotCarriedOver, keys(p)[0]) {
+					t.Fatalf("channel %s of %+v: %v may %v here and not at Discord; named: %v", c.Name, tpl.Guild, member, keys(p), plan.Everyone.NotCarriedOver)
+				}
+			}
+		}
+	}
+}
+
+// Somebody whom an imported channel keeps out although Discord lets them in
+// through one role alone finds that role in a note.
+func TestARoleThatLosesAccessIsNamed(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(3, 4))
+	for range 3000 {
+		tpl := randomServer(rnd, []int{dView, dConnect, dSend})
+		tpl.Guild.Channels[1].Overwrite, tpl.Guild.Channels[0].Overwrite = nil, nil // a category's own say is not Discord's
+		role := tpl.Guild.Roles[1+rnd.IntN(3)]
+		member := map[string]bool{string(role.ID): true}
+		plan := planOf(tpl)
+		snap, who, chans := imported(plan, member)
+		for i, c := range tpl.Guild.Channels[1:] {
 			got := snap.Channel(who, chans[string(c.ID)])
+			var named string
+			for _, h := range plan.Channels[i].NoteHints {
+				named += fmt.Sprint(h.Params["roles"], " ")
+			}
 			view := discordLets(tpl.Guild, c, member, dView)
-			join := view && discordLets(tpl.Guild, c, member, dConnect)
-			if got.Has(perm.ViewChannel) && !view || got.Has(perm.Connect) && !join {
-				t.Fatalf("channel %s of %+v is open for %v: view %v, join %v at Discord; here %v", c.Name, tpl.Guild, member, view, join, keys(got))
+			for p, bit := range map[perm.Set]uint64{perm.ViewChannel: dView, perm.Connect: dConnect, perm.SendMessages: dSend} {
+				if view && discordLets(tpl.Guild, c, member, bit) && !got.Has(p) && !strings.Contains(named, role.Name) {
+					t.Fatalf("channel %s of %+v: %s loses %v and is not named: %q", c.Name, tpl.Guild, role.Name, keys(p), plan.Channels[i].Notes)
+				}
 			}
 		}
 	}

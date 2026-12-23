@@ -118,6 +118,11 @@ type PlanMappedRole struct {
 type EveryoneInfo struct {
 	PermissionKeys []string `json:"permission_keys"`
 	Dropped        []string `json:"dropped"`
+	// NotCarriedOver names what this community's @everyone may do although
+	// Discord's could not, and what the import does not take away on the new
+	// channels either: permission keys, and codes such as write_in_threads for
+	// what is part of another permission here.
+	NotCarriedOver []string `json:"not_carried_over" binding:"optional"`
 	// Applied is reserved: @everyone is never changed, so it is always false.
 	Applied bool `json:"applied"`
 }

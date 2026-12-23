@@ -6,19 +6,44 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // maxNamedRoles bounds the role names one note lists.
 const maxNamedRoles = 5
 
-// access is what a permission that lets members in (View channels, Connect)
-// became on one new channel or category.
+// access is what a permission the import carries over (View channels, Connect,
+// Send messages) became on one new channel or category.
 type access struct {
 	// closed: @everyone was denied it here, because it did not have it at Discord.
 	closed bool
-	// leftOut names the roles that had it at Discord and do not get it here.
+	// leftOut names the roles that have it at Discord and do not get it here.
 	leftOut []string
+}
+
+// heldRole is a Discord role and what it holds server-wide. administrator
+// means everything at Discord and is not imported.
+type heldRole struct {
+	id            string
+	has           perm.Set
+	administrator bool
+}
+
+func held(r SrcRole) heldRole {
+	m := mapBits(r.Permissions.Bits(), perm.All&^perm.Administrator)
+	return heldRole{id: string(r.ID), has: m.Set, administrator: m.AdministratorDropped}
+}
+
+// readEveryone keeps what Discord's @everyone may do server-wide.
+func (b *builder) readEveryone(r SrcRole) {
+	b.everyone, b.everyoneBits = string(r.ID), r.Permissions.Bits()
+	m := mapBits(b.everyoneBits, perm.All&^perm.Administrator)
+	b.plan.Everyone.PermissionKeys, b.plan.Everyone.Dropped = keys(m.Set), httpx.NonNil(m.Dropped)
+	b.everyoneHas = m.Set
+	if m.AdministratorDropped {
+		b.everyoneBits, b.everyoneHas = ^uint64(0), perm.All
+	}
 }
 
 // closeLikeDiscord carries over what Discord's @everyone cannot do server-wide.
@@ -30,33 +55,54 @@ type access struct {
 // the deny of a member's other role, at Discord a server-wide permission does
 // not. The channel is then too closed, never too open.
 func (b *builder) closeLikeDiscord(ows []PlanOverwrite, bit perm.Set) ([]PlanOverwrite, access) {
-	if b.everyoneHas.Has(bit) {
-		return ows, access{}
+	if own := overwriteOf(ows, b.everyone, true); b.everyoneHas.Has(bit) || (own.Allow | own.Deny).Has(bit) {
+		return ows, access{leftOut: b.leftOut(ows, bit, false)} // Discord's own setting for the channel is enough
 	}
-	denied := false
-	for _, o := range ows {
-		if o.Everyone && (o.Allow | o.Deny).Has(bit) {
-			return ows, access{} // the channel itself says who gets in
-		}
-		denied = denied || o.Deny.Has(bit)
-	}
+	denied := slices.ContainsFunc(ows, func(o PlanOverwrite) bool { return o.Deny.Has(bit) })
 	ows = grant(ows, PlanOverwrite{RoleSourceID: b.everyone, RoleName: "@everyone", Everyone: true, Deny: bit})
-	var add []PlanOverwrite
+	if !denied {
+		opened := slices.Clone(ows)
+		for _, r := range b.srcRoles {
+			if o, ok := b.target(r.id); ok && r.has.Has(bit) {
+				o.Allow = bit
+				opened = grant(opened, o)
+			}
+		}
+		if len(opened) <= perm.MaxOverwrites {
+			ows = opened
+		}
+	}
+	return ows, access{closed: true, leftOut: b.leftOut(ows, bit, true)}
+}
+
+// leftOut names the roles that have bit on the channel at Discord and not
+// here: administrators, who ignore every overwrite there and are not imported
+// as such, and on a channel the import closed the roles that hold bit
+// server-wide and could not be let in.
+func (b *builder) leftOut(ows []PlanOverwrite, bit perm.Set, closed bool) (names []string) {
+	shut := overwriteOf(ows, b.everyone, true).Deny.Has(bit)
 	for _, r := range b.srcRoles {
-		o, ok := b.target(string(r.ID))
-		if !ok || !mapBits(r.Permissions.Bits(), bit).Set.Has(bit) || decides(ows, o.RoleSourceID, bit) {
+		o, ok := b.target(r.id)
+		if !ok || b.mappedBySrc[r.id].Administrator || !r.administrator && !(closed && r.has.Has(bit)) {
 			continue
 		}
-		o.Allow = bit
-		add = append(add, o)
+		own := overwriteOf(ows, r.id, false)
+		denied := own.Deny.Has(bit)
+		if !own.Allow.Has(bit) && (r.administrator && (shut || denied) || !r.administrator && !denied) {
+			names = append(names, o.RoleName)
+		}
 	}
-	if denied || len(ows)+len(add) > perm.MaxOverwrites {
-		return ows, access{closed: true, leftOut: roleNames(add)}
+	return names
+}
+
+// overwriteOf is the overwrite of a role, or of @everyone, in ows; empty when there is none.
+func overwriteOf(ows []PlanOverwrite, sourceID string, everyone bool) PlanOverwrite {
+	for _, o := range ows {
+		if o.Everyone == everyone && (everyone || o.RoleSourceID == sourceID) {
+			return o
+		}
 	}
-	for _, o := range add {
-		ows = grant(ows, o)
-	}
-	return ows, access{closed: true}
+	return PlanOverwrite{}
 }
 
 // target is an empty overwrite for a Discord role: for the role planned for
@@ -74,13 +120,6 @@ func (b *builder) target(sourceID string) (PlanOverwrite, bool) {
 	return o, false
 }
 
-// decides reports whether the role's overwrite in ows already allows or denies bit.
-func decides(ows []PlanOverwrite, sourceID string, bit perm.Set) bool {
-	return slices.ContainsFunc(ows, func(o PlanOverwrite) bool {
-		return !o.Everyone && o.RoleSourceID == sourceID && (o.Allow | o.Deny).Has(bit)
-	})
-}
-
 // grant adds what o allows and denies to the overwrite of the same role, or adds o.
 func grant(ows []PlanOverwrite, o PlanOverwrite) []PlanOverwrite {
 	i := slices.IndexFunc(ows, func(have PlanOverwrite) bool {
@@ -94,18 +133,10 @@ func grant(ows []PlanOverwrite, o PlanOverwrite) []PlanOverwrite {
 	return ows
 }
 
-func roleNames(ows []PlanOverwrite) []string {
-	names := make([]string, len(ows))
-	for i, o := range ows {
-		names[i] = o.RoleName
-	}
-	return names
-}
-
-// admit plans who gets into a channel and notes what Discord did not say on
-// the channel itself.
+// admit plans who gets into a channel and who may write there, and notes what
+// Discord did not say on the channel itself.
 func (b *builder) admit(pc *PlanChannel) {
-	var view, join access
+	var view, join, write access
 	pc.Overwrites, view = b.closeLikeDiscord(pc.Overwrites, perm.ViewChannel)
 	if view.closed {
 		pc.note(NoteHiddenFromEveryone, "hidden from @everyone, as on Discord", nil)
@@ -116,18 +147,31 @@ func (b *builder) admit(pc *PlanChannel) {
 	if join.closed {
 		pc.note(NoteJoinClosedToEveryone, "@everyone cannot join, as on Discord", nil)
 	}
-	left := slices.Clone(view.leftOut)
-	for _, name := range join.leftOut {
-		if !slices.Contains(left, name) {
-			left = append(left, name)
-		}
+	pc.Overwrites, write = b.closeLikeDiscord(pc.Overwrites, perm.SendMessages)
+	if write.closed && !hidesFromEveryone(pc.Overwrites) {
+		pc.note(NoteWriteClosedToEveryone, "@everyone cannot write, as on Discord", nil)
 	}
-	if len(left) == 0 {
-		return
+	out := without(join.leftOut, view.leftOut)
+	out = append(slices.Clone(view.leftOut), out...)
+	if len(out) > 0 {
+		names := listed(out)
+		pc.note(NoteRolesLeftOut, "stays closed for "+names+": check the permissions of this channel after the import", map[string]any{"roles": names})
 	}
-	if len(left) > maxNamedRoles {
-		left = append(left[:maxNamedRoles], "…")
+	if silent := without(write.leftOut, out); len(silent) > 0 {
+		names := listed(silent)
+		pc.note(NoteRolesReadOnly, "stays read-only for "+names+": check the permissions of this channel after the import", map[string]any{"roles": names})
 	}
-	names := strings.Join(left, ", ")
-	pc.note(NoteRolesLeftOut, "stays closed for "+names+": check the permissions of this channel after the import", map[string]any{"roles": names})
+}
+
+// without is names less the ones in gone.
+func without(names, gone []string) []string {
+	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return slices.Contains(gone, n) })
+}
+
+// listed joins the first names for a note.
+func listed(names []string) string {
+	if len(names) > maxNamedRoles {
+		names = append(slices.Clone(names[:maxNamedRoles]), "…")
+	}
+	return strings.Join(names, ", ")
 }

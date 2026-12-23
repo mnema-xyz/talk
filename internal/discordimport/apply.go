@@ -67,6 +67,9 @@ func (im *Importer) inputs(ctx context.Context, q db.Querier, snap *perm.Snapsho
 	in := Inputs{Grantable: grantable(actor), Caps: im.caps(), Mappable: mappableRoles(snap, sub)}
 	for _, r := range snap.Roles() {
 		in.ExistingRoles = append(in.ExistingRoles, r.Name)
+		if r.Everyone {
+			in.Everyone = r.Permissions
+		}
 	}
 	var err error
 	if in.RoleMap, err = resolveRoleMap(tpl, snap, sub, roleMap); err != nil {

@@ -4950,6 +4950,7 @@
     "adminDropped": "Administrator wird nie importiert.",
     "everyoneTitle": "@everyone von Discord",
     "everyoneBody": "Nur zur Information: Deine eigene @everyone-Rolle bleibt unverändert. Bei Discord hatte sie: {list}",
+    "notCarriedOver": "Nicht übernommen: Bei Discord durfte @everyone das nicht, hier dürfen es die Mitglieder: {list}. Prüfe nach dem Import die Berechtigungen.",
     "skippedTitle": "Übersprungen, hier ohne Entsprechung",
     "note": {
       "announcement_to_text": "ein Ankündigungskanal wird ein Textkanal",
@@ -4960,7 +4961,21 @@
       "age_restriction_not_imported": "die Altersbeschränkung wird nicht übernommen",
       "hidden_from_everyone": "für @everyone verborgen, wie auf Discord",
       "join_closed_to_everyone": "@everyone kann nicht beitreten, wie auf Discord",
-      "roles_left_out": "bleibt für {roles} geschlossen: Prüfe nach dem Import die Berechtigungen dieses Kanals"
+      "roles_left_out": "bleibt für {roles} geschlossen: Prüfe nach dem Import die Berechtigungen dieses Kanals",
+      "write_closed_to_everyone": "@everyone kann nicht schreiben, wie auf Discord",
+      "roles_read_only": "bleibt für {roles} schreibgeschützt: Prüfe nach dem Import die Berechtigungen dieses Kanals",
+      "rights_not_carried_over": "nicht übernommen, @everyone darf es hier: {rights}"
+    },
+    "right": {
+      "link_previews": "Linkvorschauen zeigen",
+      "read_history": "Frühere Nachrichten lesen",
+      "voice_activity": "Ohne Push-to-Talk sprechen",
+      "change_name": "Den eigenen Namen ändern",
+      "slash_commands": "Slash-Befehle nutzen",
+      "raise_hand": "In einer Stage die Hand heben",
+      "start_threads": "Threads beginnen",
+      "write_in_threads": "In Threads schreiben",
+      "create_polls": "Umfragen erstellen"
     },
     "skipped": {
       "channel_type_unsupported": "{name} (der Discord-Kanaltyp {type} hat hier keine Entsprechung)"

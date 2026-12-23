@@ -12,6 +12,8 @@ import (
 type RoleChoice struct {
 	ID   uuid.UUID `json:"id" format:"uuid"`
 	Name string    `json:"name"`
+	// Administrator: its members ignore every overwrite here.
+	Administrator bool `json:"-"`
 }
 
 // mapError says why the importing member may not map a Discord role onto
@@ -73,7 +75,7 @@ func resolveRoleMap(tpl *Template, snap *perm.Snapshot, sub perm.Subject, raw ma
 			return nil, httpx.ErrInvalidInput("role_map: two Discord roles cannot map onto " + role.Name)
 		}
 		used[id] = true
-		out[src] = RoleChoice{ID: id, Name: role.Name}
+		out[src] = RoleChoice{ID: id, Name: role.Name, Administrator: role.Permissions.Has(perm.Administrator)}
 	}
 	return out, nil
 }

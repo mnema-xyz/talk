@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"testing"
+
+	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
 
 // The web app translates hints by code; a code the server can emit but the web
@@ -16,7 +18,13 @@ func TestWebAndServerKnowTheSameHintCodes(t *testing.T) {
 	if err != nil {
 		t.Skipf("web sources not available: %v", err)
 	}
-	for name, server := range map[string][]string{"IMPORT_NOTE_CODES": NoteCodes, "IMPORT_SKIP_CODES": SkipCodes} {
+	var rights []string // the ones without a permission of the same name
+	for _, r := range rightsWithin {
+		if !slices.ContainsFunc(perm.Catalog, func(i perm.Info) bool { return i.Key == r.code }) {
+			rights = append(rights, r.code)
+		}
+	}
+	for name, server := range map[string][]string{"IMPORT_NOTE_CODES": NoteCodes, "IMPORT_SKIP_CODES": SkipCodes, "IMPORT_RIGHT_CODES": rights} {
 		list := regexp.MustCompile(`(?s)` + name + ` = \[(.*?)\] as const`).FindSubmatch(src)
 		if list == nil {
 			t.Fatalf("%s not found in discordImportHints.ts", name)

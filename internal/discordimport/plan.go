@@ -42,6 +42,8 @@ type Capabilities struct {
 type Inputs struct {
 	// Grantable is what the importing administrator may put on a role.
 	Grantable perm.Set
+	// Everyone is what this community's @everyone may do.
+	Everyone perm.Set
 	// ExistingRoles are the names of the roles that exist now.
 	ExistingRoles []string
 	// Mappable are the existing roles a Discord role may be mapped onto; they
@@ -64,6 +66,7 @@ func BuildPlan(t *Template, in Inputs) *Plan {
 	}
 	b := &builder{plan: p, in: in, roleBySrc: map[string]*PlanRole{}, mappedBySrc: map[string]RoleChoice{}, dropped: map[string]bool{}}
 	b.roles(t.Guild.Roles)
+	p.Everyone.NotCarriedOver = b.notCarriedOver()
 	b.structure(t.Guild.Channels)
 	b.finish()
 	return p
@@ -73,10 +76,12 @@ type builder struct {
 	plan     *Plan
 	in       Inputs
 	everyone string
-	// everyoneHas is what Discord's @everyone could do in every channel.
-	everyoneHas perm.Set
+	// everyoneBits is what Discord's @everyone could do in every channel, and
+	// everyoneHas the part of it that is a permission here.
+	everyoneBits uint64
+	everyoneHas  perm.Set
 	// srcRoles are the other Discord roles, lowest first.
-	srcRoles  []SrcRole
+	srcRoles  []heldRole
 	roleBySrc map[string]*PlanRole
 	// mappedBySrc are the Discord roles mapped onto existing roles.
 	mappedBySrc map[string]RoleChoice
@@ -89,13 +94,7 @@ func (b *builder) roles(src []SrcRole) {
 	order := make([]int, 0, len(src))
 	for i, r := range src {
 		if r.Name == "@everyone" {
-			b.everyone = string(r.ID)
-			m := mapBits(r.Permissions.Bits(), perm.All&^perm.Administrator)
-			b.plan.Everyone = EveryoneInfo{PermissionKeys: keys(m.Set), Dropped: httpx.NonNil(m.Dropped)}
-			b.everyoneHas = m.Set
-			if m.AdministratorDropped {
-				b.everyoneHas = perm.All
-			}
+			b.readEveryone(r)
 			continue
 		}
 		order = append(order, i)
@@ -110,7 +109,7 @@ func (b *builder) roles(src []SrcRole) {
 	b.plan.MappableRoles = append([]RoleChoice{}, b.in.Mappable...)
 	suggest, offered := suggestions(b.in.Mappable), map[uuid.UUID]bool{}
 	for _, i := range order {
-		b.srcRoles = append(b.srcRoles, src[i])
+		b.srcRoles = append(b.srcRoles, held(src[i]))
 		if to, ok := b.in.RoleMap[string(src[i].ID)]; ok {
 			b.mappedBySrc[string(src[i].ID)] = to
 			b.plan.MappedRoles = append(b.plan.MappedRoles, PlanMappedRole{
@@ -198,6 +197,7 @@ func (b *builder) structure(src []SrcChan) {
 		// The category closes too: its name, and what is created in it later.
 		ows, _ := b.closeLikeDiscord(b.overwrites(c.Overwrite), perm.ViewChannel)
 		ows, _ = b.closeLikeDiscord(ows, perm.Connect)
+		ows, _ = b.closeLikeDiscord(ows, perm.SendMessages)
 		b.plan.Categories = append(b.plan.Categories, PlanCategory{
 			SourceID: string(c.ID), Name: cleanName(c.Name, core.MaxChannelNameLen, "Category"), Overwrites: ows,
 		})
@@ -286,6 +286,7 @@ func (b *builder) channel(c SrcChan, cat *PlanCategory) PlanChannel {
 	}
 	pc.Overwrites = b.overwrites(c.Overwrite)
 	b.admit(&pc)
+	b.noteRights(c.Overwrite, cat, &pc)
 	pc.Private = hidesFromEveryone(pc.Overwrites)
 	return pc
 }
