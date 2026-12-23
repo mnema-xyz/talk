@@ -147,6 +147,7 @@ export const ROWS: readonly SentenceRow[] = [
   ['too many roles', 'srvTooManyRoles'],
   ['too many roles: this server has %d and the import adds %d (at most %d)', 'srvTooManyRolesThisServer'],
   ['too many searches at once, wait for the running ones to finish', 'srvTooManySearchesAtOnce'],
+  ['too many unread summaries at the same time; try again in a moment', 'srvTooManySummariesAtOnce'],
   ['too many unsent files (at most %d); send or remove some first', 'srvTooManyUnsentFilesAt'],
   ['too many wrong codes today: use a recovery code', 'codeCapped', []],
   ['topic contains invalid characters', 'fieldInvalidChars', [], { field: 'topic' }],

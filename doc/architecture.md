@@ -773,7 +773,8 @@ author, mentions, attachment kind, date window; since 1.1 also `has=poll`,
 `has=edit` and `is=pinned`). Results are limited to the
 channels the caller can read, using the same permission snapshot as message
 listing; a query has a length and term cap, a database statement timeout and
-at most two searches in flight per member.
+at most two searches in flight per member. The unread summary (`GET /api/read-state`)
+is bounded the same way; there, further requests of the member wait their turn.
 
 **Onboarding and rules.** The Owner (or Administrators) writes a welcome text,
 rules and a start channel through `/api/admin/onboarding` (migration 0037).

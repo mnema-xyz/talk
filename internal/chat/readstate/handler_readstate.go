@@ -28,7 +28,13 @@ import (
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
 // @Router /api/read-state [get]
 func (a API) readState(w http.ResponseWriter, r *http.Request) error {
-	states, err := GetReadStates(r.Context(), a.DB, auth.UserFrom(r.Context()))
+	user := auth.UserFrom(r.Context())
+	done, err := counting.acquire(r.Context(), user.ID)
+	if err != nil {
+		return err
+	}
+	states, err := GetReadStates(r.Context(), a.DB, user)
+	done()
 	if err != nil {
 		return err
 	}

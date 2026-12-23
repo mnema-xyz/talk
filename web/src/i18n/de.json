@@ -580,6 +580,7 @@
       "srvTooManyRoles": "Zu viele Rollen.",
       "srvTooManyRolesThisServer": "Zu viele Rollen. Diese Community hat {a} und der Import fügt {b} hinzu (höchstens {c}).",
       "srvTooManySearchesAtOnce": "Zu viele Suchen gleichzeitig. Warte, bis die laufenden fertig sind.",
+      "srvTooManySummariesAtOnce": "Die ungelesenen Nachrichten werden schon mehrfach gezählt. Versuche es gleich noch einmal.",
       "srvTooManyUnsentFilesAt": "Zu viele ungesendete Dateien (höchstens {a}). Sende oder entferne zuerst einige.",
       "srvTypeMustBeTextVoice": "Der Typ muss „text“, „voice“ oder „forum“ sein.",
       "srvTypeMustBeRoleOr": "Der Typ muss „role“ oder „member“ sein.",
