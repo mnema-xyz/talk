@@ -44,7 +44,7 @@ type sendQueue struct {
 	ordinary lane
 	late     lane
 	// devices are those with waiting jobs and the late ones.
-	devices map[uuid.UUID]*device
+	devices map[deviceKey]*device
 	// ready holds a token while a job may be free to take; whoever takes one
 	// passes the token on.
 	ready chan struct{}
@@ -69,7 +69,7 @@ type slot struct {
 func newSendQueue(senders, memberSenders int) *sendQueue {
 	return &sendQueue{
 		memberSenders: memberSenders, ordinary: lane{senders: senders}, late: lane{senders: lateSenders},
-		members: map[uuid.UUID]*memberLine{}, devices: map[uuid.UUID]*device{}, ready: make(chan struct{}, 1),
+		members: map[uuid.UUID]*memberLine{}, devices: map[deviceKey]*device{}, ready: make(chan struct{}, 1),
 	}
 }
 
@@ -86,12 +86,12 @@ func (q *sendQueue) add(j job) bool {
 	case len(line.jobs) >= memberQueued:
 		q.dropOldest(q.fullestOf(line))
 	case q.size >= maxQueued:
-		id := q.fullest()
-		if !q.givesWay(id, j.target.id) {
+		fullest := q.fullest()
+		if !q.givesWay(fullest, j.target.key()) {
 			q.forgetIdle(member, line)
 			return false
 		}
-		q.dropOldest(id)
+		q.dropOldest(fullest)
 	default:
 		q.append(line, j)
 		return true
@@ -160,7 +160,7 @@ func (q *sendQueue) take() (job, bool) {
 		if len(line.jobs) > 0 { // to the end of the turn
 			q.turn = append(slices.DeleteFunc(q.turn, func(m uuid.UUID) bool { return m == id }), id)
 		}
-		j.slot = &slot{device: j.target.id, topic: j.opts.Topic, late: q.isLate(j.target.id)}
+		j.slot = &slot{device: j.target.id, topic: j.opts.Topic, late: q.isLate(j.target.key())}
 		line.busy = append(line.busy, j.slot)
 		q.lane(j.slot.late).sending++
 		q.signal()
@@ -192,7 +192,7 @@ func (q *sendQueue) next(line *memberLine, now time.Time) int {
 		if j.due.After(now) || slices.ContainsFunc(line.busy, func(s *slot) bool { return s.device == j.target.id }) {
 			return false
 		}
-		if q.isLate(j.target.id) {
+		if q.isLate(j.target.key()) {
 			return late
 		}
 		return ordinary
@@ -222,10 +222,10 @@ func (q *sendQueue) append(line *memberLine, j job) {
 
 // remove takes job i out of the member's line. q.mu is held.
 func (q *sendQueue) remove(member uuid.UUID, line *memberLine, i int) {
-	id := line.jobs[i].target.id
+	k := line.jobs[i].target.key()
 	line.jobs = slices.Delete(line.jobs, i, i+1)
-	q.devices[id].waiting--
-	q.forgetDevice(id)
+	q.devices[k].waiting--
+	q.forgetDevice(k)
 	q.size--
 	if len(line.jobs) == 0 {
 		q.turn = slices.DeleteFunc(q.turn, func(m uuid.UUID) bool { return m == member })

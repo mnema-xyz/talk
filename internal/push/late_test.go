@@ -71,15 +71,15 @@ func TestADeviceIsLateUntilItAnswersOrIsSentNothingForAWhile(t *testing.T) {
 	j = takeOne(t, q)
 	q.overdue(j)
 	q.sweepLate(time.Now())
-	if !q.isLate(j.target.id) {
+	if !q.isLate(j.target.key()) {
 		t.Fatal("forgotten at once")
 	}
 	q.sweepLate(time.Now().Add(lateFor + time.Minute))
-	if q.isLate(j.target.id) {
+	if q.isLate(j.target.key()) {
 		t.Fatal("remembered forever")
 	}
 	q.done(j)
-	if !q.overdue(j) || q.isLate(j.target.id) {
+	if !q.overdue(j) || q.isLate(j.target.key()) {
 		t.Fatal("a push that is done became overdue")
 	}
 }
@@ -163,6 +163,43 @@ func TestAThousandSilentDevicesTakeNoRoomFromTheOthers(t *testing.T) {
 	if q.size > maxQueued+crowd {
 		t.Errorf("%d pushes wait", q.size)
 	}
+}
+
+// A browser that signs in to another account takes its subscription, and the
+// subscription's id, along. Pushes to both members may wait at that moment.
+func TestALateDeviceThatMovedToAnotherAccountGivesUpItsRoom(t *testing.T) {
+	device, before, after := uuid.New(), uuid.New(), uuid.New()
+	moved := func() *sendQueue {
+		q := newSendQueue(sendWorkers, memberSenders)
+		q.add(jobTo(before, device, ""))
+		j := takeOne(t, q)
+		q.overdue(j)
+		q.done(j)
+		return q
+	}
+	t.Run("the member's share is used up", func(t *testing.T) {
+		q := moved()
+		for range memberQueued + 1 {
+			q.add(jobTo(after, device, ""))
+		}
+		if got := len(q.members[after].jobs); got != memberQueued {
+			t.Fatalf("%d pushes wait, want %d", got, memberQueued)
+		}
+	})
+	t.Run("the queue is full", func(t *testing.T) {
+		q := moved()
+		q.add(jobTo(before, device, ""))
+		for range memberQueued {
+			q.add(jobTo(after, device, ""))
+		}
+		fill(q, func(uuid.UUID) uuid.UUID { return uuid.New() }, 1)
+		for range memberQueued + 2 {
+			q.add(jobFor(uuid.New()))
+		}
+		if q.size != maxQueued {
+			t.Fatalf("%d pushes wait, want %d", q.size, maxQueued)
+		}
+	})
 }
 
 // silentService answers nobody. The function sends one push to a device of it.

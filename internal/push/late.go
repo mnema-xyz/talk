@@ -43,9 +43,16 @@ func (q *sendQueue) hasSender(line *memberLine, late bool) bool {
 	return l.sending < l.senders && own < q.memberSenders
 }
 
+// deviceKey is a device of one member. A browser that signs in to another
+// account keeps its id, and pushes to both members may wait at that moment.
+type deviceKey struct {
+	member, id uuid.UUID
+}
+
+func (t target) key() deviceKey { return deviceKey{t.userID, t.id} }
+
 // device is what the queue knows about a device.
 type device struct {
-	member  uuid.UUID
 	waiting int
 	// late is when the device last kept a sender waiting; zero when it
 	// answered since.
@@ -54,23 +61,23 @@ type device struct {
 
 // device is the entry of t, a new one when there is none. q.mu is held.
 func (q *sendQueue) device(t target) *device {
-	d := q.devices[t.id]
+	d := q.devices[t.key()]
 	if d == nil {
-		d = &device{member: t.userID}
-		q.devices[t.id] = d
+		d = &device{}
+		q.devices[t.key()] = d
 	}
 	return d
 }
 
 // forgetDevice drops an entry that says nothing. q.mu is held.
-func (q *sendQueue) forgetDevice(id uuid.UUID) {
-	if d := q.devices[id]; d != nil && d.waiting == 0 && d.late.IsZero() {
-		delete(q.devices, id)
+func (q *sendQueue) forgetDevice(k deviceKey) {
+	if d := q.devices[k]; d != nil && d.waiting == 0 && d.late.IsZero() {
+		delete(q.devices, k)
 	}
 }
 
-func (q *sendQueue) isLate(id uuid.UUID) bool {
-	d := q.devices[id]
+func (q *sendQueue) isLate(k deviceKey) bool {
+	d := q.devices[k]
 	return d != nil && !d.late.IsZero()
 }
 
@@ -100,9 +107,9 @@ func (q *sendQueue) overdue(j job) bool {
 func (q *sendQueue) inTime(j job) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if d := q.devices[j.target.id]; d != nil {
+	if d := q.devices[j.target.key()]; d != nil {
 		d.late = time.Time{}
-		q.forgetDevice(j.target.id)
+		q.forgetDevice(j.target.key())
 	}
 }
 
@@ -110,9 +117,9 @@ func (q *sendQueue) inTime(j job) {
 func (q *sendQueue) sweepLate(now time.Time) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	for id, d := range q.devices {
+	for k, d := range q.devices {
 		if d.waiting == 0 && now.Sub(d.late) >= lateFor {
-			delete(q.devices, id)
+			delete(q.devices, k)
 		}
 	}
 }
@@ -127,11 +134,11 @@ func (d *device) over(late bool, waiting int) bool {
 }
 
 // fullest is the device that gives up room first. q.mu is held.
-func (q *sendQueue) fullest() (most uuid.UUID) {
+func (q *sendQueue) fullest() (most deviceKey) {
 	late, waiting := false, 0
-	for id, d := range q.devices {
+	for k, d := range q.devices {
 		if d.waiting > 0 && d.over(late, waiting) {
-			most, late, waiting = id, !d.late.IsZero(), d.waiting
+			most, late, waiting = k, !d.late.IsZero(), d.waiting
 		}
 	}
 	return most
@@ -139,30 +146,29 @@ func (q *sendQueue) fullest() (most uuid.UUID) {
 
 // fullestOf is the one of the member's devices that gives up room first.
 // q.mu is held.
-func (q *sendQueue) fullestOf(line *memberLine) (most uuid.UUID) {
+func (q *sendQueue) fullestOf(line *memberLine) (most deviceKey) {
 	late, waiting := false, 0
 	for _, j := range line.jobs {
-		if d := q.devices[j.target.id]; d.over(late, waiting) {
-			most, late, waiting = j.target.id, !d.late.IsZero(), d.waiting
+		if d := q.devices[j.target.key()]; d.over(late, waiting) {
+			most, late, waiting = j.target.key(), !d.late.IsZero(), d.waiting
 		}
 	}
 	return most
 }
 
 // givesWay reports whether one more push for the device newcomer is worth the
-// oldest one of the device id. q.mu is held.
-func (q *sendQueue) givesWay(id, newcomer uuid.UUID) bool {
+// oldest one of the device k. q.mu is held.
+func (q *sendQueue) givesWay(k, newcomer deviceKey) bool {
 	waiting := 1
 	if d := q.devices[newcomer]; d != nil {
 		waiting += d.waiting
 	}
-	return q.devices[id].over(q.isLate(newcomer), waiting)
+	return q.devices[k].over(q.isLate(newcomer), waiting)
 }
 
 // dropOldest drops the push that waits longest for the device. q.mu is held.
-func (q *sendQueue) dropOldest(id uuid.UUID) {
-	member := q.devices[id].member
-	line := q.members[member]
-	q.remove(member, line, slices.IndexFunc(line.jobs, func(j job) bool { return j.target.id == id }))
-	q.forgetIdle(member, line)
+func (q *sendQueue) dropOldest(k deviceKey) {
+	line := q.members[k.member]
+	q.remove(k.member, line, slices.IndexFunc(line.jobs, func(j job) bool { return j.target.id == k.id }))
+	q.forgetIdle(k.member, line)
 }
