@@ -15,10 +15,12 @@ package audit
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/mnema-xyz/talk/v3/internal/db"
 	"github.com/mnema-xyz/talk/v3/internal/httpx"
@@ -95,7 +97,8 @@ func (l *Log) RecordTx(ctx context.Context, q db.Querier, e Entry) error {
 	_, err = q.Exec(ctx, `
 		INSERT INTO audit_log (actor_id, actor_name, action, target_type, target_id, target_name, details, request_id, channel_id)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		e.ActorID, clip(e.ActorName, 64), e.Action, e.TargetType, clip(e.TargetID, 64), clip(e.TargetName, 120), details, clip(e.RequestID, 64), e.ChannelID)
+		e.ActorID, clip(storable(e.ActorName), 64), e.Action, e.TargetType, clip(storable(e.TargetID), 64),
+		clip(storable(e.TargetName), 120), details, clip(storable(e.RequestID), 64), e.ChannelID)
 	return err
 }
 
@@ -113,11 +116,23 @@ func afterCommit(ctx context.Context) (context.Context, context.CancelFunc) {
 // RecordOrLog records e and logs a failure: the action it describes already
 // happened and must not be reported as failed. The write does not end with
 // ctx (see afterCommit): a request whose client left still leaves its entry.
+// An entry the database refuses is written once more without its details: who
+// did what to whom must not get lost over a value that cannot be stored.
 func (l *Log) RecordOrLog(ctx context.Context, e Entry) {
 	ctx, cancel := afterCommit(ctx)
 	defer cancel()
+	err := l.Record(ctx, e)
+	if err == nil {
+		return
+	}
+	slog.ErrorContext(ctx, "audit log write failed", "action", e.Action, "err", err)
+	// Only a refusal is sure not to have stored the entry already.
+	if refused := new(pgconn.PgError); !errors.As(err, &refused) {
+		return
+	}
+	e.Details = map[string]any{"details_unavailable": true}
 	if err := l.Record(ctx, e); err != nil {
-		slog.ErrorContext(ctx, "audit log write failed", "action", e.Action, "err", err)
+		slog.ErrorContext(ctx, "audit log write without details failed", "action", e.Action, "err", err)
 	}
 }
 

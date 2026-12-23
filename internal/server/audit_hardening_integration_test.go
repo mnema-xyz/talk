@@ -85,3 +85,32 @@ func TestAuditHidesSensitiveEntriesFromPlainAuditors(t *testing.T) {
 		t.Error("an Administrator must read webhook entries")
 	}
 }
+
+// Whatever a request carries, a change that happened leaves its entry.
+func TestEveryAdminChangeLeavesAnEntry(t *testing.T) {
+	a := newApp(t, false)
+	admin := a.seedAdmin()
+	raw := func(method, path, body string) {
+		t.Helper()
+		if res := admin.do(method, path, strings.NewReader(body), map[string]string{"Content-Type": "application/json"}); res.status != http.StatusNoContent {
+			t.Fatalf("%s %s: %d %s", method, path, res.status, res.body)
+		}
+	}
+	last := func(action string) audit.Item {
+		t.Helper()
+		entries := auditEntries(t, admin, "action="+action).Entries
+		if len(entries) != 1 {
+			t.Fatalf("%d entries for %s, want 1", len(entries), action)
+		}
+		return entries[0]
+	}
+	raw(http.MethodDelete, "/api/admin/channels/"+a.createChannel(admin, "old", "text").String(), `{"x":"\u0000"}`)
+	if e := last("channel.delete"); e.Details["before"] == nil {
+		t.Errorf("the entry lost its details: %v", e.Details)
+	}
+	bob := a.register(admin, "bob")
+	raw(http.MethodPost, "/api/admin/users/"+bob.user.ID.String()+"/ban", `{"REASON":"\u0000","reason":"spam"}`)
+	if req, _ := last("moderation.ban").Details["request"].(map[string]any); req["reason"] != "spam" {
+		t.Errorf("the entry of the ban says %v", req)
+	}
+}
