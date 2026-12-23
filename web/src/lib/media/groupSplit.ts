@@ -1,6 +1,6 @@
 import { contentTypes, senderTypes, wireformats, type ClientState, type MlsMessage, type PublicMessage } from 'ts-mls'
 import { clock } from './clock'
-import { ANSWER_MS, ANSWER_PER_MEMBER_MS, CONFIRM_MS, FOUND_WAIT_MS, OTHER_STATE_MS, OUTCOME_MS, RESTLESS_MS, SETTLED_MS, SPLIT_BASE_MS, SPLIT_MAX_MS, TURN_MS, type MediaStep, type OwnPackage } from './groupParams'
+import { ANSWER_MS, ANSWER_PER_MEMBER_MS, ASKS, ASKS_MS, CONFIRM_MS, FOUND_WAIT_MS, OTHER_STATE_MS, OUTCOME_MS, SETTLED_MS, SPLIT_BASE_MS, SPLIT_MAX_MS, TURN_MS, type MediaStep, type OwnPackage } from './groupParams'
 import { sameBytes, treeLeafSigner, treeMembers } from './groupTree'
 import { GroupMerge } from './groupMerge'
 
@@ -8,14 +8,9 @@ import { GroupMerge } from './groupMerge'
 interface Wait { at: number, wait: number }
 const NO_WAIT: Wait = { at: -Infinity, wait: 0 }
 
-/**
- * A listed member's page as far as I know it: its signature key, when it came (null when it was there before me), whether
- * it has sent a commit or a welcome since, when I may ask it (again) to let me in, and when it and the two before it took
- * the place of a key in the tree of my group. All members of the group see such a change alike. What only I know must not
- * count, or some would follow a page and the others not: whether I met that member before it was away, for one.
- */
-interface Page { signer: Uint8Array | null, loadedAt: number | null, shown: boolean, wait: Wait, changes: number[] }
-const unknownPage = (): Page => ({ signer: null, loadedAt: null, shown: false, wait: NO_WAIT, changes: [] })
+/** A listed member's page as far as I know it: its signature key, when it came (null when it was there before me), whether it has sent a commit or a welcome since, and when I may ask it (again) to let me in; and when I last asked that member, whatever its page was then. */
+interface Page { signer: Uint8Array | null, loadedAt: number | null, shown: boolean, wait: Wait, asked: number[] }
+const unknownPage = (): Page => ({ signer: null, loadedAt: null, shown: false, wait: NO_WAIT, asked: [] })
 
 /**
  * How a Talk comes together again that split although every member's tree holds
@@ -32,7 +27,7 @@ const unknownPage = (): Page => ({ signer: null, loadedAt: null, shown: false, w
  * to let me in, stay in my group, and move when its welcome is here. An id that
  * never answers takes nobody out of a group. What could still pull members apart
  * is an id that lets them in and is gone again, or lets in only some of them. So
- * I ask no page that has not shown a group or that keeps reloading. And one member
+ * I ask no page that has not shown a group. And one member
  * asks first, while the others wait for what comes of it: a commit of that id that
  * verifies against my tree says that it is in my group and its frames are junk, and
  * nobody else asks. One that does not says that it is elsewhere, and everyone sees
@@ -73,7 +68,6 @@ export abstract class GroupSplit extends GroupMerge {
       return
     }
     page.loadedAt = clock.now()
-    if (members?.has(from)) page.changes = [...page.changes, page.loadedAt].slice(-3)
     page.signer = new Uint8Array(signer)
     page.shown = false
     // For all members of my group at the same moment. Nothing else shortens the wait.
@@ -91,19 +85,15 @@ export abstract class GroupSplit extends GroupMerge {
 
   /**
    * Whether `id` has a group to let me into. A page that has only just loaded has
-   * none, and one that keeps reloading would take whoever follows it out of the
-   * group the others share, each time anew. So it must have shown one since it
-   * loaded, by a commit or a welcome, or by saying again that it is here; after the
-   * third change within RESTLESS_MS, and when it shows nothing, it must have stayed
-   * for SETTLED_MS.
+   * none. So it must have shown one since it loaded, by a commit or a welcome, or by
+   * saying again that it is here, or have stayed for SETTLED_MS. How often it has
+   * reloaded lately does not count: my group moves as one, so following it once more
+   * parts nobody, and waiting would keep everybody from those who reloaded.
    */
   private hasSettled(id: string): boolean {
     const page = this.pages.get(id)
     if (!page || page.loadedAt === null) return true
-    const now = clock.now()
-    if (now - page.loadedAt >= SETTLED_MS) return true
-    const restless = page.changes.length === 3 && now - (page.changes[0] as number) < RESTLESS_MS
-    return !restless && page.shown
+    return page.shown || clock.now() - page.loadedAt >= SETTLED_MS
   }
 
   protected override async tickNow(): Promise<MediaStep> {
@@ -144,9 +134,13 @@ export abstract class GroupSplit extends GroupMerge {
     const id = this.lead()
     if (!this.state || id === null || !this.hasSettled(id)) return null
     const page = this.pageOf(id)
+    const now = clock.now()
+    // A new page ends the wait, and an id can make itself new pages as fast as it likes: that must not make everyone send as fast.
+    if (page.asked.length === ASKS && now - (page.asked[0] as number) < ASKS_MS) return null
     const wait = this.nextWait(page.wait)
     if (!wait) return null
     page.wait = wait
+    page.asked = [...page.asked, now].slice(-ASKS)
     await this.renewOwn()
     this.asked = { id, own: this.own, at: clock.now() }
     return this.hello()
@@ -280,10 +274,7 @@ export abstract class GroupSplit extends GroupMerge {
   protected override startEpoch(state: ClientState) {
     super.startEpoch(state)
     this.enteredAt ??= state.groupContext.epoch
-    const members = treeMembers(state)
-    for (const id of members.keys()) this.pageOf(id).signer ??= treeLeafSigner(state, id)
-    // Out of the tree, and so anew for everyone with this commit, whoever comes back.
-    for (const [id, page] of this.pages) if (!members.has(id)) page.changes = []
+    for (const id of treeMembers(state).keys()) this.pageOf(id).signer ??= treeLeafSigner(state, id)
     this.tags = [...this.tags, new Uint8Array(state.confirmationTag)].slice(-8)
   }
 

@@ -54,8 +54,11 @@ export const SPLIT_MAX_MS = 5 * 60_000
 // It asks only a page that has shown a group since it loaded, or that has been
 // there for this long.
 export const SETTLED_MS = 90_000
-// The third page of a member within this long is not believed to stay.
-export const RESTLESS_MS = 5 * 60_000
+// At most this many questions to one id within this time, however often its page
+// changes: about as many packages as an id can force from a member anyway, by
+// making it start over. People who reload do not come near it.
+export const ASKS = 5
+export const ASKS_MS = 20_000
 // The answer to such a question is taken for this long, and longer for every
 // member of the Talk: a tab of the version before this one answers them one by
 // one, with two handshakes for each and no more than eight a second (pacer.ts).

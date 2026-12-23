@@ -1086,37 +1086,35 @@ details and the limits.
   What could still pull members apart is an id that lets them in and is gone
   again. So I ask only a page that has shown a group since it loaded (by a
   commit or a welcome, or, alone in its group, by saying after a few seconds
-  that it is still here) or has been there for 90 seconds, and after the third
-  change of its page within five minutes only once the new one has been there
-  for those 90 seconds. A change is a new signature key in place of one that is
-  in the tree, and once an id is out of the tree its count starts anew: all
-  members of a group see both alike, and what only some of them remember does
-  not count. One that came in between two changes, or whose connection was down
-  during one, still knows fewer, and may follow such a page alone. And one
-  member of a group asks first, by turns a second apart, while the others wait
-  for what comes of it, for 5 seconds after each question and 15 at most. The
-  answer tells all of them at the same moment. A commit that verifies against
-  my tree proves that the lowest id is in my group and that its frames are
-  junk: nobody asks about them for five minutes, so junk from the lowest id
-  costs even a Talk of a hundred one leaf swap. A commit for another group (it
-  is behind mine, or for my epoch and does not verify, or ahead of me right
-  after the question) makes everyone ask and move together. An id that lets in
-  many does so with one commit for up to 20 of them, since the welcome must fit
-  into a handshake. The lowest id itself does not move: when members it hears
-  cannot be opened for 8 seconds, it sends one commit that holds nothing (as a
-  rotation does), which shows the others that it holds a group. Asking has a
-  limit per page of the asked id (once per 30 seconds, doubling to five
-  minutes), and so has showing. What is left to a malicious lowest id is what
-  the role always gave it: it can let those who ask into a group of its choice,
-  only some of them if it likes, and do so again each time it leaves and comes
-  back. The server can do the same in its name, after making its frames
-  unreadable, and the member is told nothing but the new safety code; that is a
-  quieter way to what it can do anyway, as said above. Two members who hold the
-  two lowest ids and keep reloading together can make the others move with them
-  each time, until the third change. In a Talk of 45 and more that takes a few
-  seconds, in which up to half of the others do not hear the rest: up to 10
-  seconds in the first minute, 3 at a stretch. They hear nothing they may not,
-  and it ends when they stop or are removed.
+  that it is still here) or has been there for 90 seconds. How often it has
+  reloaded does not count: the group moves as one, so nobody is parted by
+  following it once more. And one member of a group asks first, by turns a
+  second apart, while the others wait for what comes of it, for 5 seconds after
+  each question and 15 at most. The answer tells all of them at the same
+  moment. A commit that verifies against my tree proves that the lowest id is
+  in my group and that its frames are junk: nobody asks about them for five
+  minutes, so junk from the lowest id costs even a Talk of a hundred one leaf
+  swap. A commit for another group (it is behind mine, or for my epoch and does
+  not verify, or ahead of me right after the question) makes everyone ask and
+  move together. An id that lets in many does so with one commit for up to 20
+  of them, since the welcome must fit into a handshake. The lowest id itself
+  does not move: when members it hears cannot be opened for 8 seconds, it sends
+  one commit that holds nothing (as a rotation does), which shows the others
+  that it holds a group. Asking has a limit per page of the asked id (once per
+  30 seconds, doubling to five minutes), and so has showing. An id can make
+  itself new pages as fast as it likes, so there is one for all its pages
+  together too: five questions in 20 seconds, about as many packages as it can
+  force from a member by other ways. What is left to a malicious lowest id is
+  what the role always gave it: it can let those who ask into a group of its
+  choice, only some of them if it likes, and do so again each time it leaves
+  and comes back. The server can do the same in its name, after making its
+  frames unreadable, and the member is told nothing but the new safety code;
+  that is a quieter way to what it can do anyway, as said above. Two members
+  who hold the two lowest ids and keep reloading together make the others move
+  with them each time. In a Talk of 30 and more each move takes about two
+  seconds, in which up to half of the others do not hear the rest: some 10
+  seconds a minute, for as long as those two go on. They hear nothing they may
+  not, and it ends when they stop or are removed.
   **Key lifetime.** An epoch lasts 30 minutes, plus or minus a random
   two-minute jitter per epoch so Talks do not rotate in step, and the
   committer notices an old epoch on a 30-second check, so an awake committer

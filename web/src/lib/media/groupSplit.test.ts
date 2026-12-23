@@ -222,23 +222,21 @@ describe('whom it asks', () => {
     expect(kinds(await carol.receive(aliceId, await next.show()))).toEqual(['mls_key_package'])
     await closeAll(back, bob, carol, next.page)
   }, 60_000)
+})
 
-  it('not the third page of a member within five minutes, whatever it shows, until it has stayed for 90 s', async () => {
-    const { back, bob, carol } = await carolAsked()
-    const pages = [back]
-    for (const second of [10, 20]) {
-      at(second * 1000)
+describe('how often it asks', () => {
+  it('at most five times in 20 s, also an id that makes itself a new page all the time', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    const asked: number[] = []
+    for (let half = 0; half < 60; half++) {
+      at(half * 500)
       const next = await pageOf(aliceId)
-      pages.push(next.page)
       await carol.receive(aliceId, next.hello)
-      at(second * 1000 + 1)
-      await carol.receive(aliceId, await next.show())
+      if (kinds(await carol.receive(aliceId, await next.show())).length) asked.push(half / 2)
+      await next.page.close()
     }
-    at(60_000)
-    expect(kinds(await carol.apart(SINCE))).toEqual([])
-    at(20_000 + 90_000)
-    expect(kinds(await carol.apart(SINCE))).toEqual(['mls_key_package'])
-    await closeAll(...pages, bob, carol)
+    expect(asked).toEqual([0, 0.5, 1, 1.5, 2, 20, 20.5, 21, 21.5, 22])
+    await closeAll(alice, bob, carol)
   }, 60_000)
 })
 

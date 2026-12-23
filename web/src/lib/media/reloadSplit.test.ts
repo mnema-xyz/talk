@@ -192,6 +192,16 @@ describe('a large Talk', () => {
   }
   const sent = (room: ReloadTalk, from: number, what: 'offeredAt' | 'committedAt') => [...room.tabs.values()].flatMap(tab => tab[what]).filter(at => at > from).length
 
+  it.each([3, 5, 12])('of %i is whole again a few seconds after each time the two lowest reloaded together, however often they do', { timeout: 60_000 }, async (members) => {
+    const ids = idsOf(members)
+    const room = await formed(ids)
+    for (let round = 0; round < 8; round++) {
+      pick(ids, [0, 1]).forEach((id, order) => room.reload(id, order * ((round * 137) % 400), 500))
+      expect(await room.healedAfter(60_000), `round ${round}`).toBeLessThanOrEqual(12)
+      await room.run(10_000, 250)
+    }
+  })
+
   it('whose members came in one after another stays together while the two lowest reload again and again: they all follow, or none does', { timeout: 60_000 }, async () => {
     const ids = idsOf(12)
     const room = await formed(ids, {}, 5)
