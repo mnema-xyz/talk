@@ -2,8 +2,6 @@ package push
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"log/slog"
 	"slices"
 	"sync"
@@ -38,7 +36,6 @@ const (
 	retryWait     = 2 * time.Second
 	maxRetryDelay = 5 * time.Second
 
-	sendWorkers  = 8
 	queueSize    = 512
 	sweepEvery   = time.Minute
 	defaultBurst = 5 * time.Second
@@ -67,6 +64,10 @@ type Service struct {
 	once     sync.Once
 	messages chan core.Message
 	jobs     *sendQueue
+	// calls holds the pushes of calls that ring. It has senders of its own, so
+	// a call never waits for other pushes, not even to the same device.
+	calls    *sendQueue
+	failures failurePace
 	co       *coalescer
 	ctx      context.Context
 }
@@ -76,6 +77,7 @@ type job struct {
 	payload []byte
 	opts    Options
 	retried bool
+	due     time.Time // not to be sent before; zero is at once
 }
 
 func (s *Service) init() {
@@ -88,7 +90,8 @@ func (s *Service) init() {
 			burst = defaultBurst
 		}
 		s.messages = make(chan core.Message, queueSize)
-		s.jobs = newSendQueue()
+		s.jobs = newSendQueue(sendWorkers, memberSenders)
+		s.calls = newSendQueue(callWorkers, callMemberSenders)
 		s.co = newCoalescer(burst, s.Now)
 	})
 }
@@ -113,12 +116,8 @@ func (s *Service) Run(ctx context.Context) {
 	s.ctx = ctx
 	defer s.co.stop()
 	var wg sync.WaitGroup
-	for range sendWorkers {
-		wg.Add(1)
-		safego.Go("push_send", safego.Crash, func() {
-			defer wg.Done()
-			s.sendLoop(ctx)
-		})
+	for _, q := range []*sendQueue{s.jobs, s.calls} {
+		safego.GoWaited(&wg, "push_send_loop", safego.Crash, func() { s.sendLoop(ctx, q, &wg) })
 	}
 	sweep := time.NewTicker(sweepEvery)
 	defer sweep.Stop()
@@ -131,20 +130,6 @@ func (s *Service) Run(ctx context.Context) {
 			s.handle(ctx, msg)
 		case <-sweep.C:
 			s.sweepMaintenance(ctx)
-		}
-	}
-}
-
-func (s *Service) sendLoop(ctx context.Context) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-s.jobs.ready:
-			if j, ok := s.jobs.take(); ok {
-				s.deliver(ctx, j)
-				s.jobs.done(j.target.userID)
-			}
 		}
 	}
 }
@@ -245,15 +230,21 @@ func (s *Service) notify(ctx context.Context, msg core.Message, chosen []candida
 	}
 }
 
-// callKind says whether msg is the card of a call ("ring") or the record of a
-// missed one ("missed"); "" for any other message.
+// What callKind says of a message; the names are part of the text keys.
+const (
+	callRings  = "call"
+	callMissed = "missed"
+)
+
+// callKind says whether msg is the card of a call that rings or the record of
+// a missed one; "" for any other message.
 func callKind(msg core.Message) string {
 	for _, e := range msg.Embeds {
 		switch {
 		case e.TalkID != nil:
-			return "call"
-		case e.Call == "missed":
-			return "missed"
+			return callRings
+		case e.Call == callMissed:
+			return callMissed
 		}
 	}
 	return ""
@@ -324,62 +315,14 @@ func (s *Service) enqueue(h held, targets []target) {
 	if h.notice.Mention || h.notice.DM {
 		opts.TTL = mentionTTL
 	}
-	s.queue(targets, body, opts)
-}
-
-// queue hands one job per device to the senders; a full queue, or a full
-// share of the member's, drops it.
-func (s *Service) queue(targets []target, body []byte, opts Options) {
-	for _, t := range targets {
-		if !s.jobs.add(job{target: t, payload: body, opts: opts}) {
-			metrics.PushDeliveries.With("dropped").Inc()
-		}
-	}
-}
-
-// topic collapses pushes of one channel that wait for an offline device (RFC
-// 8030 section 5.4): only the newest is delivered. Mentions have their own
-// topic so a later plain message never replaces one.
-func topic(channel uuid.UUID, mention bool) string {
-	label := channel.String()
-	if mention {
-		label += ":mention"
-	}
-	sum := sha256.Sum256([]byte(label))
-	return base64.RawURLEncoding.EncodeToString(sum[:16])
-}
-
-// deliver sends one job and records what came of it. After a temporary refusal
-// it goes back to the queue once; the sender does not wait for it.
-func (s *Service) deliver(ctx context.Context, j job) {
-	res := s.Sender.Send(ctx, j.target, j.payload, j.opts)
-	if res.Outcome == Retry && !j.retried {
-		wait := s.RetryWait
-		if wait <= 0 {
-			wait = retryWait
-		}
-		j.retried = true
-		s.jobs.addLater(j, min(max(res.RetryAfter, wait), maxRetryDelay))
-		return
-	}
-	s.record(ctx, j.target.id, res)
-}
-
-// record keeps the subscription's books: delivered resets the failure count,
-// gone removes it, anything else counts toward its removal.
-func (s *Service) record(ctx context.Context, id uuid.UUID, res Result) {
-	metrics.PushDeliveries.With(string(res.Outcome)).Inc()
-	var err error
-	switch res.Outcome {
-	case Delivered:
-		err = recordSuccess(ctx, s.DB, id)
-	case Gone:
-		err = recordGone(ctx, s.DB, id)
+	switch {
+	case h.notice.DM && h.notice.Call == callRings:
+		// The device shows one notification per conversation: an older message
+		// sent after the call would take the call's place.
+		s.queueInstead(s.calls, s.jobs, targets, body, opts)
+	case h.notice.DM && h.notice.Call == callMissed:
+		s.queueInstead(s.jobs, s.calls, targets, body, opts) // it rings no more
 	default:
-		slog.Debug("push: not delivered", "subscription", id, "outcome", res.Outcome, "reason", res.Reason)
-		err = recordFailure(ctx, s.DB, id)
-	}
-	if err != nil && ctx.Err() == nil {
-		slog.Warn("push: record result", "subscription", id, "err", err)
+		s.queue(targets, body, opts)
 	}
 }

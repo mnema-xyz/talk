@@ -12,6 +12,7 @@ import (
 func (s *Service) sweepMaintenance(ctx context.Context) {
 	worker.Tick(worker.JobPushSweep, func() error {
 		s.co.sweep()
+		s.failures.sweep(s.Now())
 		return worker.IgnoreDone(ctx, s.pruneEnded(ctx))
 	})
 }
