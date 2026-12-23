@@ -1007,10 +1007,17 @@ atomically and world-readable, without secrets:
 
 `result` is `passed`, `failed` or `skipped`. A failed restore test keeps the
 backup and makes the script exit non-zero, so cron reports it. The last backup
-that passed its test then stays however old it is (`.last-restorable` in
-`BACKUP_DIR` names it); the others older than `KEEP_DAYS` are pruned as usual, so
-a test that fails for lack of space cannot fill the disk. While no backup has
-passed yet, nothing is pruned.
+that passed its test stays however old it is, until a newer one passes, also
+when a run skips the test (`.last-restorable-<id>` in `BACKUP_DIR` names it, with
+a checksum when it is encrypted). It is checked again before anything is pruned;
+the others older than `KEEP_DAYS` then go as usual, so a test that fails for lack
+of space cannot fill the disk. In doubt nothing is pruned, and the script prints
+`WARNING: no older backup was removed` with the reason: the last good backup is
+missing or damaged, none has passed yet, the name could not be written, or
+another installation keeps its backups in the same folder (give each its own
+`BACKUP_DIR`; after moving the deployment directory, delete the note of the old
+place). With `RESTORE_TEST=0` from the start no backup is known to be good, and
+old ones are pruned after each readable new one.
 A failed backup leaves the previous status file as it was. The bundled
 `docker-compose.yml` mounts `./backup-status` read-only at `/backup-status` and
 sets `BACKUP_STATUS_FILE`; with your own compose file add both:
@@ -1091,7 +1098,8 @@ BACKUP_AGE_IDENTITY=/root/mnema-backup.key ./scripts/restore.sh /srv/backups/mne
 `restore.sh` unpacks the file into a temporary folder next to it (allow the
 disk space), restores from it and removes the plain copy again. Retention
 (`KEEP_DAYS`) removes old `*.tar.age` files after a successful backup without
-opening them; each was validated before it was encrypted. Until the restore
+opening them; each was validated before it was encrypted, and the last one that
+passed its restore test is protected by its checksum. Until the restore
 test has finished, the new backup lies unencrypted in `BACKUP_DIR`.
 
 ## Verifying a release image
