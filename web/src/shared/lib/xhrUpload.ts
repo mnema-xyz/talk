@@ -5,6 +5,8 @@
 export interface XhrReply {
   status: number
   body: unknown
+  /** Header Mnema-Session-State: "expired" says the session ended by age or inactivity alone; null: absent. */
+  sessionState: string | null
 }
 
 export function xhrUpload(
@@ -36,7 +38,7 @@ export function xhrUpload(
       if (xhr.status !== 204) {
         try { body = JSON.parse(xhr.responseText) } catch { body = null }
       }
-      resolve({ status: xhr.status, body })
+      resolve({ status: xhr.status, body, sessionState: xhr.getResponseHeader('Mnema-Session-State') })
     }
     xhr.onerror = () => { done(); reject(new Error('network')) }
     xhr.onabort = () => { done(); reject(abortError()) }

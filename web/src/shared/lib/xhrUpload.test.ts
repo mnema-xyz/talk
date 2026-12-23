@@ -10,6 +10,8 @@ class FakeXhr {
   onerror: (() => void) | null = null
   onabort: (() => void) | null = null
   status = 0
+  state: string | null = null
+  getResponseHeader(name: string) { return name === 'Mnema-Session-State' ? this.state : null }
   responseText = ''
   responseType = ''
   withCredentials = true
@@ -34,10 +36,18 @@ describe('xhrUpload', () => {
     FakeXhr.last.upload.onprogress?.({ lengthComputable: true, loaded: 5, total: 10 })
     FakeXhr.last.upload.onprogress?.({ lengthComputable: false, loaded: 7, total: 0 })
     FakeXhr.last.reply(201, { id: 'a' })
-    expect(await done).toEqual({ status: 201, body: { id: 'a' } })
+    expect(await done).toEqual({ status: 201, body: { id: 'a' }, sessionState: null })
     expect(seen).toEqual([[5, 10]])
     expect(FakeXhr.last.sent).toBe(form)
     expect(FakeXhr.last.method).toBe('POST')
+  })
+
+  it('reports the session state of a 401, as fetch does', async () => {
+    vi.stubGlobal('XMLHttpRequest', FakeXhr)
+    const done = xhrUpload('/api/x', 'POST', new FormData(), () => undefined)
+    FakeXhr.last.state = 'expired'
+    FakeXhr.last.reply(401, { error: { code: 'UNAUTHORIZED', message: 'authentication required' } })
+    expect(await done).toMatchObject({ status: 401, sessionState: 'expired' })
   })
 
   it('treats an unreadable body as null', async () => {
@@ -46,7 +56,7 @@ describe('xhrUpload', () => {
     FakeXhr.last.status = 502
     FakeXhr.last.responseText = '<html>'
     FakeXhr.last.onload?.()
-    expect(await done).toEqual({ status: 502, body: null })
+    expect(await done).toEqual({ status: 502, body: null, sessionState: null })
   })
 
   it('aborts with the signal', async () => {

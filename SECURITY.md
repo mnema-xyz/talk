@@ -392,14 +392,23 @@ details and the limits.
   session of that user immediately, including copied cookies, and closes the
   user's open WebSockets (after a password change the current client
   reconnects with its fresh cookie). Each token also has its own id; signing
-  out records it in a small table until the token would have expired, so a
+  out records it in a small table until 30 days after the token would have
+  expired (so a client can still tell a session that merely ran out from one that
+  was ended), so a
   copied cookie of that one session stops working at once, and signing out
   also closes the WebSockets opened with that session. Tokens issued
   before this existed carry no id and stay valid until they expire. An open
   WebSocket is re-checked every two minutes against the token version, the
   session id and the token's own expiry, and ends at the expiry; if the
   database cannot answer three checks in a row, the socket is closed rather
-  than kept on trust.
+  than kept on trust. The browser keeps the session cookie 24 hours past
+  its token's expiry, so that a session that ran out while someone was typing
+  reaches the server once more and is answered `401` with
+  `Mnema-Session-State: expired` (the client then keeps the drafts for a week; messages
+  waiting to be sent stay in the browser after any `401`, until the account signs in
+  again, another one does, or a sign-out); the
+  expired token authenticates nothing, and sign-out removes the cookie at
+  once.
 - **E-mail address, confirmation and password reset.** An e-mail address is
   optional and belongs to its account alone: no API response about other
   members, the member list or the admin user list carries it, and the audit

@@ -6,7 +6,7 @@ import type { Message } from '../../types/domain'
 import type { Cx } from './state'
 import type { PendingMessage } from './outboxTypes'
 import { useServerFeaturesStore } from '../serverFeatures'
-import { draftSessionAlive, onDraftSessionEnd } from '../../chat/lib/drafts'
+import { draftSessionAlive, onDraftSessionEnd, onDraftSessionExpired } from '../../chat/lib/drafts'
 import { showToast } from './messageWindow'
 import { landSent, newNonce, postText, type TextSend } from './messagePost'
 import { KEEP_MAX_MS, REPEAT_SAFE_MS, SEND_LEASE_MS, SEND_TIMEOUT_MS, loadStoredOutbox, nonceOfKey, readStoredEntry, removeStoredEntry, saveStoredEntry } from './outboxStorage'
@@ -318,14 +318,23 @@ export function restoreOutbox(cx: Cx) {
 
 const byCreation = (a: PendingMessage, b: PendingMessage) => a.createdAt.localeCompare(b.createdAt)
 
+/** The session ran out: what waits is kept, but shown as not sent, so that nothing is sent by itself after the next sign-in; the member sends it again or drops it. */
+function holdAfterExpiry(cx: Cx) {
+  const list = cx.cs.outbox.value
+  if (!list.some(p => p.status !== 'failed')) return
+  const error = t('outbox.sessionExpired')
+  commit(cx, list.map(p => p.status === 'failed' ? p : { ...p, status: 'failed' as const, error, ...released }))
+}
+
 /** What another tab does to the account's stored messages shows here too, and a sign-out elsewhere empties this tab's list. */
 function followOtherTabs(cx: Cx) {
   const { cs } = cx
   cs.outboxStop?.()
   const stopEnd = onDraftSessionEnd(() => { cs.outbox.value = [] })
+  const stopExpired = onDraftSessionExpired(() => holdAfterExpiry(cx))
   const onStorage = (event: StorageEvent) => adoptFromStorage(cx, event)
   window.addEventListener('storage', onStorage)
-  cs.outboxStop = () => { stopEnd(); window.removeEventListener('storage', onStorage) }
+  cs.outboxStop = () => { stopEnd(); stopExpired(); window.removeEventListener('storage', onStorage) }
 }
 
 function adoptFromStorage(cx: Cx, event: StorageEvent) {

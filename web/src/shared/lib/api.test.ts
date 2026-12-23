@@ -97,6 +97,14 @@ describe('api', () => {
     },
   )
 
+  it('reads the session state header of a 401: only the server\'s word "expired" is known', async () => {
+    const body = JSON.stringify({ error: { code: 'UNAUTHORIZED', message: 'authentication required' } })
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status: 401, headers: { 'Mnema-Session-State': 'expired' } })))
+    await expect(api('/api/x')).rejects.toMatchObject({ status: 401, sessionState: 'expired' })
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { status: 401 })))
+    await expect(api('/api/x')).rejects.toMatchObject({ status: 401, sessionState: null })
+  })
+
   it('preserves cancellation identity and supplies the AbortSignal to fetch', async () => {
     const controller = new AbortController()
     const aborted = new DOMException('Canceled', 'AbortError')
@@ -368,6 +376,19 @@ describe('identical GETs in flight', () => {
     const results = await Promise.allSettled([call('/api/x', { dedupe: true }), call('/api/x', { dedupe: true })])
     expect(transport).toHaveBeenCalledTimes(1)
     expect(results.map(r => r.status)).toEqual(['rejected', 'rejected'])
+  })
+})
+
+describe('an identical GET that joins a refused one', () => {
+  it('learns the session state too, whichever caller is told first', async () => {
+    const transport = vi.fn(async (): Promise<ApiReply> => ({ status: 401, body: { error: { code: 'UNAUTHORIZED', message: 'x' } }, sessionState: 'expired' }))
+    const { api: call, onUnauthorized } = createApiClient(transport)
+    const told: (string | null)[] = []
+    onUnauthorized(error => { told.push(error.sessionState) })
+    const results = await Promise.allSettled([1, 2, 3].map(() => call('/api/x', { dedupe: true })))
+    expect(transport).toHaveBeenCalledTimes(1)
+    expect(told).toEqual(['expired', 'expired', 'expired'])
+    expect(results.map(r => r.status === 'rejected' && r.reason.sessionState)).toEqual(['expired', 'expired', 'expired'])
   })
 })
 

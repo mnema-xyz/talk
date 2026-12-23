@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 import { onBeforeUnmount, watch } from 'vue'
 import { useAuthStore } from '../../stores/auth'
-import { getDraft, notePendingDraft, setDraft, type DraftReply } from '../lib/drafts'
+import { draftsSuspendedFor, getDraft, notePendingDraft, setDraft, type DraftReply } from '../lib/drafts'
 
 const SAVE_DELAY_MS = 400
 
@@ -22,8 +22,8 @@ export function useDraftSlot(key: () => string | null, text: Ref<string>, reply:
     const target = pending
     pending = null
     notePendingDraft(me, false)
-    // After sign-out nothing may be written back.
-    if (!target || auth.user?.id !== target.uid) return
+    // After sign-out nothing may be written back; after a session that ran out the text waits for the account's next sign-in.
+    if (!target || (auth.user?.id !== target.uid && !draftsSuspendedFor(target.uid))) return
     const to = reply.value
     setDraft(target.uid, target.slot, { text: text.value, reply: to ? { id: to.id, display_name: to.display_name, username: to.username } : null })
   }

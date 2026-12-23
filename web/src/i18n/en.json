@@ -5394,6 +5394,7 @@
     "retryAnyway": "Send again anyway",
     "retryAnywayFor": "Send the message again, even though it may already have arrived: {excerpt}",
     "expired": "it may have arrived earlier, so it was not sent again by itself",
+    "sessionExpired": "Your session ran out before this was sent. Send it again.",
     "editLabel": "Edit the message that hasn’t been sent yet"
   },
   "lifetime": {
