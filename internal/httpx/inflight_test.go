@@ -97,6 +97,25 @@ func TestInFlightMiddlewareHoldsThePlaceWhileTheRequestRuns(t *testing.T) {
 	}
 }
 
+// A bot reads the waiting time from the body, other clients from the header.
+func TestInFlightTellsARefusedClientWhenToAskAgain(t *testing.T) {
+	f := NewInFlight("test", 1, 5)
+	place(t, f, "a")
+	for name, tc := range map[string]struct {
+		refuse func(http.ResponseWriter, error)
+		body   string
+	}{
+		"web app": {WriteError, `"code":"RATE_LIMITED"`},
+		"bot":     {WriteDiscordError, `"retry_after":5`},
+	} {
+		w := httptest.NewRecorder()
+		f.By(func(*http.Request) string { return "a" }, tc.refuse)(http.NotFoundHandler()).ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/", nil))
+		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") != "5" || !strings.Contains(w.Body.String(), tc.body) {
+			t.Errorf("%s: %d, Retry-After %q, %s", name, w.Code, w.Header().Get("Retry-After"), w.Body)
+		}
+	}
+}
+
 // A member who keeps many large JSON bodies half sent would fill the memory.
 func TestLargeJSONBodiesInFlightAreBoundedPerAddress(t *testing.T) {
 	old := largeJSONBodies

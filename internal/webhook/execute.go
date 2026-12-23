@@ -94,6 +94,10 @@ func writeFailure(w http.ResponseWriter, err error) {
 	if !ok {
 		ae = httpx.ErrServer(err)
 	}
+	if ae.Status == http.StatusTooManyRequests && ae.RetryAfter > 0 {
+		writeDiscordRateLimit(w, ae.RetryAfter)
+		return
+	}
 	code := 0
 	switch ae.Status {
 	case http.StatusBadRequest:

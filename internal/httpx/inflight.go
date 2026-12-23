@@ -12,6 +12,10 @@ import (
 // inFlightWait is how long a request waits for one of the shared places.
 var inFlightWait = 15 * time.Second
 
+// inFlightRetry is the wait a refused request is told: when a place comes free
+// is not known, so the client asks again soon.
+const inFlightRetry = 5 * time.Second
+
 // InFlight bounds how many requests run at the same time, per key (a member, a
 // webhook) and in total. A RateLimiter counts how many start in a window; a
 // request that holds memory for as long as its client keeps sending needs this
@@ -40,7 +44,9 @@ func (f *InFlight) Acquire(ctx context.Context, key string) (func(), error) {
 	}
 	if !f.enter(key) {
 		metrics.RateLimitHits.With(f.name).Inc()
-		return nil, NewAPIError(http.StatusTooManyRequests, CodeRateLimited, "too many requests at the same time; wait until one is done")
+		refused := NewAPIError(http.StatusTooManyRequests, CodeRateLimited, "too many requests at the same time; wait until one is done")
+		refused.RetryAfter = inFlightRetry
+		return nil, refused
 	}
 	timer := time.NewTimer(inFlightWait)
 	defer timer.Stop()

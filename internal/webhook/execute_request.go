@@ -40,7 +40,6 @@ func (h *Handler) readRequest(w http.ResponseWriter, r *http.Request, uploader u
 	if err != nil {
 		return nil, formError("Content-Type must be application/json or multipart/form-data")
 	}
-	req := &request{release: func() {}}
 	switch mt {
 	case "application/json":
 		httpx.SetJSONReadDeadline(w)
@@ -50,35 +49,48 @@ func (h *Handler) readRequest(w http.ResponseWriter, r *http.Request, uploader u
 		}
 		defer done()
 		r.Body = http.MaxBytesReader(w, r.Body, httpx.DefaultMaxBody)
+		req := &request{release: func() {}}
 		if err := decodeLenient(r.Body, &req.payload); err != nil {
 			return nil, h.bodyError(err)
 		}
 		return req, nil
 	case "multipart/form-data":
-		ctx, body, err := h.Media.GlobalLimit(r.Context(), uploader)
-		if err != nil {
-			return nil, err
-		}
-		leave, err := h.Media.InFlight.Acquire(ctx, uploader.String())
-		if err != nil {
-			return nil, err
-		}
-		unreserve, err := h.Media.ReserveUpload(ctx, uploader, media.AnnouncedSize(r, body))
-		if err != nil {
-			leave()
-			return nil, err
-		}
-		release := func() { unreserve(); leave() }
-		req.release = release
-		r = r.WithContext(ctx)
-		r.Body = http.MaxBytesReader(w, r.Body, body)
-		if err := h.readMultipart(r, req); err != nil {
-			release()
-			return nil, err
-		}
-		return req, nil
+		return h.readForm(w, r, uploader)
 	}
 	return nil, formError("Content-Type must be application/json or multipart/form-data")
+}
+
+// readForm reads a multipart body and stores its files. It holds one of the
+// uploader's places and the announced storage until the request is done with.
+func (h *Handler) readForm(w http.ResponseWriter, r *http.Request, uploader uuid.UUID) (*request, error) {
+	ctx, body, err := h.Media.GlobalLimit(r.Context(), uploader)
+	if err != nil {
+		return nil, err
+	}
+	release, kept := func() {}, false
+	defer func() { // also when reading the form panics
+		if !kept {
+			release()
+		}
+	}()
+	leave, err := h.Media.InFlight.Acquire(ctx, uploader.String())
+	if err != nil {
+		return nil, err
+	}
+	release = leave
+	unreserve, err := h.Media.ReserveUpload(ctx, uploader, media.AnnouncedSize(r, body))
+	if err != nil {
+		return nil, err
+	}
+	release = func() { unreserve(); leave() }
+	req := &request{release: release}
+	r = r.WithContext(ctx)
+	r.Body = http.MaxBytesReader(w, r.Body, body)
+	if err := h.readMultipart(r, req); err != nil {
+		return nil, err
+	}
+	kept = true
+	return req, nil
 }
 
 func decodeLenient(body io.Reader, dst any) error {
@@ -93,6 +105,9 @@ func decodeLenient(body io.Reader, dst any) error {
 }
 
 func (h *Handler) bodyError(err error) error {
+	if refused, ok := httpx.AsAPIError(err); ok {
+		return refused // no room for a large body (see httpx.BoundJSONBody)
+	}
 	var maxErr *http.MaxBytesError
 	if errors.As(err, &maxErr) {
 		return httpx.ErrPayloadTooLarge("request body too large")
