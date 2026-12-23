@@ -89,7 +89,11 @@ function hostOf(cx: Cx): SocketHost {
     connected: () => { if (cs.isIdle) sendWSEvent(cx, 'presence_idle', { idle: true }) },
     resync: () => resyncState(cx),
     message: data => handleSocketMessage(cx, data),
-    dropped: () => cs.suppressedPresence.clear(),
+    dropped: () => {
+      cs.suppressedPresence.clear()
+      cx.voiceStore.connectionLost(cs.socket.lastHeard)
+    },
+    inCall: () => cx.voiceStore.currentChannelId !== null,
     closing: () => {
       cs.suppressedPresence.clear()
       uninstallGlobalSearch()

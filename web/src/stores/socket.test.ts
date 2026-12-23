@@ -127,6 +127,22 @@ describe('the socket store', () => {
     expect(socket.reconnectAttempt).toBe(0)
   })
 
+  it('knows when the server last gave a sign: the connection opened, or a frame came', () => {
+    const socket = useSocketStore()
+    socket.transport().host = hostFixture().host
+    socket.open()
+    const start = Date.now()
+    vi.advanceTimersByTime(500)
+    last().onopen?.()
+    expect(socket.transport().lastHeard.wall).toBe(start + 500)
+    vi.advanceTimersByTime(1000)
+    last().onmessage?.({ data: 'a' })
+    vi.advanceTimersByTime(4000)
+    // Noticing that the connection is gone is no sign of the server.
+    last().onclose?.()
+    expect(socket.transport().lastHeard.wall).toBe(start + 1500)
+  })
+
   // A restarting server drops every socket at once: the clients must not all come back in the same instant.
   it('spreads the reconnects over the second half of each backoff window', () => {
     expect(reconnectWait(1000, () => 0)).toBe(500)

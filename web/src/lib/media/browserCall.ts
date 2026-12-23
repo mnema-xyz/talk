@@ -16,8 +16,9 @@ export function browserMediaCall(guard: MediaGuard = createMediaGuard()): MediaC
 
   const call: MediaCall = {
     start(nextChannel, nextUser) { startCall(s, nextChannel, nextUser) },
-    roster(ids) {
+    roster(ids, awaited = []) {
       s.roster = rosterIds(ids, s.userId)
+      s.awaited = rosterIds(awaited, null)
       s.group?.hint(s.roster)
       track(s, flush(s, s.generation))
     },

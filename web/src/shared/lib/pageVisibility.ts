@@ -39,8 +39,8 @@ export function onVisibilityChange(fn: (hidden: boolean) => void): () => void {
 export interface VisibleIntervalOptions {
   /** Run fn once as soon as the page is shown again after a pause (default true). */
   catchUp?: boolean
-  /** While hidden, keep running at this slower period instead of pausing. */
-  hiddenMs?: number
+  /** While hidden, keep running at this slower period instead of pausing; a function is asked again after each run. */
+  hiddenMs?: number | (() => number)
 }
 
 /**
@@ -51,18 +51,24 @@ export function visibleInterval(fn: () => void, ms: number, options: VisibleInte
   const { catchUp = true, hiddenMs } = options
   let timer: ReturnType<typeof setInterval> | undefined
   let paused = false
+  const hiddenPeriod = () => (typeof hiddenMs === 'function' ? hiddenMs() : hiddenMs)
   const arm = (period: number) => {
     clearInterval(timer)
-    timer = setInterval(fn, period)
+    timer = setInterval(() => {
+      fn()
+      const wanted = pageHidden.value ? hiddenPeriod() : period
+      if (timer !== undefined && wanted !== undefined && wanted !== period) arm(wanted)
+    }, period)
   }
   const apply = (hidden: boolean) => {
     if (hidden) {
-      if (hiddenMs === undefined) {
+      const slower = hiddenPeriod()
+      if (slower === undefined) {
         clearInterval(timer)
         timer = undefined
         paused = true
       } else {
-        arm(hiddenMs)
+        arm(slower)
       }
       return
     }

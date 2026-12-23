@@ -32,6 +32,12 @@ export abstract class GroupBase {
   protected previousEpoch: { epoch: number, key: EpochKeys, until: number } | null = null
   protected current: { epoch: number, key: EpochKeys, verification: MediaVerification, soft: boolean } | null = null
   protected room: readonly string[] = []
+  /**
+   * Members the server does not list although nobody says they left: it restarted,
+   * and their connection is on its way. They are not in `room`: nobody lets them
+   * in, waits for them or takes their word. I only do not take them out.
+   */
+  protected awaited: ReadonlySet<string> = new Set()
   protected offeredFor: string | null = null
   /** When this client last sent a key package the room did not have yet (a new one, or the room changed). */
   protected offeredAt: number | null = null

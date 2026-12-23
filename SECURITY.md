@@ -1184,7 +1184,28 @@ details and the limits.
   connected, for up to twice the limit (40 minutes in production, where it
   was 20), and only while newcomers keep coming in within every 20 minutes;
   otherwise for about the limit. A member that left the Talk is removed at
-  once, as before. A receiver accepts a removal for silence from the limit
+  once, as before. A server that restarts forgets who is in a Talk and lists
+  each member again only when its connection is back, so the first list after a
+  restart is no word about anybody leaving. A client waits for the members that
+  list does not have, until 30 seconds after the last sign of the server before
+  the restart, which is how long a member whose connection drops keeps its seat
+  anyway. It does so only when the list proves a restart: the server gave its
+  last sign less than 30 seconds ago, by the monotonic and by the wall clock,
+  which must agree (after sleep, or when the clock was set, they do not), and
+  the list knows none of the stays the client knew, in no Talk, its own
+  included. Waiting means only that this client does not take the missing
+  members out. Nobody is let in for being waited for, nobody's turn is kept,
+  and a commit of another member is judged by the server's list alone, as
+  before. The wait for a member ends at once when the server lists it in any
+  Talk, when it says that the member left, when the member is no longer in the
+  member list, and when that list cannot be read. So a ban or a deleted account
+  takes the keys as fast as without a restart, also while the lowest id is not
+  back. What remains is a member who loses the right to join, or is signed out
+  by a kick, after the restart and before it was back: no event tells the
+  others, so it can hold the key of that epoch for the rest of the 30 seconds,
+  without a media connection to use it on. A client that comes back and is not
+  listed with the stay it had, without proof of a restart, has lost its seat: it
+  drops all its keys at that first list and joins the group anew. A receiver accepts a removal for silence from the limit
   minus one maintenance interval (19.5 minutes in production), measured by
   its own clock, and never earlier. A 3.0.7 committer still removes at the limit and a new receiver
   treats that as before; a new committer among 3.0.7 receivers waits where

@@ -54,7 +54,7 @@ export function lazyBrowserMediaCall(load: () => Promise<Engine> = () => import(
 
   return {
     start: (channelId, userId) => forward(call => call.start(channelId, userId)),
-    roster: ids => forward(call => call.roster(ids)),
+    roster: (ids, awaited) => forward(call => call.roster(ids, awaited)),
     receive: (from, wire) => forward(call => call.receive(from, wire)),
     resume: () => forward(call => call.resume()),
     stop() {

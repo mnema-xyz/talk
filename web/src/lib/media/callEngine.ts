@@ -33,6 +33,8 @@ export interface CallState {
   channelId: string | null
   userId: string | null
   roster: string[]
+  /** Members a restarted server does not list again yet (see MediaCall.roster). */
+  awaited: string[]
   appliedEpoch: number | null
   appliedKey: EpochKeys | null
   generation: number
@@ -53,7 +55,7 @@ export interface CallState {
 
 export function newCallState(guard: MediaGuard, pacer: WirePacer): CallState {
   return {
-    guard, pacer, call: null, group: null, channelId: null, userId: null, roster: [],
+    guard, pacer, call: null, group: null, channelId: null, userId: null, roster: [], awaited: [],
     appliedEpoch: null, appliedKey: null, generation: 0,
     opening: Promise.resolve(), tail: Promise.resolve(), inbox: [],
     keyListener: null, wireListener: null, lastOpenedAt: clock.now(), newerFrom: new Map(), unreadable: new Map(),
@@ -288,7 +290,7 @@ export async function flush(s: CallState, current: number, resend = false): Prom
   const live = s.group
   if (current !== s.generation || !live) return
   if (!(await drainInbox(s, live, current))) return
-  const step = await live.sync(s.roster, resend)
+  const step = await live.sync(s.roster, resend, s.awaited)
   if (current === s.generation) emit(s, step)
 }
 
@@ -312,6 +314,7 @@ export function startCall(s: CallState, nextChannel: string, nextUser: string) {
   s.channelId = channel
   s.userId = user
   s.roster = user ? [user] : []
+  s.awaited = []
   clearCall(s)
   s.group = null
   if (previous) track(s, previous.close())
@@ -335,6 +338,7 @@ export function stopCall(s: CallState) {
   s.channelId = null
   s.userId = null
   s.roster = []
+  s.awaited = []
   clearCall(s)
   track(s, closing ? closing.close() : Promise.resolve())
 }

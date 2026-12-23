@@ -40,7 +40,7 @@ export abstract class GroupCommits extends GroupEpoch {
 
   protected async commitRemoves(others: readonly string[]): Promise<Uint8Array[]> {
     if (!this.state) return []
-    const present = new Set(others)
+    const present = new Set([...others, ...this.awaited])
     present.add(this.userId)
     const proposals: Proposal[] = []
     for (const [id, leaf] of treeMembers(this.state)) {
@@ -53,7 +53,7 @@ export abstract class GroupCommits extends GroupEpoch {
   /** One commit that swaps a member's old leaf for the new package. */
   protected async replaceMember(id: string, keyPackage: KeyPackage): Promise<Uint8Array[]> {
     const state = this.state as ClientState
-    const present = new Set(this.room)
+    const present = new Set([...this.room, ...this.awaited])
     present.add(this.userId)
     present.delete(id)
     const proposals: Proposal[] = []

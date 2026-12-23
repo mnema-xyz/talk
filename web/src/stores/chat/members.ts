@@ -47,6 +47,7 @@ export async function fetchMembers(cx: Cx) {
   try {
     const data = await api('/api/members', { decode: decodeMembers })
     if (seq !== cs.membersFetchSeq) return
+    cs.membersUnknown.value = false
     cs.members.value = data.filter(member => {
       const disabledAt = cs.disabledMembers.get(member.id)
       if (disabledAt !== undefined && disabledAt > revision) return false
@@ -60,6 +61,7 @@ export async function fetchMembers(cx: Cx) {
     })
     usePermissionsStore().setMemberRoles(cs.members.value)
   } catch (e) {
+    if (seq === cs.membersFetchSeq) cs.membersUnknown.value = true
     console.error('Failed to fetch members:', e)
   }
 }

@@ -48,6 +48,16 @@ function startMediaCall({ voice }: Cx, channelId: string) {
   }
 }
 
+/**
+ * The server gave my seat up while my connection was gone (stores/voice/awaited.ts): the group goes on without me,
+ * so the call drops its keys and joins it anew. The first list says so, before the offer whose lines the new call arms.
+ */
+export function joinMediaAnew(cx: Cx) {
+  const { voice, st } = cx
+  // A join that is not sent yet has started its own call.
+  if (voice.currentChannelId && st.joinPendingGen !== st.joinGeneration) startMediaCall(cx, voice.currentChannelId)
+}
+
 async function captureMicrophone(cx: Cx): Promise<MediaStream | null> {
   const model = aiModel(cx.voice.noiseMode)
   if (model) preloadNoiseSuppressor(model)

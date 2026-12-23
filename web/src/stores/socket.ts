@@ -7,11 +7,14 @@ import { ref, shallowRef } from 'vue'
 import { platform, type PlatformSocket } from '../shared/lib/platform'
 import { visibleInterval } from '../shared/lib/pageVisibility'
 import type { ClientEventPayloads } from '../types/events'
+import { momentNow } from '../shared/lib/moment'
 
 type Timer = ReturnType<typeof setTimeout>
 
 const PING_INTERVAL_MS = 5000
 // A hidden tab only needs to learn that the socket died before the next push is missed; the server pings every 30 s itself.
+// In a call it pings as often as a visible one: how long ago the server gave its last sign decides whether the call's
+// keys are still good after a reconnect (stores/voice/awaited.ts).
 const PING_HIDDEN_INTERVAL_MS = 30000
 // A socket that answered no ping for this long is dead, even if the browser still reports it open.
 const PONG_TIMEOUT_MS = 15000
@@ -36,6 +39,8 @@ export interface SocketHost {
   message(data: string): void
   /** The connection was lost. */
   dropped(): void
+  /** The member is in a call. */
+  inCall?(): boolean
   /** The socket is closed on purpose (sign-out, community reset). */
   closing(): void
 }
@@ -60,6 +65,8 @@ export function createSocketState() {
     reconnectCheckSeq: 0,
     stopPing: undefined as (() => void) | undefined,
     lastPongAt: 0,
+    // The last sign of the server on this connection: it opened, or a frame came.
+    lastHeard: momentNow(),
     lastPingAt: 0,
     reconnectTimer: undefined as Timer | undefined,
     connectTimer: undefined as Timer | undefined,
@@ -100,7 +107,7 @@ function startPingHeartbeat(s: SocketState, session: SocketSession) {
     // Keep the oldest unanswered ping as the reference so the wait keeps growing until a pong arrives.
     if (s.lastPingAt <= s.lastPongAt) s.lastPingAt = now
     sendSocketEvent(s, 'ping', { t: now })
-  }, PING_INTERVAL_MS, { hiddenMs: PING_HIDDEN_INTERVAL_MS, catchUp: false })
+  }, PING_INTERVAL_MS, { hiddenMs: () => (s.host?.inCall?.() ? PING_INTERVAL_MS : PING_HIDDEN_INTERVAL_MS), catchUp: false })
 }
 
 function stopPingHeartbeat(s: SocketState) {
@@ -174,6 +181,7 @@ function isCurrentSession(s: SocketState, session: SocketSession): boolean {
 function handleSocketOpen(s: SocketState, session: SocketSession) {
   if (!isCurrentSession(s, session)) return
   clearTimeout(s.connectTimer)
+  s.lastHeard = momentNow()
   s.isConnected.value = true
   s.wasConnected.value = true
   s.reconnectAttempt.value = 0
@@ -222,7 +230,11 @@ export function openSocket(s: SocketState) {
   const session: SocketSession = { socket, generation, accountId }
 
   socket.onopen = () => handleSocketOpen(s, session)
-  socket.onmessage = (event: { data: string }) => { if (isCurrentSession(s, session)) s.host?.message(event.data) }
+  socket.onmessage = (event: { data: string }) => {
+    if (!isCurrentSession(s, session)) return
+    s.lastHeard = momentNow()
+    s.host?.message(event.data)
+  }
   socket.onclose = (event?: { code?: number }) => handleSocketClose(s, session, event)
 
   s.ws.value = socket

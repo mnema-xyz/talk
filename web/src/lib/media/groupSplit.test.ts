@@ -1,5 +1,6 @@
 // A Talk that split although every member's tree holds the room's lowest id: who
-// asks that id to let it in, when, and which answer it takes.
+// asks that id to let it in, when, and which answer it takes; and members the
+// server does not list for a moment because it restarted.
 import { webcrypto } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { MediaGroup } from './group'
@@ -276,5 +277,67 @@ describe('which answer it takes', () => {
     await carol.receive(aliceId, next.hello)
     expect((await carol.receive(aliceId, answer)).verification?.members).toEqual(trio)
     await closeAll(back, bob, carol, next.page)
+  }, 60_000)
+})
+
+describe('members the server does not list although nobody says that they left', () => {
+  it('are not taken out, not even with the commit that swaps another\'s leaf', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    expect(kinds(await alice.sync([aliceId, bobId], false, [carolId]))).toEqual([])
+    const page = await open(bobId)
+    const swapped = await alice.receive(bobId, only(await page.sync(trio), 'mls_key_package'))
+    expect(swapped.verification?.members).toEqual(trio)
+    await closeAll(alice, bob, carol, page)
+  }, 60_000)
+
+  it('are taken out as soon as they are not waited for any more', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    await alice.sync([aliceId, bobId], false, [carolId])
+    const removed = await alice.sync([aliceId, bobId])
+    expect(kinds(removed)).toEqual(['mls_public_message'])
+    expect(removed.verification?.members).toEqual([aliceId, bobId])
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+
+  it('go with the commit of a member that does not wait: what others may do is judged by the server\'s list alone', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    await bob.sync([aliceId, bobId], false, [carolId])
+    const removed = await alice.sync([aliceId, bobId])
+    const followed = await bob.receive(aliceId, only(removed, 'mls_public_message'))
+    expect(followed.verification?.members).toEqual([aliceId, bobId])
+    expect(followed.verification?.code).toBe(removed.verification?.code)
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+
+  it('are let in by nobody: neither by a commit of another, nor by the one who commits', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    const four = [...trio, daveId]
+    const dave = await open(daveId)
+    const hello = only(await dave.sync(four), 'mls_key_package')
+    await alice.sync(four)
+    await bob.sync(four)
+    await bob.receive(daveId, hello, true)
+    // The server restarts before Alice's commit reaches Bob: its list has no Dave.
+    await bob.sync(trio, false, [daveId])
+    const added = await alice.receive(daveId, hello)
+    expect((await bob.receive(aliceId, only(added, 'mls_public_message'))).verification?.members).toEqual(trio)
+    // The same from the side of the one who commits.
+    const lead = await open(aliceId)
+    await lead.sync([aliceId])
+    await lead.sync([aliceId, daveId])
+    await lead.receive(daveId, hello, true)
+    expect(kinds(await lead.sync([aliceId], false, [daveId]))).toEqual([])
+    await closeAll(alice, bob, carol, dave, lead)
+  }, 60_000)
+
+  it('are waited for by nobody: the next in line lets others in and takes out who is gone', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    const dave = await open(daveId)
+    const hello = only(await dave.sync([bobId, daveId]), 'mls_key_package')
+    await bob.receive(daveId, hello, true)
+    // Alice is on her way, Carol left, Dave came in.
+    const step = await bob.sync([bobId, daveId], false, [aliceId])
+    expect(step.verification?.members).toEqual([aliceId, bobId, daveId])
+    await closeAll(alice, bob, carol, dave)
   }, 60_000)
 })

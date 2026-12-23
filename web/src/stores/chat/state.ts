@@ -61,6 +61,8 @@ function memberState() {
   return {
     // Community members & real-time presence
     members: ref<Member[]>([]),
+    // The last request for the member list failed: who is still a member is not known.
+    membersUnknown: ref(false),
     // Replies to slash commands that only this member sees; kept in memory, never stored.
     ephemeral: ref<EphemeralNote[]>([]),
     ephemeralSeq: 0,
