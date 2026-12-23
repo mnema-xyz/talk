@@ -18,6 +18,12 @@ const liveSession = `expires_at > NOW()
 	AND NOT EXISTS (SELECT 1 FROM revoked_sessions WHERE jti = user_sessions.jti)
 	AND NOT (` + auth.InactiveSessionSQL + `)`
 
+// endableSession is liveSession without the inactivity limit: "sign out my other sessions" also ends a session
+// that has gone idle but was not swept yet, so it is a sign-out and never reported as having merely expired.
+const endableSession = `expires_at > NOW()
+	AND token_version = (SELECT token_version FROM users WHERE id = user_sessions.user_id)
+	AND NOT EXISTS (SELECT 1 FROM revoked_sessions WHERE jti = user_sessions.jti)`
+
 // listSessions handles GET /api/auth/sessions.
 //
 // @Summary List my sessions
@@ -148,7 +154,7 @@ func (h *Handler) endOwnSessions(ctx context.Context, user uuid.UUID, id *uuid.U
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	rows, err := tx.Query(ctx, `DELETE FROM user_sessions
-		WHERE user_id = $1 AND ($2::uuid IS NULL OR id = $2) AND jti <> $3 AND `+liveSession+`
+		WHERE user_id = $1 AND ($2::uuid IS NULL OR id = $2) AND jti <> $3 AND `+endableSession+`
 		RETURNING jti, expires_at`, user, id, keep)
 	if err != nil {
 		return nil, err
@@ -166,7 +172,7 @@ func (h *Handler) endOwnSessions(ctx context.Context, user uuid.UUID, id *uuid.U
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if err := auth.EndSessions(ctx, tx, jtis, expires); err != nil {
+	if err := auth.EndSessions(ctx, tx, jtis, expires, false); err != nil {
 		return nil, err
 	}
 	return jtis, tx.Commit(ctx)

@@ -18,6 +18,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/mnema-xyz/talk/v3/internal/db"
 )
 
 // Stable machine-readable error codes. Clients branch on these strings, so
@@ -55,7 +57,19 @@ type APIError struct {
 	// DiscordCode is the Discord JSON error code the bot API reports for this
 	// error; 0 lets WriteDiscordError derive it from the status.
 	DiscordCode int `json:"-"`
+	// SessionState, when set, is sent as the SessionStateHeader.
+	SessionState string `json:"-"`
 }
+
+// SessionStateHeader says why a 401 ended the session, and only says "expired":
+// the session ended by age or by inactivity alone. Anything else (signed out,
+// password changed, account disabled, unknown) sends no header, so a client
+// that cannot read it (a proxy that drops it) treats the session as ended on
+// purpose.
+const SessionStateHeader = "Mnema-Session-State"
+
+// SessionStateExpired is the one value of the SessionStateHeader.
+const SessionStateExpired = "expired"
 
 // WithDiscordCode returns a copy of e that carries the given Discord error
 // code (see the DiscordCode* constants).
@@ -83,6 +97,13 @@ func ErrInvalidInput(msg string) *APIError {
 
 func ErrUnauthorized(msg string) *APIError {
 	return NewAPIError(http.StatusUnauthorized, CodeUnauthorized, msg)
+}
+
+// ErrSessionExpired is ErrUnauthorized for a session that ended by age or inactivity alone.
+func ErrSessionExpired(msg string) *APIError {
+	ae := ErrUnauthorized(msg)
+	ae.SessionState = SessionStateExpired
+	return ae
 }
 
 func ErrForbidden(msg string) *APIError {
@@ -117,12 +138,28 @@ func ErrInternal(msg string) *APIError {
 	return NewAPIError(http.StatusInternalServerError, CodeInternalError, msg)
 }
 
-// ErrServer logs err and returns a sanitized 500. Use it whenever a failure
-// originates from a downstream system (Postgres, S3) whose message must not
-// reach the client.
+// ErrServer logs err and returns a sanitized 500, or 503 when the database was
+// only busy. Use it whenever a failure originates from a downstream system
+// (Postgres, S3) whose message must not reach the client.
 func ErrServer(err error) *APIError {
 	slog.Error("internal error", "err", err)
-	return ErrInternal("internal server error")
+	return serverFailure(err)
+}
+
+// busyRetryAfter is what a client is told to wait when no database connection
+// was free.
+const busyRetryAfter = 5 * time.Second
+
+// serverFailure is the answer to a failure that is not the client's: 503 with
+// Retry-After when no database connection became free in time (the request did
+// not get that far and may be sent again), 500 for everything else.
+func serverFailure(err error) *APIError {
+	if !db.IsBusy(err) {
+		return ErrInternal("internal server error")
+	}
+	busy := ErrUnavailable("the server is busy, try again shortly")
+	busy.RetryAfter = busyRetryAfter
+	return busy
 }
 
 // AsAPIError unwraps err to an *APIError.
@@ -159,6 +196,9 @@ func WriteError(w http.ResponseWriter, err error) {
 	if ae.RetryAfter > 0 {
 		w.Header().Set("Retry-After", retryAfterSeconds(ae.RetryAfter))
 	}
+	if ae.SessionState != "" {
+		w.Header().Set(SessionStateHeader, ae.SessionState)
+	}
 	WriteJSON(w, ae.Status, ErrorResponse{Error: ae})
 }
 
@@ -181,7 +221,7 @@ func handleWith(h HandlerFunc, write func(http.ResponseWriter, error)) http.Hand
 			if _, ok := AsAPIError(err); !ok {
 				slog.ErrorContext(r.Context(), "request failed",
 					"request_id", RequestIDFromContext(r.Context()), "method", r.Method, "path", LogPath(r.URL.Path), "err", err)
-				err = ErrInternal("internal server error")
+				err = serverFailure(err)
 			}
 			write(w, err)
 		}

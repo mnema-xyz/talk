@@ -48,6 +48,9 @@ func WriteDiscordError(w http.ResponseWriter, err error) {
 		WriteDiscordRateLimit(w, ae.RetryAfter, false)
 		return
 	}
+	if ae.RetryAfter > 0 {
+		w.Header().Set("Retry-After", retryAfterSeconds(ae.RetryAfter))
+	}
 	WriteJSON(w, ae.Status, DiscordError{Message: ae.Message, Code: discordCode(ae)})
 }
 

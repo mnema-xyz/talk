@@ -4,9 +4,16 @@ import "time"
 
 // A viewer who left the choice to the server ("auto") gets the best layer its
 // connection carries. The SFU judges that from what the viewer reports about
-// the stream it receives: the loss fraction and the round trip time in its
-// RTCP receiver reports (every second or so), and how often it asks for a new
-// keyframe. Nothing is estimated from the media, which the SFU cannot read.
+// the stream it receives: the loss and the round trip time in its RTCP receiver
+// reports, and how often it asks for a new keyframe. Nothing is estimated from
+// the media, which the SFU cannot read.
+//
+// Cadence. A browser sends a receiver report with almost every feedback
+// packet, about 16 a second, and each covers only the few packets since the
+// last. So loss is measured over windows of at least a second and 30 packets
+// (lossWindow, adapt_report.go), one sample per window; the round trip time, the
+// bandwidth estimate and the keyframe requests are judged at every report.
+// "Reports" in the counts below are reports, or loss windows for loss.
 //
 // It starts on the best layer the viewer's picture can use (see setBest: the
 // viewer says how large it shows the share) and never goes above it. Trouble moves it down one layer at a time; it
@@ -28,18 +35,23 @@ const (
 	// keyframe is several times the size of an ordinary frame and loses packets
 	// on its own.
 	adaptGrace = 3 * time.Second
-	// adaptLossHigh is the loss fraction that counts as trouble when it lasts
-	// two reports; adaptLossSevere is trouble at once.
+	// adaptLossHigh is the loss of a window that counts as trouble when two
+	// windows in a row (see streakGap) have it; adaptLossSevere is trouble at once.
 	adaptLossHigh   = 0.05
 	adaptLossSevere = 0.15
 	// adaptLossClear is the smoothed loss below which the viewer counts as clean.
-	// A report covers about a second, so steady random loss of one percent reads
-	// 0 or 2 percent at random: judged per report such a link was never clean
+	// A window covers about a second, so steady random loss of one percent reads
+	// 0 or 2 percent at random: judged per window such a link was never clean
 	// for adaptCleanFor and a viewer that once stepped down never climbed back.
 	// NACK repairs this much; real trouble shows in adaptLossHigh, RTT, bandwidth.
 	adaptLossClear = 0.02
-	// adaptLossSmooth is the weight of a new report in the smoothed loss.
+	// adaptLossSmooth is the weight of a new loss window in the smoothed loss.
 	adaptLossSmooth = 0.25
+	// adaptStreakGap is the time between two bad windows that always makes a
+	// streak; a quiet share needs longer to fill a window, so its streak may
+	// have gaps up to adaptStreakGapMax (streakGap).
+	adaptStreakGap    = 3 * time.Second
+	adaptStreakGapMax = 30 * time.Second
 	// adaptRTTRise is how far the round trip time may rise above its lowest
 	// recent value before the queues on the path count as filling up.
 	adaptRTTRise = 250 * time.Millisecond
@@ -116,6 +128,11 @@ type adapter struct {
 	// cleanSince is when the last trouble ended.
 	cleanSince time.Time
 	highStreak int
+	// highAt is when the last window with adaptLossHigh ended, highSpan how long it was.
+	highAt   time.Time
+	highSpan time.Duration
+	// windowAt is when the last loss window ended (the start before the first): the next one begins there.
+	windowAt time.Time
 
 	// bw is the latest bandwidth sample, consumed by observe.
 	bw bwSample
@@ -141,7 +158,7 @@ type adapter struct {
 }
 
 func newAdapter(now time.Time, floor int) *adapter {
-	return &adapter{floor: floor, cleanSince: now, graceUntil: now.Add(adaptGrace), backoff: adaptCleanFor}
+	return &adapter{floor: floor, cleanSince: now, windowAt: now, graceUntil: now.Add(adaptGrace), backoff: adaptCleanFor}
 }
 
 // setFloor changes the worst layer allowed; the layer follows if it is below it.
@@ -249,6 +266,8 @@ func (a *adapter) resetPLIs() {
 // receive and whether that changed.
 func (a *adapter) observe(now time.Time, loss float64, rtt time.Duration) (int, bool) {
 	rise := a.recordRTT(rtt)
+	sample := loss >= 0
+	span := a.windowSpan(now, sample)
 	if now.Before(a.graceUntil) {
 		// A new layer starts with a clean slate: what it lost while its keyframe came is not its loss.
 		a.lossAvg = 0
@@ -257,15 +276,16 @@ func (a *adapter) observe(now time.Time, loss float64, rtt time.Duration) (int, 
 		a.flooded = false
 		return a.layer, false
 	}
-	sample := loss >= 0
 	if sample {
 		a.lossAvg += (loss - a.lossAvg) * adaptLossSmooth
 	}
 	narrow := a.bandwidthTrouble()
 	a.narrowed = false
 	sig := adaptSignals{
+		now:    now,
 		loss:   loss,
 		sample: sample,
+		span:   span,
 		rise:   rise,
 		narrow: narrow,
 		recent: a.recentPLIs(now),

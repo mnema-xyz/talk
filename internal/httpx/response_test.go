@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -38,5 +39,31 @@ func TestAnErrorIsNeverKeptByACache(t *testing.T) {
 	}
 	if h := serve(func(w http.ResponseWriter) { WriteJSON(w, http.StatusOK, 1) }); h.Get("ETag") == "" || h.Get("Cache-Control") == "no-store" {
 		t.Errorf("a normal answer keeps its lifetime: %v", h)
+	}
+}
+
+// Only a session that ran out says so; every other 401 answers without the header.
+func TestWriteErrorMarksExpiredSessionsOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  *APIError
+		want string
+	}{
+		{"expired", ErrSessionExpired("authentication required"), "expired"},
+		{"any other", ErrUnauthorized("authentication required"), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			WriteError(rec, tc.err)
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("status = %d", rec.Code)
+			}
+			if got := rec.Header().Get(SessionStateHeader); got != tc.want {
+				t.Fatalf("%s = %q, want %q", SessionStateHeader, got, tc.want)
+			}
+			if !strings.Contains(rec.Body.String(), `"code":"UNAUTHORIZED"`) {
+				t.Fatalf("body = %s", rec.Body.String())
+			}
+		})
 	}
 }

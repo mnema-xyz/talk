@@ -106,11 +106,24 @@ func (g *Gateway) credentials(c *connection, token string, header *bot.Credentia
 	}
 	creds, err := g.Auth.Lookup(context.Background(), token)
 	if err != nil {
-		slog.Debug("gateway token lookup", "err", err)
-		c.closeWith(CloseAuthFailed, "Authentication failed")
+		c.refuseToken(err)
 		return nil
 	}
 	return creds
+}
+
+// refuseToken closes a connection whose token did not resolve. Only a refusal
+// closes with 4004, which a bot takes as final. A lookup that failed says
+// nothing about the token: it closes with 1011, and the bot connects again and
+// resumes its session.
+func (c *connection) refuseToken(err error) {
+	if ae, ok := httpx.AsAPIError(err); ok && ae.Status == http.StatusUnauthorized {
+		slog.Debug("gateway token lookup", "err", err)
+		c.closeWith(CloseAuthFailed, "Authentication failed")
+		return
+	}
+	slog.Error("gateway token lookup", "err", err)
+	c.closeWith(websocket.CloseInternalServerErr, "Internal error")
 }
 
 func validIntents(intents *int64, allowed int64) int {

@@ -160,3 +160,97 @@ func TestLossWindowCountsOverASecondAndAtLeastSomePackets(t *testing.T) {
 		t.Fatalf("loss over the stretched window = %v, want 0.125 (5 of 40)", got)
 	}
 }
+
+// A sender whose counter goes back (a new stream under the same SSRC) must not
+// stop the loss measurement for good.
+func TestLossWindowMeasuresAgainAfterTheHighestNumberGoesBack(t *testing.T) {
+	var w lossWindow
+	now := time.Unix(1_700_000_000, 0)
+	w.add(now, rtcpBlock(5000, 10))
+	if got := w.add(now.Add(2*time.Second), rtcpBlock(100, 0)); got != noLossSample {
+		t.Fatalf("the report that went back reported %v", got)
+	}
+	if got := w.add(now.Add(3*time.Second), rtcpBlock(300, 20)); got < 0.099 || got > 0.101 {
+		t.Fatalf("loss after the restart = %v, want 0.1 (20 of 200)", got)
+	}
+}
+
+// Two bad windows far apart (the viewer was silent in between) are no streak.
+func TestBadWindowsFarApartAreNoStreak(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	a := newAdapter(now.Add(-time.Hour), 2)
+	a.layer = 0
+	now = now.Add(adaptGrace)
+	if _, changed := a.observe(now, 0.08, 0); changed {
+		t.Fatal("one bad window moved the viewer")
+	}
+	now = now.Add(10 * time.Minute)
+	if _, changed := a.observe(now, 0.08, 0); changed {
+		t.Fatal("a bad window ten minutes after another moved the viewer")
+	}
+	now = now.Add(time.Second)
+	if _, changed := a.observe(now, 0.08, 0); !changed {
+		t.Fatal("two bad windows a second apart did not move the viewer")
+	}
+}
+
+// A quiet share needs longer than adaptStreakGap for the packets of a loss
+// window. Steady loss moves its viewer down at the second bad window all the
+// same, however long the windows are.
+func TestSteadyLossOnAQuietShareMovesTheViewerDown(t *testing.T) {
+	for _, every := range []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 6 * time.Second, 15 * time.Second, 30 * time.Second} {
+		for _, loss := range []float64{0.08, 0.14} {
+			now := time.Unix(1_700_000_000, 0)
+			a := newAdapter(now, 2)
+			// A clean window first: the share has been quiet for a while.
+			for range 2 {
+				now = now.Add(max(every, adaptGrace))
+				a.observe(now, 0, 60*time.Millisecond)
+			}
+			for window := 1; window <= 2; window++ {
+				now = now.Add(every)
+				_, changed := a.observe(now, loss, 60*time.Millisecond)
+				if changed != (window == 2) {
+					t.Errorf("windows of %v with %.0f%% loss: bad window %d changed the layer: %v", every, loss*100, window, changed)
+				}
+			}
+		}
+	}
+}
+
+// The same from the packets on: five a second fill a window in six seconds.
+func TestSteadyLossMovesTheViewerOfAShareWithFewPackets(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	a := newAdapter(now, 2)
+	var win lossWindow
+	var sent, lost uint32
+	for second := 1; second <= 20; second++ {
+		now = now.Add(time.Second)
+		sent += 5
+		if second%2 == 0 {
+			lost++ // one of ten
+		}
+		if _, changed := a.observe(now, win.add(now, rtcpBlock(sent, lost)), 60*time.Millisecond); changed {
+			return
+		}
+	}
+	t.Fatal("ten percent loss for 20 s did not move the viewer down")
+}
+
+// A quiet share that falls silent: the windows before and after the silence are no streak.
+func TestASilenceOnAQuietShareEndsTheStreak(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	a := newAdapter(now, 2)
+	now = now.Add(adaptGrace)
+	a.observe(now, 0, 0)
+	now = now.Add(6 * time.Second)
+	a.observe(now, 0.08, 0)
+	now = now.Add(13 * time.Second) // more than two windows of six seconds
+	if _, changed := a.observe(now, 0.08, 0); changed {
+		t.Fatal("two bad windows with a silence between them moved the viewer")
+	}
+	now = now.Add(6 * time.Second)
+	if _, changed := a.observe(now, 0.08, 0); !changed {
+		t.Fatal("the next bad window did not move the viewer")
+	}
+}

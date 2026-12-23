@@ -202,22 +202,35 @@ func TestReceiverReportsOfARealViewerMoveItDown(t *testing.T) {
 	// The loss is measured over the window between two reports, from the
 	// cumulative counters (adapt_report.go): the first report opens it.
 	var highest, lost uint32
-	report := func(packets, losses uint32) {
+	report := func(packets, losses, lastSenderReport uint32) {
 		t.Helper()
 		highest, lost = highest+packets, lost+losses
 		err := viewer.pc.WriteRTCP([]rtcp.Packet{&rtcp.ReceiverReport{
-			SSRC:    uint32(track.SSRC()) + 1,
-			Reports: []rtcp.ReceptionReport{{SSRC: uint32(track.SSRC()), LastSequenceNumber: highest, TotalLost: lost}},
+			SSRC: uint32(track.SSRC()) + 1,
+			Reports: []rtcp.ReceptionReport{{SSRC: uint32(track.SSRC()), LastSequenceNumber: highest, TotalLost: lost,
+				LastSenderReport: lastSenderReport}},
 		}})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	report(0, 0)
-	time.Sleep(300 * time.Millisecond) // the report travels through a real connection and must be read before the clock moves
+	// The report travels through a real connection and must be read before the
+	// clock moves. This one carries a round trip time (0.1 s), which the adapter
+	// records at once whatever else it does with the report: when the sample shows,
+	// the report has been read.
+	report(0, 0, ntpMiddle32(layerNow())-6554)
+	waitSFUCondition(t, "the first report to be read", func() bool {
+		r.mu.RLock()
+		g := r.groups[pub.id]
+		r.mu.RUnlock()
+		vt := g.viewerFor(viewer.id)
+		vt.mu.Lock()
+		defer vt.mu.Unlock()
+		return vt.ad.nRTT > 0
+	})
 	for want := 1; want <= 2; want++ {
 		clock.advance(10 * time.Second)
-		report(100, 50)
+		report(100, 50, 0)
 		checkOneStream(t, waitLayer(t, viewer, want))
 		st, ok := r.ScreenQuality(viewer.id, pub.id)
 		if !ok || st.Layer != want || !st.Auto {

@@ -39,12 +39,38 @@ func IssueToken(userID uuid.UUID, tokenVersion int, secret string, ttl time.Dura
 
 // parseToken validates a session token signed with the session secret or,
 // while a rotation is under way, with the previous one.
+// expiredClaims is the token's claims when it is genuine and merely past its expiry.
+func (s *Sessions) expiredClaims(tokenString string) (*Claims, bool) {
+	claims, err := ParseExpiredToken(tokenString, s.Secret)
+	if err != nil && s.PreviousSecret != "" {
+		claims, err = ParseExpiredToken(tokenString, s.PreviousSecret)
+	}
+	return claims, err == nil
+}
+
 func (s *Sessions) parseToken(tokenString string) (*Claims, error) {
 	claims, err := ParseToken(tokenString, s.Secret)
 	if err != nil && s.PreviousSecret != "" {
 		return ParseToken(tokenString, s.PreviousSecret)
 	}
 	return claims, err
+}
+
+// ParseExpiredToken verifies signature, algorithm and issuer of a token whose
+// expiry has passed, and returns its claims; any other token (valid, forged,
+// malformed, without expiry) is an error.
+func ParseExpiredToken(tokenString, secret string) (*Claims, error) {
+	claims := &Claims{}
+	_, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (any, error) {
+		return []byte(secret), nil
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithoutClaimsValidation())
+	if err != nil {
+		return nil, err
+	}
+	if claims.Issuer != issuer || claims.UserID == uuid.Nil || claims.ExpiresAt == nil || claims.ExpiresAt.After(time.Now()) {
+		return nil, errors.New("not an expired session token")
+	}
+	return claims, nil
 }
 
 // ParseToken validates signature, algorithm, issuer and expiry.

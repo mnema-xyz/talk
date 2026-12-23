@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/db"
 	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
 
@@ -144,29 +146,31 @@ func (h *Handler) confirmPasswordReset(w http.ResponseWriter, r *http.Request) e
 
 // applyReset spends the token and stores the new password in one transaction,
 // so a rejected password or a failure in between leaves the link usable and a
-// success leaves it spent. Hashing happens only for a live token of an
-// active account. It returns the account, read in the same transaction so a
-// failure after the commit cannot skip the follow-up work.
+// success leaves it spent. Hashing happens only for a live token of an active
+// account, and before the transaction: it waits its turn and takes a while,
+// with no database connection held. The transaction checks the token, the
+// account and the password policy again. It returns the account, read in the
+// same transaction so a failure after the commit cannot skip the follow-up
+// work.
 func (h *Handler) applyReset(ctx context.Context, req auth.PasswordResetConfirmation) (*auth.User, error) {
+	id, err := auth.TokenOwner(ctx, h.Sessions.DB, req.Token, auth.PurposePasswordReset)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkResetPassword(ctx, h.Sessions.DB, id, req.NewPassword, ""); err != nil {
+		return nil, err
+	}
+	hash, err := auth.HashPasswordCtx(ctx, req.NewPassword)
+	if err != nil {
+		return nil, err
+	}
 	var user *auth.User
-	err := pgx.BeginFunc(ctx, h.Sessions.DB, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, h.Sessions.DB, func(tx pgx.Tx) error {
 		claim, err := auth.ConsumeToken(ctx, tx, req.Token, auth.PurposePasswordReset)
 		if err != nil {
 			return err
 		}
-		var role string
-		err = tx.QueryRow(ctx, `SELECT role FROM users WHERE id = $1 AND NOT is_bot AND `+auth.ActiveSQL("")+` FOR UPDATE`, claim.UserID).Scan(&role)
-		if notFound(err) {
-			return auth.ErrInvalidLink
-		}
-		if err != nil {
-			return err
-		}
-		if err := auth.ValidatePasswordFor(role, req.NewPassword); err != nil {
-			return err
-		}
-		hash, err := auth.HashPasswordCtx(ctx, req.NewPassword)
-		if err != nil {
+		if err := checkResetPassword(ctx, tx, claim.UserID, req.NewPassword, " FOR UPDATE"); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE users SET password_hash = $1, token_version = token_version + 1, updated_at = NOW()
@@ -180,4 +184,18 @@ func (h *Handler) applyReset(ctx context.Context, req auth.PasswordResetConfirma
 		return err
 	})
 	return user, err
+}
+
+// checkResetPassword refuses the reset of an account that is not active and a
+// password the account's role does not allow. lock is the row lock to take.
+func checkResetPassword(ctx context.Context, q db.Querier, id uuid.UUID, password, lock string) error {
+	var role string
+	err := q.QueryRow(ctx, `SELECT role FROM users WHERE id = $1 AND NOT is_bot AND `+auth.ActiveSQL("")+lock, id).Scan(&role)
+	if notFound(err) {
+		return auth.ErrInvalidLink
+	}
+	if err != nil {
+		return err
+	}
+	return auth.ValidatePasswordFor(role, password)
 }

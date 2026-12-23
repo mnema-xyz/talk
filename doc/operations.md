@@ -873,13 +873,15 @@ cannot work. Your options:
 
 ## Database limits
 
-The server sets three limits and one planner setting on its own database
-connections. They are session settings of those connections, not of the
-database or the role, so `pg_dump`, `psql` and the backup and restore scripts
+The server sets four limits and one planner setting on its own database
+connections. Apart from the pool's they are session settings of those connections, not of
+the database or the role, so `pg_dump`, `psql` and the backup and restore scripts
 are not affected.
 
 - **Pool size** (`DB_MAX_CONNS`, default 25). A request that finds no free
-  connection waits for one; `mnema_db_acquires_waited_total` counts those.
+  connection waits for one; `mnema_db_acquires_waited_total` counts those. After
+  10 seconds (fixed) it is answered 503 with `Retry-After` instead of waiting
+  on, and the log says `no database connection became available in time`.
 - **Statement timeout** (`DB_STATEMENT_TIMEOUT`, default `15s`). One slow
   statement can no longer hold a connection, and the locks it took, for as
   long as it likes. A cancelled statement is logged with `SQLSTATE 57014`. If

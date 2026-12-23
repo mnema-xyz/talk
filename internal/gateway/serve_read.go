@@ -23,7 +23,7 @@ func (g *Gateway) run(r *http.Request, c *connection) {
 	if tok, ok := bot.BearerToken(r); ok {
 		creds, err := g.Auth.Lookup(r.Context(), tok)
 		if err != nil {
-			c.closeWith(CloseAuthFailed, "Authentication failed")
+			c.refuseToken(err)
 			return
 		}
 		header = creds

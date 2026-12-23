@@ -142,6 +142,15 @@ export function removeStoredEntry(uid: string, nonce: string) {
   }
 }
 
+/** Another account signed in: what other accounts left in this browser (an expired session's unsent messages) is private and nobody comes back for it, so it goes from disk. */
+export function clearOtherAccountsOutbox(uid: string) {
+  try {
+    storedKeys(OUTBOX_KEY_PREFIX).filter(k => k !== legacyKey(uid) && !k.startsWith(accountPrefix(uid))).forEach(k => localStorage.removeItem(k))
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+}
+
 /** Sign-out and account deletion: no account's pending messages stay on this device. */
 export function clearStoredOutbox() {
   try {

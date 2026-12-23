@@ -19,6 +19,9 @@ export class ApiError extends Error {
     super(message)
     this.name = 'ApiError'
   }
+
+  /** The server's Mnema-Session-State header of a 401: "expired" when the session ended by age or inactivity alone. Anything else, or no header, is not known to be an expiry. */
+  sessionState: string | null = null
 }
 
 /** Seconds a 429 sentence asks to wait ("slow mode: wait 7 s ...", "too many requests: retry in 7 s", "new members can write in 7 s"), or null. */
@@ -83,6 +86,8 @@ interface ApiRequest {
 export interface ApiReply {
   readonly status: number
   readonly body: unknown
+  /** The Mnema-Session-State header of the answer; a transport that cannot read headers leaves it out. */
+  readonly sessionState?: string | null
 }
 
 export type ApiTransport = (path: string, request: ApiRequest) => Promise<ApiReply>
@@ -215,8 +220,8 @@ export function createApiClient(transport: ApiTransport): ApiClient {
     const running = inflight.get(path)
     if (running) {
       const reply = await running
-      // Every caller gets a body of its own, so none can change what another reads.
-      return { status: reply.status, body: structuredClone(reply.body) }
+      // Every caller gets the whole answer (the session state of a 401 too) and a body of its own, so none can change what another reads.
+      return { ...reply, body: structuredClone(reply.body) }
     }
     const pending = sendRequest(transport, path, operation)
     const done = () => { if (inflight.get(path) === pending) inflight.delete(path) }
@@ -234,6 +239,7 @@ export function createApiClient(transport: ApiTransport): ApiClient {
     const answered = (response.status >= 200 && response.status < 300) || options.acceptStatus?.includes(response.status) === true
     if (!answered) {
       const error = serverFailure(response.status, body, path, operation.method)
+      error.sessionState = response.sessionState ?? null
       handleUnauthorizedNotification(path, response.status, error, shouldNotifyUnauthorized, unauthorizedHandlers, requestUnauthorizedHandlers)
       notifyRefusal(response.status, error, rulesHandlers, unavailableHandlers)
       throw error
@@ -279,7 +285,11 @@ const browserTransport: ApiTransport = async (path, { method, json, form, signal
   const response = await fetch(path, init)
   // The server's Date header (whole seconds, so never ahead) keeps the clock that ends messages with a lifetime fresh.
   noteServerTime(response.headers?.get?.('Date'))
-  return { status: response.status, body: response.status === 204 ? null : await response.json().catch(() => null) }
+  return {
+    status: response.status,
+    body: response.status === 204 ? null : await response.json().catch(() => null),
+    sessionState: response.headers?.get?.('Mnema-Session-State') ?? null
+  }
 }
 
 const browserClient = createApiClient(browserTransport)
