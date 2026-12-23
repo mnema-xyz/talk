@@ -1047,7 +1047,8 @@ chat and calls are not affected. The order makes the copy consistent:
    unsent attachments, the orphan report and the export sweep) wait while it
    is held, and the script waits up to `BACKUP_LOCK_WAIT` seconds for one that
    is running. The orphan cleanup (`POST /api/admin/media/orphans/cleanup`)
-   answers `409 CONFLICT` during a backup. Servers up to 3.0.0 do not know
+   and the manual pruning (`POST /api/admin/media/prune`) answer `409 CONFLICT`
+   during a backup. Servers up to 3.0.0 do not know
    the lock: their jobs keep running and can leave orphaned files behind.
 2. It freezes the storage, fixes one database snapshot, copies the storage
    volume and lets the storage continue.
