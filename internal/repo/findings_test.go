@@ -42,7 +42,7 @@ func TestFindingPlaceholdersAreRecognised(t *testing.T) {
 			t.Errorf("%q is not recognised as a placeholder", text)
 		}
 	}
-	for _, text := range []string{"fixed in 3.3.34; the pull request is named in the changelog", "the pull request is complete", "reported in release 3.3.31"} {
+	for _, text := range []string{"fixed in 3.3.35; the pull request is named in the changelog", "the pull request is complete", "reported in release 3.3.31"} {
 		if findingPlaceholder.MatchString(text) {
 			t.Errorf("%q is taken for a placeholder", text)
 		}

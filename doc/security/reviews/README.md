@@ -134,3 +134,9 @@ below (#954, #957, #962) fix or recheck each finding.
 | [955](2026-12/955.md), [955-delta](2026-12/955-delta.md) | #955 | a dated, package-scoped ignore of three base-image CVEs in the CI image scan until a fixed alpine image is published |
 | [954](2026-12/954.md), [954-delta](2026-12/954-delta.md) | #954 | TURN credentials bound to the session, the known-device lockout key, one open two-factor challenge per account |
 | [982](2026-12/982.md) | #982 | the media group on ts-mls 2.0.0: wire interoperability with 1.x in both directions (frozen bytes of each), credential check on every operation, lifetime limit lifted for 1.x packages; no saved state to convert; both should-fix findings fixed in the same pull request |
+
+## 2026-12: findings of an external review
+
+| Report | Change | Subject |
+|---|---|---|
+| [1051](2026-12/1051.md) | #1051 | a Talk stays together after a double reload or a restart, limits on every wait of a join, the notice about sound that does not arrive; the final review of the combined change |
