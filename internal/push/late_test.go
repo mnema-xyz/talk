@@ -127,6 +127,44 @@ func TestAFullQueueMakesRoomAtTheFullestDevice(t *testing.T) {
 	}
 }
 
+// A thousand devices never answer, and nothing they are sent ever ends. The
+// other device of each of their members gets every push.
+func TestAThousandSilentDevicesTakeNoRoomFromTheOthers(t *testing.T) {
+	const crowd, rounds = 1000, 10
+	q := newSendQueue(sendWorkers, memberSenders)
+	silent, members := map[uuid.UUID]bool{}, make([][2]target, crowd)
+	for i := range members {
+		member := uuid.New()
+		members[i] = [2]target{{id: uuid.New(), userID: member}, {id: uuid.New(), userID: member}}
+		silent[members[i][0].id] = true
+	}
+	for round := range rounds {
+		for _, devices := range members {
+			for _, to := range devices {
+				q.add(job{target: to})
+			}
+		}
+		got := 0
+		for j, ok := q.take(); ok; j, ok = q.take() {
+			switch {
+			case !silent[j.target.id]:
+				got++
+				q.inTime(j)
+				q.done(j)
+			case !q.overdue(j): // cut short
+				q.addLater(j, 0)
+				q.done(j)
+			}
+		}
+		if got != crowd {
+			t.Fatalf("message %d reached %d of %d devices that answer", round+1, got, crowd)
+		}
+	}
+	if q.size > maxQueued+crowd {
+		t.Errorf("%d pushes wait", q.size)
+	}
+}
+
 // silentService answers nobody. The function sends one push to a device of it.
 func silentService(t *testing.T) (*Service, func()) {
 	t.Helper()
