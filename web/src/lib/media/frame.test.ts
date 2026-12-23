@@ -2,7 +2,7 @@ import { webcrypto } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   FRAME_OVERHEAD_BYTES, FrameStream, LAYER_STREAM_MASK, REPLAY_IDLE_MS, REPLAY_RETIRED, REPLAY_STREAMS, ReplayWindow, SIGNATURE_BYTES, layerStreamId, importEpochKey, importFrameSigner, importFrameVerifier,
-  openFrame, sealFrame, type EpochKeys,
+  openFrame, sealFrame, type EpochKeys, type FrameSource,
 } from './frame'
 import { testAesKey, testEpochKeys, testMember, type TestMember } from './keys.fixture'
 
@@ -343,5 +343,46 @@ describe('layers of a screen share', () => {
     const replay = new ReplayWindow()
     for (let i = 0; i < 64; i++) expect(replay.mark(1, i, 0)).toBe(true)
     expect(replay.mark(1, 64, 0)).toBe(true)
+  })
+
+  describe('frames that arrive and open under no key (onUnreadable)', () => {
+    async function unreadable(keys: ReadonlyMap<number, EpochKeys>, packet: Uint8Array, { senderId = 'alice', source = 0 as FrameSource, replay = new ReplayWindow(), previous = undefined as ReadonlyMap<number, EpochKeys> | undefined } = {}) {
+      let count = 0
+      const opened = await openFrame({ keys, ...(previous ? { previous } : {}), channelId: 'channel', senderId, packet, replay, source, onUnreadable: () => { count++ } })
+      return { opened, count }
+    }
+
+    it('counts a frame of an epoch that is newer, and one that is older, than every key held', async () => {
+      const keys = await aliceKeys()
+      expect((await unreadable(new Map([[9, keys]]), await sealed(keys, { epoch: 4 }))).count).toBe(1)
+      expect((await unreadable(new Map([[2, keys]]), await sealed(keys, { epoch: 4 }))).count).toBe(1)
+    })
+
+    it('counts a frame of a sender the keys of its epoch hold no verifier for, and one whose signature or tag is wrong', async () => {
+      const keys = await aliceKeys()
+      const packet = await sealed(keys)
+      expect((await unreadable(new Map([[4, keys]]), packet, { senderId: 'carol' })).count).toBe(1)
+      expect((await unreadable(new Map([[4, await aliceKeys(8)]]), packet)).count).toBe(1)
+      expect((await unreadable(new Map([[4, keys]]), flipped(packet, packet.byteLength - 1))).count).toBe(1)
+    })
+
+    it('counts nothing for a frame that opens, a repeat of one that opened, or a frame of the previous epoch that still opens', async () => {
+      const keys = await aliceKeys()
+      const replay = new ReplayWindow()
+      const packet = await sealed(keys)
+      expect(await unreadable(new Map([[4, keys]]), packet, { replay })).toMatchObject({ count: 0, opened: expect.any(Uint8Array) })
+      expect(await unreadable(new Map([[4, keys]]), packet, { replay })).toMatchObject({ count: 0, opened: null })
+      expect((await unreadable(new Map([[5, await aliceKeys(8)]]), packet, { previous: new Map([[4, keys]]) })).count).toBe(0)
+    })
+
+    it('counts nothing for the retired format, for bytes that are no frame, or for a frame that names another line', async () => {
+      const keys = await aliceKeys()
+      const packet = await sealed(keys)
+      const legacy = packet.slice()
+      legacy[1] = 0x32
+      expect((await unreadable(new Map([[4, keys]]), legacy)).count).toBe(0)
+      expect((await unreadable(new Map([[4, keys]]), new Uint8Array(40))).count).toBe(0)
+      expect((await unreadable(new Map([[4, keys]]), packet, { source: 1 })).count).toBe(0)
+    })
   })
 })

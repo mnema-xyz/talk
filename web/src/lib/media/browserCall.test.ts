@@ -307,8 +307,8 @@ describe('browser media call', () => {
 
   describe('frames of an epoch the call has no key for', () => {
     afterEach(() => { vi.useRealTimers() })
-    const newer = (epoch: number): FrameStats => ({ opened: 0, newer: 5, epoch, legacy: 0 })
-    const opens: FrameStats = { opened: 5, newer: 0, epoch: -1, legacy: 0 }
+    const newer = (epoch: number): FrameStats => ({ opened: 0, newer: 5, epoch, legacy: 0, unreadable: 5 })
+    const opens: FrameStats = { opened: 5, newer: 0, epoch: -1, legacy: 0, unreadable: 0 }
     const lowId = '00000000-0000-4000-8000-000000000001'
 
     async function waitingJoiner(roster: string[]) {
@@ -464,13 +464,103 @@ describe('browser media call', () => {
     call.onNotice(notice => seen.push(notice))
     call.start(channelId, bobId)
     await mediaSettled(call)
-    guard.stats({ [aliceId]: { opened: 5, newer: 0, epoch: -1, legacy: 0 } })
+    guard.stats({ [aliceId]: { opened: 5, newer: 0, epoch: -1, legacy: 0, unreadable: 0 } })
     expect(seen).toEqual([])
-    guard.stats({ [aliceId]: { opened: 0, newer: 0, epoch: -1, legacy: 3 } })
+    guard.stats({ [aliceId]: { opened: 0, newer: 0, epoch: -1, legacy: 3, unreadable: 0 } })
     expect(seen).toEqual(['outdated'])
     call.stop()
     await mediaSettled(call)
   }, 30_000)
+
+  describe('members whose frames arrive and do not open (unreadableSince)', () => {
+    afterEach(() => { vi.useRealTimers() })
+    const unreadable = (count = 3): FrameStats => ({ opened: 0, newer: 0, epoch: -1, legacy: 0, unreadable: count })
+    const heard: FrameStats = { opened: 4, newer: 0, epoch: -1, legacy: 0, unreadable: 0 }
+
+    async function listening() {
+      const guard = recordingGuard()
+      const call = browserMediaCall(guard)
+      call.start(channelId, bobId)
+      call.roster([aliceId, bobId])
+      await mediaSettled(call)
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.now() })
+      const wait = async (ms: number) => { vi.setSystemTime(Date.now() + ms); await mediaSettled(call) }
+      return { guard, call, wait }
+    }
+
+    it('names a member whose frames arrive and do not open, since the first of them, also when their epoch is not newer', async () => {
+      const { guard, call, wait } = await listening()
+      expect([...(call.unreadableSince?.() ?? new Map())]).toEqual([])
+      const first = Date.now()
+      guard.stats({ [aliceId]: unreadable() })
+      await wait(1000)
+      guard.stats({ [aliceId]: unreadable() })
+      await wait(1000)
+      expect([...(call.unreadableSince?.() ?? new Map())]).toEqual([[aliceId, first]])
+      call.stop()
+    }, 30_000)
+
+    it('has no entry for a member that is heard, and a member heard again starts a new stretch', async () => {
+      const { guard, call, wait } = await listening()
+      guard.stats({ [aliceId]: unreadable() })
+      guard.stats({ [aliceId]: heard })
+      expect(call.unreadableSince?.().size).toBe(0)
+      await wait(1000)
+      const again = Date.now()
+      guard.stats({ [aliceId]: unreadable() })
+      expect([...(call.unreadableSince?.() ?? new Map())]).toEqual([[aliceId, again]])
+      // Frames that opened in the same second count as heard.
+      guard.stats({ [aliceId]: { ...heard, unreadable: 2 } })
+      expect(call.unreadableSince?.().size).toBe(0)
+      call.stop()
+    }, 30_000)
+
+    it('forgets a member that went quiet, and counts a long gap as a new stretch', async () => {
+      const { guard, call, wait } = await listening()
+      guard.stats({ [aliceId]: unreadable() })
+      await wait(29_000)
+      expect(call.unreadableSince?.().size).toBe(1)
+      await wait(2000)
+      expect(call.unreadableSince?.().size).toBe(0)
+      const second = Date.now()
+      guard.stats({ [aliceId]: unreadable() })
+      expect([...(call.unreadableSince?.() ?? new Map())]).toEqual([[aliceId, second]])
+      call.stop()
+    }, 30_000)
+
+    it('keeps nothing across groups: whom I could not open before I was let in may be heard now', async () => {
+      const { guard, call } = await listening()
+      const alice = browserMediaCall(recordingGuard())
+      alice.onWire((_channel, wire) => call.receive(aliceId, wire))
+      call.onWire((_channel, wire) => alice.receive(bobId, wire))
+      guard.stats({ [aliceId]: unreadable() })
+      expect(call.unreadableSince?.().size).toBe(1)
+      const keys = vi.fn()
+      call.onKey(keys)
+      alice.start(channelId, aliceId)
+      alice.roster([aliceId, bobId])
+      call.resume()
+      for (let round = 0; round < 6 && !keys.mock.calls.length; round++) { await mediaSettled(alice); await mediaSettled(call); vi.advanceTimersByTime(4100) }
+      await mediaSettled(alice)
+      await mediaSettled(call)
+      expect(keys).toHaveBeenCalled()
+      expect(call.unreadableSince?.().size).toBe(0)
+      alice.stop()
+      call.stop()
+      await mediaSettled(alice)
+    }, 30_000)
+
+    it('does not count frames in the retired format, and keeps nothing across calls', async () => {
+      const { guard, call } = await listening()
+      guard.stats({ [aliceId]: { opened: 0, newer: 0, epoch: -1, legacy: 3, unreadable: 0 } })
+      expect(call.unreadableSince?.().size).toBe(0)
+      guard.stats({ [aliceId]: unreadable() })
+      expect(call.unreadableSince?.().size).toBe(1)
+      call.start(channelId, bobId)
+      expect(call.unreadableSince?.().size).toBe(0)
+      call.stop()
+    }, 30_000)
+  })
 
   describe('a step that finishes after the call moved to another channel', () => {
     const otherChannel = fixtureId(8)
@@ -558,7 +648,7 @@ describe('browser media call', () => {
       const recover = vi.spyOn(MediaGroup.prototype, 'recover')
       vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.now() })
       for (let second = 0; second < 6; second++) {
-        guard.stats({ [lowIdFor]: { opened: 0, newer: 3, epoch: 5, legacy: 0 } })
+        guard.stats({ [lowIdFor]: { opened: 0, newer: 3, epoch: 5, legacy: 0, unreadable: 3 } })
         vi.setSystemTime(Date.now() + 1000)
       }
       call.stop()
@@ -581,7 +671,7 @@ describe('browser media call', () => {
       vi.spyOn(MediaGroup.prototype, 'recover').mockImplementationOnce(() => { started(); return slow.promise })
       vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.now() })
       for (let second = 0; second < 7; second++) {
-        guard.stats({ [lowIdFor]: { opened: 0, newer: 3, epoch: 5, legacy: 0 } })
+        guard.stats({ [lowIdFor]: { opened: 0, newer: 3, epoch: 5, legacy: 0, unreadable: 3 } })
         vi.setSystemTime(Date.now() + 1000)
       }
       await vi.waitFor(() => expect(started).toHaveBeenCalled())

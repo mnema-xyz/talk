@@ -46,6 +46,22 @@ export const OTHER_STATE_BEATS = 3
 // shown again that it holds a group (see groupMerge.ts).
 export const ASK_BASE_MS = 60_000
 export const ASK_MAX_MS = 600_000
+// A member that finds the room's lowest id in another group, although its own
+// tree holds that id, asks it to let it in at most once per this long, doubling
+// each time (see groupSplit.ts).
+export const SPLIT_BASE_MS = 30_000
+export const SPLIT_MAX_MS = 5 * 60_000
+// It asks only a page that has shown a group since it loaded, or that has been
+// there for this long.
+export const SETTLED_MS = 90_000
+// The third page of a member within this long is not believed to stay.
+export const RESTLESS_MS = 5 * 60_000
+// How long after another member of its group a member asks with it, once it has a
+// sign of its own: the call reports what it hears once a second.
+export const FOLLOW_MS = 3000
+// The answer to such a question is taken for this long: it comes within a second
+// or two, and later the question may be moot.
+export const ANSWER_MS = 10_000
 // How long the state before a member's self-update is kept: a commit that
 // raced it for the same epoch and wins replaces it (see `selfUpdate`).
 export const CONFLICT_MS = 10_000

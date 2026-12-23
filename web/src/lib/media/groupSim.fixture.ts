@@ -588,15 +588,16 @@ export class GroupSim {
     return newest
   }
 
-  /** What the frame worker would report this second: whose frames opened, and whose name an epoch newer than any key held. */
+  /** What the frame worker would report this second: whose frames opened, whose name an epoch newer than any key held, and whose opened under no key (also when the epoch is not newer). */
   private reportStats(member: SimMember) {
     const senders: Record<string, FrameStats> = {}
     const newest = this.newestHeld(member)
     for (const publisher of this.live()) {
       const sealed = publisher === member ? null : this.sealing(publisher)
       if (!sealed) continue
-      if (this.holds(member, epochKey(sealed) as string)) senders[publisher.id] = { opened: 1, newer: 0, epoch: sealed.epoch, legacy: 0 }
-      else if (sealed.epoch > newest) senders[publisher.id] = { opened: 0, newer: 1, epoch: sealed.epoch, legacy: 0 }
+      if (this.holds(member, epochKey(sealed) as string)) senders[publisher.id] = { opened: 1, newer: 0, epoch: sealed.epoch, legacy: 0, unreadable: 0 }
+      else if (sealed.epoch > newest) senders[publisher.id] = { opened: 0, newer: 1, epoch: sealed.epoch, legacy: 0, unreadable: 1 }
+      else senders[publisher.id] = { opened: 0, newer: 0, epoch: -1, legacy: 0, unreadable: 1 }
     }
     this.enter(member, () => member.stats(senders))
     this.after(member, STATS_MS, () => this.reportStats(member))

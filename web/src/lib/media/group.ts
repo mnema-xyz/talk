@@ -28,15 +28,12 @@ type ProcessedPublicMessage = Awaited<ReturnType<typeof processPublicMessage>>
 import {
   validCapBits,
   isKnownSigner,
-  invalidHandshakeWire,
-  invalidHandshakeSender,
+  invalidHandshakeWire, invalidHandshakeSender,
   decodeHandshake,
-  isRivalWelcome,
-  shouldIgnoreWelcome,
-  commitWinsConflict,
+  isRivalWelcome, shouldIgnoreWelcome, commitWinsConflict,
   vetProposals,
 } from './groupVet'
-export { frameVerifiers, onlyRenewsLeaf,  } from './groupTree'
+export { frameVerifiers, onlyRenewsLeaf } from './groupTree'
 export type { MediaStep } from './groupParams'
 
 /**
@@ -126,7 +123,8 @@ export class MediaGroup extends GroupBehind {
     // another group and asks the roster's lowest id to let it in (see
     // groupMerge.ts): that id alone answers, where an old leaf of the member is
     // left over. To everyone else, its own committer included, it says nothing.
-    if (same && this.listed().some(id => id < this.userId)) return this.step()
+    if (same && this.listed().some(id => id < this.userId)) return this.followQuestion()
+    if (!same) this.noteReturn(from, treeLeafSigner(this.state as ClientState, from) as Uint8Array)
     if (!same && from === this.committer(this.room)) this.restarting.add(from)
     if (!this.canCommit(this.room) || !this.swaps.allow(from)) return this.step()
     this.remember(from, wire)
@@ -136,13 +134,14 @@ export class MediaGroup extends GroupBehind {
 
   protected async receiveWelcome(from: string, welcome: Welcome, members: Map<string, number> | null): Promise<MediaStep> {
     const previous = this.state
-    const rival = isRivalWelcome(previous, members, from, this.committer(this.room) ?? this.userId)
+    const answer = previous !== null && this.answersMe(from)
+    const rival = answer || isRivalWelcome(previous, members, from, this.committer(this.room) ?? this.userId)
     const prevCount = previous ? treeMembers(previous).size : 0
     if (shouldIgnoreWelcome(previous !== null, prevCount, rival)) return this.step()
     // My group is dropped for such a welcome only now and then per sender. One that
     // does not open (each goes to the whole room, built on one member's package)
     // drops nothing, so it does not count: see joinFromWelcome.
-    if (!this.room.includes(from) || (rival && this.rivals.waitMs(from) > 0)) return this.step()
+    if (!this.room.includes(from) || (rival && !answer && this.rivals.waitMs(from) > 0)) return this.step()
     await this.joinFromWelcome(from, welcome, previous, rival).catch(() => undefined)
     return this.step()
   }
@@ -157,7 +156,7 @@ export class MediaGroup extends GroupBehind {
       return
     }
     if (rival) {
-      this.rivals.allow(from)
+      if (!this.answersMe(from)) this.rivals.allow(from)
       this.discard()
     }
     if (await this.adopt(joined)) {
@@ -190,9 +189,11 @@ export class MediaGroup extends GroupBehind {
   protected async receivePublic(from: string, publicMessage: PublicMessage, members: Map<string, number> | null): Promise<MediaStep> {
     const previous = this.state as ClientState
     const framed = publicMessage.content
-    if (this.isCommitAhead(framed, previous, members, from)) return this.recoverNow()
+    // Ahead of me by the id I have just asked: that is the group about to let me in, and I keep the package its welcome needs.
+    if (this.isCommitAhead(framed, previous, members, from)) return this.answersMe(from) ? this.step() : this.recoverNow()
     const saved = this.selfUpdate
     if (saved && this.isCommitForUpdatedEpoch(framed, saved, from)) return this.conflictNow(saved, publicMessage, from)
+    if (this.isElsewhereCommit(from, publicMessage, previous)) return this.question()
     const isUpdate = framed.contentType === contentTypes.commit && framed.commit.proposals.length === 0 && this.committer(this.listed()) !== from
     return this.processCommit(previous, publicMessage, from, members, isUpdate)
   }

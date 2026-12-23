@@ -98,6 +98,14 @@ export interface FrameOpen {
   onLegacy?: () => void
   /** Called with the epoch of a frame whose key is not held. */
   onUnknownEpoch?: (epoch: number) => void
+  /**
+   * Called for a unit of the current format that cannot be opened for want of a
+   * key that fits: no key for its epoch (newer or not), no verifier of this
+   * sender in it, or a signature or tag that does not match. Not for a repeat or
+   * a unit older than the replay window, which the sender's own group produces,
+   * nor for a unit that names another line, nor for a unit in the retired format.
+   */
+  onUnreadable?: () => void
 }
 
 interface FrameAadParams {
@@ -268,6 +276,7 @@ function keyCandidates(frame: FrameOpen, epoch: number): EpochKeys[] {
   const candidates = [frame.keys.get(epoch), frame.previous?.get(epoch)]
     .filter((keys): keys is EpochKeys => keys !== undefined && keys.verifiers.has(frame.senderId))
   if (!candidates.length && !frame.keys.has(epoch) && !frame.previous?.has(epoch)) frame.onUnknownEpoch?.(epoch)
+  if (!candidates.length) frame.onUnreadable?.()
   return candidates
 }
 
@@ -297,6 +306,7 @@ async function openWithKeys(frame: FrameOpen, candidates: EpochKeys[], unit: Fra
       // A tag that does not match under this key: try the other one, if any.
     }
   }
+  frame.onUnreadable?.()
   return null
 }
 

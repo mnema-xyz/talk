@@ -1067,6 +1067,36 @@ details and the limits.
   have not seen reach me while I am in another epoch: I start over, once per
   two such heartbeats, which it can make me do anyway. A member counts as alive only for a verified
   heartbeat or a verified commit, never for a message that merely parses.
+  Three more signs say that the lowest id lives in another group although my
+  tree holds it: its frames have kept arriving for 8 seconds and none of them
+  opened; it sent a key package under a new signature key (it reloaded) at
+  least 8 seconds ago and my tree still has the leaf it had before, which the
+  next member in line replaces at once in a group that is whole; or it sends a
+  commit for an epoch my group has left that is none of my group's own (each
+  carries the confirmation tag of the epoch it leads to, and I know those of
+  mine). None of them is proof: a member can send frames nobody can open, and
+  the server says who sent a package or a commit. So I do not start over for
+  them. I send that id a new key package, signed with the key of my leaf, and
+  stay in my group until its welcome is here. I take a welcome of an id that
+  has a leaf in my tree only from the id I asked, for 10 seconds, while it is
+  still the lowest and its page is still the one I asked, and only if it opens
+  with the package I asked with. An id that never answers therefore takes
+  nobody out of a group, and a member that is not the lowest moves nobody.
+  What could still pull members apart is an id that lets them in and is gone
+  again. So I ask only a page that has shown a group since it loaded (by a
+  commit or a welcome) or has been there for 90 seconds, and the third page of
+  a member within five minutes only after those 90 seconds. And the members of
+  a group move together: whoever sees another member of its group ask, and has a
+  sign of its own within three seconds, asks at the same moment. The lowest id
+  itself does not move: when members it hears cannot be opened for 8 seconds, it
+  sends one commit that holds nothing (as a rotation does), which shows the
+  others that it holds a group. Asking has a limit per page of the asked id
+  (once per 30 seconds, doubling to five minutes; who asks along with another
+  waits 30 seconds at least), and so has showing. What is left to a malicious
+  lowest id is what the role always gave it: it can let those who ask into a
+  group of its choice. The server can do the same in its name, after making its
+  frames unreadable, and the member is told nothing but the new safety code;
+  that is a quieter way to what it can do anyway, as said above.
   **Key lifetime.** An epoch lasts 30 minutes, plus or minus a random
   two-minute jitter per epoch so Talks do not rotate in step, and the
   committer notices an old epoch on a 30-second check, so an awake committer

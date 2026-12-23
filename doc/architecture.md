@@ -625,6 +625,17 @@ keys out of band. The server relays the handshakes, checks their framing and tha
 The code is [`web/src/lib/media/`](../web/src/lib/media/). Details and limits:
 [SECURITY.md](../SECURITY.md#security-model-summary).
 
+**A Talk that splits.** Everyone in a Talk belongs in the
+MLS group of the member with the lowest id. When the two lowest reload together, or a
+member's connection was gone while the others went on, there can be two groups for a
+moment. Each member finds out by itself (frames that do not open, a leaf the lowest id
+left behind, a commit of another group), asks that id for a place from inside its own
+group, and moves when the welcome is there; the members of a group move together
+([`groupSplit.ts`](../web/src/lib/media/groupSplit.ts)).
+Tabs of a version before this one do not ask: until they reload, a double reload can leave
+them apart from the others as before. What this does and does not
+protect is in [SECURITY.md](../SECURITY.md).
+
 ## Status expiry
 
 A custom status may carry `users.status_expires_at` (migration 0061). The

@@ -44,6 +44,13 @@ export interface MediaCall {
    * be able, and the per-line protect calls above still refuse unsealed media.
    */
   canSeal?(): Promise<boolean>
+  /**
+   * Members whose frames arrive here and do not open, with the time (ms on the
+   * lifecycle clock) since which that has been so. No entry for a member that is
+   * heard, or that has sent nothing for 30 seconds: a pause between two words
+   * does not end it. A call without this method reports nobody.
+   */
+  unreadableSince?(): ReadonlyMap<string, number>
 }
 
 const disabled: MediaCall = {

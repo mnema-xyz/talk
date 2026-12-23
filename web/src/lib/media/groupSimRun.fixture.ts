@@ -258,6 +258,16 @@ export function someoneStartedOver(result: SimResult): boolean {
   return result.trace.some(line => line.endsWith(' keys none'))
 }
 
+/**
+ * Whether, in a script without reloads, a member had to be let in again: its
+ * leaf was swapped. A member that finds the lowest id in another group asks from
+ * inside its own (groupMerge.ts), so a split can heal without anybody ever
+ * being without keys.
+ */
+export function someoneWasLetInAgain(result: SimResult): boolean {
+  return result.trace.some(line => /commit@\d+\[remove,add\]/.test(line))
+}
+
 /** A scripted run on the honest relay: fixed latencies, nothing dropped, duplicated or reordered. */
 export async function runScript(script: Script): Promise<SimResult> {
   const checks = new GroupChecks()
