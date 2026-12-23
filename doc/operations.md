@@ -1678,10 +1678,12 @@ Counters only go up (use `rate()` or `increase()`); gauges are current values.
 
 Objects in storage that no row refers to (a failed delete, a crash during an
 upload) are invisible to members and only take space. Once a day the app
-counts those older than 24 hours under `uploads/`, `avatars/`, `banners/` and
-`covers/` (no media row) and under `exports/` (no data export row, such as
-the archive of an erased account whose file delete failed) and logs a warning
-when it finds any; it never deletes them on its own.
+counts those older than 24 hours under `uploads/`, `avatars/`, `banners/`,
+`covers/` and `wiki/` (no media row), under `emoji/` (no custom emoji) and under
+`exports/` (no data export row, such as the archive of an erased account whose
+file delete failed) and logs a warning when it finds any; it never deletes them
+on its own. If other programs use the same bucket, they must keep out of these
+prefixes.
 
 ```sh
 # as admin (session cookie): count, then remove
@@ -1690,7 +1692,7 @@ POST /api/admin/media/orphans/cleanup   -> {"count": 2, "bytes": 150, "deleted":
 ```
 
 Objects with such a row, objects younger than 24 hours and anything outside
-those five prefixes are never touched.
+those seven prefixes are never touched.
 
 ## Logs
 

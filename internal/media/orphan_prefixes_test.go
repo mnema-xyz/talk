@@ -16,8 +16,8 @@ var keySpaces = map[string]string{
 	"avatars/":        "orphan scan",
 	"banners/":        "orphan scan",
 	"covers/":         "orphan scan",
-	"emoji/":          "not scanned: referenced by custom_emoji, not media; a failed delete is logged with its key (internal/emoji/handler.go)",
-	"wiki/":           "not scanned: wiki pictures, swept by the wiki itself when it reaches its cap (internal/wiki/images.go)",
+	"emoji/":          "orphan scan",
+	"wiki/":           "orphan scan",
 	"community/icon/": "not scanned: referenced by instance_settings; a failed delete is logged with its version (internal/onboarding/icon.go)",
 	"exports/":        "orphan scan",
 }

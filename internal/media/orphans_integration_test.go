@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +52,27 @@ func TestFindOrphansBatchesAndReportsStorageFailures(t *testing.T) {
 	cancel()
 	if _, err := FindOrphans(ctx, f.p, f.store, false); err == nil || !strings.Contains(err.Error(), "look up media keys") {
 		t.Fatalf("lookup failure=%v", err)
+	}
+}
+
+// The pictures of the wiki and the custom emoji are found like every other file
+// when their row is gone, and are left alone while it is there.
+func TestOrphanScanCoversWikiPicturesAndEmoji(t *testing.T) {
+	f := mediaDB(t)
+	f.attachment(t, "wiki/used.png", false)
+	execMedia(t, f.p, `INSERT INTO custom_emoji (name, content_type, animated, s3_key, still_s3_key, size_bytes, content_hash) VALUES ('wave', 'image/gif', TRUE, 'emoji/used.gif', 'emoji/used.still.png', 1, 'x')`)
+	keep := []string{"wiki/used.png", "emoji/used.gif", "emoji/used.still.png", "community/icon/v1/512.png"}
+	gone := []string{"wiki/left.png", "emoji/left.gif", "emoji/left.still.png"}
+	for _, key := range append(slices.Clone(keep), gone...) {
+		f.store.Put(key, []byte("abc"), time.Now().Add(-72*time.Hour))
+	}
+	if o, err := FindOrphans(context.Background(), f.p, f.store, true); err != nil || o.Deleted != int64(len(gone)) {
+		t.Fatalf("orphans = %+v, %v; want %d", o, err, len(gone))
+	}
+	for _, key := range keep {
+		if !f.store.Has(key) {
+			t.Errorf("%s is in use and was deleted", key)
+		}
 	}
 }
 
