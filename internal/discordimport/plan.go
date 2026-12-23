@@ -70,9 +70,13 @@ func BuildPlan(t *Template, in Inputs) *Plan {
 }
 
 type builder struct {
-	plan      *Plan
-	in        Inputs
-	everyone  string
+	plan     *Plan
+	in       Inputs
+	everyone string
+	// everyoneHas is what Discord's @everyone could do in every channel.
+	everyoneHas perm.Set
+	// srcRoles are the other Discord roles, lowest first.
+	srcRoles  []SrcRole
 	roleBySrc map[string]*PlanRole
 	// mappedBySrc are the Discord roles mapped onto existing roles.
 	mappedBySrc map[string]RoleChoice
@@ -88,6 +92,10 @@ func (b *builder) roles(src []SrcRole) {
 			b.everyone = string(r.ID)
 			m := mapBits(r.Permissions.Bits(), perm.All&^perm.Administrator)
 			b.plan.Everyone = EveryoneInfo{PermissionKeys: keys(m.Set), Dropped: httpx.NonNil(m.Dropped)}
+			b.everyoneHas = m.Set
+			if m.AdministratorDropped {
+				b.everyoneHas = perm.All
+			}
 			continue
 		}
 		order = append(order, i)
@@ -102,6 +110,7 @@ func (b *builder) roles(src []SrcRole) {
 	b.plan.MappableRoles = append([]RoleChoice{}, b.in.Mappable...)
 	suggest, offered := suggestions(b.in.Mappable), map[uuid.UUID]bool{}
 	for _, i := range order {
+		b.srcRoles = append(b.srcRoles, src[i])
 		if to, ok := b.in.RoleMap[string(src[i].ID)]; ok {
 			b.mappedBySrc[string(src[i].ID)] = to
 			b.plan.MappedRoles = append(b.plan.MappedRoles, PlanMappedRole{
@@ -186,9 +195,11 @@ func (b *builder) structure(src []SrcChan) {
 	catPlan := map[string]*PlanCategory{}
 	b.plan.Categories = make([]PlanCategory, 0, len(cats))
 	for _, c := range cats {
+		// The category closes too: its name, and what is created in it later.
+		ows, _ := b.closeLikeDiscord(b.overwrites(c.Overwrite), perm.ViewChannel)
+		ows, _ = b.closeLikeDiscord(ows, perm.Connect)
 		b.plan.Categories = append(b.plan.Categories, PlanCategory{
-			SourceID: string(c.ID), Name: cleanName(c.Name, core.MaxChannelNameLen, "Category"),
-			Overwrites: b.overwrites(c.Overwrite),
+			SourceID: string(c.ID), Name: cleanName(c.Name, core.MaxChannelNameLen, "Category"), Overwrites: ows,
 		})
 	}
 	for i := range b.plan.Categories {
@@ -274,6 +285,7 @@ func (b *builder) channel(c SrcChan, cat *PlanCategory) PlanChannel {
 		pc.note(NoteAgeRestriction, "the age restriction is not imported", nil)
 	}
 	pc.Overwrites = b.overwrites(c.Overwrite)
+	b.admit(&pc)
 	pc.Private = hidesFromEveryone(pc.Overwrites)
 	return pc
 }
@@ -337,16 +349,11 @@ func (b *builder) overwrites(src []SrcOverwrite) []PlanOverwrite {
 		if !o.forRole() {
 			continue
 		}
-		po := PlanOverwrite{RoleSourceID: string(o.ID)}
-		switch role := b.roleBySrc[string(o.ID)]; {
+		po, ok := b.target(string(o.ID))
+		switch {
 		case b.everyone != "" && string(o.ID) == b.everyone:
-			po.Everyone, po.RoleName = true, "@everyone"
-		case role != nil:
-			po.RoleName = role.Name
-		case b.mappedBySrc[string(o.ID)].ID != uuid.Nil:
-			to := b.mappedBySrc[string(o.ID)]
-			po.RoleName, po.MappedRoleID = to.Name, &to.ID
-		default:
+			po = PlanOverwrite{RoleSourceID: b.everyone, RoleName: "@everyone", Everyone: true}
+		case !ok:
 			continue
 		}
 		allow, deny := mapBits(o.Allow.Bits(), perm.ChannelScoped), mapBits(o.Deny.Bits(), perm.ChannelScoped)

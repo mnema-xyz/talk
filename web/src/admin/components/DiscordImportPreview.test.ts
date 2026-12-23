@@ -52,6 +52,26 @@ describe('DiscordImportPreview', () => {
     expect(groups[1]).toContain('a note')
   })
 
+  it('says in both languages which channels stay closed, and for whom', () => {
+    const plan: DiscordimportPlan = {
+      ...base,
+      channels: [{
+        source_id: '2', category_source_id: '1', category: 'Empty', name: 'staff', type: 'text', source_type: 'text', topic: '', slow_mode_seconds: 0, user_limit: 0, private: true, overwrites: [],
+        notes: ['hidden', 'closed for some'], note_hints: [{ code: 'hidden_from_everyone', params: {} }, { code: 'roles_left_out', params: { roles: 'Verified, Guests' } }]
+      }],
+      counts: { categories: 1, channels: 1, roles: 1 }
+    }
+    const row = () => mount(DiscordImportPreview, { props: { plan } }).get('[data-testid="import-channel"]')
+    expect(row().find('[aria-label="private"]').exists()).toBe(true)
+    expect(row().text()).toContain('hidden from @everyone, as on Discord')
+    expect(row().text()).toContain('stays closed for Verified, Guests')
+    const english = row().text()
+    setLocale('de')
+    expect(row().text()).toContain(t('discordImport.note.hidden_from_everyone'))
+    expect(row().text()).toContain(t('discordImport.note.roles_left_out', { roles: 'Verified, Guests' }))
+    expect(row().text()).not.toBe(english)
+  })
+
   it('has a translation in both locales for every hint code the server can send', () => {
     const keys = [
       ...IMPORT_NOTE_CODES.map(c => `discordImport.note.${c}`),

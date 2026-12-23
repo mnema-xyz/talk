@@ -10,13 +10,19 @@ const (
 	NoteTopicShortened     = "topic_shortened"
 	NoteSlowModeCapped     = "slow_mode_capped"
 	NoteAgeRestriction     = "age_restriction_not_imported"
+	// The channel is closed because Discord's @everyone lacks the permission
+	// server-wide; NoteRolesLeftOut names the roles that could not be let in.
+	NoteHiddenFromEveryone   = "hidden_from_everyone"
+	NoteJoinClosedToEveryone = "join_closed_to_everyone"
+	NoteRolesLeftOut         = "roles_left_out"
 
 	SkipChannelTypeUnsupported = "channel_type_unsupported"
 )
 
 // NoteCodes and SkipCodes list every code the plan can emit.
 var (
-	NoteCodes = []string{NoteAnnouncementToText, NoteStageToTalk, NoteForumToText, NoteTopicShortened, NoteSlowModeCapped, NoteAgeRestriction}
+	NoteCodes = []string{NoteAnnouncementToText, NoteStageToTalk, NoteForumToText, NoteTopicShortened, NoteSlowModeCapped, NoteAgeRestriction,
+		NoteHiddenFromEveryone, NoteJoinClosedToEveryone, NoteRolesLeftOut}
 	SkipCodes = []string{SkipChannelTypeUnsupported}
 )
 

@@ -6,7 +6,8 @@ import { t } from '../../i18n'
 
 export const IMPORT_NOTE_CODES = [
   'announcement_to_text', 'stage_to_talk', 'forum_to_text', 'topic_shortened',
-  'slow_mode_capped', 'age_restriction_not_imported'
+  'slow_mode_capped', 'age_restriction_not_imported',
+  'hidden_from_everyone', 'join_closed_to_everyone', 'roles_left_out'
 ] as const
 export const IMPORT_SKIP_CODES = ['channel_type_unsupported'] as const
 

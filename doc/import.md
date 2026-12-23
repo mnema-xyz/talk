@@ -65,7 +65,9 @@ An import never changes, renames, reorders or removes anything that exists:
   roles onto one role. Undo removes what the import created and leaves a
   connected role alone.
 - Discord's `@everyone` permissions are **not applied** to Mnema's `@everyone`.
-  The preview shows them for information only.
+  The preview shows them for information only. Who gets **into** a channel is
+  carried over all the same: see [Channels that Discord hides by
+  default](#channels-that-discord-hides-by-default).
 - Names are kept. Channel and category names need not be unique here, so they
   are never changed. A role whose name is already taken (or reserved, like
   `everyone` and `here`) gets a number suffix, "Moderator (2)"; role names are
@@ -96,6 +98,29 @@ An import never changes, renames, reorders or removes anything that exists:
 | Permission overwrites of a role | Overwrites of the new role on the new category or channel |
 | Overwrite of `@everyone` on a channel | Overwrite of Mnema's `@everyone` **on the new channel only**, so a private channel stays private |
 | Overwrites for single members | Ignored (a template has none) |
+
+### Channels that Discord hides by default
+
+On some Discord servers `@everyone` has no *View channels* (or no *Connect*)
+server-wide, and each channel is opened for single roles. Such a channel carries
+no deny of its own, while Mnema's `@everyone` may view and join by default. The
+import therefore closes it:
+
+- `@everyone` is denied *View channels* (for Talks and Stages also *Connect*, when
+  that is what is missing) on the new channel, unless the Discord channel itself
+  allows it to `@everyone`. The preview shows the lock and says so.
+- Roles that had the permission server-wide are allowed on the channel, so they
+  see it as before.
+- If another role is denied the permission on that channel, or the channel would
+  hold more than 200 overwrites, those roles are **not** let in: here, an allow
+  for one role beats the deny of another, so letting them in could show the
+  channel to somebody Discord keeps out. The preview names the roles, and you
+  open the channel by hand.
+- Categories are closed the same way, so their names stay hidden and a channel
+  you create in them later starts closed.
+
+Other permissions `@everyone` lacks at Discord, such as *Send messages*, are not
+carried over. Check the permissions of channels that were read-only that way.
 
 ### Permissions
 

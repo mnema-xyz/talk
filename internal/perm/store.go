@@ -13,6 +13,9 @@ import (
 // MaxRoles is the most roles a server holds (managed roles included).
 const MaxRoles = maxRoles
 
+// MaxOverwrites is the most overwrites one channel or category holds.
+const MaxOverwrites = maxOverwrites
+
 const (
 	// lockKey serializes every permission change (pg_advisory_xact_lock), so
 	// the hierarchy checks below see the state they write into.

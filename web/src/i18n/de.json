@@ -4955,7 +4955,10 @@
       "forum_to_text": "ein Forumkanal wird ein Textkanal",
       "topic_shortened": "das Thema wurde gekürzt",
       "slow_mode_capped": "der Langsam-Modus wird auf {seconds} Sekunden begrenzt",
-      "age_restriction_not_imported": "die Altersbeschränkung wird nicht übernommen"
+      "age_restriction_not_imported": "die Altersbeschränkung wird nicht übernommen",
+      "hidden_from_everyone": "für @everyone verborgen, wie auf Discord",
+      "join_closed_to_everyone": "@everyone kann nicht beitreten, wie auf Discord",
+      "roles_left_out": "bleibt für {roles} geschlossen: Prüfe nach dem Import die Berechtigungen dieses Kanals"
     },
     "skipped": {
       "channel_type_unsupported": "{name} (der Discord-Kanaltyp {type} hat hier keine Entsprechung)"
