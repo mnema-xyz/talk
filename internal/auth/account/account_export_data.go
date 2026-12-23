@@ -72,6 +72,8 @@ func exportServerSetting(ctx context.Context, q db.Querier, user uuid.UUID) (map
 	return map[string]any{"notify_level": set.Level, "muted_until": set.MutedUntil, "suppress_everyone": set.SuppressEveryone}, nil
 }
 
+// exportAudit lists what the account did and what staff did to it, but not that
+// a moderator keeps a private note about it (doc/moderation.md).
 func exportAudit(ctx context.Context, q db.Querier, user uuid.UUID) (capped, error) {
 	type entry struct {
 		At     time.Time `json:"at" db:"created_at"`
@@ -82,5 +84,6 @@ func exportAudit(ctx context.Context, q db.Querier, user uuid.UUID) (capped, err
 	return listDataset[entry](ctx, q, user, `SELECT created_at, action,
 		CASE WHEN actor_id = $1 THEN 'you' ELSE 'staff' END AS by,
 		CASE WHEN target_type = 'user' AND target_id = $1::text THEN 'your account' ELSE target_type END AS about
-		FROM audit_log WHERE actor_id = $1 OR (target_type = 'user' AND target_id = $1::text) ORDER BY id LIMIT $2`)
+		FROM audit_log WHERE actor_id = $1
+		   OR (target_type = 'user' AND target_id = $1::text AND action NOT LIKE 'moderation.note%') ORDER BY id LIMIT $2`)
 }
