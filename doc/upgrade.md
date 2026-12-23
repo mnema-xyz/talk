@@ -239,8 +239,8 @@ from `JWT_SECRET`, follow
 
 Migration 0102 adds a nullable column to `recovery_codes` that records which
 key a new recovery code is under, so codes under a retired key are no longer
-counted as remaining. Existing codes are untouched, and an older release
-ignores the column.
+counted as remaining. Existing codes are untouched. An older release refuses
+to start after it ([Rollback](#rollback)).
 
 ## Public message and talk totals (migrations 0098 and 0099)
 
