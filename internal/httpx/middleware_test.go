@@ -95,6 +95,10 @@ func TestCORS(t *testing.T) {
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://chat.example.com" {
 		t.Fatalf("allowed origin echoed as %q", got)
 	}
+	// A page of another origin can read why a 401 ended the session only if the header is exposed.
+	if got := rec.Header().Get("Access-Control-Expose-Headers"); got != SessionStateHeader {
+		t.Fatalf("exposed headers = %q, want %q", got, SessionStateHeader)
+	}
 
 	r = httptest.NewRequest(http.MethodGet, "/api/x", nil)
 	r.Header.Set("Origin", "https://evil.example")
