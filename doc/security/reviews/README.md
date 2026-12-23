@@ -150,3 +150,4 @@ included.
 | Report | Change | Subject |
 |---|---|---|
 | [1051](2026-12/1051.md) | #1051 | a Talk stays together after a double reload or a restart, limits on every wait of a join, the notice about sound that does not arrive; the final review of the combined change |
+| [round2-server](2026-12/round2-server.md) | #1056 | limits on uploads and large requests, backup clean-up, Discord import, audit log, wiki history |
