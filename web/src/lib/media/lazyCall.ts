@@ -54,7 +54,7 @@ export function lazyBrowserMediaCall(load: () => Promise<Engine> = () => import(
 
   return {
     start: (channelId, userId) => forward(call => call.start(channelId, userId)),
-    roster: ids => forward(call => call.roster(ids)),
+    roster: (ids, awaited) => forward(call => call.roster(ids, awaited)),
     receive: (from, wire) => forward(call => call.receive(from, wire)),
     resume: () => forward(call => call.resume()),
     stop() {
@@ -69,6 +69,7 @@ export function lazyBrowserMediaCall(load: () => Promise<Engine> = () => import(
     protectSender: (sender, source, layer, dtx) => real?.protectSender(sender, source, layer, dtx) ?? false,
     prepareIncoming: receiver => real?.prepareIncoming(receiver) ?? false,
     protectIncoming: (receiver, senderId, source) => real?.protectIncoming(receiver, senderId, source) ?? false,
+    unreadableSince: () => real?.unreadableSince?.() ?? new Map<string, number>(),
     // An engine that cannot be fetched cannot seal: the join is refused (never unsealed) with a rejection, so
     // the caller can tell it from a browser that cannot seal; the next join fetches again.
     async canSeal() {

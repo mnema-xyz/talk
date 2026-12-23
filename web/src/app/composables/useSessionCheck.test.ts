@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useSessionCheck } from './useSessionCheck'
+import { CHECK_WAIT_MS, useSessionCheck } from './useSessionCheck'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
@@ -14,6 +14,16 @@ describe('useSessionCheck', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(await done).toBe('me')
     expect(s.retrying.value).toBe(false)
+  })
+
+  it('takes a check that never settles for no answer and tries again', async () => {
+    const check = vi.fn<() => Promise<string | null>>().mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce('me')
+    const s = useSessionCheck(check)
+    const done = s.run()
+    await vi.advanceTimersByTimeAsync(CHECK_WAIT_MS)
+    expect(s.retrying.value).toBe(true)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(await done).toBe('me')
   })
 
   it('tries at once when asked, instead of waiting out the pause, and remembers when it last tried', async () => {

@@ -82,11 +82,11 @@ describe('session restoration and playback permission', () => {
   it('resumes only a recent channel that still exists and never joins twice', async () => {
     const { rtc, chat, voice } = setup()
     expect(await rtc.resumeVoiceSession()).toBe(false)
-    voiceSession.save('deleted')
+    voiceSession.save('deleted', { user: null, muted: false, deafened: false })
     expect(await rtc.resumeVoiceSession()).toBe(false)
     expect(voiceSession.recent()).toBeNull()
     vi.spyOn(chat, 'isVoiceChannel').mockImplementation(id => id === 'resume')
-    voiceSession.save('resume')
+    voiceSession.save('resume', { user: null, muted: false, deafened: false })
     const resume = rtc.resumeVoiceSession()
     await grantMic()
     expect(await resume).toBe(true)

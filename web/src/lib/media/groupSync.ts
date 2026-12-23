@@ -15,9 +15,13 @@ export abstract class GroupSync extends GroupCommits {
   /** The package made for the group of one I hold, and the epoch it shrank to one in. */
   private lone: { own: OwnPackage, epoch: bigint } | null = null
 
-  sync(roster: readonly string[], resend = false): Promise<MediaStep> {
+  /** `awaited` are members the roster does not list for now although nobody says they left (see GroupBase.awaited). */
+  sync(roster: readonly string[], resend = false, awaited: readonly string[] = []): Promise<MediaStep> {
     this.hint(roster)
-    return this.enqueue(() => this.syncNow(roster, resend))
+    return this.enqueue(() => {
+      this.awaited = new Set(this.others(awaited))
+      return this.syncNow(roster, resend)
+    })
   }
 
   close(): Promise<void> {
@@ -207,7 +211,8 @@ export abstract class GroupSync extends GroupCommits {
     if (this.canCommit(others)) {
       wires.push(...await this.commitRemoves(others))
       wires.push(...await this.commitAdds(others))
-    }
+      wires.push(...await this.commitSwaps())
+    } else this.askers.clear()
     await this.freshWhenAlone()
     this.announceGroupOfOne(others, wires)
     return this.step(wires)

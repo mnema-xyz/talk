@@ -1373,6 +1373,7 @@
     "micFailed": "Mikrofon nicht verfügbar. Prüfe die Berechtigung im Browser.",
     "micDeviceReset": "Dein gespeichertes Mikrofon ist nicht verfügbar. Das Standardmikrofon wird verwendet.",
     "micLost": "Dein Mikrofon funktioniert nicht mehr. Verlasse den Talk und tritt erneut bei.",
+    "micPending": "Warten auf dein Mikrofon. Du bist im Talk und kannst die anderen hören. Wenn dein Browser nach dem Mikrofon fragt, erlaube es; es schaltet sich dann von selbst ein.",
     "memberMuted": "Stummgeschaltet",
     "memberDeafened": "Taub geschaltet",
     "kicked": "Du wurdest aus dem Talk entfernt.",
@@ -1380,13 +1381,15 @@
     "connectionLost": "Die Medienverbindung zum Talk ist abgebrochen. Tritt erneut bei, um fortzufahren.",
     "noMediaConnection": "Keine Medienverbindung. Dein Netzwerk blockiert vermutlich UDP zum Server, oder er ist von außen nicht erreichbar. Probiere ein anderes Netzwerk oder frage die Betreiberin oder den Betreiber des Servers.",
     "noMediaConnectionRelay": "Keine Medienverbindung. Dein Netzwerk blockiert vermutlich auch das Relay. Probiere ein anderes Netzwerk, schalte ein VPN aus oder frage die Betreiberin oder den Betreiber des Servers.",
-    "mediaUnavailable": "Der Talk konnte keine Medienverbindung aufbauen. Versuche es erneut.",
+    "mediaUnavailable": "Der Talk konnte keine Medienverbindung aufbauen. Lade die Seite neu oder starte die App neu und tritt dann wieder bei.",
+    "refused": "Der Talk konnte dich nicht aufnehmen. Lade die Seite neu oder starte die App neu und tritt dann wieder bei.",
+    "rejoinFailed": "Du bist nicht mehr im Talk. Tritt erneut bei.",
     "joinedElsewhere": "Du bist diesem Talk in einem anderen Fenster oder auf einem anderen Gerät beigetreten.",
     "busy": "Du trittst zu schnell bei und verlässt den Talk wieder. Versuche es gleich noch einmal.",
     "takeoverTitle": "Talk hier übernehmen?",
-    "takeoverPrompt": "Du bist in „{channel}“ auf einem anderen Gerät verbunden. Hier übernehmen? Dein Gespräch wechselt auf dieses Gerät.",
+    "takeoverPrompt": "Du bist in „{channel}“ in einem anderen Fenster oder auf einem anderen Gerät verbunden. Hier übernehmen? Dein Gespräch wechselt hierher.",
     "takeoverConfirm": "Hier übernehmen",
-    "takenOver": "Dein Gespräch wurde auf ein anderes Gerät verschoben.",
+    "takenOver": "Dein Gespräch wurde in ein anderes Fenster oder auf ein anderes Gerät verschoben.",
     "takenOverBack": "Zurück hierher",
     "mediaUnsupported": "Dieser Browser kann die Medien eines Talks nicht schützen und kann deshalb nicht beitreten. Nutze Chrome oder Edge ab 137, Safari ab 17 oder Firefox ab 129.",
     "mediaLoadFailed": "Der Teil der App, der die Medien eines Talks schützt, konnte nicht geladen werden. Prüfe deine Verbindung, lade die Seite neu und tritt erneut bei.",
@@ -1914,7 +1917,25 @@
     "moveForControls": "Bewege die Maus, um die Steuerung zu zeigen",
     "sharingScreen": "Teilt den Bildschirm",
     "cameraOn": "Kamera an",
-    "cameraCapped": "Zu viele Kameras gleichzeitig: diese wird nicht gezeigt"
+    "cameraCapped": "Zu viele Kameras gleichzeitig: diese wird nicht gezeigt",
+    "unreadable": "Verbindung wird neu aufgebaut",
+    "unreadableNoticeOne": "Du hörst {name} gerade nicht.",
+    "unreadableNoticeMany": {
+      "one": "Du hörst {count} Mitglied gerade nicht.",
+      "other": "Du hörst {count} Mitglieder gerade nicht."
+    },
+    "unreadableRejoin": "Erneut beitreten",
+    "unreadableLost": "Ton kommt nicht an",
+    "unreadableNoticePlainOne": "Der Ton von {name} kommt nicht an. {name} sollte erneut beitreten.",
+    "unreadableNoticePlainMany": {
+      "one": "Der Ton von {count} Mitglied kommt nicht an. Es sollte erneut beitreten.",
+      "other": "Der Ton von {count} Mitgliedern kommt nicht an. Sie sollten erneut beitreten."
+    },
+    "unreadableRestartCamera": "Deine Kamera musst du danach neu starten.",
+    "unreadableRestartScreen": "Deine Bildschirmfreigabe musst du danach neu starten.",
+    "unreadableRestartBoth": "Kamera und Bildschirmfreigabe musst du danach neu starten.",
+    "unreadableSpokenRebuilding": "Verbindung zu {names} wird neu aufgebaut.",
+    "unreadableSpokenLost": "Der Ton von {names} kommt nicht an."
   },
   "admin": {
     "signedInAs": "Angemeldet als {name} (Owner)",

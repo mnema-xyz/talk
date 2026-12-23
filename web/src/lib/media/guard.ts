@@ -2,7 +2,13 @@ import type { EpochKeys, FrameSource } from './frame'
 import { ownScriptUrl } from '../../shared/lib/trustedTypes'
 import mediaFrameWorkerUrl from './mediaFrameWorker.ts?worker&url'
 
-export interface FrameStats { opened: number, newer: number, epoch: number, legacy: number }
+/**
+ * What one publisher's frames did at this member in the last second: `opened`,
+ * `newer` (from an epoch newer than any key held), `legacy` (the retired
+ * format) and `unreadable` (current format, opened under no key: counted also
+ * when the epoch is not newer, and together with `newer`).
+ */
+export interface FrameStats { opened: number, newer: number, epoch: number, legacy: number, unreadable: number }
 
 interface KeyedPort {
   postMessage(data: unknown): void
@@ -42,17 +48,21 @@ function isStatsMessage(data: unknown): data is { type: 'stats', senders: unknow
   return 'senders' in data
 }
 
-function isStatsEntry(entry: unknown): entry is { opened: unknown, newer: unknown, epoch: unknown, legacy: unknown } {
+type StatsEntry = { opened: unknown, newer: unknown, epoch: unknown, legacy: unknown, unreadable?: unknown }
+
+function isStatsEntry(entry: unknown): entry is StatsEntry {
   if (!entry || typeof entry !== 'object') return false
   if (!('opened' in entry) || !('newer' in entry)) return false
   return 'epoch' in entry && 'legacy' in entry
 }
 
-function statsOf(entry: { opened: unknown, newer: unknown, epoch: unknown, legacy: unknown }): FrameStats | null {
+function statsOf(entry: StatsEntry): FrameStats | null {
   const { opened, newer, epoch, legacy } = entry
-  if (!count(opened) || !count(newer) || !count(legacy)) return null
+  // A worker of an older build says nothing of unreadable frames.
+  const unreadable = entry.unreadable ?? 0
+  if (!count(opened) || !count(newer) || !count(legacy) || !count(unreadable)) return null
   if (typeof epoch !== 'number' || !Number.isInteger(epoch)) return null
-  return { opened, newer, epoch, legacy }
+  return { opened, newer, epoch, legacy, unreadable }
 }
 
 function readStats(data: unknown): Record<string, FrameStats> | null {

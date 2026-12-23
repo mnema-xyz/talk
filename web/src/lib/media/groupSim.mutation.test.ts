@@ -5,7 +5,7 @@
 // Nothing in the product changes: the replacement lives in vi.mock.
 import { webcrypto } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { RENEWAL_RACE, renewalsByEpoch, runScript, runSeed, someoneStartedOver } from './groupSimRun.fixture'
+import { RENEWAL_RACE, renewalsByEpoch, runScript, runSeed, someoneStartedOver, someoneWasLetInAgain } from './groupSimRun.fixture'
 
 const tieBreak = vi.hoisted(() => ({ mode: 'lowest' as 'lowest' | 'highest' | 'none', renewals: true }))
 
@@ -69,6 +69,6 @@ describe('the simulator against a broken renewal tie-break', () => {
     tieBreak.renewals = false
     const result = await runScript(RENEWAL_RACE)
     expect([...renewalsByEpoch(result).values()].some(senders => senders.size === 2)).toBe(true)
-    expect(someoneStartedOver(result) || result.violations.length > 0).toBe(true)
+    expect(someoneStartedOver(result) || someoneWasLetInAgain(result) || result.violations.length > 0).toBe(true)
   }, 60_000)
 })

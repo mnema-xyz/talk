@@ -46,6 +46,34 @@ export const OTHER_STATE_BEATS = 3
 // shown again that it holds a group (see groupMerge.ts).
 export const ASK_BASE_MS = 60_000
 export const ASK_MAX_MS = 600_000
+// A member that finds the room's lowest id in another group, although its own
+// tree holds that id, asks it to let it in at most once per this long, doubling
+// each time (see groupSplit.ts).
+export const SPLIT_BASE_MS = 30_000
+export const SPLIT_MAX_MS = 5 * 60_000
+// It asks only a page that has shown a group since it loaded, or that has been
+// there for this long.
+export const SETTLED_MS = 90_000
+// At most this many questions to one id within this time, however often its page
+// changes: about 15 small packages a minute from each member at most, for as
+// long as it goes on. People who reload do not come near it.
+export const ASKS = 5
+export const ASKS_MS = 20_000
+// The answer to such a question is taken for this long, and longer for every
+// member of the Talk: a tab of the version before this one answers them one by
+// one, with two handshakes for each and no more than eight a second (pacer.ts).
+export const ANSWER_MS = 10_000
+export const ANSWER_PER_MEMBER_MS = 300
+// The members of a group take turns asking, this far apart, and wait this long
+// for what comes of a question.
+export const TURN_MS = 1000
+export const OUTCOME_MS = 5000
+// How long a sign waits for what the call hears, which it reports once a second.
+export const CONFIRM_MS = 3000
+// How many members one commit lets in at most. The welcome must fit into one
+// handshake (HANDSHAKE_MAX_BYTES): it holds the tree, about 270 bytes for each
+// member, and about 140 for each it lets in. One that does not fit is not sent.
+export const ADDS_PER_COMMIT = 20
 // How long the state before a member's self-update is kept: a commit that
 // raced it for the same epoch and wins replaces it (see `selfUpdate`).
 export const CONFLICT_MS = 10_000

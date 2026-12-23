@@ -1078,6 +1078,63 @@ details and the limits.
   have not seen reach me while I am in another epoch: I start over, once per
   two such heartbeats, which it can make me do anyway. A member counts as alive only for a verified
   heartbeat or a verified commit, never for a message that merely parses.
+  Three more signs say that the lowest id lives in another group although my
+  tree holds it: its frames have kept arriving for 8 seconds and none of them
+  opened; it sent a key package under a new signature key (it reloaded) at
+  least 8 seconds ago and my tree still has the leaf it had before, which the
+  next member in line replaces at once in a group that is whole; or it sends a
+  commit for an epoch my group has left that is none of my group's own (each
+  carries the confirmation tag of the epoch it leads to, and I know those of
+  mine from the last 8 epochs). None of them is proof: a member can send frames nobody can open, and
+  the server says who sent a package or a commit. So I do not start over for
+  them. I send that id a new key package, signed with the key of my leaf, and
+  stay in my group until its welcome is here. I take a welcome of an id that
+  has a leaf in my tree only from the id I asked, for 10 seconds and 0.3 more
+  for each member of the Talk (an id that answers one by one needs that long),
+  while it is still the lowest and its page is still the one I asked, and only
+  if it opens with the package I asked with. An id that never answers therefore
+  takes nobody out of a group, and a member that is not the lowest moves nobody.
+  What could still pull members apart is an id that lets them in and is gone
+  again. So I ask only a page that has shown a group since it loaded (by a
+  commit or a welcome, or, alone in its group, by saying after a few seconds
+  that it is still here) or has been there for 90 seconds. How often it has
+  reloaded does not count: the group moves as one, so following it once
+  more does not split an ordinary Talk. And one member of a group asks first, by turns a
+  second apart, while the others wait for what comes of it, for 5 seconds after
+  each question and 15 at most. The answer tells all of them at the same
+  moment. A commit that verifies against my tree proves that the lowest id is
+  in my group and that its frames are junk: nobody asks about them for five
+  minutes, so junk from the lowest id costs even a Talk of a hundred one leaf
+  swap. A commit for another group (it is behind mine, or for my epoch and does
+  not verify, or ahead of me right after the question) makes everyone ask and
+  move together. An id that lets in many does so with one commit for up to 20
+  of them, since the welcome must fit into a handshake. The lowest id itself
+  does not move: when members it hears cannot be opened for 8 seconds, it sends
+  one commit that holds nothing (as a rotation does), which shows the others
+  that it holds a group. Asking has a limit per page of the asked id (once per
+  30 seconds, doubling to five minutes), and so has showing. An id can make
+  itself new pages as fast as it likes, so there is one for all its pages
+  together too: five questions in 20 seconds, so about 15 small packages a minute
+  from each member at most, for as long as it goes on. What is left to a malicious lowest id is
+  what the role always gave it: it can let those who ask into a group of its
+  choice, only some of them if it likes, and this lasts for as long as it
+  stays in the Talk or keeps coming back; a ban ends it. The server can do the same in its name, after making its
+  frames unreadable, and the member is told nothing but the new safety code;
+  that is a quieter way to what it can do anyway, as said above. Two members
+  who hold the two lowest ids and reload again and again, every 5 to 10
+  seconds, can keep the others in pieces for as long as they go on, in a Talk of
+  any size from four members: the lowest id lets in the first who asks and is gone before it
+  answers the rest, and the next page starts the same again. Simulated with
+  unmodified clients: in a Talk of 6, the four others who did nothing were apart
+  for 78 to 108 of 180 seconds while the two reloaded about every 4.7 seconds
+  (longest stretch 25 seconds); over 40 random lives of such reloads, for 698
+  of about 2400 seconds (before this change: 263). Everybody is whole again about
+  6 seconds after the two stop. They hear nothing they may not, and it ends when
+  they stop or are removed. This is accepted as a limit of this release: nobody
+  reloads like that in normal use; before this change the Talk of 6 stayed split
+  for good in about a third of such lives (4 of 12); one modified client could do
+  more before this change, and still can; and the design in which the server
+  orders the handshakes, planned next, removes the cause.
   **Key lifetime.** An epoch lasts 30 minutes, plus or minus a random
   two-minute jitter per epoch so Talks do not rotate in step, and the
   committer notices an old epoch on a 30-second check, so an awake committer
@@ -1165,7 +1222,41 @@ details and the limits.
   connected, for up to twice the limit (40 minutes in production, where it
   was 20), and only while newcomers keep coming in within every 20 minutes;
   otherwise for about the limit. A member that left the Talk is removed at
-  once, as before. A receiver accepts a removal for silence from the limit
+  once, as before. A server that restarts forgets who is in a Talk and lists
+  each member again only when its connection is back, so the first list after a
+  restart is no word about anybody leaving. A client waits for the members that
+  list does not have, until 30 seconds after the last sign of the server before
+  the restart, which is how long a member whose connection drops keeps its seat
+  anyway. That sign is the newest ping the server answered, and it counts from
+  the moment the ping was sent. When a frame is read says nothing: a device that
+  slept reads at the wake what came before, and only then that the connection is
+  gone. It does so only when the list proves a restart: the server gave its
+  last sign less than 30 seconds ago, by the monotonic and by the wall clock,
+  which must agree (after sleep, or when the clock was set, they do not), and
+  the list knows none of the stays the client knew, in no Talk, its own
+  included. Waiting means only that this client does not take the missing
+  members out. Nobody is let in for being waited for, nobody's turn is kept,
+  and a commit of another member is judged by the server's list alone, as
+  before. The wait for a member ends at once when the server lists it in any
+  Talk this client may see, when it says that the member left, when the member is no longer in the
+  member list, and when that list cannot be read. So a ban or a deleted account
+  takes the keys as fast as without a restart, also while the lowest id is not
+  back. What remains is a kick the others do not hear of in time. A member who
+  loses the right to join, or is signed out by a kick, after the restart and
+  before it was back: no event tells the others, so it can hold the key of that
+  epoch for the rest of the 30 seconds. And a member who was back and is kicked
+  while the lowest id is still on its way: that id does not find it in its
+  first list and waits for it like for the others, so the key this member knows
+  can stay in use for up to 23 seconds (3 without a restart), never beyond the
+  30. Neither has a media connection left to use it on, and a ban takes the
+  keys at once in both cases. And a member that comes back after the others
+  have taken somebody out goes on with the key it had until it learns of the
+  new one, so what it sends until then is sealed with a key the removed member
+  holds: for about 8 seconds when everybody speaks, about 40 when the lowest id
+  is muted, and until the next commit when nobody speaks. That is the same
+  without a restart. A client that comes back and is not
+  listed with the stay it had, without proof of a restart, has lost its seat: it
+  drops all its keys at that first list and joins the group anew. A receiver accepts a removal for silence from the limit
   minus one maintenance interval (19.5 minutes in production), measured by
   its own clock, and never earlier. A 3.0.7 committer still removes at the limit and a new receiver
   treats that as before; a new committer among 3.0.7 receivers waits where

@@ -235,11 +235,12 @@ async function openIncoming(data: Uint8Array, kind: FrameKind, codec: ReturnType
   dropExpired()
   let unknown = -1
   let legacy = false
+  let unreadable = false
   const before = previousKeys()
   const opened = await openMedia(data, kind, codec, (sealed, clear) => openFrame({
-    keys, previous: before, channelId, senderId, packet: sealed, clear, replay, source: line.source, onLegacy: () => { legacy = true }, onUnknownEpoch: (epoch) => { unknown = Math.max(unknown, epoch) },
+    keys, previous: before, channelId, senderId, packet: sealed, clear, replay, source: line.source, onLegacy: () => { legacy = true }, onUnknownEpoch: (epoch) => { unknown = Math.max(unknown, epoch) }, onUnreadable: () => { unreadable = true },
   }))
-  count(senderId, opened !== null, unknown, legacy)
+  count(senderId, { opened: opened !== null, unknownEpoch: unknown, legacy, unreadable })
   return opened ? packet(opened) : null
 }
 
@@ -271,21 +272,30 @@ async function protect(frame: EncodedFrame, line: Line): Promise<ArrayBuffer | n
 // What the call needs to judge whether it fell behind: per publisher, how many
 // frames opened and how many came from an epoch newer than any key held. A
 // frame names its own epoch before it can be checked, so one frame proves
-// nothing; the call weighs this against the roster.
-interface SenderStats { opened: number, newer: number, epoch: number, legacy: number }
+// nothing; the call weighs this against the roster. `unreadable` counts the
+// frames that arrived in the current format and opened under no key, also when
+// their epoch is not newer than the keys held (another group's, an old leaf).
+interface SenderStats { opened: number, newer: number, epoch: number, legacy: number, unreadable: number }
 const STATS_MS = 1000
 const stats = new Map<string, SenderStats>()
 let lastStats = -Infinity
 
-function count(senderId: string, opened: boolean, unknownEpoch: number, legacy: boolean) {
+interface FrameOutcome { opened: boolean, unknownEpoch: number, legacy: boolean, unreadable: boolean }
+
+function count(senderId: string, outcome: FrameOutcome) {
   const latest = newest(keys) ?? -1
-  const entry = stats.get(senderId) ?? { opened: 0, newer: 0, epoch: -1, legacy: 0 }
-  if (opened) entry.opened++
-  else if (legacy) entry.legacy++
-  else if (unknownEpoch > latest) {
-    entry.newer++
-    entry.epoch = Math.max(entry.epoch, unknownEpoch)
-  } else return
+  const entry = stats.get(senderId) ?? { opened: 0, newer: 0, epoch: -1, legacy: 0, unreadable: 0 }
+  if (outcome.opened) entry.opened++
+  else if (outcome.legacy) entry.legacy++
+  else {
+    const newer = outcome.unknownEpoch > latest
+    if (newer) {
+      entry.newer++
+      entry.epoch = Math.max(entry.epoch, outcome.unknownEpoch)
+    }
+    if (outcome.unreadable) entry.unreadable++
+    if (!newer && !outcome.unreadable) return
+  }
   stats.set(senderId, entry)
   const now = clock.now()
   if (now - lastStats < STATS_MS) return

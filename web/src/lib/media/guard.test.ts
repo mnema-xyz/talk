@@ -268,9 +268,9 @@ describe('media transform guard', () => {
     guard.onStats(senders => seen.push(senders))
     expect(guard.armReceiver({ transform: null } as RTCRtpReceiver, 'channel', 'bob')).toBe(true)
     const worker = created.workers[0] as unknown as { onmessage: (event: { data: unknown }) => void }
-    worker.onmessage({ data: { type: 'stats', senders: { bob: { opened: 3, newer: 1, epoch: 6, legacy: 2 }, eve: { opened: -1, newer: 0, epoch: 1, legacy: 0 }, old: { opened: 1, newer: 0, epoch: 1 }, mallory: { opened: 1 }, odd: 7 } } })
+    worker.onmessage({ data: { type: 'stats', senders: { bob: { opened: 3, newer: 1, epoch: 6, legacy: 2, unreadable: 4 }, eve: { opened: -1, newer: 0, epoch: 1, legacy: 0 }, old: { opened: 1, newer: 0, epoch: 1, legacy: 0 }, early: { opened: 1, newer: 0, epoch: 1 }, mallory: { opened: 1 }, odd: 7 } } })
     for (const data of [null, 'stats', { type: 'other' }, { type: 'stats' }, { type: 'stats', senders: 3 }]) worker.onmessage({ data })
-    expect(seen).toEqual([{ bob: { opened: 3, newer: 1, epoch: 6, legacy: 2 } }])
+    expect(seen).toEqual([{ bob: { opened: 3, newer: 1, epoch: 6, legacy: 2, unreadable: 4 }, old: { opened: 1, newer: 0, epoch: 1, legacy: 0, unreadable: 0 } }])
     guard.reset()
   })
 })

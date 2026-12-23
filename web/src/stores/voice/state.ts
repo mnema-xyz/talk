@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { DEFAULT_STREAM_QUALITY, normalizeQuality, SCREEN_QUALITY_STORAGE_KEY } from '../../talk/lib/streamQuality'
 import type { ScreenQuality } from '../../talk/lib/streamQuality'
+import { recent as recentCall } from '../../talk/lib/voiceSession'
 import type { MediaState, ScreenLayer, SubscribeRequest, VoiceSnapshot } from '../../types/events'
 import type { RTCConnectionStats } from '../../talk/lib/rtcStats'
 import type { MediaVerification } from '../../lib/media/verify'
@@ -8,6 +9,8 @@ import { usePlaybackPrefs, readJson } from '../../shared/lib/voicePlayback'
 import { useVoiceSettings } from '../voiceSettings'
 import { useAuthStore } from '../auth'
 import type { LiveReaction } from './stage'
+import type { Awaited, LostConnection } from './awaited'
+import type { UnreadableHandling } from './unreadable'
 
 // Cameras of others are on by default; what I opted out of is remembered.
 export const HIDDEN_CAMERAS_KEY = 'mnema_hidden_cameras'
@@ -44,6 +47,10 @@ function mediaState() {
     focusedCamera: ref<string | null>(null),
     watchedScreens: ref<Record<string, boolean>>({}),
     mediaState: ref<Record<string, Omit<MediaState, 'user_id'>>>({}),
+    // Members whose media frames arrive but do not open: userId -> since when (ms on the media clock, lib/media/clock).
+    unreadableSince: ref<Record<string, number>>({}),
+    // What the member did about them: closed the notice, joined again without it helping (kept across that rejoin).
+    unreadableHandled: ref<Record<string, UnreadableHandling>>({}),
     screenViewers: ref<Record<string, string[]>>({}),
     screenLayers: ref<Record<string, ScreenLayer[]>>({}),
     receivedLayer: ref<Record<string, { layer: number, auto: boolean }>>({}),
@@ -59,6 +66,10 @@ function mediaState() {
     localCameraStream: shallowRef<MediaStream | null>(null),
     userVideoStreams: shallowRef<Record<string, MediaStream>>({}),
     channelUsers: ref<VoiceSnapshot>({}),
+    // Members of my Talk that a restarted server does not list again yet (see awaited.ts).
+    awaited: ref<Awaited>({}),
+    // Counts how often the server gave my seat up while my connection was gone: the call joins its media group anew.
+    seatLost: ref(0),
     // Map of userId -> boolean (true if speaking)
     speakingUsers: ref<Record<string, boolean>>({}),
     // channelId -> ISO time the room got its first member (for the Talk timer).
@@ -71,10 +82,12 @@ function mediaState() {
 /** Everything the voice store keeps; the modules in this folder read and write it as `cs`. */
 export function createVoiceState() {
   const pingHistory = ref<number[]>([])
+  // A tab that loads again during a call comes back as it was; known here, before anything can ask for the microphone.
+  const before = recentCall()
   const base = {
     currentChannelId: ref<string | null>(null),
-    isMuted: ref(false),
-    isDeafened: ref(false),
+    isMuted: ref(!!before && (before.muted || before.deafened)),
+    isDeafened: ref(!!before?.deafened),
     isScreenSharing: ref(false),
     isScreenAudioMuted: ref(false),
     hasScreenAudio: ref(false),
@@ -126,6 +139,9 @@ export function createVoiceState() {
     offscreenCameras: ref<Record<string, true>>({}),
     // The cameras the server does not forward to me because I asked for more than its limit.
     cappedCameras: ref<Record<string, true>>({}),
+    // What I knew when my connection dropped, until the first list after it is back; and when the next wait of `awaited` ends.
+    lostConnection: null as LostConnection | null,
+    awaitTimer: undefined as ReturnType<typeof setTimeout> | undefined,
     // Set by useWebRTC while in a call: sends a webrtc_subscribe event.
     subscriptionSink: null as ((request: SubscribeRequest) => void) | null,
     // Only tiles with a camera or a screen share in the Talk view.

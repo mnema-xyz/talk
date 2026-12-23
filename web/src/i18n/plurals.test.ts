@@ -12,6 +12,9 @@ describe('counted messages', () => {
     ['moderation.bulkDeleted', 1, '1 message from Ada deleted.'],
     ['security.twoFactor.notice', 1, '1 wrong code was entered for your account since you last signed in.'],
     ['wiki.subpageCount', 2, '2 subpages'],
+    ['talk.unreadableNoticeMany', 1, 'You cannot hear 1 member right now.'],
+    ['talk.unreadableNoticeMany', 3, 'You cannot hear 3 members right now.'],
+    ['talk.unreadableNoticePlainMany', 2, 'The sound of 2 members is not arriving. They should join again.'],
     ['outbox.summaryWaiting', 1, '1 message waiting to be sent'],
     ['outbox.summaryWaiting', 2, '2 messages waiting to be sent'],
     ['outbox.summaryFailed', 1, '1 message not sent'],
@@ -27,5 +30,7 @@ describe('counted messages', () => {
     expect(t('modHistory.strikeCount', { count: 1 })).toBe('1 Verwarnung')
     expect(t('outbox.discardOnLeaveTitle', { count: 1 })).toBe('1 ungesendete Nachricht wird verworfen')
     expect(t('outbox.discardOnLeaveTitle', { count: 2 })).toBe('2 ungesendete Nachrichten werden verworfen')
+    expect(t('talk.unreadableNoticeMany', { count: 1 })).toBe('Du hörst 1 Mitglied gerade nicht.')
+    expect(t('talk.unreadableNoticeMany', { count: 2 })).toBe('Du hörst 2 Mitglieder gerade nicht.')
   })
 })

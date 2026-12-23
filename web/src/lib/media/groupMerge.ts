@@ -15,7 +15,7 @@ import { GroupSync } from './groupSync'
  *   id outside its group;
  * - a member whose tree holds that id, but in another state than its own,
  *   learns so from heartbeats that id signed with the leaf key in the tree,
- *   and starts over.
+ *   and starts over (groupSplit.ts has what else says so, and what follows).
  *
  * The offer costs the member's own group nothing. The package is signed with
  * the key of the member's leaf, which every member of its group takes for a
@@ -40,7 +40,7 @@ export abstract class GroupMerge extends GroupSync {
   private elsewhere: { state: ClientState, at: number, seenAt: number } | null = null
 
   /** The room's lowest id if it is lower than me: the one whose group this member belongs in. */
-  private lead(): string | null {
+  protected lead(): string | null {
     const id = lowest(this.room)
     return id !== null && id < this.userId ? id : null
   }
@@ -85,7 +85,7 @@ export abstract class GroupMerge extends GroupSync {
   private async mergeOffer(now: number): Promise<Uint8Array | null> {
     const lead = this.lead()
     const sign = lead === null ? undefined : this.groupSigns.get(lead)
-    if (!this.state || lead === null || sign === undefined) return null
+    if (!this.state || lead === null || sign === undefined || this.awaitsAnswer()) return null
     const members = treeMembers(this.state)
     if (members.size === 1 || members.has(lead) || this.rivals.waitMs(lead) > 0) return null
     const last = this.asks.get(lead)
@@ -94,10 +94,20 @@ export abstract class GroupMerge extends GroupSync {
     // What I offer from inside a group is always under my leaf's key. The package I hold may not be: a group of one made itself a new one, and grew again.
     const leaf = treeLeafSigner(this.state, this.userId)
     // A package that went out before, to this id or to one that was the lowest then, may have a leaf over there already.
-    const offered = [...this.asks.values()].some(ask => ask.own === this.own)
+    const offered = this.wasOffered(this.own)
     if (offered || !leaf || !sameBytes(leaf, this.own.publicPackage.leafNode.signaturePublicKey)) await this.renewOwn()
     this.asks.set(lead, { own: this.own, at: now, wait: last ? Math.min(2 * last.wait, ASK_MAX_MS) : ASK_BASE_MS })
     return this.hello()
+  }
+
+  /** A question to the lowest id is open (groupSplit.ts): another package now would make its answer worthless. */
+  protected awaitsAnswer(): boolean {
+    return false
+  }
+
+  /** The package went out to a lowest id before, which may have made a leaf of it. */
+  protected wasOffered(own: OwnPackage): boolean {
+    return [...this.asks.values()].some(ask => ask.own === own)
   }
 
   /**
