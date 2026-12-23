@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.34](https://github.com/mnema-xyz/talk/compare/v3.3.33...v3.3.34) (2026-12-23)
+
+
+### Bug Fixes
+
+* **talk:** keep unsent text when a session merely runs out, and free a waiting message that got stuck ([#1055](https://github.com/mnema-xyz/talk/issues/1055)) ([87dd876](https://github.com/mnema-xyz/talk/commit/87dd87612e60824e2aac6ee89198c1305a9be36f))
+
 ## [3.3.33](https://github.com/mnema-xyz/talk/compare/v3.3.32...v3.3.33) (2026-12-23)
 
 
