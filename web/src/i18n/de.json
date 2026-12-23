@@ -1381,6 +1381,7 @@
     "noMediaConnectionRelay": "Keine Medienverbindung. Dein Netzwerk blockiert vermutlich auch das Relay. Probiere ein anderes Netzwerk, schalte ein VPN aus oder frage die Betreiberin oder den Betreiber des Servers.",
     "mediaUnavailable": "Der Talk konnte keine Medienverbindung aufbauen. Lade die Seite neu oder starte die App neu und tritt dann wieder bei.",
     "refused": "Der Talk konnte dich nicht aufnehmen. Lade die Seite neu oder starte die App neu und tritt dann wieder bei.",
+    "rejoinFailed": "Du bist nicht mehr im Talk. Tritt erneut bei.",
     "joinedElsewhere": "Du bist diesem Talk in einem anderen Fenster oder auf einem anderen Gerät beigetreten.",
     "busy": "Du trittst zu schnell bei und verlässt den Talk wieder. Versuche es gleich noch einmal.",
     "takeoverTitle": "Talk hier übernehmen?",
@@ -1914,7 +1915,25 @@
     "moveForControls": "Bewege die Maus, um die Steuerung zu zeigen",
     "sharingScreen": "Teilt den Bildschirm",
     "cameraOn": "Kamera an",
-    "cameraCapped": "Zu viele Kameras gleichzeitig: diese wird nicht gezeigt"
+    "cameraCapped": "Zu viele Kameras gleichzeitig: diese wird nicht gezeigt",
+    "unreadable": "Verbindung wird neu aufgebaut",
+    "unreadableNoticeOne": "Du hörst {name} gerade nicht.",
+    "unreadableNoticeMany": {
+      "one": "Du hörst {count} Mitglied gerade nicht.",
+      "other": "Du hörst {count} Mitglieder gerade nicht."
+    },
+    "unreadableRejoin": "Erneut beitreten",
+    "unreadableLost": "Ton kommt nicht an",
+    "unreadableNoticePlainOne": "Der Ton von {name} kommt nicht an. {name} sollte erneut beitreten.",
+    "unreadableNoticePlainMany": {
+      "one": "Der Ton von {count} Mitglied kommt nicht an. Es sollte erneut beitreten.",
+      "other": "Der Ton von {count} Mitgliedern kommt nicht an. Sie sollten erneut beitreten."
+    },
+    "unreadableRestartCamera": "Deine Kamera musst du danach neu starten.",
+    "unreadableRestartScreen": "Deine Bildschirmfreigabe musst du danach neu starten.",
+    "unreadableRestartBoth": "Kamera und Bildschirmfreigabe musst du danach neu starten.",
+    "unreadableSpokenRebuilding": "Verbindung zu {names} wird neu aufgebaut.",
+    "unreadableSpokenLost": "Der Ton von {names} kommt nicht an."
   },
   "admin": {
     "signedInAs": "Angemeldet als {name} (Owner)",

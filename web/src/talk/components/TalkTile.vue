@@ -6,6 +6,7 @@ import { useVoiceStore } from '../../stores/voice'
 import { useChatStore } from '../../stores/chat'
 import { useAuthStore } from '../../stores/auth'
 import ParticipantTile from './ParticipantTile.vue'
+import { useUnreadableMembers } from '../composables/useUnreadableMembers'
 
 // A participant's tile in the Talk (grid and strip alike): what the stores
 // know about them goes to the tile; only the choices that need the stage
@@ -19,9 +20,11 @@ const props = defineProps({
 const emit = defineEmits<{ 'focus-camera': []; 'fullscreen-camera': []; 'watch-stream': []; menu: [event: MouseEvent | KeyboardEvent] }>()
 
 const voiceStore = useVoiceStore()
+const unreadableMembers = useUnreadableMembers()
 const chatStore = useChatStore()
 const authStore = useAuthStore()
 
+const unreadable = computed(() => unreadableMembers.stateOf(props.user.id))
 const reactions = computed(() => voiceStore.talkReactions.filter(r => r.user_id === props.user.id))
 
 function cameraAvailable() {
@@ -34,7 +37,8 @@ function cameraAvailable() {
     :user="user"
     :stream="stream"
     :is-self="user.id === authStore.user?.id"
-    :speaking="voiceStore.isSpeaking(user.id)"
+    :speaking="voiceStore.isSpeaking(user.id) && !unreadable"
+    :unreadable="unreadable"
     :muted="voiceStore.muteStateOf(user.id).muted"
     :deafened="voiceStore.muteStateOf(user.id).deafened"
     :local-muted="voiceStore.isUserLocalMuted(user.id)"

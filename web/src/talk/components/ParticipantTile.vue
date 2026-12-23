@@ -41,6 +41,9 @@ const props = defineProps({
   // Their camera can go on the stage / is on the stage.
   cameraFocusable: { type: Boolean, default: false },
   cameraFocused: { type: Boolean, default: false },
+  // Their sound does not arrive here (frames come but do not open): the tile says so and shows no speaking ring.
+  // 'rebuilding' for the first 30 s, then 'lost': the sound does not arrive.
+  unreadable: { type: String as PropType<'rebuilding' | 'lost' | null>, default: null },
   // Screen sharing state
   isScreensharing: { type: Boolean, default: false },
   isWatching: { type: Boolean, default: false },
@@ -166,6 +169,12 @@ watch(() => props.stream, (stream) => {
       data-testid="tile-camera-capped"
       :class="['pointer-events-none absolute inset-x-2 z-30 text-center leading-4 text-mnema-tertiary', compact ? 'bottom-7 text-[10px]' : 'bottom-10 text-xs']"
     >{{ $t('talk.cameraCapped') }}</p>
+
+    <p
+      v-if="unreadable"
+      data-testid="tile-unreadable"
+      :class="['pointer-events-none absolute inset-x-2 z-30 text-center leading-4 text-mnema-warning', compact ? 'bottom-7 text-[10px]' : 'bottom-10 text-xs']"
+    >{{ unreadable === 'lost' ? $t('talk.unreadableLost') : $t('talk.unreadable') }}</p>
 
     <!-- Streaming: hover (or keyboard focus) offers to watch / stop watching -->
     <div

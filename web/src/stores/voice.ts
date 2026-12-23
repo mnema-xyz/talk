@@ -10,6 +10,7 @@ import { connectionLost, endWaits } from './voice/awaited'
 import { updateUser, setVoiceRooms, syncSpeakingVisibility, joinedAtOf, setVoiceSnapshot, handleVoiceStateUpdate, handleSpeakingEvent, handleMuteState, muteStateOf, isSpeaking, setChannel, disconnect } from './voice/room'
 import { setCameraSize } from './voice/cameraFit'
 import { installStage } from './voice/cameras'
+import { setUnreadableSince, handleUnreadable } from './voice/unreadable'
 import { handleStageHand, handleStageTalkPower, handleTalkReaction, hasTalkPower } from './voice/stage'
 
 export type { RTCConnectionStats } from '../talk/lib/rtcStats'
@@ -36,6 +37,8 @@ function exposedState(cs: VoiceState, stage: ReturnType<typeof installStage>) {
     remoteScreenStreams: cs.remoteScreenStreams,
     watchedScreens: cs.watchedScreens,
     mediaState: cs.mediaState,
+    unreadableSince: cs.unreadableSince,
+    unreadableHandled: cs.unreadableHandled,
     hiddenCameras: cs.hiddenCameras,
     allCamerasOff: cs.allCamerasOff,
     cappedCameras: cs.cappedCameras,
@@ -147,6 +150,8 @@ function exposedActions(cs: VoiceState) {
     handleTalkReaction: bind(handleTalkReaction),
     hasTalkPower: bind(hasTalkPower),
     isSpeaking: bind(isSpeaking),
+    setUnreadableSince: bind(setUnreadableSince),
+    handleUnreadable: bind(handleUnreadable),
     toggleMute: bind(toggleMute),
     toggleDeafen: bind(toggleDeafen),
     setChannel: bind(setChannel),

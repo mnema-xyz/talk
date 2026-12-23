@@ -11,6 +11,7 @@ import { applyScreenQuality, liveScreenAudioTrack } from './senders'
 import { installDeviceChangeWatcher } from './deviceChange'
 import { installMediaRightsWatchers } from './mediaRights'
 import { joinMediaAnew, sendMuteState } from './session'
+import { installUnreadablePoll } from './unreadablePoll'
 import { setGamingPttLease } from './voiceAudio'
 
 export function installWatchers(cx: Cx) {
@@ -28,6 +29,7 @@ export function installWatchers(cx: Cx) {
     st.watcherScope.run(() => {
       installAudioWatchers(cx)
       installMediaCallWatchers(cx)
+      installUnreadablePoll(cx)
       installMediaRightsWatchers(cx)
       installDeviceChangeWatcher(cx)
     })

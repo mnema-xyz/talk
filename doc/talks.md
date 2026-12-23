@@ -210,6 +210,17 @@ seconds per member are relayed over all their connections, and an invalid or
 unknown emoji (a custom emoji that does not exist) is dropped. With reduced motion
 the web app shows a still badge instead of a floating emoji.
 
+## A member whose sound does not arrive
+
+Media is encrypted in the browser with keys the members agree on (see [architecture](architecture.md)). When a member's frames reach another member but cannot be opened, for example because the two hold different keys after a split of the call, the Talk says so instead of showing a healthy call:
+
+- After 3 seconds the member's tile shows "Rebuilding the connection" and no speaking ring; after 30 seconds it shows "Sound is not arriving" instead, because nothing promises a repair. An ordinary change of the keys is over within about a second (measured: no gap above 0.8 s in the decoded audio over repeated key changes, joins and leaves), so it never shows this.
+- After 15 seconds a notice under the Talk's header offers to join again, but only to a member who cannot hear more than half of the others who send sound (in a split that is the one who is cut off; leaving and joining again of any one of three members healed 3 of 3 measured splits within about 6 seconds). If only a minority is silent, the fault is most likely theirs: no notice, only their tile. One or two hostile members of five therefore change nothing but their own tiles.
+- The notice can be closed and then stays quiet for those members until they were heard again. If it says a camera or screen share is on, it adds that they have to be started again after joining. After one rejoin that did not help it does not come back with the button; it only says that the sound of the members does not arrive and that they should join again. If joining again does not happen (a declined question, a refusal), a notice says so and offers to join.
+- A screen reader hears one combined sentence for all tiles, and a member changes it at most once in 30 seconds.
+
+The call reports the members as a map of user id to the time (`clock.now()` of `web/src/lib/media/clock.ts`) since when their frames arrive but do not open; the web app copies it every second into `voice.unreadableSince` (`talk/composables/webrtc/unreadablePoll.ts`).
+
 ## Taking a call over from another device
 
 The browser and the desktop client are both sessions of the same web app, and one account may be signed in on several at once. Joining a Talk while the account is already in a Talk on another session (the same Talk or a different one) asks first: "You are in <Talk> on another device. Take over here?" Confirming moves the call; cancelling changes nothing.

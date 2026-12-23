@@ -1381,6 +1381,7 @@
     "noMediaConnectionRelay": "No media connection. Your network seems to block the relay as well. Try another network or turn off a VPN, or ask the server’s operator.",
     "mediaUnavailable": "The Talk could not set up its media connection. Reload the page or restart the app, then join again.",
     "refused": "The Talk could not take you in. Reload the page or restart the app, then join again.",
+    "rejoinFailed": "You are no longer in the Talk. Join again.",
     "joinedElsewhere": "You joined this Talk from another window or device.",
     "busy": "You are joining and leaving too fast. Try again in a moment.",
     "takeoverTitle": "Take over this Talk here?",
@@ -1914,7 +1915,25 @@
     "moveForControls": "Move the mouse to show the controls",
     "sharingScreen": "Sharing screen",
     "cameraOn": "Camera on",
-    "cameraCapped": "Too many cameras at once: this one is not shown"
+    "cameraCapped": "Too many cameras at once: this one is not shown",
+    "unreadable": "Rebuilding the connection",
+    "unreadableNoticeOne": "You cannot hear {name} right now.",
+    "unreadableNoticeMany": {
+      "one": "You cannot hear {count} member right now.",
+      "other": "You cannot hear {count} members right now."
+    },
+    "unreadableRejoin": "Join again",
+    "unreadableLost": "Sound is not arriving",
+    "unreadableNoticePlainOne": "The sound of {name} is not arriving. {name} should join again.",
+    "unreadableNoticePlainMany": {
+      "one": "The sound of {count} member is not arriving. They should join again.",
+      "other": "The sound of {count} members is not arriving. They should join again."
+    },
+    "unreadableRestartCamera": "You will have to start your camera again afterwards.",
+    "unreadableRestartScreen": "You will have to start your screen share again afterwards.",
+    "unreadableRestartBoth": "You will have to start your camera and screen share again afterwards.",
+    "unreadableSpokenRebuilding": "Rebuilding the connection to {names}.",
+    "unreadableSpokenLost": "The sound of {names} is not arriving."
   },
   "admin": {
     "signedInAs": "Signed in as {name} (Owner)",

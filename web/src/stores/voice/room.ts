@@ -235,6 +235,7 @@ export function disconnect(cs: VoiceState) {
   cs.ownScreenFocused.value = false
   cs.focusedCamera.value = null
   cs.mediaState.value = {}
+  cs.unreadableSince.value = {}
   cs.screenViewers.value = {}
   cs.screenLayers.value = {}
   cs.receivedLayer.value = {}

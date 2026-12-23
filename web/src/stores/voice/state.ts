@@ -9,6 +9,7 @@ import { useVoiceSettings } from '../voiceSettings'
 import { useAuthStore } from '../auth'
 import type { LiveReaction } from './stage'
 import type { Awaited, LostConnection } from './awaited'
+import type { UnreadableHandling } from './unreadable'
 
 // Cameras of others are on by default; what I opted out of is remembered.
 export const HIDDEN_CAMERAS_KEY = 'mnema_hidden_cameras'
@@ -45,6 +46,10 @@ function mediaState() {
     focusedCamera: ref<string | null>(null),
     watchedScreens: ref<Record<string, boolean>>({}),
     mediaState: ref<Record<string, Omit<MediaState, 'user_id'>>>({}),
+    // Members whose media frames arrive but do not open: userId -> since when (ms on the media clock, lib/media/clock).
+    unreadableSince: ref<Record<string, number>>({}),
+    // What the member did about them: closed the notice, joined again without it helping (kept across that rejoin).
+    unreadableHandled: ref<Record<string, UnreadableHandling>>({}),
     screenViewers: ref<Record<string, string[]>>({}),
     screenLayers: ref<Record<string, ScreenLayer[]>>({}),
     receivedLayer: ref<Record<string, { layer: number, auto: boolean }>>({}),
