@@ -10,8 +10,9 @@ name: Production probe
 # 15 minutes, but GitHub starts scheduled workflows when it has capacity and does
 # not guarantee the time: on this repository it ran about once every five hours
 # (30 runs in 160 hours between 15 and 22 December 2026, gaps of 2.7 to 11.5
-# hours). The minutes below are off the busy marks (:00, :15, :30, :45), where
-# GitHub documents the most delay; that may help and cannot promise anything.
+# hours). GitHub's documentation names one busy time, the start of every hour, and
+# advises another minute. The minutes below also stay off :15, :30 and :45, because
+# many schedules say */15; that part is our guess. Neither promises anything.
 # Treat this probe as a slow second opinion that finds an outage within hours.
 # No run is no news: a schedule that stopped looks like a healthy server. For an
 # alert to rely on, run scripts/prod-probe.sh from cron on a machine of your own
