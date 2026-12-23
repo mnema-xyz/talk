@@ -40,6 +40,8 @@ function resyncState(cx: Cx) {
   const features = useServerFeaturesStore()
   void (cs.reconnectCount.value > 0 ? features.refresh() : features.load())
   fetchChannels(cx)
+  // A request that failed while the server was away says nothing about this connection; one that fails from now on does.
+  cs.membersUnknown.value = false
   fetchMembers(cx)
   fetchReadState(cx)
   fetchNotificationSettings(cx)

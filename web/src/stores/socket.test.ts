@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { reconnectWait, useSocketStore, type SocketHost } from './socket'
+import { pingAnswered, reconnectWait, useSocketStore, type SocketHost } from './socket'
 import { useChatStore } from './chat'
 import { useAuthStore } from './auth'
 import { fixtureId, userFixture } from '../test-fixtures.fixture'
@@ -127,20 +127,67 @@ describe('the socket store', () => {
     expect(socket.reconnectAttempt).toBe(0)
   })
 
-  it('knows when the server last gave a sign: the connection opened, or a frame came', () => {
-    const socket = useSocketStore()
-    socket.transport().host = hostFixture().host
-    socket.open()
-    const start = Date.now()
-    vi.advanceTimersByTime(500)
-    last().onopen?.()
-    expect(socket.transport().lastHeard.wall).toBe(start + 500)
-    vi.advanceTimersByTime(1000)
-    last().onmessage?.({ data: 'a' })
-    vi.advanceTimersByTime(4000)
-    // Noticing that the connection is gone is no sign of the server.
-    last().onclose?.()
-    expect(socket.transport().lastHeard.wall).toBe(start + 1500)
+  describe('when the server was last there', () => {
+    const lastPing = () => (JSON.parse(last().sent.filter(frame => frame.includes('"ping"')).at(-1) as string) as { payload: { t: number } }).payload.t
+    const heard = () => useSocketStore().transport().lastHeard.wall
+
+    it('is the moment I sent the newest ping it answered, whenever I read the answer or any other frame', () => {
+      const socket = useSocketStore()
+      socket.transport().host = hostFixture().host
+      const start = Date.now()
+      socket.open()
+      vi.advanceTimersByTime(500)
+      last().onopen?.()
+      const first = lastPing()
+      vi.advanceTimersByTime(5000)
+      const second = lastPing()
+      vi.advanceTimersByTime(60)
+      pingAnswered(socket.transport(), first)
+      expect(heard()).toBe(start + 500)
+      last().onmessage?.({ data: 'anything' })
+      expect(heard()).toBe(start + 500)
+      vi.advanceTimersByTime(4000)
+      pingAnswered(socket.transport(), second)
+      expect(heard()).toBe(start + 5500)
+      // Noticing that the connection is gone is no sign of the server, and neither is an answer to nothing I asked.
+      last().onclose?.()
+      pingAnswered(socket.transport(), start + 9999)
+      expect(heard()).toBe(start + 5500)
+    })
+
+    it('does not count an answer to a ping of the connection before', async () => {
+      const socket = useSocketStore()
+      socket.transport().host = hostFixture().host
+      vi.advanceTimersByTime(10)
+      socket.open()
+      last().onopen?.()
+      const old = lastPing()
+      last().onclose?.()
+      await vi.advanceTimersByTimeAsync(1000)
+      last().onopen?.()
+      const before = heard()
+      expect(before).not.toBe(old)
+      pingAnswered(socket.transport(), old)
+      expect(heard()).toBe(before)
+    })
+
+    it.each([[true, 12], [false, 2]])('is asked by a hidden tab as often as by a visible one while in a call (%s), else every 30 s', (inCall, pings) => {
+      const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      const socket = useSocketStore()
+      socket.transport().host = hostFixture({ inCall: () => inCall }).host
+      socket.open()
+      last().onopen?.()
+      const before = types(last()).filter(type => type === 'ping').length
+      for (let second = 0; second < 60; second++) {
+        vi.advanceTimersByTime(1000)
+        socket.transport().lastPongAt = Date.now()
+      }
+      expect(types(last()).filter(type => type === 'ping').length - before).toBe(pings)
+      socket.close()
+      visible.mockRestore()
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
   })
 
   // A restarting server drops every socket at once: the clients must not all come back in the same instant.

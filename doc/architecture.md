@@ -630,15 +630,26 @@ MLS group of the member with the lowest id. When the two lowest reload together,
 member's connection was gone while the others went on, there can be two groups for a
 moment. Each member finds out by itself (frames that do not open, a leaf the lowest id
 left behind, a commit of another group), asks that id for a place from inside its own
-group, and moves when the welcome is there; the members of a group move together
+group, and moves when the welcome is there. One member asks first, and the answer shows all
+the others whether to follow, so that they move together and a large Talk is not moved in vain
 ([`groupSplit.ts`](../web/src/lib/media/groupSplit.ts)). A restarted server lists the
 members of a Talk only as their connections come back. A client that can prove the restart
 from its first list does not take the missing ones out of the group until 30 seconds after
 the server's last sign; one that cannot prove it, or was away for longer, joins the group
 anew ([`awaited.ts`](../web/src/stores/voice/awaited.ts)). A ban ends the wait at once.
 Tabs of a version before this one neither ask nor wait: until they reload, a restart or a
-double reload can leave them apart from the others as before. What this does and does not
+double reload can leave them apart from the others as before. While some members have
+reloaded into the new version and others have not, two lowest ids that reload together (or
+do it on purpose, and send junk) can take the new tabs along and leave the old ones behind,
+who keep hearing each other; that ends when the old tabs reload. What this does and does not
 protect is in [SECURITY.md](../SECURITY.md).
+
+**How many members a Talk can hold.** Whoever comes in gets the keys with a welcome,
+which carries the tree of the whole group and must fit into one handshake message
+(32 KiB). So one commit lets in at most 20 members, and a Talk takes in about 100: it
+ends at 101 members when they come 20 at a time, at 122 when they come one by one. Whoever
+joins after that is listed in the Talk but gets no keys, hears nobody and is not heard.
+The server sets no such limit by itself; the member limit of a Talk can.
 
 ## Status expiry
 

@@ -56,12 +56,21 @@ export const SPLIT_MAX_MS = 5 * 60_000
 export const SETTLED_MS = 90_000
 // The third page of a member within this long is not believed to stay.
 export const RESTLESS_MS = 5 * 60_000
-// How long after another member of its group a member asks with it, once it has a
-// sign of its own: the call reports what it hears once a second.
-export const FOLLOW_MS = 3000
-// The answer to such a question is taken for this long: it comes within a second
-// or two, and later the question may be moot.
+// The answer to such a question is taken for this long, and longer for every
+// member of the Talk: a tab of the version before this one answers them one by
+// one, with two handshakes for each and no more than eight a second (pacer.ts).
 export const ANSWER_MS = 10_000
+export const ANSWER_PER_MEMBER_MS = 300
+// The members of a group take turns asking, this far apart, and wait this long
+// for what comes of a question.
+export const TURN_MS = 1000
+export const OUTCOME_MS = 5000
+// How long a sign waits for what the call hears, which it reports once a second.
+export const CONFIRM_MS = 3000
+// How many members one commit lets in at most. The welcome must fit into one
+// handshake (HANDSHAKE_MAX_BYTES): it holds the tree, about 270 bytes for each
+// member, and about 140 for each it lets in. One that does not fit is not sent.
+export const ADDS_PER_COMMIT = 20
 // How long the state before a member's self-update is kept: a commit that
 // raced it for the same epoch and wins replaces it (see `selfUpdate`).
 export const CONFLICT_MS = 10_000

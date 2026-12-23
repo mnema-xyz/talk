@@ -26,6 +26,8 @@ import { momentNow, type Moment } from '../../shared/lib/moment'
 export const TALK_CHANNEL = fixtureId(9999)
 export const RELAY_MS = 30
 export const PAGE_LOAD_MS = 600
+/** How far apart the pings of a tab in a call are. */
+export const PING_MS = 5000
 const EMPTY = new Uint8Array(0)
 const STATS_MS = 1000
 const START = Date.UTC(2026, 0, 1)
@@ -77,6 +79,18 @@ export function epochKey(v: MediaVerification | null): string | null {
   return v ? `${v.epoch}:${v.code}` : null
 }
 
+/** The version before neither asks the lowest id from inside its group nor, being that id, shows that it holds one, and it lets in whoever asks one by one. */
+function makeOld(group: MediaGroup) {
+  const inner = group as unknown as { askers: Map<string, unknown>, replaceMember(id: string, keyPackage: unknown): Promise<Uint8Array[]> }
+  const commitSwaps = async () => {
+    const wires: Uint8Array[] = []
+    for (const [id, keyPackage] of inner.askers) wires.push(...await inner.replaceMember(id, keyPackage))
+    inner.askers.clear()
+    return wires
+  }
+  Object.assign(group, { askLead: () => Promise.resolve(null), showGroup: () => Promise.resolve([]), commitSwaps })
+}
+
 export class ReloadTalk {
   now = 0
   readonly tabs = new Map<string, TalkTab>()
@@ -105,8 +119,7 @@ export class ReloadTalk {
       const tab = this.starting
       const group = await open(userId, channelId, timing)
       if (tab && group) tab.group = group
-      // The version before neither asks the lowest id from inside its group nor, being that id, shows that it holds one.
-      if (tab?.old && group) Object.assign(group, { askLead: () => Promise.resolve(null), showGroup: () => Promise.resolve([]) })
+      if (tab?.old && group) makeOld(group)
       return group
     })
     this.restore.push(() => { random.mockRestore(); spy.mockRestore(); vi.useRealTimers() })
@@ -216,13 +229,15 @@ export class ReloadTalk {
     this.note(`${id.slice(-2)} unload`)
   }
 
-  /** The members take their seats one after another, three seconds apart, and the Talk settles. */
-  async form() {
-    for (const id of this.ids) {
-      this.seat(id)
-      this.announce()
-      await this.start(id)
-      this.join(id)
+  /** The members take their seats one after another, three seconds apart (`together` at a time), and the Talk settles. */
+  async form(together = 1) {
+    for (let next = 0; next < this.ids.length; next += next ? together : 1) {
+      for (const id of this.ids.slice(next, next + (next ? together : 1))) {
+        this.seat(id)
+        this.announce()
+        await this.start(id)
+        this.join(id)
+      }
       await this.run(3000, 100)
     }
     await this.run(40_000, 100)
@@ -235,6 +250,9 @@ export class ReloadTalk {
     this.after(at + PAGE_LOAD_MS, () => this.start(id))
     this.after(at + PAGE_LOAD_MS + joinAfter, () => this.join(id))
   }
+
+  /** From now on nobody can open the frames of the member, whatever the group says. */
+  sendsGarbage(id: string) { this.garbage.add(id) }
 
   /** From its next page load on, the member's tab runs this version. */
   update(id: string) { this.old.delete(id) }
@@ -277,7 +295,10 @@ export class ReloadTalk {
     this.after(RELAY_MS, () => this.announce())
   }
 
-  private disconnect(tab: TalkTab, heard: Moment = momentNow()): LostConnection {
+  private disconnect(tab: TalkTab): LostConnection {
+    // The server has just missed answering the next ping: its last sign is as old as it can be (stores/socket.ts).
+    const now = momentNow()
+    const heard: Moment = { mono: now.mono - PING_MS, wall: now.wall - PING_MS }
     tab.joined = false
     tab.down = true
     tab.listed = false

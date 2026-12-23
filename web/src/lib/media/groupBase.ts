@@ -309,6 +309,7 @@ export abstract class GroupBase {
     this.relayed.set(from, list.slice(-8))
   }
 
+  // My own package never counts: the relay does not send me what I sent. So a commit that swaps my leaf, whose welcome I did not take in time, is refused, and I start over after a moment (groupBehind.ts).
   protected wasRelayed(id: string, keyPackage: KeyPackage): boolean {
     const wire = keyPackageWire(keyPackage)
     return wire !== null && (this.relayed.get(id) ?? []).some(old => sameBytes(old, wire))

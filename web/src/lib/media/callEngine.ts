@@ -183,22 +183,23 @@ function staysUnread(s: CallState, id: string, now: number): boolean {
 }
 
 /**
- * The Talk has split, by what this member hears. Everyone ends up in the group of
+ * Since when the Talk has been split, by what this member hears; null when it is not. Everyone ends up in the group of
  * the room's lowest id, so its frames are the ones that count: when they do not
  * open, this member is in another group. Frames of anyone else say nothing here:
  * whoever cannot be opened may be the one who is elsewhere, and a member that
  * sends garbage must not move the others. Only the lowest id itself goes by them:
  * it stays where it is and shows the others that it holds a group.
  */
-function hearsSplit(s: CallState, now: number): boolean {
+function splitSince(s: CallState, now: number): number | null {
   const id = lead(s)
-  if (id === null || s.appliedEpoch === null) return false
-  return id === s.userId ? s.roster.some(other => staysUnread(s, other, now)) : staysUnread(s, id, now)
+  if (id === null || s.appliedEpoch === null) return null
+  const from = (id === s.userId ? s.roster : [id]).find(other => staysUnread(s, other, now))
+  return from === undefined ? null : s.unreadable.get(from)?.since ?? null
 }
 
-async function mend(s: CallState, live: MediaGroup, current: number, following: boolean): Promise<void> {
-  const step = await live.apart(following)
-  if (current === s.generation) emit(s, step)
+async function mend(s: CallState, current: number, step: Promise<MediaStep>): Promise<void> {
+  const done = await step
+  if (current === s.generation) emit(s, done)
 }
 
 function hasCommitterEvidence(committer: string | null, userId: string | null, fresh: string[]): boolean {
@@ -217,9 +218,10 @@ export function handleStats(s: CallState, senders: Record<string, FrameStats>) {
   if (Object.values(senders).some(stats => stats.legacy > 0)) s.noticeListener?.('outdated')
   const now = clock.now()
   noteNewerEpochs(s, senders, live, now)
-  const following = live.hearsNot(s.unreadable.has(lead(s) ?? ''))
+  if (live.hearsNot(unreadableSince(s).has(lead(s) ?? ''))) track(s, mend(s, s.generation, live.confirmed()))
   // The group limits how often it acts on this (groupSplit.ts), however long it lasts.
-  if (following || hearsSplit(s, now)) track(s, mend(s, live, s.generation, following))
+  const since = splitSince(s, now)
+  if (since !== null) track(s, mend(s, s.generation, live.apart(since)))
   if (now - s.lastOpenedAt < EVIDENCE_MS) return
   // Sustained: seen for the whole window and still seen within it.
   const fresh = [...s.newerFrom].filter(([, seen]) => now - seen.last <= EVIDENCE_MS && now - seen.first >= EVIDENCE_MS).map(([id]) => id)

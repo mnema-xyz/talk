@@ -19,10 +19,10 @@ async function close() {
   talk = null
 }
 
-async function formed(ids: string[], options: TalkOptions = {}): Promise<ReloadTalk> {
+async function formed(ids: string[], options: TalkOptions = {}, together = 1): Promise<ReloadTalk> {
   await close()
   talk = new ReloadTalk(ids, options)
-  await talk.form()
+  await talk.form(together)
   expect(talk.agreed()).toBe(true)
   return talk
 }
@@ -174,6 +174,48 @@ describe('members who keep reloading', () => {
       // A look may fall into the moment they move together.
       expect(await longestApart(who, count, every, garbage, phase), `every ${every} ms, ${count} times, phase ${phase}`).toBeLessThanOrEqual(1)
     }
+  })
+})
+
+describe('a large Talk', () => {
+  const SIXTY = idsOf(60)
+  const FORTY_FIVE = idsOf(45)
+
+  /** The last of `seconds` seconds after which those `among` did not all hold the same keys; 0 when they always did. */
+  async function lastApart(room: ReloadTalk, among: readonly string[], seconds: number): Promise<number> {
+    let last = 0
+    for (let second = 1; second <= seconds; second++) {
+      await room.run(1000, 250)
+      if (!room.agreed(among)) last = second
+    }
+    return last
+  }
+  const sent = (room: ReloadTalk, from: number, what: 'offeredAt' | 'committedAt') => [...room.tabs.values()].flatMap(tab => tab[what]).filter(at => at > from).length
+
+  it('whose members came in one after another stays together while the two lowest reload again and again: they all follow, or none does', { timeout: 60_000 }, async () => {
+    const ids = idsOf(12)
+    const room = await formed(ids, {}, 5)
+    for (let round = 0; round < 5; round++) pick(ids, [0, 1]).forEach((id, order) => room.reload(id, round * 12_000 + order * 300, 300))
+    expect(await lastApart(room, ids.slice(2), 90)).toBe(0)
+  })
+
+  it('of sixty is not moved by a lowest id that sends frames nobody can open: one member asks, and the answer is enough for all', { timeout: 240_000 }, async () => {
+    const [lowest, ...others] = SIXTY as [string, ...string[]]
+    const room = await formed(SIXTY, {}, 10)
+    const from = room.now
+    room.sendsGarbage(lowest)
+    expect(await lastApart(room, others, 60)).toBe(0)
+    expect(sent(room, from, 'offeredAt')).toBe(1)
+    expect(sent(room, from, 'committedAt')).toBe(1)
+    expect(others.reduce((sum, id) => sum + (room.tabs.get(id)?.startOvers ?? 0), 0)).toBe(0)
+  })
+
+  it('of forty-five is whole again as soon as a small one after the two lowest reloaded, with a handful of commits', { timeout: 240_000 }, async () => {
+    const room = await formed(FORTY_FIVE, {}, 10)
+    const from = room.now
+    pick(FORTY_FIVE, [0, 1]).forEach((id, order) => room.reload(id, order * 200, 300))
+    expect(await lastApart(room, FORTY_FIVE, 40)).toBeLessThanOrEqual(15)
+    expect(sent(room, from, 'committedAt')).toBeLessThan(25)
   })
 })
 

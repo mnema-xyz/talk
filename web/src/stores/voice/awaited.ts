@@ -53,7 +53,7 @@ export function forgottenMembers(me: string, lost: LostConnection, now: Rooms): 
 }
 
 /**
- * My connection to the server dropped; `heard` is when it last sent anything.
+ * My connection to the server dropped; `heard` is when it was last known to be there.
  * When it drops again before a list has come, the first time counts. Whoever is
  * awaited stays so until the next list decides: nothing I send now arrives.
  */
@@ -89,8 +89,13 @@ export function readFirstList(cs: VoiceState, me: string | null, rooms: Rooms) {
   endWaits(cs)
 }
 
-/** Ends the wait for those whose seat the server would have given up by now, and looks again when the next one is due. */
-function endWaits(cs: VoiceState) {
+/**
+ * Ends the wait for those whose seat the server would have given up by now, and
+ * looks again when the next one is due. Asked with every pong as well: a timer
+ * stands still while the device sleeps, and none runs after a drop until a list
+ * comes, which may be one I cannot read.
+ */
+export function endWaits(cs: VoiceState) {
   clearTimeout(cs.awaitTimer)
   const waiting = Object.entries(cs.awaited.value).map(([id, heard]) => ({ id, heard, left: SEAT_GRACE_MS - msSince(heard) })).filter(({ left }) => left > 0)
   if (waiting.length < Object.keys(cs.awaited.value).length) cs.awaited.value = Object.fromEntries(waiting.map(({ id, heard }) => [id, heard]))

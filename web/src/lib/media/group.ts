@@ -27,11 +27,9 @@ import { addedIds } from './groupEntry'
 type ProcessedPublicMessage = Awaited<ReturnType<typeof processPublicMessage>>
 import {
   validCapBits,
-  isKnownSigner,
-  invalidHandshakeWire, invalidHandshakeSender,
-  decodeHandshake,
+  isKnownSigner, invalidHandshakeWire, invalidHandshakeSender,
+  decodeHandshake, vetProposals,
   isRivalWelcome, shouldIgnoreWelcome, commitWinsConflict,
-  vetProposals,
 } from './groupVet'
 export { frameVerifiers, onlyRenewsLeaf } from './groupTree'
 export type { MediaStep } from './groupParams'
@@ -103,7 +101,7 @@ export class MediaGroup extends GroupBehind {
     this.relay(from, keyPackage)
     const known = this.state ? treeLeafSigner(this.state, from) : null
     const same = known !== null && sameBytes(known, keyPackage.leafNode.signaturePublicKey)
-    if (members?.has(from)) return this.receiveReturningMember(from, wire, keyPackage, same)
+    if (members?.has(from)) return this.receiveReturningMember(from, wire, keyPackage, same, batch)
     const wires: Uint8Array[] = []
     this.remember(from, wire)
     this.pending.set(from, keyPackage)
@@ -112,7 +110,7 @@ export class MediaGroup extends GroupBehind {
     return this.step(wires)
   }
 
-  protected async receiveReturningMember(from: string, wire: Uint8Array, keyPackage: KeyPackage, same: boolean): Promise<MediaStep> {
+  protected async receiveReturningMember(from: string, wire: Uint8Array, keyPackage: KeyPackage, same: boolean, batch: boolean): Promise<MediaStep> {
     const wires: Uint8Array[] = []
     // The same package again is a duplicate. Another one under a new signature
     // key is the member coming back (a reload): swap the old leaf for the new
@@ -123,12 +121,15 @@ export class MediaGroup extends GroupBehind {
     // another group and asks the roster's lowest id to let it in (see
     // groupMerge.ts): that id alone answers, where an old leaf of the member is
     // left over. To everyone else, its own committer included, it says nothing.
-    if (same && this.listed().some(id => id < this.userId)) return this.followQuestion()
+    if (same && this.listed().some(id => id < this.userId)) return this.noteQuestion()
     if (!same) this.noteReturn(from, treeLeafSigner(this.state as ClientState, from) as Uint8Array)
     if (!same && from === this.committer(this.room)) this.restarting.add(from)
-    if (!this.canCommit(this.room) || !this.swaps.allow(from)) return this.step()
+    // Counted apart: who asks has a group, and must not use up what it needs to be let in when it has none.
+    if (!this.canCommit(this.room) || !this.swaps.allow(same ? `${from} asks` : from)) return this.step()
     this.remember(from, wire)
-    wires.push(...await this.replaceMember(from, keyPackage))
+    // Those who ask together are let in together, by the sync that follows a batch.
+    if (same && batch) this.askers.set(from, keyPackage)
+    else wires.push(...await this.replaceMember(from, keyPackage))
     return this.step(wires)
   }
 
@@ -161,6 +162,7 @@ export class MediaGroup extends GroupBehind {
     }
     if (await this.adopt(joined)) {
       this.dropSelfUpdate()
+      this.noteHere(from)
       await this.renewOwn()
       if (previous) this.wipeRejected(previous)
     }
@@ -189,8 +191,7 @@ export class MediaGroup extends GroupBehind {
   protected async receivePublic(from: string, publicMessage: PublicMessage, members: Map<string, number> | null): Promise<MediaStep> {
     const previous = this.state as ClientState
     const framed = publicMessage.content
-    // Ahead of me by the id I have just asked: that is the group about to let me in, and I keep the package its welcome needs.
-    if (this.isCommitAhead(framed, previous, members, from)) return this.answersMe(from) ? this.step() : this.recoverNow()
+    if (this.isCommitAhead(framed, previous, members, from)) return this.commitAhead(from)
     const saved = this.selfUpdate
     if (saved && this.isCommitForUpdatedEpoch(framed, saved, from)) return this.conflictNow(saved, publicMessage, from)
     if (this.isElsewhereCommit(from, publicMessage, previous)) return this.question()
@@ -206,6 +207,7 @@ export class MediaGroup extends GroupBehind {
       if (processed.actionTaken === 'reject') return await this.refused(from, publicMessage)
       // Only a commit that verified against this group's tree shows its member alive.
       this.alive.set(from, clock.now())
+      this.noteHere(from)
       // Every commit funnels through this: nobody's identity or signature key may change, and no
       // leaf but the sender's own may get a new encryption key, except leaves the commit removes.
       if (!onlyRenewsLeaf(previous, processed.newState, members?.get(from) as number, this.vetted)) {
@@ -229,7 +231,7 @@ export class MediaGroup extends GroupBehind {
       this.dropSelfUpdate()
       this.wipeLeft(previous)
     } catch {
-      return this.step()
+      return this.strangeCommit(from, publicMessage, previous)
     } finally {
       // The ids a commit adds are read when its epoch starts: a commit that did not start one leaves none behind.
       this.added = new Set()

@@ -3,6 +3,8 @@
 // server does not list for a moment because it restarted.
 import { webcrypto } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { fixtureId } from '../../test-fixtures.fixture'
+import { HANDSHAKE_MAX_BYTES } from './bounds'
 import type { MediaGroup } from './group'
 import { FAKED, START, aliceId, bobId, carolId, closeAll, daveId, kinds, only, open, sideDoor, signerOf, threeInOne } from './groupPairs.fixture'
 
@@ -13,6 +15,10 @@ afterAll(() => { vi.stubGlobal('crypto', previous) })
 afterEach(() => { vi.useRealTimers() })
 
 const trio = [aliceId, bobId, carolId]
+/** The frames of Alice stopped opening after everything the group has seen of her. */
+const SINCE = START + 1
+/** So long after that, whoever hears it may ask. */
+const OVERDUE = 60_000
 const inside = (group: MediaGroup) => group as unknown as { hello(): Uint8Array, commit(proposals: unknown[]): Promise<Uint8Array[]> }
 const at = (ms: number) => { vi.setSystemTime(START + ms) }
 /** A new page of `id` with a group of its own; `shown` is a commit of it. */
@@ -77,8 +83,8 @@ describe('a member whose tree holds the lowest id, while that id lives in anothe
     const { alice, bob, carol } = await threeInOne()
     const offers: { at: number, wire: Uint8Array }[] = []
     for (let second = 0; second < 200; second++) {
-      at(second * 1000)
-      const step = await carol.apart()
+      at(OVERDUE + second * 1000)
+      const step = await carol.apart(SINCE)
       expect(step.verification?.members).toEqual(trio)
       for (const wire of step.wires) offers.push({ at: second, wire })
     }
@@ -95,7 +101,7 @@ describe('a member whose tree holds the lowest id, while that id lives in anothe
     const times: number[] = []
     for (let second = 0; second < 100; second++) {
       at(second * 1000)
-      const step = await alice.apart()
+      const step = await alice.apart(SINCE)
       if (!step.wires.length) continue
       times.push(second)
       expect(kinds(step)).toEqual(['mls_public_message'])
@@ -115,9 +121,9 @@ describe('a member whose tree holds the lowest id, while that id lives in anothe
     const alice = await open(aliceId)
     await alice.sync([aliceId])
     await alice.sync([aliceId, bobId])
-    expect((await alice.apart()).wires).toEqual([])
+    expect((await alice.apart(SINCE)).wires).toEqual([])
     await alice.close()
-    expect((await alice.apart()).wires).toEqual([])
+    expect((await alice.apart(SINCE)).wires).toEqual([])
   }, 60_000)
 })
 
@@ -128,7 +134,7 @@ describe('a commit of the lowest id that is not for my group', () => {
     await carol.receive(bobId, (await inside(bob).commit([]))[0] as Uint8Array)
     // Long enough ago that Alice's commit does not simply win over Bob's.
     at(11_000)
-    const shown = only(await alice.apart(), 'mls_public_message')
+    const shown = only(await alice.apart(SINCE), 'mls_public_message')
     const [bobAsks, carolAsks] = [only(await bob.receive(aliceId, shown), 'mls_key_package'), only(await carol.receive(aliceId, shown), 'mls_key_package')]
     await bob.receive(carolId, carolAsks)
     await carol.receive(bobId, bobAsks)
@@ -142,6 +148,16 @@ describe('a commit of the lowest id that is not for my group', () => {
     const codes = await Promise.all([alice, bob, carol].map(async group => (await group.sync(trio)).verification?.code))
     expect(new Set(codes).size).toBe(1)
     await closeAll(alice, bob, carol)
+  }, 60_000)
+
+  it('says nothing about an epoch before I came into the group, unless that id has come back with a new page since', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    const early = (await inside((await pageOf(aliceId)).page).commit([]))[0] as Uint8Array
+    expect(kinds(await carol.receive(aliceId, early))).toEqual([])
+    const back = await pageOf(aliceId)
+    await carol.receive(aliceId, back.hello)
+    expect(kinds(await carol.receive(aliceId, early))).toEqual(['mls_key_package'])
+    await closeAll(alice, bob, carol, back.page)
   }, 60_000)
 
   it('says nothing when somebody else sends it, or when it is one that led to my own group, however often it comes', async () => {
@@ -158,10 +174,29 @@ describe('a commit of the lowest id that is not for my group', () => {
 })
 
 describe('whom it asks', () => {
+  it('each lowest id with a wait of its own: whoever has asked one may ask the next that becomes the lowest at once', async () => {
+    vi.useFakeTimers({ toFake: FAKED, now: START })
+    // Alice is away; Bob is the lowest, and Carol asks him in vain.
+    const { alice, bob, carol } = await threeInOne()
+    await carol.sync([bobId, carolId])
+    at(OVERDUE)
+    expect(kinds(await carol.apart(SINCE))).toEqual(['mls_key_package'])
+    at(OVERDUE + 1000)
+    expect(kinds(await carol.apart(SINCE))).toEqual([])
+    await carol.sync(trio)
+    expect(kinds(await carol.apart(SINCE))).toEqual(['mls_key_package'])
+    // Going back and forth between them makes neither wait any shorter.
+    for (const roster of [[bobId, carolId], trio, [bobId, carolId], trio]) {
+      await carol.sync(roster)
+      expect(kinds(await carol.apart(SINCE))).toEqual([])
+    }
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+
   it('not a page that has shown no group since it loaded, until it has been there for 90 s', async () => {
     const { back, bob, carol } = await aliceElsewhere()
     at(60_000)
-    expect(kinds(await carol.apart())).toEqual([])
+    expect(kinds(await carol.apart(SINCE))).toEqual([])
     at(89_000)
     expect(kinds(await carol.maintain())).not.toContain('mls_key_package')
     at(90_000)
@@ -174,17 +209,24 @@ describe('whom it asks', () => {
     at(9000)
     const next = await pageOf(aliceId)
     await carol.receive(aliceId, next.hello)
-    expect(kinds(await carol.apart())).toEqual([])
+    expect(kinds(await carol.apart(SINCE))).toEqual([])
     // The wait of 30 s was for the page before.
     expect(kinds(await carol.receive(aliceId, await next.show()))).toEqual(['mls_key_package'])
     await closeAll(back, bob, carol, next.page)
   }, 60_000)
 
-  it('not the third page of a member within five minutes, whatever it shows, until it has stayed for 90 s', async () => {
+  it.each([
+    ['reloads', false], ['leaves the Talk and comes back', true],
+  ])('not the third page within five minutes of a member that %s, whatever it shows, until it has stayed for 90 s', async (_how, leaves) => {
     const { back, bob, carol } = await carolAsked()
     const pages = [back]
     for (const second of [10, 20]) {
       at(second * 1000)
+      if (leaves) {
+        await carol.sync([bobId, carolId])
+        await carol.maintain()
+        await carol.sync(trio)
+      }
       const next = await pageOf(aliceId)
       pages.push(next.page)
       await carol.receive(aliceId, next.hello)
@@ -192,42 +234,169 @@ describe('whom it asks', () => {
       await carol.receive(aliceId, await next.show())
     }
     at(60_000)
-    expect(kinds(await carol.apart())).toEqual([])
+    expect(kinds(await carol.apart(SINCE))).toEqual([])
     at(20_000 + 90_000)
-    expect(kinds(await carol.apart())).toEqual(['mls_key_package'])
+    expect(kinds(await carol.apart(SINCE))).toEqual(['mls_key_package'])
     await closeAll(...pages, bob, carol)
   }, 60_000)
 })
 
-describe('members of one group move together', () => {
-  it('whoever cannot open the lowest id either asks as soon as another of its group does', async () => {
+describe('one member of a group asks first', () => {
+  it('the one with the lowest id of those who cannot open its frames, after 8 s', async () => {
     const { alice, bob, carol } = await threeInOne()
-    const question = only(await carol.apart(), 'mls_key_package')
-    expect(kinds(await bob.receive(carolId, question))).toEqual([])
-    // His call finds out up to a second later that Alice's frames do not open.
-    expect(bob.hearsNot(false)).toBe(false)
-    expect(bob.hearsNot(true)).toBe(true)
-    expect(kinds(await bob.apart(true))).toEqual(['mls_key_package'])
-    at(3001)
-    expect(bob.hearsNot(true)).toBe(false)
-    // Not more often than once per 30 s, however often it is told.
-    at(29_000)
-    expect(kinds(await bob.receive(carolId, question))).toEqual([])
-    at(30_000)
-    expect(kinds(await bob.receive(carolId, question))).toEqual(['mls_key_package'])
+    at(8000)
+    expect(kinds(await bob.apart(SINCE))).toEqual([])
+    at(8001)
+    expect(kinds(await carol.apart(SINCE))).toEqual([])
+    expect(kinds(await bob.apart(SINCE))).toEqual(['mls_key_package'])
     await closeAll(alice, bob, carol)
   }, 60_000)
 
-  it('and so does whoever still has the leaf the lowest id left behind', async () => {
-    const { back, alice, bob, carol, asked } = await carolAsked()
-    // Bob acts no more than before; he saw the same package, and a welcome of that page.
-    const canCommit = vi.spyOn(bob as unknown as { canCommit(): boolean }, 'canCommit').mockReturnValue(false)
-    await bob.receive(aliceId, alice.hello)
-    await bob.receive(aliceId, await sideDoor(back, inside(await open(daveId)).hello()))
-    expect(kinds(await bob.receive(carolId, asked))).toEqual(['mls_key_package'])
-    canCommit.mockRestore()
-    await closeAll(back, bob, carol)
+  it('the next in line a second later when nobody has asked by then, and not while a question is open', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    at(9000)
+    expect(kinds(await carol.apart(SINCE))).toEqual([])
+    at(9001)
+    await carol.receive(bobId, only(await bob.apart(SINCE), 'mls_key_package'))
+    expect(kinds(await carol.apart(SINCE))).toEqual([])
+    // Nothing came of it within 5 s.
+    at(14_001)
+    expect(kinds(await carol.apart(SINCE))).toEqual(['mls_key_package'])
+    await closeAll(alice, bob, carol)
   }, 60_000)
+
+  it('and when the answer shows that the lowest id is in their group, nobody asks about its frames for five minutes', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    at(8001)
+    const question = only(await bob.apart(SINCE), 'mls_key_package')
+    await carol.receive(bobId, question)
+    const answer = await alice.receive(bobId, question)
+    for (const group of [bob, carol]) for (const wire of [only(answer, 'mls_welcome'), only(answer, 'mls_public_message')]) await group.receive(aliceId, wire)
+    for (const group of [bob, carol]) {
+      for (const ms of [20_000, 60_000, 308_000]) {
+        at(ms)
+        expect(kinds(await group.apart(SINCE))).toEqual([])
+      }
+      // Frames that opened after that and then stopped are another matter.
+      expect(kinds(await group.apart(START + 200_000))).toEqual(['mls_key_package'])
+    }
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+
+  it('a member that asks all the time holds the others up for 15 s and no longer', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    const asked: number[] = []
+    for (let second = 0; second < 40; second++) {
+      at(second * 1000)
+      if (second % 2 === 0) await carol.receive(bobId, inside(bob).hello())
+      if (kinds(await carol.apart(SINCE)).length) asked.push(second)
+    }
+    // Its turn came after 9 s.
+    expect(asked).toEqual([25])
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+})
+
+describe('the others see by the answer that the lowest id is elsewhere, and all ask in that moment', () => {
+  it('when its commit is for the epoch they are in, but not for their group', async () => {
+    const other = await threeInOne()
+    const foreign = (await inside(other.alice).commit([]))[0] as Uint8Array
+    const { alice, bob, carol } = await threeInOne()
+    expect(kinds(await carol.receive(aliceId, foreign))).toEqual(['mls_key_package'])
+    // The same from somebody else says nothing.
+    expect(kinds(await bob.receive(carolId, foreign))).toEqual([])
+    await closeAll(alice, bob, carol, other.alice, other.bob, other.carol)
+  }, 60_000)
+
+  it('when its commit is ahead of them and one of them has just asked; else they missed one and start over', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    const ahead: Uint8Array[] = []
+    for (let k = 0; k < 2; k++) ahead.push((await inside(alice).commit([]))[0] as Uint8Array)
+    await carol.receive(bobId, inside(bob).hello())
+    const asks = await carol.receive(aliceId, ahead[1] as Uint8Array)
+    expect(kinds(asks)).toEqual(['mls_key_package'])
+    expect(asks.verification?.members).toEqual(trio)
+    const startsOver = await bob.receive(aliceId, ahead[1] as Uint8Array)
+    expect(kinds(startsOver)).toEqual(['mls_key_package'])
+    expect(startsOver.verification).toBeNull()
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+
+  it('when their tree does not have it: if one of them has asked and its frames do not open here either, not on its word alone', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    const foreign = (await inside(alice).commit([]))[0] as Uint8Array
+    // Alice's connection was gone, and Bob took her out.
+    await carol.sync([bobId, carolId])
+    await carol.receive(bobId, only(await bob.sync([bobId, carolId]), 'mls_public_message'))
+    await carol.sync(trio)
+    expect(kinds(await carol.receive(aliceId, foreign))).toEqual([])
+    expect(carol.hearsNot(true)).toBe(false)
+    expect(kinds(await carol.receive(aliceId, foreign))).toEqual([])
+    await carol.receive(bobId, inside(bob).hello())
+    // She could open Alice's frames until now: her call confirms it up to a second later.
+    expect(carol.hearsNot(false)).toBe(false)
+    expect(kinds(await carol.receive(aliceId, foreign))).toEqual([])
+    expect(carol.hearsNot(true)).toBe(true)
+    expect(kinds(await carol.confirmed())).toEqual(['mls_key_package'])
+    expect(carol.hearsNot(true)).toBe(false)
+    // Bob knows already when the commit comes.
+    await bob.sync(trio)
+    bob.hearsNot(true)
+    await bob.receive(carolId, inside(carol).hello())
+    expect(kinds(await bob.receive(aliceId, foreign))).toEqual(['mls_key_package'])
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+})
+
+describe('the lowest id lets in many at once', () => {
+  it('those who ask together, with one commit', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    at(OVERDUE)
+    for (const [id, group] of [[bobId, bob], [carolId, carol]] as const) await alice.receive(id, only(await group.apart(SINCE), 'mls_key_package'), true)
+    const step = await alice.sync(trio)
+    expect(kinds(step)).toEqual(['mls_welcome', 'mls_public_message'])
+    for (const group of [bob, carol]) expect((await group.receive(aliceId, only(step, 'mls_welcome'))).verification?.code).toBe(step.verification?.code)
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+
+  it('one by one when a package among them is bad', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    at(OVERDUE)
+    const [good, bad] = [only(await bob.apart(SINCE), 'mls_key_package'), only(await carol.apart(SINCE), 'mls_key_package').slice()]
+    bad[bad.length - 1] = (bad[bad.length - 1] as number) ^ 1
+    await alice.receive(carolId, bad, true)
+    await alice.receive(bobId, good, true)
+    const step = await alice.sync(trio)
+    expect((await bob.receive(aliceId, only(step, 'mls_welcome'))).verification?.code).toBe(step.verification?.code)
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+
+  it('and a member that has just asked again when it comes back with a new page: a question does not use up its turn', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    at(OVERDUE)
+    expect(kinds(await alice.receive(carolId, only(await carol.apart(SINCE), 'mls_key_package')))).toEqual(['mls_welcome', 'mls_public_message'])
+    const page = await open(carolId)
+    expect(kinds(await alice.receive(carolId, only(await page.sync(trio), 'mls_key_package')))).toEqual(['mls_welcome', 'mls_public_message'])
+    await closeAll(alice, bob, carol, page)
+  }, 60_000)
+
+  it('and ninety newcomers, in as many commits as fit into a handshake each', { timeout: 60_000 }, async () => {
+    vi.useFakeTimers({ toFake: FAKED, now: START })
+    const lead = await open(aliceId)
+    await lead.sync([aliceId])
+    const ids = Array.from({ length: 90 }, (_, index) => fixtureId(index + 100))
+    await lead.sync([aliceId, ...ids])
+    for (const id of ids) {
+      const page = await open(id)
+      await lead.receive(id, only(await page.sync([aliceId, id]), 'mls_key_package'), true)
+      await page.close()
+    }
+    const step = await lead.sync([aliceId, ...ids])
+    expect(kinds(step)).toEqual(Array.from({ length: 5 }, () => ['mls_welcome', 'mls_public_message']).flat())
+    expect(step.verification?.members).toHaveLength(91)
+    expect(Math.max(...step.wires.map(wire => wire.length))).toBeLessThan(HANDSHAKE_MAX_BYTES)
+    await lead.close()
+  })
 })
 
 describe('which answer it takes', () => {
@@ -244,12 +413,17 @@ describe('which answer it takes', () => {
     await closeAll(back, bob, carol, other)
   }, 60_000)
 
-  it('not one that comes later than 10 s', async () => {
-    const { back, bob, carol, asked } = await carolAsked()
-    const answer = only(await back.receive(carolId, asked), 'mls_welcome')
-    at(10_001)
-    expect((await carol.receive(aliceId, answer)).verification?.members).toEqual(trio)
-    await closeAll(back, bob, carol)
+  it('not one that comes later than 10 s, and a little more for each member of the Talk', async () => {
+    const late = async (ms: number) => {
+      const { back, bob, carol, asked } = await carolAsked()
+      const answer = only(await back.receive(carolId, asked), 'mls_welcome')
+      at(ms)
+      const members = (await carol.receive(aliceId, answer)).verification?.members
+      await closeAll(back, bob, carol)
+      return members
+    }
+    expect(await late(10_600)).toEqual([aliceId, carolId])
+    expect(await late(10_601)).toEqual(trio)
   }, 60_000)
 
   it('not one of an id that is not the lowest any more', async () => {
@@ -260,7 +434,8 @@ describe('which answer it takes', () => {
     await bob.sync([bobId, carolId])
     const joined = await bob.receive(carolId, only(await carol.sync([bobId, carolId]), 'mls_key_package'))
     await carol.receive(bobId, only(joined, 'mls_welcome'))
-    const asked = only(await carol.apart(), 'mls_key_package')
+    at(OVERDUE)
+    const asked = only(await carol.apart(SINCE), 'mls_key_package')
     const elsewhere = await open(bobId)
     await elsewhere.sync([bobId])
     const answer = await sideDoor(elsewhere, asked)

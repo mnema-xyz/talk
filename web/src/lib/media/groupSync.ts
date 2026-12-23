@@ -211,7 +211,8 @@ export abstract class GroupSync extends GroupCommits {
     if (this.canCommit(others)) {
       wires.push(...await this.commitRemoves(others))
       wires.push(...await this.commitAdds(others))
-    }
+      wires.push(...await this.commitSwaps())
+    } else this.askers.clear()
     await this.freshWhenAlone()
     this.announceGroupOfOne(others, wires)
     return this.step(wires)

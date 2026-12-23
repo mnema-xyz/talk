@@ -7,7 +7,7 @@ import { ref, shallowRef } from 'vue'
 import { platform, type PlatformSocket } from '../shared/lib/platform'
 import { visibleInterval } from '../shared/lib/pageVisibility'
 import type { ClientEventPayloads } from '../types/events'
-import { momentNow } from '../shared/lib/moment'
+import { momentNow, type Moment } from '../shared/lib/moment'
 
 type Timer = ReturnType<typeof setTimeout>
 
@@ -65,8 +65,10 @@ export function createSocketState() {
     reconnectCheckSeq: 0,
     stopPing: undefined as (() => void) | undefined,
     lastPongAt: 0,
-    // The last sign of the server on this connection: it opened, or a frame came.
+    // When the server was last known to be there: the moment I sent the newest ping it has answered.
     lastHeard: momentNow(),
+    // The pings of this connection that it has not answered yet, oldest first.
+    pings: [] as Moment[],
     lastPingAt: 0,
     reconnectTimer: undefined as Timer | undefined,
     connectTimer: undefined as Timer | undefined,
@@ -91,6 +93,26 @@ function detachSocket(socket: PlatformSocket) {
   socket.close()
 }
 
+/** Asks the server whether it is there, and keeps when that was. */
+function ping(s: SocketState) {
+  const at = momentNow()
+  s.pings.push(at)
+  sendSocketEvent(s, 'ping', { t: at.wall })
+}
+
+/**
+ * The server answered the ping that said `t`: it was there when I sent that one.
+ * When I read the answer, or any other frame, says nothing about it. A device that
+ * slept reads at the wake what came before, and only then that the connection is
+ * gone.
+ */
+export function pingAnswered(s: SocketState, t: number) {
+  const sent = s.pings.findIndex(at => at.wall === t)
+  if (sent < 0) return
+  s.lastHeard = s.pings[sent] as Moment
+  s.pings = s.pings.slice(sent + 1)
+}
+
 function startPingHeartbeat(s: SocketState, session: SocketSession) {
   stopPingHeartbeat(s)
   s.lastPongAt = Date.now()
@@ -106,7 +128,7 @@ function startPingHeartbeat(s: SocketState, session: SocketSession) {
     const now = Date.now()
     // Keep the oldest unanswered ping as the reference so the wait keeps growing until a pong arrives.
     if (s.lastPingAt <= s.lastPongAt) s.lastPingAt = now
-    sendSocketEvent(s, 'ping', { t: now })
+    ping(s)
   }, PING_INTERVAL_MS, { hiddenMs: () => (s.host?.inCall?.() ? PING_INTERVAL_MS : PING_HIDDEN_INTERVAL_MS), catchUp: false })
 }
 
@@ -181,14 +203,14 @@ function isCurrentSession(s: SocketState, session: SocketSession): boolean {
 function handleSocketOpen(s: SocketState, session: SocketSession) {
   if (!isCurrentSession(s, session)) return
   clearTimeout(s.connectTimer)
-  s.lastHeard = momentNow()
+  s.pings = []
   s.isConnected.value = true
   s.wasConnected.value = true
   s.reconnectAttempt.value = 0
   s.nextRetryAt.value = 0
   s.reconnectDelay = 1000
   startPingHeartbeat(s, session)
-  sendSocketEvent(s, 'ping', { t: Date.now() })
+  ping(s)
   s.host?.connected()
   if (s.hadConnection) s.reconnectCount.value++
   s.host?.resync()
@@ -232,7 +254,6 @@ export function openSocket(s: SocketState) {
   socket.onopen = () => handleSocketOpen(s, session)
   socket.onmessage = (event: { data: string }) => {
     if (!isCurrentSession(s, session)) return
-    s.lastHeard = momentNow()
     s.host?.message(event.data)
   }
   socket.onclose = (event?: { code?: number }) => handleSocketClose(s, session, event)
@@ -275,13 +296,13 @@ export function installSocketRetry(s: SocketState) {
   const wake = () => {
     if (!s.host?.isAuthenticated()) return false
     if (!s.ws.value || !s.isConnected.value) reconnectNow(s, false)
-    else sendSocketEvent(s, 'ping', { t: Date.now() })
+    else ping(s)
     return true
   }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return
-      if (!wake() && s.isConnected.value) sendSocketEvent(s, 'ping', { t: Date.now() })
+      if (!wake() && s.isConnected.value) ping(s)
     })
   }
   // The network is back: reconnect at once, or find out whether a socket that looks open still works.

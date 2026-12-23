@@ -7,7 +7,7 @@ import { webcrypto } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { fixtureId } from '../../test-fixtures.fixture'
 import { SEAT_GRACE_MS } from '../../stores/voice/awaited'
-import { ReloadTalk, type TalkOptions } from './reloadTalk.fixture'
+import { PING_MS, ReloadTalk, type TalkOptions } from './reloadTalk.fixture'
 
 const previous = globalThis.crypto
 beforeAll(() => { vi.stubGlobal('crypto', webcrypto) })
@@ -46,7 +46,7 @@ function returns(ids: string[], order: number[], down: number, spread: number): 
 const lossesOf = (room: ReloadTalk) => [...room.tabs.values()].reduce((sum, tab) => sum + tab.startOvers, 0)
 
 describe('the server restarts and everybody comes back within the seat grace', () => {
-  const away = [1000, 2000, 5000, 19_000].flatMap(down => [0, 4000, 10_000].map(spread => ({ down, spread })))
+  const away = [1000, 2000, 5000, 14_000].flatMap(down => [0, 4000, 10_000].map(spread => ({ down, spread })))
 
   it.each([3, 4, 5])('a Talk of %i goes on with the keys it had: no member is without them, and none gets new ones', { timeout: 120_000 }, async (members) => {
     const ids = idsOf(members)
@@ -86,7 +86,7 @@ describe('members who do not come back', () => {
       const room = await formed(ids)
       const left = ids.filter((_, index) => index !== gone)
       room.restart(new Map(left.map((id, rank) => [id, 2000 + rank * 3000])))
-      await room.run(SEAT_GRACE_MS - 1000, 100)
+      await room.run(SEAT_GRACE_MS - PING_MS - 1000, 100)
       for (const id of left) expect(room.holders(id), `member ${id.slice(-2)} still waits`).toContain(ids[gone])
       await room.run(3000, 100)
       for (const id of left) expect(room.holders(id), `member ${id.slice(-2)} waits no longer`).toEqual(left)

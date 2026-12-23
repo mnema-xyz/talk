@@ -6,7 +6,7 @@ import { toggleScreenAudioMute, setScreenQuality, resetScreenQuality, openScreen
 import { setSubscriptionSink, isCameraHidden, isCameraOffscreen, setCameraHidden, toggleCameraHidden, setAllCamerasOff, setHideNoVideo, toggleHideNoVideo, resendSubscriptions, setVideoPaused, cameraStreamOf, canFocusCamera, focusCamera, unfocusCamera, toggleCameraFocus, setUserVideoStream, removeUserVideoStream } from './voice/cameras'
 import { setVisibleCameras, resetCameraVisibility, handleCamerasCapped, isCameraCapped, installCameraVisibility } from './voice/cameraVisibility'
 import { watchScreen, unwatchScreen, focusScreen, focusOwnScreen, setRemoteScreen, removeRemoteScreen, handleMediaState, handleScreenViewers, handleScreenLayers, setScreenFit, handleScreenQuality, handleLayersWanted, setScreenChoice, viewersOf, resetRemoteMedia, dropEndedWatches } from './voice/screens'
-import { connectionLost } from './voice/awaited'
+import { connectionLost, endWaits } from './voice/awaited'
 import { updateUser, setVoiceRooms, syncSpeakingVisibility, joinedAtOf, setVoiceSnapshot, handleVoiceStateUpdate, handleSpeakingEvent, handleMuteState, muteStateOf, isSpeaking, setChannel, disconnect } from './voice/room'
 import { setCameraSize } from './voice/cameraFit'
 import { installStage } from './voice/cameras'
@@ -137,6 +137,7 @@ function exposedActions(cs: VoiceState) {
     joinedAtOf: bind(joinedAtOf),
     setVoiceSnapshot: bind(setVoiceSnapshot),
     connectionLost: bind(connectionLost),
+    endWaits: bind(endWaits),
     handleVoiceStateUpdate: bind(handleVoiceStateUpdate),
     handleSpeakingEvent: bind(handleSpeakingEvent),
     handleMuteState: bind(handleMuteState),
