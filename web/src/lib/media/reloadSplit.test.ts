@@ -199,6 +199,22 @@ describe('a large Talk', () => {
     expect(await lastApart(room, ids.slice(2), 90)).toBe(0)
   })
 
+  it.each([
+    [5, 0], [20, 0], [20, 4],
+  ])('and so it does when the lowest one was away for %i s before, and %i of them came in meanwhile', { timeout: 60_000 }, async (away, newcomers) => {
+    const ids = idsOf(12)
+    // They came in one by one, so each looks after its group at a moment of its own, some of them while the lowest one is away.
+    const room = await formed(ids)
+    const together = (at: number) => pick(ids, [0, 1]).forEach((id, order) => room.reload(id, at + order * 300, 300))
+    together(500)
+    for (const id of ids.slice(12 - newcomers)) room.leave(id, 25_000, 15_000)
+    room.leave(ids[0] as string, 30_000, away * 1000)
+    together(80_000)
+    together(92_000)
+    await room.run(60_000, 250)
+    expect(await lastApart(room, ids.slice(2), 120)).toBe(0)
+  })
+
   it('of sixty is not moved by a lowest id that sends frames nobody can open: one member asks, and the answer is enough for all', { timeout: 240_000 }, async () => {
     const [lowest, ...others] = SIXTY as [string, ...string[]]
     const room = await formed(SIXTY, {}, 10)

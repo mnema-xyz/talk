@@ -251,6 +251,17 @@ export class ReloadTalk {
     this.after(at + PAGE_LOAD_MS + joinAfter, () => this.join(id))
   }
 
+  /** The member leaves the Talk `at` ms from now and comes back `away` ms later, with a new page. */
+  leave(id: string, at: number, away: number) {
+    this.after(at, async () => { await this.unload(id); this.vacate(id) })
+    this.after(at + away, async () => {
+      this.seat(id)
+      this.announce()
+      await this.start(id)
+      this.join(id)
+    })
+  }
+
   /** From now on nobody can open the frames of the member, whatever the group says. */
   sendsGarbage(id: string) { this.garbage.add(id) }
 

@@ -11,7 +11,8 @@ const NO_WAIT: Wait = { at: -Infinity, wait: 0 }
 /**
  * A listed member's page as far as I know it: its signature key, when it came (null when it was there before me), whether
  * it has sent a commit or a welcome since, when I may ask it (again) to let me in, and when it and the two before it took
- * the place of another. Those the members of a group count alike, whether they saw that member come or not: the tree says which key was there before.
+ * the place of a key in the tree of my group. All members of the group see such a change alike. What only I know must not
+ * count, or some would follow a page and the others not: whether I met that member before it was away, for one.
  */
 interface Page { signer: Uint8Array | null, loadedAt: number | null, shown: boolean, wait: Wait, changes: number[] }
 const unknownPage = (): Page => ({ signer: null, loadedAt: null, shown: false, wait: NO_WAIT, changes: [] })
@@ -72,7 +73,7 @@ export abstract class GroupSplit extends GroupMerge {
       return
     }
     page.loadedAt = clock.now()
-    if (page.signer) page.changes = [...page.changes, page.loadedAt].slice(-3)
+    if (members?.has(from)) page.changes = [...page.changes, page.loadedAt].slice(-3)
     page.signer = new Uint8Array(signer)
     page.shown = false
     // For all members of my group at the same moment. Nothing else shortens the wait.
@@ -107,8 +108,6 @@ export abstract class GroupSplit extends GroupMerge {
 
   protected override async tickNow(): Promise<MediaStep> {
     const step = await super.tickNow()
-    // Kept for a while after the member left: who leaves and comes back all the time is as restless as who reloads.
-    for (const [id, page] of [...this.pages]) if (!this.hinted.has(id) && clock.now() - (page.loadedAt ?? 0) >= RESTLESS_MS) this.pages.delete(id)
     const lead = this.lead()
     const since = lead !== null && this.hasLeftLeaf(lead) ? this.returned.get(lead)?.at : undefined
     if (since === undefined || !this.isDue(since + OTHER_STATE_MS)) return step
@@ -254,8 +253,9 @@ export abstract class GroupSplit extends GroupMerge {
       if (this.outcomeOpen() && !this.unheard) this.unconfirmedAt = clock.now()
       return this.outcomeOpen() && this.unheard
     }
-    // Of an epoch before I came in I cannot say whether it was one of this group: that takes a new page of that id besides.
-    if (this.enteredAt === null || (content.epoch < this.enteredAt && !this.hasLeftLeaf(from))) return false
+    // Of an epoch before I came in I cannot say whether it was one of this group: that takes a new page of that id besides, or a
+    // question just now by one who has been here longer and can. Its answer is for all of us, or that one would move alone.
+    if (this.enteredAt === null || (content.epoch < this.enteredAt && !this.hasLeftLeaf(from) && !this.outcomeOpen())) return false
     const tag = 'confirmationTag' in auth ? auth.confirmationTag : null
     return content.epoch < mine.groupContext.epoch && tag !== null && !this.tags.some(known => sameBytes(known, tag))
   }
@@ -280,7 +280,10 @@ export abstract class GroupSplit extends GroupMerge {
   protected override startEpoch(state: ClientState) {
     super.startEpoch(state)
     this.enteredAt ??= state.groupContext.epoch
-    for (const id of treeMembers(state).keys()) this.pageOf(id).signer ??= treeLeafSigner(state, id)
+    const members = treeMembers(state)
+    for (const id of members.keys()) this.pageOf(id).signer ??= treeLeafSigner(state, id)
+    // Out of the tree, and so anew for everyone with this commit, whoever comes back.
+    for (const [id, page] of this.pages) if (!members.has(id)) page.changes = []
     this.tags = [...this.tags, new Uint8Array(state.confirmationTag)].slice(-8)
   }
 

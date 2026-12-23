@@ -1088,10 +1088,11 @@ details and the limits.
   commit or a welcome, or, alone in its group, by saying after a few seconds
   that it is still here) or has been there for 90 seconds, and after the third
   change of its page within five minutes only once the new one has been there
-  for those 90 seconds, also when it left the Talk in between. A change is a
-  new signature key in place of the one the tree had, so the members of a group
-  count alike, whether they saw that id come or not; only one that came in
-  between two changes knows fewer, and may follow such a page alone. And one
+  for those 90 seconds. A change is a new signature key in place of one that is
+  in the tree, and once an id is out of the tree its count starts anew: all
+  members of a group see both alike, and what only some of them remember does
+  not count. One that came in between two changes, or whose connection was down
+  during one, still knows fewer, and may follow such a page alone. And one
   member of a group asks first, by turns a second apart, while the others wait
   for what comes of it, for 5 seconds after each question and 15 at most. The
   answer tells all of them at the same moment. A commit that verifies against
@@ -1106,10 +1107,16 @@ details and the limits.
   rotation does), which shows the others that it holds a group. Asking has a
   limit per page of the asked id (once per 30 seconds, doubling to five
   minutes), and so has showing. What is left to a malicious lowest id is what
-  the role always gave it: it can let those who ask into a group of its choice.
-  The server can do the same in its name, after making its frames unreadable,
-  and the member is told nothing but the new safety code; that is a quieter way
-  to what it can do anyway, as said above.
+  the role always gave it: it can let those who ask into a group of its choice,
+  only some of them if it likes, and do so again each time it leaves and comes
+  back. The server can do the same in its name, after making its frames
+  unreadable, and the member is told nothing but the new safety code; that is a
+  quieter way to what it can do anyway, as said above. Two members who hold the
+  two lowest ids and keep reloading together can make the others move with them
+  each time, until the third change. In a Talk of 45 and more that takes a few
+  seconds, in which up to half of the others do not hear the rest: up to 10
+  seconds in the first minute, 3 at a stretch. They hear nothing they may not,
+  and it ends when they stop or are removed.
   **Key lifetime.** An epoch lasts 30 minutes, plus or minus a random
   two-minute jitter per epoch so Talks do not rotate in step, and the
   committer notices an old epoch on a 30-second check, so an awake committer
@@ -1216,15 +1223,20 @@ details and the limits.
   Talk this client may see, when it says that the member left, when the member is no longer in the
   member list, and when that list cannot be read. So a ban or a deleted account
   takes the keys as fast as without a restart, also while the lowest id is not
-  back. What remains is a member who loses the right to join, or is signed out
-  by a kick, after the restart and before it was back: no event tells the
-  others, so it can hold the key of that epoch for the rest of the 30 seconds,
-  without a media connection to use it on. And a member that comes back after the
-  others have taken somebody out goes on with the key it had until it learns of
-  the new one, so what it sends until then is sealed with a key the removed
-  member holds: for about 8 seconds when everybody speaks, about 40 when the
-  lowest id is muted, and until the next commit when nobody speaks. That is the
-  same without a restart. A client that comes back and is not
+  back. What remains is a kick the others do not hear of in time. A member who
+  loses the right to join, or is signed out by a kick, after the restart and
+  before it was back: no event tells the others, so it can hold the key of that
+  epoch for the rest of the 30 seconds. And a member who was back and is kicked
+  while the lowest id is still on its way: that id does not find it in its
+  first list and waits for it like for the others, so the key this member knows
+  can stay in use for up to 23 seconds (3 without a restart), never beyond the
+  30. Neither has a media connection left to use it on, and a ban takes the
+  keys at once in both cases. And a member that comes back after the others
+  have taken somebody out goes on with the key it had until it learns of the
+  new one, so what it sends until then is sealed with a key the removed member
+  holds: for about 8 seconds when everybody speaks, about 40 when the lowest id
+  is muted, and until the next commit when nobody speaks. That is the same
+  without a restart. A client that comes back and is not
   listed with the stay it had, without proof of a restart, has lost its seat: it
   drops all its keys at that first list and joins the group anew. A receiver accepts a removal for silence from the limit
   minus one maintenance interval (19.5 minutes in production), measured by

@@ -150,10 +150,18 @@ describe('a commit of the lowest id that is not for my group', () => {
     await closeAll(alice, bob, carol)
   }, 60_000)
 
-  it('says nothing about an epoch before I came into the group, unless that id has come back with a new page since', async () => {
+  it('says nothing about an epoch before I came into the group, unless one of the group has just asked', async () => {
     const { alice, bob, carol } = await threeInOne()
     const early = (await inside((await pageOf(aliceId)).page).commit([]))[0] as Uint8Array
     expect(kinds(await carol.receive(aliceId, early))).toEqual([])
+    await carol.receive(bobId, inside(bob).hello())
+    expect(kinds(await carol.receive(aliceId, early))).toEqual(['mls_key_package'])
+    await closeAll(alice, bob, carol)
+  }, 60_000)
+
+  it('or that id has come back with a new page since', async () => {
+    const { alice, bob, carol } = await threeInOne()
+    const early = (await inside((await pageOf(aliceId)).page).commit([]))[0] as Uint8Array
     const back = await pageOf(aliceId)
     await carol.receive(aliceId, back.hello)
     expect(kinds(await carol.receive(aliceId, early))).toEqual(['mls_key_package'])
@@ -215,18 +223,11 @@ describe('whom it asks', () => {
     await closeAll(back, bob, carol, next.page)
   }, 60_000)
 
-  it.each([
-    ['reloads', false], ['leaves the Talk and comes back', true],
-  ])('not the third page within five minutes of a member that %s, whatever it shows, until it has stayed for 90 s', async (_how, leaves) => {
+  it('not the third page of a member within five minutes, whatever it shows, until it has stayed for 90 s', async () => {
     const { back, bob, carol } = await carolAsked()
     const pages = [back]
     for (const second of [10, 20]) {
       at(second * 1000)
-      if (leaves) {
-        await carol.sync([bobId, carolId])
-        await carol.maintain()
-        await carol.sync(trio)
-      }
       const next = await pageOf(aliceId)
       pages.push(next.page)
       await carol.receive(aliceId, next.hello)
