@@ -87,3 +87,22 @@ func TestUpgradeDocListsEveryMigrationFrom1_2(t *testing.T) {
 		t.Error("doc/upgrade.md must explain the intentional gap at 0060")
 	}
 }
+
+// verifyChecksums refuses a database that a newer release migrated, so no row of
+// the table may tell an operator that an older release copes with a migration.
+func TestUpgradeDocDoesNotPromiseThatAnOlderReleaseStarts(t *testing.T) {
+	data, err := os.ReadFile("../../doc/upgrade.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		number, row, ok := strings.Cut(strings.TrimPrefix(line, "| "), " | ")
+		if _, err := strconv.Atoi(number); !ok || err != nil {
+			continue
+		}
+		_, claim, ok := strings.Cut(strings.ToLower(row), "an older release ")
+		if ok && !strings.HasPrefix(claim, "refuses to start") {
+			t.Errorf("doc/upgrade.md, migration %s: \"an older release %s\", but it refuses to start", number, claim)
+		}
+	}
+}

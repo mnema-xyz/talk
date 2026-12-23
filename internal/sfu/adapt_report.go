@@ -39,7 +39,12 @@ func (w *lossWindow) add(now time.Time, r rtcp.ReceptionReport) float64 {
 		return noLossSample
 	}
 	expected := r.LastSequenceNumber - w.top
-	if now.Sub(w.at) < lossWindowEvery || expected < lossWindowPackets || expected > 1<<30 {
+	if expected > 1<<30 {
+		// The highest number went backwards (the sender's counter restarted): measure from here.
+		w.at, w.lost, w.top = now, r.TotalLost, r.LastSequenceNumber
+		return noLossSample
+	}
+	if now.Sub(w.at) < lossWindowEvery || expected < lossWindowPackets {
 		return noLossSample
 	}
 	// The cumulative count is 24 bits wide and signed: a repaired packet takes one off.
@@ -81,18 +86,49 @@ func ntpMiddle32(t time.Time) uint32 {
 }
 
 type adaptSignals struct {
+	now    time.Time
 	loss   float64
-	sample bool // loss is a new measurement
+	sample bool          // loss is a new measurement
+	span   time.Duration // how long the loss window was
 	rise   bool
 	narrow bool
 	recent int
 }
 
-func (a *adapter) updateLossStreak(loss float64) (severe bool) {
-	if loss >= adaptLossHigh {
-		a.highStreak++
-	} else {
+// windowSpan is how long the loss window that ends with this report was. Windows
+// follow each other without a gap (lossWindow), so it began where the last ended.
+func (a *adapter) windowSpan(now time.Time, sample bool) time.Duration {
+	if !sample {
+		return 0
+	}
+	span := now.Sub(a.windowAt)
+	a.windowAt = now
+	return span
+}
+
+// streakGap is the longest time after the last bad window in which another one
+// still makes a streak. A window ends once it has lossWindowPackets packets,
+// which takes a quiet share longer than adaptStreakGap: with a fixed limit its
+// windows never counted together and steady loss never moved the viewer. So the
+// limit is twice the length of that window; beyond it, or beyond
+// adaptStreakGapMax, the viewer was silent in between and starts over.
+func (a *adapter) streakGap() time.Duration {
+	return max(adaptStreakGap, min(2*a.highSpan, adaptStreakGapMax))
+}
+
+// updateLossStreak counts the bad windows that follow each other closely; a
+// window after a long silence starts a new streak.
+func (a *adapter) updateLossStreak(now time.Time, loss float64, span time.Duration) (severe bool) {
+	switch {
+	case loss < adaptLossHigh:
 		a.highStreak = 0
+	case a.highStreak > 0 && now.Sub(a.highAt) <= a.streakGap():
+		a.highStreak++
+	default:
+		a.highStreak = 1
+	}
+	if a.highStreak > 0 {
+		a.highAt, a.highSpan = now, span
 	}
 	return loss >= adaptLossSevere
 }
@@ -100,7 +136,7 @@ func (a *adapter) updateLossStreak(loss float64) (severe bool) {
 func (a *adapter) hasTrouble(s adaptSignals) bool {
 	severe := false
 	if s.sample {
-		severe = a.updateLossStreak(s.loss)
+		severe = a.updateLossStreak(s.now, s.loss, s.span)
 	}
 	switch {
 	case severe, a.highStreak >= 2:

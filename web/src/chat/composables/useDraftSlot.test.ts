@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { useDraftSlot } from './useDraftSlot'
 import { useAuthStore } from '../../stores/auth'
-import { clearAllDrafts, DRAFT_KEY_PREFIX, draftsAtRisk, getDraft, hasDraft, type DraftReply } from '../lib/drafts'
+import { beginDraftSession, clearAllDrafts, DRAFT_KEY_PREFIX, draftsAtRisk, getDraft, hasDraft, suspendDrafts, type DraftReply } from '../lib/drafts'
 import { userFixture } from '../../test-fixtures.fixture'
 
 const slot = ref<string | null>('c:one')
@@ -76,6 +76,18 @@ describe('draft per composer slot', () => {
     expect(hasDraft('me', 'c:one')).toBe(true)
     await typeText('')
     expect(hasDraft('me', 'c:one')).toBe(false)
+  })
+
+  it('saves the last text of a composer when the session ran out, for the same account\'s next sign-in', async () => {
+    beginDraftSession('me')
+    const view = mount(Harness)
+    text.value = 'typed just before'
+    await nextTick()
+    suspendDrafts()
+    useAuthStore().user = null
+    view.unmount()
+    beginDraftSession('me')
+    expect(getDraft('me', 'c:one')?.text).toBe('typed just before')
   })
 
   it('saves on unmount and never after sign-out', async () => {

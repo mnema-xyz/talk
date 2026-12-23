@@ -236,6 +236,24 @@ func TestSignOutAllOtherSessionsKeepsTheCurrentOne(t *testing.T) {
 	}
 }
 
+// A session that went idle but was not swept yet is ended by "sign out the others" like any other: it is a
+// sign-out, so it must not later be reported as having merely expired (which would keep its unsent text).
+func TestSignOutAllOtherSessionsAlsoEndsAnIdleOne(t *testing.T) {
+	e := newSessionEnv(t)
+	laptop := e.signIn(e.member, firefoxLinux)
+	phone := e.signIn(e.member, safariIPhone)
+	e.age(phone, 30*24*time.Hour)
+
+	rec := e.do(laptop, firefoxLinux, http.MethodPost, "/auth/sessions/revoke-others")
+	var out auth.RevokedSessions
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil || out.Revoked != 1 {
+		t.Fatalf("revoke others: %d %s", rec.Code, rec.Body)
+	}
+	if _, err := e.s.Authenticate(requestWithToken(e.s, phone)); err != auth.ErrNoSession {
+		t.Fatalf("an idle session signed out with the others answers %v, want the plain refusal", err)
+	}
+}
+
 func TestSessionsWithoutARowStartTheirInactivityClockAtFirstUse(t *testing.T) {
 	e := newSessionEnv(t)
 	// Issued before the upgrade: the cookie is valid but the table never saw it.

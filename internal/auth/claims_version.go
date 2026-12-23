@@ -21,11 +21,14 @@ func (s *Sessions) AuthenticateRequest(r *http.Request) (*User, int, error) {
 	}
 	claims, err := s.parseToken(c.Value)
 	if err != nil {
+		if old, ok := s.expiredClaims(c.Value); ok {
+			return nil, 0, s.refusal(r.Context(), old, true)
+		}
 		return nil, 0, ErrNoSession
 	}
 	u, tv, err := sessionUser(r.Context(), s.DB, claims.UserID, claims.ID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, 0, ErrNoSession
+		return nil, 0, s.refusal(r.Context(), claims, false)
 	}
 	if err != nil {
 		return nil, 0, err
@@ -82,4 +85,31 @@ func (s *Sessions) SessionAlive(ctx context.Context, userID uuid.UUID, jti strin
 		return false, err
 	}
 	return current == tv, nil
+}
+
+// refusal is the 401 for a session that no longer works: ErrSessionExpired when
+// it ended by age or inactivity alone (a token past its expiry, or a session idle
+// for longer than the community's limit) and the account and the session are
+// otherwise as they were, ErrNoSession (no header) for everything else, including
+// a lookup that fails.
+// expiredGraceDays is how long past its expiry a token still counts as one that merely ran out, and
+// how long its sign-out record is kept after that: without the record a signed-out session could not
+// be told from one that expired, so a token older than this is never reported as expired.
+const expiredGraceDays = 30
+
+func (s *Sessions) refusal(ctx context.Context, claims *Claims, tokenExpired bool) error {
+	if tokenExpired && (claims.ID == "" || claims.ExpiresAt == nil || time.Since(claims.ExpiresAt.Time) > expiredGraceDays*24*time.Hour) {
+		return ErrNoSession
+	}
+	var ended bool
+	err := s.DB.QueryRow(ctx, `SELECT EXISTS (
+			SELECT 1 FROM users WHERE id = $1 AND `+ActiveSQL("")+` AND NOT is_bot AND token_version = $3)
+		AND NOT EXISTS (SELECT 1 FROM revoked_sessions WHERE jti = $2 AND NOT idle)
+		AND ($4 OR EXISTS (SELECT 1 FROM user_sessions WHERE jti = $2 AND `+InactiveSessionSQL+`)
+			OR EXISTS (SELECT 1 FROM revoked_sessions WHERE jti = $2 AND idle))`,
+		claims.UserID, claims.ID, claims.TokenVersion, tokenExpired).Scan(&ended)
+	if err != nil || !ended {
+		return ErrNoSession
+	}
+	return ErrSessionExpired
 }

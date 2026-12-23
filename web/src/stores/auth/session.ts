@@ -1,8 +1,13 @@
 import type { Ref } from 'vue'
 import { onScopeDispose } from 'vue'
-import { onUnauthorized } from '../../shared/lib/api'
-import { clearAllDrafts } from '../../chat/lib/drafts'
+import { onUnauthorized, type ApiError } from '../../shared/lib/api'
+import { clearAllDrafts, suspendDrafts } from '../../chat/lib/drafts'
 import type { User } from '../../types/domain'
+
+/** Only the server's positive word keeps the drafts: the session ended by age or inactivity alone (header Mnema-Session-State: expired). No header, another value or an older server: treated as ended on purpose. */
+function sessionRanOut(error: ApiError): boolean {
+  return error.sessionState === 'expired'
+}
 
 /**
  * What the auth store tracks about the session. A response belongs to the
@@ -43,13 +48,18 @@ export function createSessionCore(user: Ref<User | null>): SessionCore {
     s.unauthorizedGeneration = null
     s.removeUnauthorized()
     const generation = s.generation
-    s.removeUnauthorized = onUnauthorized(() => {
+    s.removeUnauthorized = onUnauthorized(error => {
       // api invokes a request snapshot only while this exact callback is
       // still registered; every generation change removes it synchronously.
       advanceSession()
       s.unauthorizedGeneration = generation
+      // A session that ran out by age or inactivity keeps the drafts for the account's next sign-in; any other end does not.
+      // Messages waiting to be sent stay stored either way: the word "expired" gets lost on ordinary paths (a proxy that
+      // drops the header, a cookie that is gone), and a message that silently disappears is never noticed.
+      const expired = sessionRanOut(error)
+      if (expired) suspendDrafts()
       user.value = null
-      clearAllDrafts()
+      if (!expired) clearAllDrafts()
     })
     return s.generation
   }

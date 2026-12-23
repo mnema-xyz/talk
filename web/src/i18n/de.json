@@ -5394,6 +5394,7 @@
     "retryAnyway": "Trotzdem erneut senden",
     "retryAnywayFor": "Die Nachricht erneut senden, obwohl sie schon angekommen sein kann: {excerpt}",
     "expired": "sie ist möglicherweise schon angekommen und wurde deshalb nicht von selbst erneut gesendet",
+    "sessionExpired": "Deine Sitzung ist abgelaufen, bevor das gesendet wurde. Sende es erneut.",
     "editLabel": "Noch nicht gesendete Nachricht bearbeiten"
   },
   "lifetime": {

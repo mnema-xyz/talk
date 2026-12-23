@@ -38,8 +38,13 @@ func TestLogoutRevokesOnlyThatSession(t *testing.T) {
 	if err := s.Revoke(requestWithToken(s, first)); err != nil {
 		t.Fatalf("revoking twice must be harmless: %v", err)
 	}
-	if _, err := s.Authenticate(requestWithToken(s, first)); err == nil {
+	_, err = s.Authenticate(requestWithToken(s, first))
+	if err == nil {
 		t.Fatal("a copied cookie still works after logout")
+	}
+	// A signed-out session sends no header: a client keeps the unsent text only of a session that ran out.
+	if err != ErrNoSession {
+		t.Fatalf("a signed-out session answers %v, want the plain refusal", err)
 	}
 	if _, err := s.Authenticate(requestWithToken(s, second)); err != nil {
 		t.Fatalf("another session of the same user must stay valid: %v", err)
@@ -80,7 +85,7 @@ func TestRevokeIgnoresUnusableTokensAndPrunesExpiredEntries(t *testing.T) {
 		t.Fatalf("nothing should be recorded yet: %d %v", n, err)
 	}
 
-	if _, err := p.Exec(ctx, `INSERT INTO revoked_sessions (jti, expires_at) VALUES ('old', NOW() - INTERVAL '1 hour')`); err != nil {
+	if _, err := p.Exec(ctx, `INSERT INTO revoked_sessions (jti, expires_at) VALUES ('old', NOW() - INTERVAL '31 days'), ('recent', NOW() - INTERVAL '1 hour')`); err != nil {
 		t.Fatal(err)
 	}
 	tok, _ := IssueToken(admin.ID, 0, s.Secret, s.TTL)
@@ -90,7 +95,11 @@ func TestRevokeIgnoresUnusableTokensAndPrunesExpiredEntries(t *testing.T) {
 	if err := p.QueryRow(ctx, `SELECT COUNT(*) FROM revoked_sessions WHERE jti = 'old'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("expired revocation not pruned: %d %v", n, err)
 	}
-	if err := p.QueryRow(ctx, `SELECT COUNT(*) FROM revoked_sessions`).Scan(&n); err != nil || n != 1 {
+	// Kept for a while past its expiry, so a signed-out session is never mistaken for one that ran out.
+	if err := p.QueryRow(ctx, `SELECT COUNT(*) FROM revoked_sessions WHERE jti = 'recent'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("recently expired revocation pruned too early: %d %v", n, err)
+	}
+	if err := p.QueryRow(ctx, `SELECT COUNT(*) FROM revoked_sessions WHERE jti NOT IN ('old', 'recent')`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("live revocation missing: %d %v", n, err)
 	}
 }

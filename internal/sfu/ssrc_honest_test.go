@@ -82,14 +82,28 @@ func firefoxLikeViewer(t *testing.T, lines int) {
 		sdp, _ := viewer.answerSDP.Load().(string)
 		return strings.Count(sdp, "\r\nm=") == lines
 	})
-	time.Sleep(200 * time.Millisecond)
 	ssrcs := append([]uint32(nil), declared...)
+	// The SFU takes the SSRCs of the answer in as declared when it has applied it;
+	// reports sent before that would name SSRCs it does not know yet.
+	waitSFUCondition(t, "the SFU to know the declared SSRCs", func() bool {
+		peer.rtcp.mu.Lock()
+		defer peer.rtcp.mu.Unlock()
+		return peer.PC.SignalingState() == webrtc.SignalingStateStable && len(peer.rtcp.declared) >= len(ssrcs)
+	})
+	// Five rounds of reports, paced as a browser sends them (more at a time would
+	// be a flood, which is what the cap is for). Then the test waits until the SFU
+	// has taken in every declared SSRC as a quiet stream: how long that takes
+	// depends on the CPU, so it waits for that state (bounded, 10 s) and not for a
+	// time. An honest viewer is never counted as unknown.
 	for range 5 {
 		reportFromEachLine(viewer, ssrcs)
 		time.Sleep(100 * time.Millisecond)
 	}
-	time.Sleep(300 * time.Millisecond)
-	unknown, buffered, quiet := peer.rtcp.counts()
+	var unknown, buffered, quiet int
+	waitSFUCondition(t, "every declared SSRC to be taken in as a quiet stream", func() bool {
+		unknown, buffered, quiet = peer.rtcp.counts()
+		return quiet >= len(ssrcs) || unknown != 0 || peer.PC.ConnectionState() != webrtc.PeerConnectionStateConnected
+	})
 	t.Logf("%d lines, %d declared SSRCs reporting: %d unknown, %d buffered, %d quiet streams",
 		lines, len(ssrcs), unknown, buffered, quiet)
 	if peer.PC.ConnectionState() != webrtc.PeerConnectionStateConnected {

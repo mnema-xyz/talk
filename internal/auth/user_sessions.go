@@ -62,14 +62,23 @@ func (s *Sessions) pruneTouched() {
 }
 
 // EndSessions signs the sessions out for good: their ids join revoked_sessions
-// until their tokens would have expired anyway, and the push subscriptions of
+// until 30 days after their tokens would have expired anyway (expiredGraceDays),
+// and the push subscriptions of
 // those sessions go with them. The caller removes the user_sessions rows.
-func EndSessions(ctx context.Context, q db.Querier, jtis []string, expires []time.Time) error {
+//
+// idle says the sessions ended by inactivity alone (the sweep): the record is
+// written with it in the same statement, so a client can tell it from a sign-out
+// (ErrSessionExpired). An idle end never changes a record that exists: a
+// sign-out that was recorded first stays one. A deliberate end (idle false)
+// replaces an idle record that was written first: signing out is never reported
+// as an expiry, whichever of the two came first.
+func EndSessions(ctx context.Context, q db.Querier, jtis []string, expires []time.Time, idle bool) error {
 	if len(jtis) == 0 {
 		return nil
 	}
-	if _, err := q.Exec(ctx, `INSERT INTO revoked_sessions (jti, expires_at)
-		SELECT * FROM unnest($1::text[], $2::timestamptz[]) ON CONFLICT DO NOTHING`, jtis, expires); err != nil {
+	if _, err := q.Exec(ctx, `INSERT INTO revoked_sessions (jti, expires_at, idle)
+		SELECT j, e, $3 FROM unnest($1::text[], $2::timestamptz[]) AS t(j, e)
+		ON CONFLICT (jti) DO UPDATE SET idle = revoked_sessions.idle AND EXCLUDED.idle`, jtis, expires, idle); err != nil {
 		return fmt.Errorf("revoke sessions: %w", err)
 	}
 	if _, err := q.Exec(ctx, `DELETE FROM push_subscriptions WHERE session_id = ANY($1)`, jtis); err != nil {

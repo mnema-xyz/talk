@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/mnema-xyz/talk/v3/internal/db"
 	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
@@ -16,6 +17,13 @@ const userKey contextKey = iota
 
 // ErrNoSession is the refusal of a request that carries no valid session.
 var ErrNoSession = httpx.ErrUnauthorized("authentication required")
+
+// ErrSessionExpired is the refusal of a request whose session ended by age (the
+// token ran out) or by inactivity alone, and nothing else: not signed out, no
+// password change, account still active. Same status, code and message as
+// ErrNoSession; it only adds the Mnema-Session-State: expired header, so a client
+// may keep the unsent text. Every other refusal sends no header.
+var ErrSessionExpired = httpx.ErrSessionExpired("authentication required")
 
 // Sessions issues and validates the HttpOnly session cookie. The token never
 // touches JavaScript, so an XSS bug cannot exfiltrate it.
@@ -47,6 +55,13 @@ func (s *Sessions) CookieName() string {
 	return "mnema_session"
 }
 
+// cookieGrace is how long the cookie outlives its token. A session that ends by
+// age while someone is typing then still reaches the server once with its
+// expired token, which lets the server say "expired" (Mnema-Session-State) so the
+// client keeps the unsent text; a browser that dropped the cookie at the token's
+// last second would send nothing. The expired token authenticates no route.
+const cookieGrace = 24 * time.Hour
+
 // Start issues a session for the user and sets the cookie. The session list
 // learns of it with the session's first authenticated request (see touch).
 func (s *Sessions) Start(w http.ResponseWriter, u *User, tokenVersion int) error {
@@ -54,7 +69,7 @@ func (s *Sessions) Start(w http.ResponseWriter, u *User, tokenVersion int) error
 	if err != nil {
 		return err
 	}
-	http.SetCookie(w, s.cookie(token, int(s.TTL.Seconds())))
+	http.SetCookie(w, s.cookie(token, int((s.TTL+cookieGrace).Seconds())))
 	return nil
 }
 
@@ -70,15 +85,21 @@ func (s *Sessions) Revoke(r *http.Request) error {
 	if err != nil || claims.ID == "" || claims.ExpiresAt == nil {
 		return nil
 	}
-	if _, err := s.DB.Exec(r.Context(), `DELETE FROM revoked_sessions WHERE expires_at < NOW()`); err != nil {
+	ctx := r.Context()
+	if _, err := s.DB.Exec(ctx, `DELETE FROM revoked_sessions WHERE expires_at < NOW() - make_interval(days => $1)`, expiredGraceDays); err != nil {
 		return err
 	}
-	if _, err = s.DB.Exec(r.Context(), `INSERT INTO revoked_sessions (jti, expires_at) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-		claims.ID, claims.ExpiresAt.Time); err != nil {
-		return err
-	}
-	_, err = s.DB.Exec(r.Context(), `DELETE FROM user_sessions WHERE jti = $1`, claims.ID)
-	return err
+	// One transaction: the record and the removal of the session stand or fall
+	// together, so the sweep never sees a signed-out session that is still listed.
+	// The row is removed first, as the sweep does: both take its lock before they
+	// write the record, so they cannot wait for each other. A sign-out replaces an
+	// idle record the sweep wrote first (EndSessions).
+	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `DELETE FROM user_sessions WHERE jti = $1`, claims.ID); err != nil {
+			return err
+		}
+		return EndSessions(ctx, tx, []string{claims.ID}, []time.Time{claims.ExpiresAt.Time}, false)
+	})
 }
 
 // End clears the session cookie.
