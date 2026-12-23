@@ -40,6 +40,7 @@ type Service struct {
 
 	mu         sync.Mutex // serializes loads
 	lastForced time.Time  // guarded by mu
+	busyAt     time.Time  // guarded by mu: when a load last found no free connection
 	cur        atomic.Pointer[Snapshot]
 	prev       atomic.Pointer[Snapshot] // the snapshot in force before the latest Invalidate
 	gen        atomic.Uint64
@@ -147,11 +148,17 @@ func (s *Service) Snapshot(ctx context.Context) (*Snapshot, error) {
 }
 
 func (s *Service) reload(ctx context.Context, forced bool) (*Snapshot, error) {
+	asked := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	if snap := s.reuseCurrentSnapshot(now, forced); snap != nil {
 		return snap, nil
+	}
+	// The load this caller queued behind waited in vain for a connection: its
+	// answer is this caller's too, or each would wait out the limit in turn.
+	if asked.Before(s.busyAt) {
+		return nil, db.ErrBusy
 	}
 	if forced {
 		s.lastForced = now
@@ -159,6 +166,9 @@ func (s *Service) reload(ctx context.Context, forced bool) (*Snapshot, error) {
 	gen := s.gen.Load()
 	snap, err := s.load(ctx, now)
 	if err != nil {
+		if db.IsBusy(err) {
+			s.busyAt = s.now()
+		}
 		return nil, err
 	}
 	// A change that happened while loading may not be in snap: serve it to

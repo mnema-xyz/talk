@@ -18,6 +18,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/mnema-xyz/talk/v3/internal/db"
 )
 
 // Stable machine-readable error codes. Clients branch on these strings, so
@@ -117,12 +119,28 @@ func ErrInternal(msg string) *APIError {
 	return NewAPIError(http.StatusInternalServerError, CodeInternalError, msg)
 }
 
-// ErrServer logs err and returns a sanitized 500. Use it whenever a failure
-// originates from a downstream system (Postgres, S3) whose message must not
-// reach the client.
+// ErrServer logs err and returns a sanitized 500, or 503 when the database was
+// only busy. Use it whenever a failure originates from a downstream system
+// (Postgres, S3) whose message must not reach the client.
 func ErrServer(err error) *APIError {
 	slog.Error("internal error", "err", err)
-	return ErrInternal("internal server error")
+	return serverFailure(err)
+}
+
+// busyRetryAfter is what a client is told to wait when no database connection
+// was free.
+const busyRetryAfter = 5 * time.Second
+
+// serverFailure is the answer to a failure that is not the client's: 503 with
+// Retry-After when no database connection became free in time (the request did
+// not get that far and may be sent again), 500 for everything else.
+func serverFailure(err error) *APIError {
+	if !db.IsBusy(err) {
+		return ErrInternal("internal server error")
+	}
+	busy := ErrUnavailable("the server is busy, try again shortly")
+	busy.RetryAfter = busyRetryAfter
+	return busy
 }
 
 // AsAPIError unwraps err to an *APIError.
@@ -173,7 +191,7 @@ func handleWith(h HandlerFunc, write func(http.ResponseWriter, error)) http.Hand
 			if _, ok := AsAPIError(err); !ok {
 				slog.ErrorContext(r.Context(), "request failed",
 					"request_id", RequestIDFromContext(r.Context()), "method", r.Method, "path", LogPath(r.URL.Path), "err", err)
-				err = ErrInternal("internal server error")
+				err = serverFailure(err)
 			}
 			write(w, err)
 		}
