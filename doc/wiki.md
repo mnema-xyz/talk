@@ -128,8 +128,9 @@ between two (a line diff) and restores one.
 - *Revert vandalism* is two clicks: open *History*, pick the last good revision,
   *Restore*. Lock the page afterwards if it keeps happening.
 - A page keeps its **latest 100 revisions**. Older ones are pruned after a save,
-  except the last revision of every editor and day for 90 days, and a revision
-  that one of the kept revisions is a restore of. One account saving over and
+  except the last revision of every editor and day, for 90 days after another
+  revision replaced it (however old it was by then), and a revision that one of
+  the kept revisions is a restore of. One account saving over and
   over therefore cannot push everybody else's good revisions out of the history.
 - **Deleting** a page only takes it out of the wiki: it keeps its address and
   all revisions, and a manager restores it from *Deleted pages*. A page with
@@ -172,8 +173,9 @@ three characters), titles first, with a few words around the match. Deleted page
   100 latest revisions: about 2.5 GB, plus, for 90 days, one more revision per
   editor and day and page. A real wiki is a few megabytes; the history list
   never reads the texts, only their sizes.
-- Pruning: besides the latest 100, a page keeps for 90 days the last revision of
-  every editor and day, and every revision a kept restore points to. One
+- Pruning: besides the latest 100, a page keeps the last revision of every
+  editor and day until 90 days after it was replaced, and every revision a kept
+  restore points to. One
   account that saves over and over (20 a minute at most) therefore cannot push
   the good revisions of other members out; an old good revision stays
   restorable.
