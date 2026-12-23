@@ -44,6 +44,11 @@ func (h *Handler) readRequest(w http.ResponseWriter, r *http.Request, uploader u
 	switch mt {
 	case "application/json":
 		httpx.SetJSONReadDeadline(w)
+		done, err := httpx.BoundJSONBody(r)
+		if err != nil {
+			return nil, err
+		}
+		defer done()
 		r.Body = http.MaxBytesReader(w, r.Body, httpx.DefaultMaxBody)
 		if err := decodeLenient(r.Body, &req.payload); err != nil {
 			return nil, h.bodyError(err)

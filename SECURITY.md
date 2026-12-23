@@ -896,8 +896,8 @@ details and the limits.
 - **Abuse protection.** Per-client rate limiting (a signed-in member has 600
   writes and 3000 reads a minute, and narrower budgets on the routes that cost
   more: posting messages 120, link cards 120 and uploads 60 a minute), a bound on
-  the uploads in flight at the same time (per account and in total, so slow
-  senders cannot fill the memory), plus an escalating login
+  the uploads and large JSON bodies in flight at the same time (per account or
+  address and in total, so slow senders cannot fill the memory), plus an escalating login
   lockout per client address and username after repeated failures (1, 5, then
   30 minutes; the tier is forgotten after an hour without failures). A device
   with a valid known-device cookie for the account (see below) counts its

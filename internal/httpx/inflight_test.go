@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -93,5 +94,48 @@ func TestInFlightMiddlewareHoldsThePlaceWhileTheRequestRuns(t *testing.T) {
 		t.Fatalf("no bound configured: %v", err)
 	} else {
 		release()
+	}
+}
+
+// A member who keeps many large JSON bodies half sent would fill the memory.
+func TestLargeJSONBodiesInFlightAreBoundedPerAddress(t *testing.T) {
+	old := largeJSONBodies
+	t.Cleanup(func() { largeJSONBodies = old })
+	largeJSONBodies = NewInFlight("test", 1, 5)
+	release := place(t, largeJSONBodies, ClientIPKey(httptest.NewRequest(http.MethodPost, "/", nil)))
+
+	h := MaxBody(DefaultMaxBody)(Handle(func(w http.ResponseWriter, r *http.Request) error {
+		var in struct {
+			Text string `json:"text"`
+		}
+		if err := DecodeJSON(r, &in); err != nil {
+			return err
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}))
+	send := func(size int, announced bool) int {
+		body := `{"text":"` + strings.Repeat("a", size-11) + `"}`
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		if !announced {
+			r.ContentLength = -1
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, announced := range []bool{true, false} {
+		if got := send(smallJSONBody, announced); got != http.StatusNoContent {
+			t.Errorf("a small body (announced %v) is not counted, got %d", announced, got)
+		}
+		if got := send(smallJSONBody+1, announced); got != http.StatusTooManyRequests {
+			t.Errorf("a large body (announced %v) with no place left: %d", announced, got)
+		}
+	}
+	release()
+	for _, announced := range []bool{true, false, true, false} {
+		if got := send(smallJSONBody+1, announced); got != http.StatusNoContent {
+			t.Errorf("a large body (announced %v) with a free place: %d", announced, got)
+		}
 	}
 }

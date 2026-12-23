@@ -28,7 +28,10 @@ func DecodeJSON(r *http.Request, dst any) error {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		var maxErr *http.MaxBytesError
+		var refused *APIError
 		switch {
+		case errors.As(err, &refused):
+			return refused // no room for a large body (see BoundJSONBody)
 		case errors.As(err, &maxErr):
 			return ErrPayloadTooLarge("request body too large")
 		case errors.Is(err, io.EOF):
