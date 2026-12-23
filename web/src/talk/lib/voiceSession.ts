@@ -10,8 +10,8 @@
 // finds nothing in it. A page that crashed left no note, so the member joins again.
 //
 // The member may have gone on in another tab since: every join leaves an id of
-// its own in localStorage, which all tabs share, and a note counts only while
-// the last join of the browser is still the one it was written for.
+// its own in localStorage, which all tabs share, a page in a call leaves a new
+// one as it goes away, and a note counts only while its id is still the last one.
 
 export const STORAGE_KEY = 'mnema.voice.session'
 /** The last join of a Talk in any tab of this browser. */
@@ -58,13 +58,22 @@ function lastJoin(): string | null {
   }
 }
 
+function forgetLastJoin() {
+  try {
+    window.localStorage.removeItem(LAST_JOIN_KEY)
+  } catch {
+    storageBlocked()
+  }
+}
+
 /** Tells the notes of all tabs that the member is in a call from now on that is not theirs; returns the id of this join. */
 function noteJoin(): string {
   const join = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
   try {
     window.localStorage.setItem(LAST_JOIN_KEY, join)
   } catch {
-    storageBlocked()
+    // Full storage: the id of an earlier join must not stay, a note of that join would count again.
+    forgetLastJoin()
   }
   return join
 }
@@ -108,8 +117,9 @@ let onPageHide: (() => void) | null = null
 /** From now on this page is in channelId: it leaves the note when it goes away. `self` is asked at that moment. */
 export function track(channelId: string, self: () => CallSelf) {
   forget()
-  const join = noteJoin()
-  onPageHide = () => save(channelId, self(), join)
+  noteJoin()
+  // Noted again as the page goes away: a join that another tab tried meanwhile, and lost, does not cost this one its return.
+  onPageHide = () => save(channelId, self(), noteJoin())
   window.addEventListener('pagehide', onPageHide)
   // Back from the browser's back/forward cache the call runs on, and the note would keep an old choice: a crash later must not find it.
   window.addEventListener('pageshow', clear)
