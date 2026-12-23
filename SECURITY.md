@@ -1110,11 +1110,19 @@ details and the limits.
   stays in the Talk or keeps coming back; a ban ends it. The server can do the same in its name, after making its
   frames unreadable, and the member is told nothing but the new safety code;
   that is a quieter way to what it can do anyway, as said above. Two members
-  who hold the two lowest ids and keep reloading together make the others move
-  with them each time. In a Talk of 30 and more each move takes about two
-  seconds, in which up to half of the others do not hear the rest: some 10
-  seconds a minute, for as long as those two go on. They hear nothing they may
-  not, and it ends when they stop or are removed.
+  who hold the two lowest ids and reload again and again, every 5 to 10
+  seconds, can keep the others in pieces for as long as they go on, in a Talk of
+  any size: the lowest id lets in the first who asks and is gone before it
+  answers the rest, and the next page starts the same again. Simulated with
+  unmodified clients: in a Talk of 6, the four others who did nothing were apart
+  for 78 to 108 of 180 seconds while the two reloaded about every 4.7 seconds
+  (longest stretch 25 seconds); over 40 random lives of such reloads, for 698
+  of about 2400 seconds (main: 263). Everybody is whole again about 6 seconds
+  after the two stop. They hear nothing they may not, and it ends when they stop
+  or are removed. This is accepted as a limit of this release: nobody reloads
+  like that in normal use, main stays split for good in about a third of the
+  same lives, one modified client can do more on main today, and the design in
+  which the server orders the handshakes, planned next, removes the cause.
   **Key lifetime.** An epoch lasts 30 minutes, plus or minus a random
   two-minute jitter per epoch so Talks do not rotate in step, and the
   committer notices an old epoch on a 30-second check, so an awake committer

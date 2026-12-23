@@ -88,7 +88,9 @@ export abstract class GroupSplit extends GroupMerge {
    * none. So it must have shown one since it loaded, by a commit or a welcome, or by
    * saying again that it is here, or have stayed for SETTLED_MS. How often it has
    * reloaded lately does not count: my group moves as one, so following it once more
-   * parts nobody, and waiting would keep everybody from those who reloaded.
+   * does not split an ordinary Talk, and waiting would keep everybody from those who
+   * reloaded. Two ids that reload again and again, every 5 to 10 seconds, can still keep
+   * the others in pieces while they go on: an accepted limit (SECURITY.md).
    */
   private hasSettled(id: string): boolean {
     const page = this.pages.get(id)
