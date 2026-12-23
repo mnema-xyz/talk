@@ -132,21 +132,24 @@ func (c *components) mountAuthenticated(authed chi.Router) {
 		})
 	}
 
+	// Every route below holds a few megabytes for as long as the client sends.
+	inFlight := c.mediaH.InFlight.By(auth.UserKey, httpx.WriteError)
+
 	// Uploads need a larger body ceiling than the JSON default.
 	authed.Group(func(u chi.Router) {
-		u.Use(httpx.MaxBody(c.mediaH.UploadBodyLimit()), c.uploadsPerUser.By(auth.UserKey))
+		u.Use(httpx.MaxBody(c.mediaH.UploadBodyLimit()), c.uploadsPerUser.By(auth.UserKey), inFlight)
 		c.mediaH.MountUploads(u)
 	})
 
 	// Cover images are parsed in memory (at most 5 MB), like avatars.
 	authed.Group(func(u chi.Router) {
-		u.Use(httpx.MaxBody(communityevents.CoverBodyLimit))
+		u.Use(httpx.MaxBody(communityevents.CoverBodyLimit), inFlight)
 		c.eventsH.MountUploads(u)
 	})
 
 	// Wiki pictures are parsed in memory (at most 5 MB), like covers.
 	authed.Group(func(u chi.Router) {
-		u.Use(httpx.MaxBody(wiki.ImageBodyLimit))
+		u.Use(httpx.MaxBody(wiki.ImageBodyLimit), inFlight)
 		c.wikiH.MountUploads(u)
 	})
 
@@ -157,13 +160,14 @@ func (c *components) mountAdmin(adm chi.Router) {
 	adm.Use(auth.RequireAnyPerm(c.permSvc, perm.AdminArea), hideCallTalks(c.d.DB), c.auditLog.Middleware)
 	// Avatars are parsed in memory (at most 5 MB): their routes sit outside
 	// the JSON body limit, like the member avatar routes.
+	inFlight := c.mediaH.InFlight.By(auth.UserKey, httpx.WriteError)
 	adm.Group(func(u chi.Router) {
-		u.Use(httpx.MaxBody(media.MaxAvatarBytes + 1<<20))
+		u.Use(httpx.MaxBody(media.MaxAvatarBytes+1<<20), inFlight)
 		c.webhookH.MountAdminUploads(u)
 		c.botH.MountAdminUploads(u)
 	})
 	adm.Group(func(u chi.Router) {
-		u.Use(httpx.MaxBody(onboarding.IconBodyLimit))
+		u.Use(httpx.MaxBody(onboarding.IconBodyLimit), inFlight)
 		c.onboardH.MountAdminIconUploads(u)
 	})
 	adm.Group(c.mountAdminJSON)

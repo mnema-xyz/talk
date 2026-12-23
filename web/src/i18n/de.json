@@ -576,6 +576,7 @@
       "srvTooManyOpenTalksFor": "Für diese Lobby sind zu viele Talks offen.",
       "srvTooManyOverwrites": "Zu viele Berechtigungs-Überschreibungen.",
       "srvTooManyRequests": "Zu viele Anfragen. Versuche es gleich noch einmal.",
+      "srvTooManyRequestsAtOnce": "Zu viele Anfragen gleichzeitig. Warte, bis eine davon fertig ist.",
       "srvTooManyRoles": "Zu viele Rollen.",
       "srvTooManyRolesThisServer": "Zu viele Rollen. Diese Community hat {a} und der Import fügt {b} hinzu (höchstens {c}).",
       "srvTooManySearchesAtOnce": "Zu viele Suchen gleichzeitig. Warte, bis die laufenden fertig sind.",

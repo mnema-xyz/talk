@@ -54,10 +54,16 @@ func (h *Handler) readRequest(w http.ResponseWriter, r *http.Request, uploader u
 		if err != nil {
 			return nil, err
 		}
-		release, err := h.Media.ReserveUpload(ctx, uploader, media.AnnouncedSize(r, body))
+		leave, err := h.Media.InFlight.Acquire(ctx, uploader.String())
 		if err != nil {
 			return nil, err
 		}
+		unreserve, err := h.Media.ReserveUpload(ctx, uploader, media.AnnouncedSize(r, body))
+		if err != nil {
+			leave()
+			return nil, err
+		}
+		release := func() { unreserve(); leave() }
 		req.release = release
 		r = r.WithContext(ctx)
 		r.Body = http.MaxBytesReader(w, r.Body, body)

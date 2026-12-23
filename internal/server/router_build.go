@@ -32,6 +32,7 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/linkpreview"
 	"github.com/mnema-xyz/talk/v3/internal/mailer"
 	"github.com/mnema-xyz/talk/v3/internal/media"
+	"github.com/mnema-xyz/talk/v3/internal/memlimit"
 	"github.com/mnema-xyz/talk/v3/internal/moderation"
 	"github.com/mnema-xyz/talk/v3/internal/onboarding"
 	"github.com/mnema-xyz/talk/v3/internal/opwarn"
@@ -184,6 +185,7 @@ func (c *components) newCore() {
 		RetentionDays:  cfg.MediaRetentionDays,
 		Online:         hub,
 		Perms:          c.permSvc,
+		InFlight:       media.NewInFlight(memlimit.Container()),
 		Quota: media.Quota{
 			PerUserBytes: int64(cfg.UploadQuotaMBPerDay) << 20,
 			TotalBytes:   int64(cfg.MediaMaxTotalMB) << 20,

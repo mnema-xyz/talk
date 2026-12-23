@@ -585,6 +585,7 @@
   "too many overwrites",
   "too many reactions on this message",
   "too many requests",
+  "too many requests at the same time; wait until one is done",
   "too many requests: retry in %s s",
   "too many roles",
   "too many roles: this server has %d and the import adds %d (at most %d)",

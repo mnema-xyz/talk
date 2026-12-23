@@ -576,6 +576,7 @@
       "srvTooManyOpenTalksFor": "Too many Talks are open for this lobby.",
       "srvTooManyOverwrites": "Too many permission overrides.",
       "srvTooManyRequests": "Too many requests. Try again in a moment.",
+      "srvTooManyRequestsAtOnce": "Too many requests at the same time. Wait until one is done.",
       "srvTooManyRoles": "Too many roles.",
       "srvTooManyRolesThisServer": "Too many roles. This community has {a} and the import adds {b} (at most {c}).",
       "srvTooManySearchesAtOnce": "Too many searches at once. Wait for the running ones to finish.",

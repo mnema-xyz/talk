@@ -40,6 +40,9 @@ type Handler struct {
 	Audit *audit.Log
 	// Quota bounds the storage uploads may use; the zero value imposes none.
 	Quota Quota
+	// InFlight bounds the uploads that run at the same time (NewInFlight);
+	// nil imposes no bound.
+	InFlight *httpx.InFlight
 
 	reserved reservations
 }
@@ -55,6 +58,31 @@ func New(h *Handler) *Handler {
 func (h *Handler) UploadBodyLimit() int64 { return bodyLimit(h.MaxUploadBytes) }
 
 func bodyLimit(fileLimit int64) int64 { return fileLimit + 1<<20 }
+
+const (
+	// uploadMemory is what an upload in flight holds: one part of a streamed
+	// file, or a picture that is parsed in memory.
+	uploadMemory = 5 << 20
+	// uploadMemoryShare is the part of the container's memory (one in this
+	// many) that uploads in flight may take together.
+	uploadMemoryShare = 4
+	minInFlight       = 8
+	maxInFlight       = 64
+	// maxInFlightPerMember is twice what two devices of one member send at
+	// once (the web app uploads three files at a time).
+	maxInFlightPerMember = 8
+)
+
+// NewInFlight bounds the uploads in flight for a container with this much
+// memory (zero: no limit known). An upload holds its memory for as long as the
+// client keeps sending, so without the bound a few slow senders fill it.
+func NewInFlight(containerBytes int64) *httpx.InFlight {
+	total := maxInFlight
+	if containerBytes > 0 {
+		total = int(min(max(containerBytes/uploadMemoryShare/uploadMemory, minInFlight), maxInFlight))
+	}
+	return httpx.NewInFlight("upload_parallel", min(maxInFlightPerMember, total/2), total)
+}
 
 type limitKey struct{}
 

@@ -142,6 +142,7 @@ export const ROWS: readonly SentenceRow[] = [
   ['too many overwrites', 'srvTooManyOverwrites'],
   ['too many reactions on this message', 'reactionsLimit', []],
   ['too many requests', 'srvTooManyRequests'],
+  ['too many requests at the same time; wait until one is done', 'srvTooManyRequestsAtOnce'],
   ['too many requests: retry in %s s', 'rateWait', ['time']],
   ['too many roles', 'srvTooManyRoles'],
   ['too many roles: this server has %d and the import adds %d (at most %d)', 'srvTooManyRolesThisServer'],
