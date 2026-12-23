@@ -274,6 +274,14 @@ func (e *Engine) newAccountHit(ctx context.Context, r *compiled, pend *Pending) 
 	return e.now().Sub(created) < time.Duration(r.Config.MaxAgeSeconds)*time.Second
 }
 
+// afterwards is ctx for what follows from something that has happened: a stored
+// or refused message, a new account. It does not end when the client hangs up,
+// or whoever leaves in the right moment would get away without the queue entry
+// and the timeout.
+func afterwards(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+}
+
 // block records the hit and returns the refusal the author sees.
 func (e *Engine) block(ctx context.Context, pend *Pending, r *compiled) error {
 	e.record(ctx, pend.post, pend.dm, r, "blocked", pend.post.MessageID)
