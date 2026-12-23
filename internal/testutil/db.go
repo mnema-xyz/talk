@@ -25,6 +25,7 @@ import (
 var (
 	startOnce sync.Once
 	shared    *db.Pool
+	watch     *oneConn
 	startErr  error
 )
 
@@ -50,16 +51,27 @@ func start() (*db.Pool, error) {
 		pgtest.Stop()
 		return nil, err
 	}
-	return p, nil
+	defer p.Close()
+	watched, w, err := watchPool(ctx, p)
+	if err != nil {
+		pgtest.Stop()
+		return nil, err
+	}
+	watch = w
+	return watched, nil
 }
 
 // Main runs the package's tests and then removes the Postgres container (if
-// one was started). Call it from TestMain: os.Exit(testutil.Main(m)).
+// one was started). It fails the package when code took a second connection of
+// the shared pool while it held one (see oneConn). Call it from TestMain: os.Exit(testutil.Main(m)).
 // Leftovers from a killed test binary carry the label mnema-talk.testutil.
 func Main(m *testing.M) int {
 	code := m.Run()
 	if shared != nil {
 		shared.Close()
+		if watch.report() {
+			code = max(code, 1)
+		}
 	}
 	pgtest.Stop()
 	return code

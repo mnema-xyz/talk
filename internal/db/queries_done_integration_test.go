@@ -24,7 +24,12 @@ func TestQueriesDoneCountsOnlyQueriesThatFinished(t *testing.T) {
 			t.Fatal("a cancelled query finished")
 		}
 	}
+	// A cancelled query's connection is closed in the background and counts as
+	// held until that is done.
 	after := p.Snapshot()
+	for end := time.Now().Add(10 * time.Second); after.Acquired > 0 && time.Now().Before(end); after = p.Snapshot() {
+		time.Sleep(5 * time.Millisecond)
+	}
 	if moved := (after.AcquireCount - int64(after.Acquired)) - (stats.AcquireCount - int64(stats.Acquired)); moved < 2 {
 		t.Fatalf("pool counters moved by %d for 3 cancelled queries; the test no longer shows the trap", moved)
 	}
