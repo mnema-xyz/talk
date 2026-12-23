@@ -62,13 +62,16 @@ async function captureMicrophone(cx: Cx): Promise<MediaStream | null> {
   const model = aiModel(cx.voice.noiseMode)
   if (model) preloadNoiseSuppressor(model)
   try {
-    await refreshAudioDevices(cx)
     return await requestMicrophone(cx)
   } catch (err) {
     console.warn('Microphone access denied or unavailable:', err)
     // The join goes on listen-only; say why instead of leaving the user mute.
     useToastStore().error(t(micErrorKey(err)), withAudioSettings('input-device'))
     return null
+  } finally {
+    // Only the audio settings show the list, so no join waits for it: Firefox answers enumerateDevices only while its
+    // window is in front, and a page that reloaded behind another window lost its seat in the Talk waiting for that.
+    void refreshAudioDevices(cx)
   }
 }
 
