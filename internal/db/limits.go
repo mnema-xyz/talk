@@ -23,10 +23,13 @@ const (
 	// than a request: the data export, the sweeps, an import, deleting a
 	// channel or an account. Pass it to WithStatementTimeout.
 	BulkStatementTimeout = 5 * time.Minute
+	// DefaultAcquireTimeout is the longest a caller waits for a free
+	// connection. A request that finds the pool used up for that long is
+	// answered 503 instead of waiting on; see ErrBusy.
+	DefaultAcquireTimeout = 10 * time.Second
 	// idleInTransactionTimeout ends a session that holds a transaction open
 	// without running anything, so a stuck caller cannot keep locks and a
-	// connection forever. The longest deliberate pause inside a transaction
-	// is hashing a password (password reset), far below this.
+	// connection forever. Nothing pauses inside a transaction on purpose.
 	idleInTransactionTimeout = time.Minute
 )
 
@@ -50,6 +53,9 @@ type Options struct {
 	// StatementTimeout is the longest one statement may run on the pool's
 	// connections; 0 sets no limit.
 	StatementTimeout time.Duration
+	// AcquireTimeout is the longest a caller waits for a free connection; 0
+	// means DefaultAcquireTimeout.
+	AcquireTimeout time.Duration
 }
 
 // DefaultOptions are the limits used when nothing is configured.

@@ -164,7 +164,8 @@ func (g *Gateway) adopt(ctx context.Context, s *session, tokenID uuid.UUID) bool
 }
 
 // stillGood verifies the session's token against the database and ends the
-// session when it is not good (or cannot be checked).
+// session when it is not good (4004) or cannot be checked (4000: the bot
+// identifies again).
 func (g *Gateway) stillGood(ctx context.Context, s *session) bool {
 	g.mu.Lock()
 	tokenID := s.tokenID
@@ -177,6 +178,12 @@ func (g *Gateway) stillGood(ctx context.Context, s *session) bool {
 			}
 			g.removeSession(s)
 			s.closeConn(CloseDisallowedIntents, "Disallowed intents")
+			return false
+		}
+		if err != nil {
+			slog.Error("gateway token check", "err", err)
+			g.removeSession(s)
+			s.closeConn(CloseUnknownError, "Internal error")
 			return false
 		}
 	}

@@ -140,6 +140,25 @@ type claimedToken struct {
 	Email  string
 }
 
+// liveTokenSQL is what makes the token $1 of purpose $2 usable.
+const liveTokenSQL = `token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > NOW()
+		AND (purpose <> 'password_reset' OR token_version = (SELECT token_version FROM users WHERE id = account_tokens.user_id))`
+
+// TokenOwner names the account a live token belongs to and leaves the token
+// unused, for work that has to happen before ConsumeToken spends it.
+// ErrInvalidLink for every token ConsumeToken would refuse now.
+func TokenOwner(ctx context.Context, q db.Querier, plain, purpose string) (uuid.UUID, error) {
+	var id uuid.UUID
+	if !WellFormedToken(plain) {
+		return id, ErrInvalidLink
+	}
+	err := q.QueryRow(ctx, `SELECT user_id FROM account_tokens WHERE `+liveTokenSQL, HashToken(plain), purpose).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return id, ErrInvalidLink
+	}
+	return id, err
+}
+
 // ConsumeToken marks the token used and returns whom it was issued to. The
 // UPDATE only matches an unused, unexpired token of the purpose, so a replay,
 // a late use or a token of the other purpose find nothing.
@@ -149,8 +168,7 @@ func ConsumeToken(ctx context.Context, q db.Querier, plain, purpose string) (cla
 		return c, ErrInvalidLink
 	}
 	err := q.QueryRow(ctx, `UPDATE account_tokens SET used_at = NOW()
-		WHERE token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > NOW()
-		AND (purpose <> 'password_reset' OR token_version = (SELECT token_version FROM users WHERE id = account_tokens.user_id))
+		WHERE `+liveTokenSQL+`
 		RETURNING user_id, email`, HashToken(plain), purpose).Scan(&c.UserID, &c.Email)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, ErrInvalidLink
