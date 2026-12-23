@@ -97,6 +97,7 @@ function stopStreams(...streams: (MediaStream | null | undefined)[]) {
  * browser may stay unanswered for as long as the member is elsewhere, and the seat of a reloaded page is held for 30 s.
  */
 export const MIC_WAIT_MS = 5000
+const CHANNELS_WAIT_MS = 10_000
 
 /** Whether the join that started as `me` (generation `gen`) was replaced, ended, or its account signed out or changed. */
 type Superseded = () => boolean
@@ -359,6 +360,9 @@ export async function resumeVoiceSession(cx: Cx) {
   const { voice, chat } = cx
   const channelId = voiceSession.recent()
   if (!channelId || voice.currentChannelId) return false
+  // The list may have failed or stalled as the page started: it is asked for once more before the Talk counts as gone.
+  if (!chat.isVoiceChannel(channelId)) await within(chat.fetchChannels(), CHANNELS_WAIT_MS, undefined)
+  if (voice.currentChannelId) return false
   if (!chat.isVoiceChannel(channelId)) {
     voiceSession.forget()
     return false

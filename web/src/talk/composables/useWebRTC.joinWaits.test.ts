@@ -143,3 +143,40 @@ describe('a join while nobody says whether this browser can seal call media', ()
     expect(useToastStore().toasts.map(toast => toast.text)).toEqual([t('voice.mediaLoadFailed')])
   })
 })
+
+describe('coming back after a reload while the channel list is missing', () => {
+  const saved = () => {
+    voiceSession.save('talk')
+    return setup()
+  }
+
+  it('asks for the list once more before it takes the Talk for gone', async () => {
+    const { rtc, chat, sent } = saved()
+    const known = vi.spyOn(chat, 'isVoiceChannel').mockReturnValue(false)
+    chat.fetchChannels = vi.fn(async () => { known.mockReturnValue(true) })
+    const resume = rtc.resumeVoiceSession()
+    await grantMic()
+    expect(await resume).toBe(true)
+    expect(sent.filter(e => e.type === 'voice_join')).toHaveLength(1)
+  })
+
+  it('leaves the member where it went meanwhile', async () => {
+    const { rtc, chat, voice, sent } = saved()
+    const known = vi.spyOn(chat, 'isVoiceChannel').mockReturnValue(false)
+    chat.fetchChannels = vi.fn(async () => { known.mockReturnValue(true); voice.setChannel('elsewhere') })
+    expect(await rtc.resumeVoiceSession()).toBe(false)
+    expect(voice.currentChannelId).toBe('elsewhere')
+    expect(sent.some(e => e.type === 'voice_join')).toBe(false)
+  })
+
+  it('forgets a Talk that is gone, also when nobody answers', async () => {
+    vi.useFakeTimers()
+    const { rtc, chat } = saved()
+    vi.spyOn(chat, 'isVoiceChannel').mockReturnValue(false)
+    chat.fetchChannels = vi.fn(() => new Promise<void>(() => {}))
+    const resume = rtc.resumeVoiceSession()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await resume).toBe(false)
+    expect(voiceSession.recent()).toBeNull()
+  })
+})
