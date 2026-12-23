@@ -17,6 +17,9 @@ const chromiumArgs = [
 // Firefox takes them as preferences: synthetic devices and no permission prompt.
 const firefoxPrefs = {
   'media.navigator.streams.fake': true,
+  // What a page plays stays silent, as with Chromium's --mute-audio: the synthetic microphone is an audible tone. What
+  // arrives is decoded and counted all the same.
+  'media.volume_scale': '0.0',
   'media.navigator.permission.disabled': true,
   'media.peerconnection.ice.obfuscate_host_addresses': false,
   // The harness reaches the SFU on 127.0.0.1, which Firefox leaves out by default.
