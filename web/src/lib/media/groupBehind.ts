@@ -1,7 +1,7 @@
 import type { ClientState, KeyPackage, PublicMessage } from 'ts-mls'
 import { OFFER_WAIT_MS, type MediaStep } from './groupParams'
 import { treeMembers } from './groupTree'
-import { GroupMerge } from './groupMerge'
+import { GroupSplit } from './groupSplit'
 
 /**
  * The commit is the committer's, it verified against my tree, and the rules
@@ -20,7 +20,7 @@ interface Held {
   due: boolean
 }
 
-export abstract class GroupBehind extends GroupMerge {
+export abstract class GroupBehind extends GroupSplit {
   /** The first violation the rules found in the commit in hand is an add of a package never relayed to this member. */
   private unseenAdd = false
   private held: Held | null = null

@@ -4,82 +4,15 @@
 // another state of the group.
 import { webcrypto } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import * as mls from 'ts-mls'
-import { fixtureId } from '../../test-fixtures.fixture'
-import type { MediaTiming } from './bounds'
-import { MediaGroup, type MediaStep } from './group'
+import type { MediaGroup } from './group'
 import { sealHeartbeat } from './heartbeat'
-import { decodeMls, formatOf } from './groupWire.fixture'
+import { FAKED, START, aliceId, bobId, carolId, closeAll, daveId, eveId, everyone, kinds, only, open, pairOf, sideDoor, signerOf } from './groupPairs.fixture'
 
 const previous = globalThis.crypto
-const aliceId = fixtureId(1)
-const bobId = fixtureId(2)
-const carolId = fixtureId(3)
-const daveId = fixtureId(4)
-const eveId = fixtureId(5)
-const channelId = fixtureId(9)
-const everyone = [aliceId, bobId, carolId, daveId]
 
 beforeAll(() => { vi.stubGlobal('crypto', webcrypto) })
 afterAll(() => { vi.stubGlobal('crypto', previous) })
 afterEach(() => { vi.useRealTimers() })
-
-// Nothing rotates, nobody counts as absent and no tick fires by itself: the clock is
-// stepped with setSystemTime and a group looks at it when the test calls maintain().
-const timing: MediaTiming = { rotateMs: 1e9, rotateJitterMs: 0, absentMs: 1e9, heartbeatMs: 5000, maintenanceMs: 1000 }
-const START = Date.UTC(2026, 0, 1)
-const FAKED: ('Date' | 'setTimeout' | 'clearTimeout')[] = ['Date', 'setTimeout', 'clearTimeout']
-
-async function open(userId: string) {
-  const group = await MediaGroup.open(userId, channelId, timing)
-  if (!group) throw new Error('expected a media group')
-  return group
-}
-
-function kinds(step: MediaStep) {
-  return step.wires.filter(wire => wire[1] !== 0x43).map(wire => wire[0] === 0x4d ? 'heartbeat' : formatOf(wire))
-}
-
-function only(step: MediaStep, kind: 'heartbeat' | 'mls_key_package' | 'mls_welcome' | 'mls_public_message'): Uint8Array {
-  const found = step.wires.filter(wire => wire[1] !== 0x43).filter(wire => (wire[0] === 0x4d ? 'heartbeat' : formatOf(wire)) === kind)
-  if (found.length !== 1 || !found[0]) throw new Error(`expected one ${kind}, got ${found.length}`)
-  return found[0]
-}
-
-/** A welcome for `offer` from a member that adds it on its own, committer or not. */
-async function sideDoor(group: MediaGroup, offer: Uint8Array): Promise<Uint8Array> {
-  const decoded = decodeMls(offer)
-  if (decoded?.wireformat !== mls.wireformats.mls_key_package) throw new Error('expected a key package')
-  const wires = await (group as unknown as { commit(proposals: unknown[]): Promise<Uint8Array[]> }).commit([{ proposalType: mls.defaultProposalTypes.add, add: { keyPackage: decoded.keyPackage } }])
-  const welcome = wires.find(wire => formatOf(wire) === 'mls_welcome')
-  if (!welcome) throw new Error('expected a welcome')
-  return welcome
-}
-
-function signerOf(offer: Uint8Array): number[] {
-  const decoded = decodeMls(offer)
-  if (decoded?.wireformat !== mls.wireformats.mls_key_package) throw new Error('expected a key package')
-  return [...decoded.keyPackage.leafNode.signaturePublicKey]
-}
-
-async function closeAll(...groups: MediaGroup[]) {
-  for (const group of groups) await group.close()
-}
-
-/** `first` founds and lets `second` in: a group of two that knows only itself. `shown` is the commit that did it. */
-async function pairOf(firstId: string, secondId: string) {
-  const first = await open(firstId)
-  const second = await open(secondId)
-  const roster = [firstId, secondId]
-  await first.sync([firstId])
-  await first.sync(roster)
-  const added = await first.receive(secondId, only(await second.sync(roster), 'mls_key_package'))
-  await second.receive(firstId, only(added, 'mls_welcome'))
-  // Each tells the other what it supports, so later ticks carry only what a test is about.
-  for (const wire of (await first.maintain()).wires) for (const reply of (await second.receive(firstId, wire)).wires) await first.receive(secondId, reply)
-  for (const wire of (await second.maintain()).wires) await first.receive(secondId, wire)
-  return [first, second, only(added, 'mls_public_message')] as const
-}
 
 /**
  * Alice and Bob in one group, Carol and Dave in another, and all four in the

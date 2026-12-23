@@ -190,7 +190,7 @@ describe('media frame worker', () => {
     expect(new Uint8Array((opened[0] as { data: ArrayBuffer }).data)).toEqual(frame)
   })
 
-  it('counts, per publisher, frames it opened and frames from an epoch newer than any key', async () => {
+  it('counts, per publisher, frames it opened, frames from an epoch newer than any key and frames that opened under no key', async () => {
     // The worker reads the monotonic clock.
     let at = 5000
     vi.spyOn(performance, 'now').mockImplementation(() => at)
@@ -214,10 +214,10 @@ describe('media frame worker', () => {
     const finished = new Promise<void>((resolve) => { done = resolve })
     scope.onrtctransform?.({ transformer: { readable, writable: new WritableStream({ close() { done() } }), options: { port, direction: 'recv', channelId: 'channel', senderId: 'alice', source: 0 } } })
     port.onmessage?.({ data: { type: 'key', epoch: 2, key } })
-    // An old epoch counts for nothing; a newer one and an opened one count, once a second.
+    // Frames that open under no key are counted whatever their epoch (an old one too); a newer one also says so; once a second.
     enqueue({ data: asBuffer(await sealedAt(1)) })
+    await vi.waitFor(() => expect(posted).toEqual([{ type: 'stats', senders: { alice: { opened: 0, newer: 0, epoch: -1, legacy: 0, unreadable: 1 } } }]))
     enqueue({ data: asBuffer(await sealedAt(3)) })
-    await vi.waitFor(() => expect(posted).toEqual([{ type: 'stats', senders: { alice: { opened: 0, newer: 1, epoch: 3, legacy: 0 } } }]))
     enqueue({ data: asBuffer(await sealedAt(2)) })
     enqueue({ data: asBuffer(await sealedAt(5)) })
     await new Promise(resolve => setTimeout(resolve, 10))
@@ -225,7 +225,7 @@ describe('media frame worker', () => {
     at += 1500
     enqueue({ data: asBuffer(await sealedAt(2)) })
     await vi.waitFor(() => expect(posted).toHaveLength(2))
-    expect(posted[1]).toEqual({ type: 'stats', senders: { alice: { opened: 2, newer: 1, epoch: 5, legacy: 0 } } })
+    expect(posted[1]).toEqual({ type: 'stats', senders: { alice: { opened: 2, newer: 2, epoch: 5, legacy: 0, unreadable: 2 } } })
     close()
     await finished
     vi.mocked(performance.now).mockRestore()

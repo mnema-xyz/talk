@@ -220,11 +220,15 @@ export interface Script {
   /** Link latency per member number, in ms. */
   latency: Record<number, number>
   /** What happens, at which virtual ms; members are named by number. */
-  steps: readonly (readonly [at: number, action: 'join' | 'leave' | 'reload' | 'sleep', member: number])[]
+  steps: readonly (readonly [at: number, action: 'join' | 'leave' | 'reload' | 'sleep' | 'reloadLoading' | 'joinLoading', member: number])[]
+  /** For 'reloadLoading' and 'joinLoading': ms to load the page and ms more until voice_join (600 and 300 when left out). */
+  loading?: { pageLoadMs: number, joinAfterMs: number }
   /** Decides the fate of every handshake before it is delivered (see WireControl); in order and on time when left out. */
   control?: WireControl
   /** Called with the simulator before anything runs: to hook it (groupCrash.fixture.ts). */
   setup?: (sim: GroupSim) => void
+  /** The group's lifetimes; the short SIM_TIMING when left out. A script about what the real timers do (a split that only the absence limit heals) names PRODUCTION. */
+  timing?: MediaTiming
   /** When the script is over and the room must come to agree. */
   quietAt: number
   agreeWithinMs?: number
@@ -258,6 +262,25 @@ export function someoneStartedOver(result: SimResult): boolean {
   return result.trace.some(line => line.endsWith(' keys none'))
 }
 
+/**
+ * Whether, in a script without reloads, a member had to be let in again: its
+ * leaf was swapped. A member that finds the lowest id in another group asks from
+ * inside its own (groupMerge.ts), so a split can heal without anybody ever
+ * being without keys.
+ */
+export function someoneWasLetInAgain(result: SimResult): boolean {
+  return result.trace.some(line => /commit@\d+\[remove,add\]/.test(line))
+}
+
+function runStep(sim: GroupSim, script: Script, action: Script['steps'][number][1], id: string) {
+  const { pageLoadMs, joinAfterMs } = script.loading ?? { pageLoadMs: 600, joinAfterMs: 300 }
+  if (action === 'reload') sim.reload(id, true)
+  else if (action === 'sleep') sim.sleep(id, SCRIPT_SLEEP_MS)
+  else if (action === 'reloadLoading') sim.reloadLoading(id, pageLoadMs, joinAfterMs)
+  else if (action === 'joinLoading') sim.joinLoading(id, pageLoadMs, joinAfterMs)
+  else sim[action](id)
+}
+
 /** A scripted run on the honest relay: fixed latencies, nothing dropped, duplicated or reordered. */
 export async function runScript(script: Script): Promise<SimResult> {
   const checks = new GroupChecks()
@@ -267,10 +290,11 @@ export async function runScript(script: Script): Promise<SimResult> {
     sim.ordered = true
     sim.latency = new Map(Object.entries(script.latency).map(([member, ms]) => [fixtureId(Number(member)), ms]))
     sim.control = script.control ?? null
+    if (script.timing) sim.timing = script.timing
     script.setup?.(sim)
     for (const [at, action, member] of script.steps) {
       const id = fixtureId(member)
-      sim.after(null, at, () => (action === 'reload' ? sim.reload(id, true) : action === 'sleep' ? sim.sleep(id, SCRIPT_SLEEP_MS) : sim[action](id)))
+      sim.after(null, at, () => runStep(sim, script, action, id))
     }
     await sim.runUntil(SIM_START + script.quietAt)
     sim.note('the script is over')

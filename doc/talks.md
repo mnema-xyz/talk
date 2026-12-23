@@ -57,6 +57,21 @@ removal is recorded in the audit log as `channel.delete` by `system`, with the
 details `temporary: true` and the reason. After a restart the server removes all
 temporary Talks, because nobody is in a Talk then.
 
+## Joining, and coming back after a reload
+
+The server keeps the place of a page that reloads for 30 seconds, so a join waits for the browser only a few of them. A
+microphone the browser has not handed over after 5 seconds (its question is still open, the device hangs, the model of
+the noise filter is still loading) does not hold the member back: they are in the Talk and hear the others, a notice says
+that the microphone is awaited, and it goes onto the running call as soon as it is there.
+
+A tab comes back into a Talk by itself only if this very tab was in it, went away less than 30 seconds ago (a reload, or
+a closed tab that is opened again) and is still signed in as the same member. It comes back as it was: who was muted is
+muted, who was deafened is deafened, both before the page asks for the microphone. Any other tab of the browser, a
+duplicated one too, only shows who is in the Talk and [asks before it takes the call over](#taking-a-call-over-from-another-device).
+The page leaves the note for this in the tab's `sessionStorage` at the moment it goes away, so a tab or browser that
+crashed, a browser that keeps no session storage and a desktop app that was quit do not come back by themselves: the
+member joins again, and for up to 30 seconds is asked whether to take over the seat that is still held.
+
 ## Start a Talk from a direct message
 
 A conversation has no call of its own. In the header of a direct message
@@ -203,16 +218,27 @@ seconds per member are relayed over all their connections, and an invalid or
 unknown emoji (a custom emoji that does not exist) is dropped. With reduced motion
 the web app shows a still badge instead of a floating emoji.
 
+## A member whose sound does not arrive
+
+Media is encrypted in the browser with keys the members agree on (see [architecture](architecture.md)). When a member's frames reach another member but cannot be opened, for example because the two hold different keys after a split of the call, the Talk says so instead of showing a healthy call:
+
+- After 3 seconds the member's tile shows "Rebuilding the connection" and no speaking ring; after 30 seconds it shows "Sound is not arriving" instead, because nothing promises a repair. An ordinary change of the keys is over within about a second (measured: no gap above 0.8 s in the decoded audio over repeated key changes, joins and leaves), so it never shows this.
+- After 15 seconds a notice under the Talk's header offers to join again, but only to a member who cannot hear more than half of the others who send sound (in a split that is the one who is cut off; leaving and joining again of any one of three members healed 3 of 3 measured splits within about 6 seconds). If only a minority is silent, the fault is most likely theirs: no notice, only their tile. One or two hostile members of five therefore change nothing but their own tiles.
+- The notice can be closed and then stays quiet for those members until they were heard again. If it says a camera or screen share is on, it adds that they have to be started again after joining. After one rejoin that did not help it does not come back with the button; it only says that the sound of the members does not arrive and that they should join again. If joining again does not happen (a declined question, a refusal), a notice says so and offers to join.
+- A screen reader hears one combined sentence for all tiles, and a member changes it at most once in 30 seconds.
+
+The call reports the members as a map of user id to the time (`clock.now()` of `web/src/lib/media/clock.ts`) since when their frames arrive but do not open; the web app copies it every second into `voice.unreadableSince` (`talk/composables/webrtc/unreadablePoll.ts`).
+
 ## Taking a call over from another device
 
-The browser and the desktop client are both sessions of the same web app, and one account may be signed in on several at once. Joining a Talk while the account is already in a Talk on another session (the same Talk or a different one) asks first: "You are in <Talk> on another device. Take over here?" Confirming moves the call; cancelling changes nothing.
+The browser and the desktop client are both sessions of the same web app, and one account may be signed in on several at once. Joining a Talk while the account is already in a Talk on another session (the same Talk or a different one) asks first: "You are in <Talk> in another window or on another device. Take over here?" Confirming moves the call; cancelling changes nothing.
 
 - The confirmed join is sent with `takeover: true`. The server seats the new session first; only when its media connection is up does it end the voice of the account's other sessions, each told `voice_kicked` with `reason: "voice_taken_over"`. If the new join fails, the old call carries on.
-- Only the voice ends. The old session stays connected and keeps its text and chat. It shows "Your call moved to another device" with a "Back here" button, which takes the call back without asking again.
+- Only the voice ends. The old session stays connected and keeps its text and chat. It shows "Your call moved to another window or device" with a "Back here" button, which takes the call back without asking again.
 - Of two takeovers at the same moment the later seat wins; exactly one session keeps the call.
 - Mute and deafen are not carried over: the new session starts from its own saved settings, and device choices stay per device.
 - Without `takeover` nothing changes: a second session joining the same Talk replaces the first (`voice_kicked` with `joined_elsewhere`), and one joining a different Talk is seated there as well. Rejoins nobody asked for (after a reload) never ask. A session that reconnects its WebSocket resumes its call with `resume: true`; if another device took the call over meanwhile, the server refuses with `voice_taken_over` instead of taking it back. Only the page whose call was taken over is refused (pages send a `tab` id for this); a resume that only replaces the account's own stale socket, including the taker's own reconnect, always succeeds.
-- A device that vanished without leaving (closed lid, lost network) stays listed for the 30 s voice grace period, so a join in that time still asks once; confirming simply ends the leftover.
+- A device that vanished without leaving (closed lid, lost network) stays listed for the 30 s voice grace period, so a join in that time still asks once (also from the same device, for example after the only window was closed hard, where the prompt's "another window" is the one just closed); confirming simply ends the leftover.
 
 ## Limits
 

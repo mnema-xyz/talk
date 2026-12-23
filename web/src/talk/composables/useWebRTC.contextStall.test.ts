@@ -60,6 +60,20 @@ describe('an audio context that never starts rendering', () => {
     expect(toRaw(voice.localAudioStream)).toBe(captures[1])
   })
 
+  it('does not get the microphone of a filter that took longer to load than that', async () => {
+    let loaded: () => void = () => {}
+    const filter = node()
+    suppressor.supported = true
+    suppressor.create = () => new Promise(resolve => { loaded = () => resolve(filter) })
+    const joining = stalledCall('ai')
+    await vi.advanceTimersByTimeAsync(5000)
+    const { voice } = await joining
+    loaded()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(filter.destroy).toHaveBeenCalled()
+    expect(captures).toContain(toRaw(voice.localAudioStream))
+  })
+
   it('does not drop the AI filter for later calls and says so once per page load', async () => {
     suppressor.node = node()
     const { rtc } = await stalledCall('ai')

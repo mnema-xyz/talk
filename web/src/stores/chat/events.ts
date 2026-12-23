@@ -1,3 +1,4 @@
+import { pingAnswered } from '../socket'
 import { closeViewerFor } from '../../shared/composables/useMediaViewer'
 import { useLifetimeStore } from '../lifetime'
 import type { ServerEvent, ServerEventPayloads, ServerEventType } from '../../types/events'
@@ -232,7 +233,10 @@ function onMessageDelete(cx: Cx, p: Payload<'message_delete'>) {
 const HANDLERS: Handlers = {
   pong: ({ cs, voiceStore }, p) => {
     cs.socket.lastPongAt = Date.now()
-    if (p?.t) voiceStore.recordPing(Date.now() - p.t)
+    if (!p?.t) return
+    pingAnswered(cs.socket, p.t)
+    voiceStore.recordPing(Date.now() - p.t)
+    voiceStore.endWaits()
   },
   server_info: ({ authStore, voiceStore }, p) => {
     const versions = useAppVersionStore()

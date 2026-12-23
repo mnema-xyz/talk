@@ -144,3 +144,9 @@ included.
 |---|---|---|
 | [probe-and-migration-test](2026-12/probe-and-migration-test.md) | the pull request that adds both reports | a test that keeps the migrations of `main`, two tests that depended on the machine they ran on, and what the production probe can promise |
 | [hsts-subdomains](2026-12/hsts-subdomains.md) | a pull request of its own | HSTS covers the names below the host only with `HSTS_INCLUDE_SUBDOMAINS=true`; three rounds, every blocker fixed in the same branch |
+
+## 2026-12: findings of an external review
+
+| Report | Change | Subject |
+|---|---|---|
+| [1051](2026-12/1051.md) | #1051 | a Talk stays together after a double reload or a restart, limits on every wait of a join, the notice about sound that does not arrive; the final review of the combined change |

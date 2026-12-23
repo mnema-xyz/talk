@@ -201,6 +201,7 @@ export function installRecordingCall(allow = true) {
   let onWireListener: ((channelId: string, wire: string) => void) | null = null
   let onNoticeListener: ((notice: MediaNotice) => void) | null = null
   let onVerificationListener: ((verification: MediaVerification | null) => void) | null = null
+  let unreadable: ReadonlyMap<string, number> = new Map()
   const call = {
     start: vi.fn(),
     roster: vi.fn(),
@@ -214,6 +215,8 @@ export function installRecordingCall(allow = true) {
     protectSender: vi.fn((_sender: RTCRtpSender, _source: number, _layer?: number, _dtx?: boolean) => allow),
     prepareIncoming: vi.fn((_receiver: RTCRtpReceiver) => allow),
     protectIncoming: vi.fn((_receiver: RTCRtpReceiver | undefined, _senderId: string, _source: number) => allow),
+    unreadableSince: vi.fn(() => unreadable),
+    reportUnreadable(map: ReadonlyMap<string, number>) { unreadable = map },
     fireKey() { onKeyListener?.() },
     fireWire(channelId: string, wire: string) { onWireListener?.(channelId, wire) },
     fireNotice(notice: MediaNotice = 'removed') { onNoticeListener?.(notice) },

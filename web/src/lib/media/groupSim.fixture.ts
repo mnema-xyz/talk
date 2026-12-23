@@ -106,6 +106,8 @@ export interface SimMember {
   /** Every key the call ever handed its frame worker. */
   readonly keys: { epoch: number, key: EpochKeys }[]
   stats: (senders: Record<string, FrameStats>) => void
+  /** A tab that is still loading (or waiting for voice_join): its handshakes wait here, as in mediaRoom.ts, and the server relays nothing to it. */
+  loading?: { held: string[] } | undefined
 }
 
 export interface SimHooks {
@@ -409,6 +411,56 @@ export class GroupSim {
     this.join(id)
   }
 
+  /**
+   * The tab is replaced by one that takes `pageLoadMs` to load and `joinAfterMs` more (microphone, ICE servers) to send
+   * voice_join. Meanwhile its group is open and its timers run, but its handshakes wait (mediaRoom.ts) and the server
+   * relays nothing to it. The old seat is kept (the server's 30 s of grace), so nobody's roster changes.
+   */
+  reloadLoading(id: string, pageLoadMs: number, joinAfterMs: number) {
+    const old = this.room.get(id)
+    if (!old || old.loading) return
+    this.note(`reload ${old.label} (seat kept, page load ${pageLoadMs} ms, join after ${joinAfterMs} ms)`)
+    this.dead.add(old)
+    this.release.get(old)?.()
+    this.drop(old, false)
+    this.after(null, pageLoadMs, () => this.loadTab(id, joinAfterMs))
+  }
+
+  /** A tab that opens its call now and sends voice_join `joinAfterMs` later: the same for a member new to the Talk. */
+  joinLoading(id: string, pageLoadMs: number, joinAfterMs: number) {
+    this.note(`start m${memberNumber(id)} (page load ${pageLoadMs} ms, join after ${joinAfterMs} ms)`)
+    this.after(null, pageLoadMs, () => this.loadTab(id, joinAfterMs))
+  }
+
+  private loadTab(id: string, joinAfterMs: number) {
+    const member = this.newMember(id)
+    this.all.push(member)
+    member.loading = { held: [] }
+    member.roster = [...new Set([...this.room.keys(), id])].sort()
+    this.note(`load ${member.label}`)
+    this.enter(member, () => {
+      member.call.onWire((_channel, wire) => (member.loading ? member.loading.held.push(wire) : this.relay(member, wire)))
+      member.call.onVerification(verification => this.keysChanged(member, verification))
+      member.call.start(SIM_CHANNEL, id)
+      member.call.roster(member.roster)
+    })
+    this.after(member, STATS_MS, () => this.reportStats(member))
+    this.after(null, joinAfterMs, () => this.sendJoin(member))
+  }
+
+  /** voice_join goes out: the seat is this tab's, the others are told, and what the group wrote meanwhile follows. */
+  private sendJoin(member: SimMember) {
+    if (member.gone) return
+    const held = member.loading?.held ?? []
+    member.loading = undefined
+    this.room.set(member.id, member)
+    this.note(`join ${member.label} (${held.length} handshakes were waiting)`)
+    member.roster = [...this.room.keys()].sort()
+    this.enter(member, () => member.call.roster(member.roster))
+    this.announce(member)
+    for (const text of held) this.relay(member, text)
+  }
+
   sleep(id: string, ms: number) {
     const member = this.room.get(id)
     if (!member || this.asleep(member)) return
@@ -588,15 +640,16 @@ export class GroupSim {
     return newest
   }
 
-  /** What the frame worker would report this second: whose frames opened, and whose name an epoch newer than any key held. */
+  /** What the frame worker would report this second: whose frames opened, whose name an epoch newer than any key held, and whose opened under no key (also when the epoch is not newer). */
   private reportStats(member: SimMember) {
     const senders: Record<string, FrameStats> = {}
     const newest = this.newestHeld(member)
     for (const publisher of this.live()) {
       const sealed = publisher === member ? null : this.sealing(publisher)
       if (!sealed) continue
-      if (this.holds(member, epochKey(sealed) as string)) senders[publisher.id] = { opened: 1, newer: 0, epoch: sealed.epoch, legacy: 0 }
-      else if (sealed.epoch > newest) senders[publisher.id] = { opened: 0, newer: 1, epoch: sealed.epoch, legacy: 0 }
+      if (this.holds(member, epochKey(sealed) as string)) senders[publisher.id] = { opened: 1, newer: 0, epoch: sealed.epoch, legacy: 0, unreadable: 0 }
+      else if (sealed.epoch > newest) senders[publisher.id] = { opened: 0, newer: 1, epoch: sealed.epoch, legacy: 0, unreadable: 1 }
+      else senders[publisher.id] = { opened: 0, newer: 0, epoch: -1, legacy: 0, unreadable: 1 }
     }
     this.enter(member, () => member.stats(senders))
     this.after(member, STATS_MS, () => this.reportStats(member))

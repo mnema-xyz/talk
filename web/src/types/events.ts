@@ -123,7 +123,7 @@ export interface ServerEventPayloads {
   cameras_capped: CamerasCapped
   voice_speaking: SpeakingState
   voice_mute_state: MuteState
-  voice_kicked: { channel_id: string; reason?: 'room_full' | 'missing_permission' | 'rules_not_accepted' | 'talk_rate_limited' | 'talk_unavailable' | 'connection_lost' | 'media_unavailable' | 'joined_elsewhere' | 'voice_taken_over' | 'voice_busy' }
+  voice_kicked: { channel_id: string; reason?: 'room_full' | 'missing_permission' | 'rules_not_accepted' | 'talk_rate_limited' | 'talk_unavailable' | 'connection_lost' | 'media_unavailable' | 'joined_elsewhere' | 'voice_taken_over' | 'voice_busy' | (string & {}) }
   /** Who leads a temporary Talk now (null: nobody). */
   talk_leader: { channel_id: string; leader_id: string | null }
   /** Joining a Create-a-Talk lobby opened this Talk: join it like any other. */
@@ -299,7 +299,8 @@ const OBJECT_CHECKS = new Map<string, RecordCheck>([
   ['voice_speaking', payload => roomUser(payload) && typeof payload['active'] === 'boolean'],
   ['voice_mute_state', payload => roomUser(payload) && typeof payload['muted'] === 'boolean' && typeof payload['deafened'] === 'boolean'],
   ['voice_kicked', payload => isIdentifier(payload['channel_id'])
-    && (!hasOwn(payload, 'reason') || VOICE_KICK_REASONS.has(payload['reason'] as string))],
+    // A reason this version does not know (a newer server) is still a refusal and is shown as one, never dropped.
+    && (!hasOwn(payload, 'reason') || (isString(payload['reason'], 64) && payload['reason'] !== ''))],
   ['talk_leader', payload => isIdentifier(payload['channel_id']) && (payload['leader_id'] === null || isIdentifier(payload['leader_id']))],
   ['talk_moved', payload => isIdentifier(payload['from_channel_id']) && isIdentifier(payload['channel_id'])],
   ...STAGE_EVENT_CHECKS,
@@ -326,7 +327,6 @@ export function isServerEvent(value: unknown): value is ServerEvent {
   return checkFor(OBJECT_CHECKS, value['type'])?.(payload) ?? false
 }
 
-const VOICE_KICK_REASONS = new Set(['room_full', 'missing_permission', 'rules_not_accepted', 'talk_rate_limited', 'talk_unavailable', 'connection_lost', 'media_unavailable', 'joined_elsewhere', 'voice_taken_over', 'voice_busy'])
 
 const SERVER_EVENT_TYPES = new Set<string>([
   'pong', 'server_info', 'system_update', 'presence_snapshot', 'presence_update', 'member_joined',

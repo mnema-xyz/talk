@@ -2,6 +2,7 @@ import { useToastStore } from '../../../stores/toast'
 import { usePermissionsStore } from '../../../stores/permissions'
 import { t } from '../../../i18n'
 import { talkPath } from '../../../shared/lib/routePaths'
+import { within } from '../../../shared/lib/within'
 import { navigate } from '../../../shared/lib/router'
 import type { ServerEventPayloads } from '../../../types/events'
 import type { Cx } from './state'
@@ -11,7 +12,7 @@ import { socketUp } from './socketGap'
 // temporary Talk and answers talk_moved; this module then joins that Talk like
 // any other (see doc/talks.md).
 
-/** How long a lobby may take to open a Talk. */
+/** How long a lobby may take to open a Talk, and the server then to describe it. */
 const LOBBY_WAIT_MS = 10_000
 
 /** The lobby join that waits for its Talk. */
@@ -87,8 +88,12 @@ export async function joinViaLobby(cx: Cx, lobbyId: string, join: (talkId: strin
   if (!talk || generation !== lobbyGeneration) return
   // The new Talk is not in the channel list or the permissions yet; the join
   // needs both (it checks Connect for the Talk).
-  await Promise.all([cx.chat.fetchChannels(), usePermissionsStore().load()])
+  const known = await within(Promise.all([cx.chat.fetchChannels(), usePermissionsStore().load()]).then(() => true), LOBBY_WAIT_MS, false)
   if (generation !== lobbyGeneration) return
+  if (!known) {
+    useToastStore().error(t('talk.lobbyUnavailable'))
+    return
+  }
   const channel = cx.chat.allChannels.find(c => c.id === talk)
   if (channel) cx.chat.selectChannel(channel)
   cx.voice.activeView = 'voice'

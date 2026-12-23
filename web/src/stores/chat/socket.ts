@@ -40,6 +40,8 @@ function resyncState(cx: Cx) {
   const features = useServerFeaturesStore()
   void (cs.reconnectCount.value > 0 ? features.refresh() : features.load())
   fetchChannels(cx)
+  // A request that failed while the server was away says nothing about this connection; one that fails from now on does.
+  cs.membersUnknown.value = false
   fetchMembers(cx)
   fetchReadState(cx)
   fetchNotificationSettings(cx)
@@ -89,7 +91,11 @@ function hostOf(cx: Cx): SocketHost {
     connected: () => { if (cs.isIdle) sendWSEvent(cx, 'presence_idle', { idle: true }) },
     resync: () => resyncState(cx),
     message: data => handleSocketMessage(cx, data),
-    dropped: () => cs.suppressedPresence.clear(),
+    dropped: () => {
+      cs.suppressedPresence.clear()
+      cx.voiceStore.connectionLost(cs.socket.lastHeard)
+    },
+    inCall: () => cx.voiceStore.currentChannelId !== null,
     closing: () => {
       cs.suppressedPresence.clear()
       uninstallGlobalSearch()

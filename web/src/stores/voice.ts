@@ -6,9 +6,11 @@ import { toggleScreenAudioMute, setScreenQuality, resetScreenQuality, openScreen
 import { setSubscriptionSink, isCameraHidden, isCameraOffscreen, setCameraHidden, toggleCameraHidden, setAllCamerasOff, setHideNoVideo, toggleHideNoVideo, resendSubscriptions, setVideoPaused, cameraStreamOf, canFocusCamera, focusCamera, unfocusCamera, toggleCameraFocus, setUserVideoStream, removeUserVideoStream } from './voice/cameras'
 import { setVisibleCameras, resetCameraVisibility, handleCamerasCapped, isCameraCapped, installCameraVisibility } from './voice/cameraVisibility'
 import { watchScreen, unwatchScreen, focusScreen, focusOwnScreen, setRemoteScreen, removeRemoteScreen, handleMediaState, handleScreenViewers, handleScreenLayers, setScreenFit, handleScreenQuality, handleLayersWanted, setScreenChoice, viewersOf, resetRemoteMedia, dropEndedWatches } from './voice/screens'
+import { connectionLost, endWaits } from './voice/awaited'
 import { updateUser, setVoiceRooms, syncSpeakingVisibility, joinedAtOf, setVoiceSnapshot, handleVoiceStateUpdate, handleSpeakingEvent, handleMuteState, muteStateOf, isSpeaking, setChannel, disconnect } from './voice/room'
 import { setCameraSize } from './voice/cameraFit'
 import { installStage } from './voice/cameras'
+import { setUnreadableSince, handleUnreadable } from './voice/unreadable'
 import { handleStageHand, handleStageTalkPower, handleTalkReaction, hasTalkPower } from './voice/stage'
 
 export type { RTCConnectionStats } from '../talk/lib/rtcStats'
@@ -35,6 +37,8 @@ function exposedState(cs: VoiceState, stage: ReturnType<typeof installStage>) {
     remoteScreenStreams: cs.remoteScreenStreams,
     watchedScreens: cs.watchedScreens,
     mediaState: cs.mediaState,
+    unreadableSince: cs.unreadableSince,
+    unreadableHandled: cs.unreadableHandled,
     hiddenCameras: cs.hiddenCameras,
     allCamerasOff: cs.allCamerasOff,
     cappedCameras: cs.cappedCameras,
@@ -74,6 +78,8 @@ function exposedState(cs: VoiceState, stage: ReturnType<typeof installStage>) {
     localAudioStream: cs.localAudioStream,
     remoteScreenStream: cs.remoteScreenStream,
     channelUsers: cs.channelUsers,
+    awaited: cs.awaited,
+    seatLost: cs.seatLost,
     roomStartedAt: cs.roomStartedAt,
     talkReactions: cs.talkReactions,
     speakingUsers: cs.speakingUsers
@@ -133,6 +139,8 @@ function exposedActions(cs: VoiceState) {
     setVoiceRooms: bind(setVoiceRooms),
     joinedAtOf: bind(joinedAtOf),
     setVoiceSnapshot: bind(setVoiceSnapshot),
+    connectionLost: bind(connectionLost),
+    endWaits: bind(endWaits),
     handleVoiceStateUpdate: bind(handleVoiceStateUpdate),
     handleSpeakingEvent: bind(handleSpeakingEvent),
     handleMuteState: bind(handleMuteState),
@@ -142,6 +150,8 @@ function exposedActions(cs: VoiceState) {
     handleTalkReaction: bind(handleTalkReaction),
     hasTalkPower: bind(hasTalkPower),
     isSpeaking: bind(isSpeaking),
+    setUnreadableSince: bind(setUnreadableSince),
+    handleUnreadable: bind(handleUnreadable),
     toggleMute: bind(toggleMute),
     toggleDeafen: bind(toggleDeafen),
     setChannel: bind(setChannel),

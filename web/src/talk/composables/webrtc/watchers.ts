@@ -10,7 +10,8 @@ import { stopScreenLayerClones, syncLayers } from './layers'
 import { applyScreenQuality, liveScreenAudioTrack } from './senders'
 import { installDeviceChangeWatcher } from './deviceChange'
 import { installMediaRightsWatchers } from './mediaRights'
-import { sendMuteState } from './session'
+import { joinMediaAnew, sendMuteState } from './session'
+import { installUnreadablePoll } from './unreadablePoll'
 import { setGamingPttLease } from './voiceAudio'
 
 export function installWatchers(cx: Cx) {
@@ -28,6 +29,7 @@ export function installWatchers(cx: Cx) {
     st.watcherScope.run(() => {
       installAudioWatchers(cx)
       installMediaCallWatchers(cx)
+      installUnreadablePoll(cx)
       installMediaRightsWatchers(cx)
       installDeviceChangeWatcher(cx)
     })
@@ -96,11 +98,20 @@ function installMediaCallWatchers(cx: Cx) {
   })
   call.onNotice(announceMediaRekeyed)
   call.onVerification((verification) => { voice.mediaVerification = verification })
+  watch(() => voice.seatLost, () => joinMediaAnew(cx))
+  // Who is listed, and who a restarted server does not list again yet. The latter only while they are known to be
+  // members of the community: a ban or a deleted account reaches the member list at once and ends the wait.
   watch(() => {
     const channelId = voice.currentChannelId
-    if (!channelId) return ''
-    return Object.keys(voice.channelUsers[channelId] || {}).sort().join('\0')
-  }, (packed) => {
-    mediaCall().roster(packed ? packed.split('\0') : [])
+    if (!channelId) return { listed: '', awaited: '' }
+    return {
+      listed: packIds(Object.keys(voice.channelUsers[channelId] || {})),
+      awaited: packIds(Object.keys(voice.awaited).filter(id => !chat.membersUnknown && chat.members.some(member => member.id === id)))
+    }
+  }, (now, before) => {
+    if (now.listed !== before.listed || now.awaited !== before.awaited) mediaCall().roster(unpackIds(now.listed), unpackIds(now.awaited))
   })
 }
+
+const packIds = (ids: string[]) => ids.sort().join('\0')
+const unpackIds = (packed: string) => (packed ? packed.split('\0') : [])

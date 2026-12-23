@@ -9,6 +9,7 @@
 // schedule that shows it: fewest deviations first, then the earliest.
 import type { WireControl } from './groupSim.fixture'
 import { runScript, type Script, type SimResult } from './groupSimRun.fixture'
+import { PRODUCTION } from './groupRoom.fixture'
 
 type Deviation = 'drop' | 'swap'
 export type Schedule = ReadonlyMap<number, Deviation>
@@ -74,4 +75,47 @@ export function* schedules(points: number, depth: number): Generator<Schedule> {
 
 export function describeSchedule(schedule: Schedule): string {
   return [...schedule].map(([at, choice]) => `${choice}@${at}`).join(' ') || 'no deviation'
+}
+
+/** Page load and the time until voice_join, as measured in a browser: the microphone is quick, or takes three seconds. */
+const LOADINGS = [{ pageLoadMs: 600, joinAfterMs: 300 }, { pageLoadMs: 600, joinAfterMs: 3000 }] as const
+/** How far apart two different members act: together, a blink, a second, two, four. */
+const APART = [0, 200, 1000, 2000, 4000] as const
+/** Everybody must hold one key again this long after the last of them joined: a minute, not the 20 minutes of the absence limit. */
+const HEAL_WITHIN_MS = 60_000
+
+/**
+ * Two different members of a Talk of three reload (a page load and a time until voice_join in which the group
+ * runs but cannot send), 0 to 4 s apart, in every order; and four members that open the Talk together in an
+ * empty room (the app asking everybody to reload after a release, or a meeting that starts on the minute).
+ */
+export function reloadScripts(): NamedScript[] {
+  const out: NamedScript[] = []
+  for (const loading of LOADINGS) {
+    for (const first of [1, 2, 3]) {
+      for (const second of [1, 2, 3].filter(member => member !== first)) {
+        for (const apart of APART) {
+          out.push({
+            name: `3 members, m${first} and m${second} reload ${apart} ms apart, join after ${loading.joinAfterMs} ms`,
+            script: {
+              latency: {}, loading, timing: PRODUCTION, agreeWithinMs: HEAL_WITHIN_MS,
+              steps: [[0, 'join', 1], [3000, 'join', 2], [6000, 'join', 3], [ACT_AT[1], 'reloadLoading', first], [ACT_AT[1] + apart, 'reloadLoading', second]],
+              quietAt: ACT_AT[1] + apart + loading.pageLoadMs + loading.joinAfterMs,
+            },
+          })
+        }
+      }
+    }
+    for (const spread of [0, 50, 200]) {
+      out.push({
+        name: `4 members open an empty Talk ${spread} ms apart, join after ${loading.joinAfterMs} ms`,
+        script: {
+          latency: {}, loading, timing: PRODUCTION, agreeWithinMs: HEAL_WITHIN_MS,
+          steps: [1, 2, 3, 4].map(member => [(member - 1) * spread, 'joinLoading', member] as const),
+          quietAt: 3 * spread + loading.pageLoadMs + loading.joinAfterMs,
+        },
+      })
+    }
+  }
+  return out
 }
