@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { BrowserContext, Page } from '@playwright/test'
@@ -19,7 +18,8 @@ const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/
 export interface Person { name: string, page: Page, context: BrowserContext, id: string, trace: TraceLine[] }
 export interface TraceLine { at: number, member: string, dir: 'sent' | 'recv', from?: string, kind: string }
 
-const passwordOf = (name: string) => `pw-${createHash('sha256').update(`${ADMIN_PASSWORD}:${name}`).digest('hex').slice(0, 24)}`
+// Accounts of a throwaway server (its port is unique per run); the password is no secret of anybody and not derived from one.
+const passwordOf = (name: string) => `pw-${PORT}-${name}-reload-accounts`
 
 /** The kind of a media_handshake wire (base64): heartbeat, capability, or the MLS message type in bytes 2 and 3. */
 export function wireKind(wire: string): string {
