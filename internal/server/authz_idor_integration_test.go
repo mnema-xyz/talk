@@ -140,14 +140,6 @@ func (p channelProbe) send(c *client, path string) response {
 func (p channelProbe) mustLookNonexistent(t *testing.T, c *client, hidden []string) {
 	t.Helper()
 	res := p.send(c, p.path)
-	if p.what == "voice disconnect" {
-		// The hierarchy check on the target comes first: still a refusal that
-		// says nothing about the channel.
-		if res.status != http.StatusForbidden {
-			t.Errorf("%s %s: %d %s, want 403", p.method, p.what, res.status, res.body)
-		}
-		return
-	}
 	if res.status != http.StatusNotFound {
 		t.Errorf("%s %s: %d %s, want 404", p.method, p.what, res.status, res.body)
 		return
