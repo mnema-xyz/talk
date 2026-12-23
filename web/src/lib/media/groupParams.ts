@@ -55,8 +55,8 @@ export const SPLIT_MAX_MS = 5 * 60_000
 // there for this long.
 export const SETTLED_MS = 90_000
 // At most this many questions to one id within this time, however often its page
-// changes: about as many packages as an id can force from a member anyway, by
-// making it start over. People who reload do not come near it.
+// changes: about 15 small packages a minute from each member at most, for as
+// long as it goes on. People who reload do not come near it.
 export const ASKS = 5
 export const ASKS_MS = 20_000
 // The answer to such a question is taken for this long, and longer for every

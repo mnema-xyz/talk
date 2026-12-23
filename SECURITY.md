@@ -1074,7 +1074,7 @@ details and the limits.
   next member in line replaces at once in a group that is whole; or it sends a
   commit for an epoch my group has left that is none of my group's own (each
   carries the confirmation tag of the epoch it leads to, and I know those of
-  mine). None of them is proof: a member can send frames nobody can open, and
+  mine from the last 8 epochs). None of them is proof: a member can send frames nobody can open, and
   the server says who sent a package or a commit. So I do not start over for
   them. I send that id a new key package, signed with the key of my leaf, and
   stay in my group until its welcome is here. I take a welcome of an id that
@@ -1087,8 +1087,8 @@ details and the limits.
   again. So I ask only a page that has shown a group since it loaded (by a
   commit or a welcome, or, alone in its group, by saying after a few seconds
   that it is still here) or has been there for 90 seconds. How often it has
-  reloaded does not count: the group moves as one, so nobody is parted by
-  following it once more. And one member of a group asks first, by turns a
+  reloaded does not count: the group moves as one, so following it once
+  more does not split an ordinary Talk. And one member of a group asks first, by turns a
   second apart, while the others wait for what comes of it, for 5 seconds after
   each question and 15 at most. The answer tells all of them at the same
   moment. A commit that verifies against my tree proves that the lowest id is
@@ -1103,11 +1103,11 @@ details and the limits.
   that it holds a group. Asking has a limit per page of the asked id (once per
   30 seconds, doubling to five minutes), and so has showing. An id can make
   itself new pages as fast as it likes, so there is one for all its pages
-  together too: five questions in 20 seconds, about as many packages as it can
-  force from a member by other ways. What is left to a malicious lowest id is
+  together too: five questions in 20 seconds, so about 15 small packages a minute
+  from each member at most, for as long as it goes on. What is left to a malicious lowest id is
   what the role always gave it: it can let those who ask into a group of its
-  choice, only some of them if it likes, and do so again each time it leaves
-  and comes back. The server can do the same in its name, after making its
+  choice, only some of them if it likes, and this lasts for as long as it
+  stays in the Talk or keeps coming back; a ban ends it. The server can do the same in its name, after making its
   frames unreadable, and the member is told nothing but the new safety code;
   that is a quieter way to what it can do anyway, as said above. Two members
   who hold the two lowest ids and keep reloading together make the others move

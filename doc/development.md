@@ -260,8 +260,8 @@ branch) was waived when it landed there and is not reported again.
    all eight shards of its simulator before the merge, not one of them. The
    seeds are fixed, so a night does not turn red by chance; but any change of
    timing sends them on other paths and moves the share of time without keys
-   by about half a point, and with an honest relay there is little room: 6.86 %
-   of 7.10 % (with a hostile one 13.24 % of 13.82 %). In `web/`, with an empty
+   by about half a point, and with an honest relay there is little room: 6.87 %
+   of 7.10 % (with a hostile one 13.17 % of 13.82 %). In `web/`, with an empty
    directory of your own as `POOL`:
 
    ```bash
