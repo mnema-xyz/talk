@@ -64,6 +64,14 @@ microphone the browser has not handed over after 5 seconds (its question is stil
 the noise filter is still loading) does not hold the member back: they are in the Talk and hear the others, a notice says
 that the microphone is awaited, and it goes onto the running call as soon as it is there.
 
+A tab comes back into a Talk by itself only if this very tab was in it, went away less than 30 seconds ago (a reload, or
+a closed tab that is opened again) and is still signed in as the same member. It comes back as it was: who was muted is
+muted, who was deafened is deafened, both before the page asks for the microphone. Any other tab of the browser, a
+duplicated one too, only shows who is in the Talk and [asks before it takes the call over](#taking-a-call-over-from-another-device).
+The page leaves the note for this in the tab's `sessionStorage` at the moment it goes away, so a tab or browser that
+crashed, a browser that keeps no session storage and a desktop app that was quit do not come back by themselves: the
+member joins again, and for up to 30 seconds is asked whether to take over the seat that is still held.
+
 ## Start a Talk from a direct message
 
 A conversation has no call of its own. In the header of a direct message

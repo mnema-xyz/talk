@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from 'vue'
 import { DEFAULT_STREAM_QUALITY, normalizeQuality, SCREEN_QUALITY_STORAGE_KEY } from '../../talk/lib/streamQuality'
 import type { ScreenQuality } from '../../talk/lib/streamQuality'
+import { recent as recentCall } from '../../talk/lib/voiceSession'
 import type { MediaState, ScreenLayer, SubscribeRequest, VoiceSnapshot } from '../../types/events'
 import type { RTCConnectionStats } from '../../talk/lib/rtcStats'
 import type { MediaVerification } from '../../lib/media/verify'
@@ -81,10 +82,12 @@ function mediaState() {
 /** Everything the voice store keeps; the modules in this folder read and write it as `cs`. */
 export function createVoiceState() {
   const pingHistory = ref<number[]>([])
+  // A tab that loads again during a call comes back as it was; known here, before anything can ask for the microphone.
+  const before = recentCall()
   const base = {
     currentChannelId: ref<string | null>(null),
-    isMuted: ref(false),
-    isDeafened: ref(false),
+    isMuted: ref(!!before && (before.muted || before.deafened)),
+    isDeafened: ref(!!before?.deafened),
     isScreenSharing: ref(false),
     isScreenAudioMuted: ref(false),
     hasScreenAudio: ref(false),

@@ -1095,7 +1095,7 @@ and Administrators) gathers version, update state, database, storage, backup and
 - **Libraries** (`lib/`): pure, unit-tested logic such as
   [`api.ts`](../web/src/shared/lib/api.ts) (fetch wrapper), [`markdown.ts`](../web/src/shared/lib/markdown.ts) (Discord-style Markdown: parser, renderer and the `registerTextRule` extension point in [`markdown/`](../web/src/shared/lib/markdown)),
   [`channelLayout.ts`](../web/src/shared/lib/channelLayout.ts),
-  [`voiceSession.ts`](../web/src/talk/lib/voiceSession.ts) (rejoin within 30 s),
+  [`voiceSession.ts`](../web/src/talk/lib/voiceSession.ts) (the tab that was in a Talk rejoins within 30 s of a reload),
   [`noiseSuppressor.ts`](../web/src/talk/lib/noiseSuppressor.ts),
   [`thirdParty.ts`](../web/src/shared/lib/thirdParty.ts) (in-app license list).
 - **Styles**: Tailwind CSS 4 (`@import 'tailwindcss'` in

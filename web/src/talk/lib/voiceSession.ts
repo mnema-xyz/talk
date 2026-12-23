@@ -1,19 +1,24 @@
-// Remembers the voice channel across page reloads: while in a
-// call a heartbeat refreshes a timestamp; after a reload the client rejoins if
-// that heartbeat is younger than RESUME_WINDOW_MS. Leaving on purpose clears it.
-// The server keeps the user listed for the same window (ws.DefaultVoiceGrace).
-
-import { visibleInterval } from '../../shared/lib/pageVisibility'
+// Brings a page back into its Talk after it loaded again. A page that goes away
+// during a call leaves a note for its own tab: the Talk, whose call it was, and
+// whether the member was muted or deafened. The same tab reads it when it loads
+// again and rejoins if the note is younger than RESUME_WINDOW_MS. The server
+// keeps the member's seat for the same window (ws.DefaultVoiceGrace).
+//
+// Only this tab may come back by itself, so the note is in sessionStorage, which
+// no other tab reads, and it is written at the moment the page goes away, never
+// while the call runs: a tab the member duplicates copies sessionStorage and
+// finds nothing in it. A page that crashed left no note, so the member joins again.
 
 export const STORAGE_KEY = 'mnema.voice.session'
 export const RESUME_WINDOW_MS = 30_000
-const HEARTBEAT_MS = 5_000
-// Well inside RESUME_WINDOW_MS, and a hidden page stamps less often.
-const HIDDEN_HEARTBEAT_MS = 15_000
+
+/** Whose call it is (null outside a sign-in) and how the member had set their sound. */
+export interface CallSelf { user: string | null; muted: boolean; deafened: boolean }
+export interface CallNote extends CallSelf { channelId: string }
 
 function storage() {
   try {
-    return window.localStorage
+    return window.sessionStorage
   } catch {
     return null
   }
@@ -23,9 +28,9 @@ function storageBlocked(): void {
   // Storage full or blocked: resuming simply won't happen.
 }
 
-export function save(channelId: string, now = Date.now()) {
+export function save(channelId: string, self: CallSelf, now = Date.now()) {
   try {
-    storage()?.setItem(STORAGE_KEY, JSON.stringify({ channelId, ts: now }))
+    storage()?.setItem(STORAGE_KEY, JSON.stringify({ ...self, channelId, ts: now }))
   } catch {
     storageBlocked()
   }
@@ -39,7 +44,7 @@ function clear() {
   }
 }
 
-function readSession(): unknown {
+function readNote(): unknown {
   try {
     return JSON.parse(storage()?.getItem(STORAGE_KEY) || 'null')
   } catch {
@@ -47,57 +52,38 @@ function readSession(): unknown {
   }
 }
 
-function sessionFields(entry: object): { channelId: string; ts: number } | null {
-  if (!('channelId' in entry) || !('ts' in entry)) return null
-  const channelId = Reflect.get(entry, 'channelId')
-  const ts = Reflect.get(entry, 'ts')
+function noteFields(entry: unknown): (CallNote & { ts: number }) | null {
+  if (!entry || typeof entry !== 'object') return null
+  const { channelId, ts, user, muted, deafened } = entry as Record<string, unknown>
   if (typeof channelId !== 'string' || typeof ts !== 'number') return null
-  return { channelId, ts }
+  // Anything but a clear "open" counts as muted: a note that cannot be read never opens a microphone.
+  return { channelId, ts, user: typeof user === 'string' ? user : null, muted: muted !== false, deafened: deafened !== false }
 }
 
-/** Returns the channel to resume, or null if none or too old. Stale entries are removed. */
-export function recent(now = Date.now(), windowMs = RESUME_WINDOW_MS) {
-  const entry = readSession()
-  if (!entry || typeof entry !== 'object') {
+/** The call this tab was in when it went away, or null if none or too long ago. Stale notes are removed. */
+export function recent(now = Date.now(), windowMs = RESUME_WINDOW_MS): CallNote | null {
+  const note = noteFields(readNote())
+  const age = note ? now - note.ts : -1
+  if (!note || age < 0 || age > windowMs) {
     clear()
     return null
   }
-  const fields = sessionFields(entry)
-  if (!fields) {
-    clear()
-    return null
-  }
-  const age = now - fields.ts
-  if (age < 0 || age > windowMs) {
-    clear()
-    return null
-  }
-  return fields.channelId
+  const { channelId, user, muted, deafened } = note
+  return { channelId, user, muted, deafened }
 }
 
-let stopHeartbeat: (() => void) | null = null
 let onPageHide: (() => void) | null = null
 
-/** Starts remembering channelId until stop() or clear(). */
-export function track(channelId: string) {
-  untrack()
-  save(channelId)
-  stopHeartbeat = visibleInterval(() => save(channelId), HEARTBEAT_MS, { hiddenMs: HIDDEN_HEARTBEAT_MS, catchUp: false })
-  // Stamp the exact moment the page goes away, so the window starts there.
-  onPageHide = () => save(channelId)
+/** From now on this page is in channelId: it leaves the note when it goes away. `self` is asked at that moment. */
+export function track(channelId: string, self: () => CallSelf) {
+  forget()
+  onPageHide = () => save(channelId, self())
   window.addEventListener('pagehide', onPageHide)
 }
 
-/** Stops the heartbeat but keeps the last timestamp (e.g. connection loss). */
-export function untrack() {
-  stopHeartbeat?.()
-  stopHeartbeat = null
+/** The call ended: nothing brings this tab back into it. */
+export function forget() {
   if (onPageHide) window.removeEventListener('pagehide', onPageHide)
   onPageHide = null
-}
-
-/** Explicit leave: forget the session entirely. */
-export function forget() {
-  untrack()
   clear()
 }

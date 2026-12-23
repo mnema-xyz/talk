@@ -4,7 +4,10 @@ import { flushPromises } from '@vue/test-utils'
 import { present } from '../../media-test.fixture'
 import { t } from '../../i18n'
 import { installMediaCall } from '../../lib/media/api'
+import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
+import { pendingConfirm } from '../../shared/lib/confirm'
+import { channelFixture, userFixture, voiceUserFixture } from '../../test-fixtures.fixture'
 import * as voiceSession from '../lib/voiceSession'
 import { grantMic, installHarness, negotiate, permissiveMediaCall, setup } from './useWebRTC.harness.fixture'
 import { SEAL_WAIT_MS } from './webrtc/sealing'
@@ -43,7 +46,7 @@ describe('a join while the browser holds the device list back', () => {
     holdDeviceListBack()
     const { rtc, chat, sent } = setup()
     vi.spyOn(chat, 'isVoiceChannel').mockReturnValue(true)
-    voiceSession.save('behind')
+    voiceSession.save('behind', { user: null, muted: false, deafened: false })
     const resume = rtc.resumeVoiceSession()
     await grantMic()
     expect(await resume).toBe(true)
@@ -103,6 +106,33 @@ describe('a join while the browser holds the microphone back', () => {
     expect(voice.localAudioStream).toBeNull()
   })
 
+  it('keeps waiting for it when a lobby refuses the member meanwhile', async () => {
+    const { rtc, chat, voice } = await joinedWithoutMicrophone()
+    chat.uncategorized = [channelFixture({ id: 'lobby', is_lobby: true, type: 'voice' })]
+    void rtc.joinVoiceChannel('lobby')
+    await vi.advanceTimersByTimeAsync(0)
+    chat.handleWSEvent({ type: 'voice_kicked', payload: { channel_id: 'lobby', reason: 'talk_rate_limited' } })
+    await grantMic()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(voice.currentChannelId).toBe('patient')
+    expect(voice.localAudioStream).not.toBeNull()
+  })
+
+  it('keeps waiting for it when the member declines to take another call over', async () => {
+    const { rtc, voice } = await joinedWithoutMicrophone()
+    const me = userFixture()
+    voice.channelUsers = { other: { [me.id]: voiceUserFixture({ id: me.id }) } }
+    useAuthStore().user = me
+    const other = rtc.joinVoiceChannel('third')
+    await vi.advanceTimersByTimeAsync(0)
+    present(pendingConfirm.value).resolve(false)
+    await other
+    await grantMic()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(voice.currentChannelId).toBe('patient')
+    expect(voice.localAudioStream).not.toBeNull()
+  })
+
   it('says why when the microphone is refused in the end', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     let refuse: (reason: DOMException) => void = () => {}
@@ -146,7 +176,7 @@ describe('a join while nobody says whether this browser can seal call media', ()
 
 describe('coming back after a reload while the channel list is missing', () => {
   const saved = () => {
-    voiceSession.save('talk')
+    voiceSession.save('talk', { user: null, muted: false, deafened: false })
     return setup()
   }
 

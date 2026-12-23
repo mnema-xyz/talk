@@ -76,7 +76,7 @@ describe('taking a call over from another device', () => {
   it('a rejoin after a reload never asks', async () => {
     const { rtc, sent, chat } = setupElsewhere()
     vi.spyOn(chat, 'isVoiceChannel').mockImplementation(id => id === 'ch-1')
-    voiceSession.save('ch-1')
+    voiceSession.save('ch-1', { user: userFixture().id, muted: false, deafened: false })
     const resumed = rtc.resumeVoiceSession()
     expect(pendingConfirm.value).toBeNull()
     await grantMic()

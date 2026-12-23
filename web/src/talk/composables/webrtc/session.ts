@@ -1,4 +1,5 @@
 import * as voiceSession from '../../lib/voiceSession'
+import { setMicTrackEnabled } from '../../lib/micEnable'
 import { preloadNoiseSuppressor } from '../../lib/noiseSuppressor'
 import { useToastStore } from '../../../stores/toast'
 import { myUserId } from '../../../stores/voice/state'
@@ -166,7 +167,8 @@ export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOpti
   // that follows would be a second one (see socketGap.ts).
   st.joinPendingGen = gen
   try {
-    await runJoin(cx, channelId, gen, takeover, () => gen !== st.joinGeneration || ended())
+    // Once it is sent, only the end of this call counts: another join that comes to nothing must not take the microphone that is still on its way.
+    await runJoin(cx, channelId, gen, takeover, () => gen !== st.joinGeneration || (!st.joinSent && ended()))
   } finally {
     if (st.joinPendingGen === gen) st.joinPendingGen = null
   }
@@ -176,7 +178,7 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   const { voice, chat, st } = cx
   voice.setChannel(channelId)
   startMediaCall(cx, channelId)
-  voiceSession.track(channelId)
+  voiceSession.track(channelId, () => ({ user: myUserId(), muted: voice.isMuted, deafened: voice.isDeafened }))
   await loadIceServersWithin()
   if (superseded()) return
 
@@ -198,6 +200,8 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
 
   // A microphone that came late is there already (attachLateMicrophone).
   if (sendStream) {
+    // Closed for a muted member before anything can send it, not only with the first tick of the speaking detection.
+    setMicTrackEnabled(sendStream.getAudioTracks()[0], true, voice)
     st.localAudioStream.value = sendStream
     voice.localAudioStream = sendStream
   }
@@ -359,12 +363,18 @@ function handleKicked(cx: Cx, payload: ServerEventPayloads['voice_kicked']) {
   useToastStore().info(t(KICK_NOTICE[payload.reason ?? ''] ?? (known ? 'voice.kicked' : 'voice.refused')))
 }
 
-// Rejoins the channel of a call interrupted by a reload less than 30 s ago.
+// Rejoins the call this very tab was in when it went away less than 30 s ago (never the call of another tab, or of
+// another account). The voice store has taken the mute and deafen of that call over as it was created (stores/voice/state.ts).
 // Must run once the WebSocket is connected (voice_join goes over it).
 export async function resumeVoiceSession(cx: Cx) {
   const { voice, chat } = cx
-  const channelId = voiceSession.recent()
-  if (!channelId || voice.currentChannelId) return false
+  const note = voiceSession.recent()
+  if (!note || voice.currentChannelId) return false
+  if (note.user !== myUserId()) {
+    voiceSession.forget()
+    return false
+  }
+  const { channelId } = note
   // The list may have failed or stalled as the page started: it is asked for once more before the Talk counts as gone.
   if (!chat.isVoiceChannel(channelId)) await within(chat.fetchChannels(), CHANNELS_WAIT_MS, undefined)
   if (voice.currentChannelId) return false
