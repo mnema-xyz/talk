@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -68,10 +69,36 @@ func TestProductionDialGuardBlocksLoopbackAndExplicitlyDeniedPublicAddress(t *te
 		"http://127.0.0.1/", "http://[::1]/", "http://93.184.216.34/", "http://localhost/",
 		"http://169.254.169.254/latest/meta-data/", "http://10.0.0.1/", "http://[fd00::1]/",
 	} {
-		if _, err := f.Preview(context.Background(), raw); !errors.Is(err, ErrBlocked) {
-			t.Fatalf("native resolved-address guard did not reject %q: %v", raw, err)
-		}
+		t.Run(raw, func(t *testing.T) {
+			// A machine without IPv6 refuses to open the socket before the guard
+			// is asked, so the answer is a dial error and not ErrBlocked. Only the
+			// IPv6 literals depend on that. The address policy itself is covered
+			// without a socket: IPv6 loopback, link-local, unique-local and mapped
+			// addresses by TestResolvedAddressPolicyAllowsPublicTargetsAndRefusesUnsafeTargets
+			// here, and every range by internal/ssrf. In CI (CI is set) a missing IPv6
+			// is a failure, not a skip: a runner image that lost it must not turn
+			// these cases into silent skips.
+			if strings.Contains(raw, "[") && !ipv6Available() {
+				if os.Getenv("CI") != "" {
+					t.Fatalf("no IPv6 on this CI machine: the socket for %s cannot be opened, so the dial guard is never reached", raw)
+				}
+				t.Skipf("no IPv6 on this machine: the socket for %s cannot be opened, so the dial guard is never reached", raw)
+			}
+			if _, err := f.Preview(context.Background(), raw); !errors.Is(err, ErrBlocked) {
+				t.Fatalf("native resolved-address guard did not reject %q: %v", raw, err)
+			}
+		})
 	}
+}
+
+// ipv6Available reports whether this machine can open an IPv6 socket.
+func ipv6Available() bool {
+	l, err := net.Listen("tcp6", "[::1]:0")
+	if err != nil {
+		return false
+	}
+	_ = l.Close()
+	return true
 }
 
 func TestResolvedAddressPolicyAllowsPublicTargetsAndRefusesUnsafeTargets(t *testing.T) {
@@ -84,7 +111,7 @@ func TestResolvedAddressPolicyAllowsPublicTargetsAndRefusesUnsafeTargets(t *test
 	}
 	for _, address := range []string{
 		"missing-port", "[::1", "127.0.0.1:80", "[::1]:443", "10.0.0.1:80",
-		"169.254.169.254:80", "[fe80::1]:443", "not-an-ip:80",
+		"169.254.169.254:80", "[fe80::1]:443", "[fd00::1]:80", "not-an-ip:80",
 		"93.184.216.34:80", "[2606:4700::1111]:443", "[::ffff:93.184.216.34]:80",
 	} {
 		if err := f.checkResolvedAddress(address); !errors.Is(err, ErrBlocked) {

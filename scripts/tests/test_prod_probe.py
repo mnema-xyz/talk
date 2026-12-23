@@ -100,5 +100,42 @@ class ProdProbe(unittest.TestCase):
         self.assertEqual(res.returncode, 2)
 
 
+class Schedule(unittest.TestCase):
+    """prod-probe.yml asks GitHub off the busy minutes and does not promise 15 minutes."""
+    WORKFLOW = (ROOT / '.github' / 'workflows' / 'prod-probe.yml').read_text()
+
+    def test_it_runs_off_the_busy_marks(self):
+        import re
+        cron = re.search(r'cron: "([^"]+)"', self.WORKFLOW).group(1)
+        minutes = {int(m) for m in cron.split()[0].split(',')}
+        self.assertTrue(minutes, cron)
+        self.assertFalse(minutes & {0, 15, 30, 45}, f'{cron}: :00 is busy (GitHub documentation), the other quarters probably')
+
+    def test_only_the_start_of_the_hour_is_said_to_be_documented_as_busy(self):
+        header = ' '.join(self.WORKFLOW[:self.WORKFLOW.index('on:')].replace('\n#', ' ').split())
+        self.assertIn("GitHub's documentation names one busy time, the start of every hour", header)
+        self.assertIn(':15, :30 and :45, because many schedules say */15; that part is our guess', header)
+        self.assertNotIn('GitHub documents the most delay', header)
+
+    def test_the_gate_does_not_say_the_probe_runs_every_15_minutes(self):
+        gate = (ROOT / 'scripts' / 'nightly-gate.py').read_text()
+        reason = gate[gate.index("'prod-probe.yml':"):gate.index("'release-drill.yml':")]
+        self.assertNotIn('15 minutes', reason)
+        self.assertIn('whenever GitHub starts it', reason)
+
+    def test_the_workflow_does_not_promise_what_github_does_not_keep(self):
+        header = self.WORKFLOW[:self.WORKFLOW.index('on:')]
+        self.assertNotRegex(header, r'every 15 minutes a GitHub-hosted runner')
+        self.assertIn('does\n# not guarantee the time', header)
+        self.assertIn('No run is no news', header)
+
+    def test_the_operations_page_says_the_same(self):
+        ops = (ROOT / 'doc' / 'operations.md').read_text()
+        section = ops[ops.index('### A probe from outside, with GitHub Actions only'):ops.index('### Example alert rules')]
+        self.assertIn('does not guarantee the time', section)
+        self.assertIn('no run is no news', section)
+        self.assertNotIn('runs [`scripts/prod-probe.sh`](../scripts/prod-probe.sh) every 15 minutes', section)
+
+
 if __name__ == '__main__':
     unittest.main()
