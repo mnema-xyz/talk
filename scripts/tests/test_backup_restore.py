@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -281,6 +282,12 @@ class MaintenanceTests(Fixture):
         self.assertTrue(old.exists())
         self.assertTrue(all((p/'COMPLETE').exists() for p in self.backups.iterdir()))
         self.assertTrue(json.loads(self.state.read_text())['app'])
+    def test_services_are_back_before_the_archives_are_checked(self):
+        # Reading the archives again needs tar; a cold backup must not hold the app down for it.
+        real=shutil.which('tar'); tar=self.bin/'tar'
+        tar.write_text(f'#!/bin/sh\necho "$(python3 -c \'import json,os;print(json.load(open(os.environ["FAKE_STATE"]))["app"])\')" >> "{self.root}/checks"\nexec {real} "$@"\n'); tar.chmod(0o755)
+        self.good_backup(RESTORE_TEST='0')
+        self.assertEqual(set((self.root/'checks').read_text().split()),{'True'})
     def test_restore_test_can_be_skipped_and_failed_backups_keep_the_last_status(self):
         r=self.run_script('backup.sh',RESTORE_TEST='0'); self.assertEqual(r.returncode,0,r.stderr)
         self.assertEqual(self.status()['restore_test'],{'result':'skipped'})

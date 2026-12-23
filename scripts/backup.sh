@@ -137,12 +137,20 @@ created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 } > "$dest/manifest"
 (cd "$dest" && backup_hashes postgres.sql.gz seaweedfs.tar.gz env manifest schema.txt compose.yaml > SHA256SUMS)
 chmod 600 "$dest"/*
+# The files are written: the services come back before the archives are read
+# again, which takes minutes on a large media store. A service that does not
+# start leaves a complete backup all the same, and the cleanup tries it again.
+resumed=true
+if [ "$seaweed_resume" = true ]; then
+  if service_start seaweedfs; then seaweed_resume=false; else resumed=false; fi
+fi
+if [ "$app_resume" = true ] && [ "$resumed" = true ]; then
+  if service_start app; then app_resume=false; else resumed=false; fi
+fi
 backup_validate "$dest" 0 preparing
 printf 'mnema-backup-v1\n' > "$dest/COMPLETE"
 complete=true
-# Recover service availability before pruning; failure leaves older backups intact.
-if [ "$seaweed_resume" = true ]; then service_start seaweedfs; seaweed_resume=false; fi
-if [ "$app_resume" = true ]; then service_start app; app_resume=false; fi
+[ "$resumed" = true ] || backup_fail 'a service did not start again after the backup'
 restore_test=skipped restore_at=''
 if [ "$RESTORE_TEST" = 1 ]; then
   echo "restore test: importing $dest into a throwaway database"
