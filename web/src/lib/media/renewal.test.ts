@@ -241,7 +241,7 @@ describe('a member renewing its own leaf', () => {
     await closeAll(groups.values())
   }, 60_000)
 
-  it('commits once more when the rival renewal comes late, so members that took it start over and are let in again', async () => {
+  it('commits once more when the rival renewal comes late; a member that took it asks to be let in again and keeps its keys until it is', async () => {
     const { groups, alice, bob, carol } = await trio()
     vi.setSystemTime(START + DUE)
     const fromBob = await bob.maintain()
@@ -256,17 +256,19 @@ describe('a member renewing its own leaf', () => {
     carol.hint(left)
     const stuck = await carol.receive(aliceId, removed.wires[0] as Uint8Array)
     expect(stuck.verification?.members).toEqual(roster)
+    // The commit is for her epoch and does not fit her group: Alice is in another one, and Carol asks her.
+    expect(kinds(stuck)).toEqual(['mls_key_package'])
     // Bob's renewal reaches Alice last. She stays where she is and commits again.
     const answer = await alice.receive(bobId, fromBob.wires[0] as Uint8Array)
     expect(kinds(answer)).toEqual(['mls_public_message'])
     expect(answer.epoch).toBe((removed.epoch ?? 0) + 1)
     expect(answer.verification?.members).toEqual(left)
-    // Carol sees a commit for an epoch she has not reached, starts over and is let in again. Bob stays out.
-    const over = await carol.receive(aliceId, answer.wires[0] as Uint8Array)
-    expect(over.key).toBeNull()
-    expect(kinds(over)).toEqual(['mls_key_package'])
+    // Carol sees a commit for an epoch she has not reached. She has asked, so she waits for the welcome with the keys she has. Bob stays out.
+    const waits = await carol.receive(aliceId, answer.wires[0] as Uint8Array)
+    expect(waits.key).not.toBeNull()
+    expect(kinds(waits)).toEqual([])
     await carol.sync(left)
-    const back = await alice.receive(carolId, over.wires[0] as Uint8Array)
+    const back = await alice.receive(carolId, stuck.wires[0] as Uint8Array)
     expect(kinds(back)).toEqual(['mls_welcome', 'mls_public_message'])
     const joined = await carol.receive(aliceId, back.wires[0] as Uint8Array)
     expect(joined.verification?.members).toEqual(left)

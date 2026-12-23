@@ -11,7 +11,13 @@ export type MediaNotice = 'removed' | 'absent' | 'outdated'
 
 export interface MediaCall {
   start(channelId: string, userId: string): void
-  roster(ids: readonly string[]): void
+  /**
+   * Who the server lists in the Talk. `awaited` are members a restarted server
+   * does not list again yet: this member does not take them out of the group while
+   * they are named here. Nobody is let in for being named there, and what others
+   * may do to the group is judged by `ids` alone.
+   */
+  roster(ids: readonly string[], awaited?: readonly string[]): void
   receive(fromUserId: string, wire: string): void
   /** Sends a missing key package again after the socket comes back. */
   resume(): void
@@ -44,6 +50,13 @@ export interface MediaCall {
    * be able, and the per-line protect calls above still refuse unsealed media.
    */
   canSeal?(): Promise<boolean>
+  /**
+   * Members whose frames arrive here and do not open, with the time (ms on the
+   * lifecycle clock) since which that has been so. No entry for a member that is
+   * heard, or that has sent nothing for 30 seconds: a pause between two words
+   * does not end it. A call without this method reports nobody.
+   */
+  unreadableSince?(): ReadonlyMap<string, number>
 }
 
 const disabled: MediaCall = {

@@ -65,6 +65,21 @@ describe('page visibility', () => {
     stop()
   })
 
+  it('asks for its hidden period again after each run', () => {
+    let hiddenMs = 10_000
+    const fn = vi.fn()
+    const stop = visibleInterval(fn, 1000, { hiddenMs: () => hiddenMs, catchUp: false })
+    setVisibility('hidden')
+    hiddenMs = 2000
+    vi.advanceTimersByTime(10_000)
+    expect(fn).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(6000)
+    expect(fn).toHaveBeenCalledTimes(4)
+    stop()
+    vi.advanceTimersByTime(20_000)
+    expect(fn).toHaveBeenCalledTimes(4)
+  })
+
   it('starts paused when the page is already hidden and a stop while hidden stays stopped', () => {
     setVisibility('hidden')
     const fn = vi.fn()

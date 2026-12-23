@@ -34,6 +34,8 @@ describe('taking a call over from another device', () => {
     const dialog = present(pendingConfirm.value)
     expect(dialog.title).toBe(t('voice.takeoverTitle'))
     expect(dialog.confirmLabel).toBe(t('voice.takeoverConfirm'))
+    // The other session may be a window of this very device (a hard close stays listed for the grace period).
+    expect(dialog.body).toContain('anderen Fenster')
     expect(voiceJoins(sent)).toHaveLength(0)
   })
 
@@ -74,7 +76,7 @@ describe('taking a call over from another device', () => {
   it('a rejoin after a reload never asks', async () => {
     const { rtc, sent, chat } = setupElsewhere()
     vi.spyOn(chat, 'isVoiceChannel').mockImplementation(id => id === 'ch-1')
-    voiceSession.save('ch-1')
+    voiceSession.save('ch-1', { user: userFixture().id, muted: false, deafened: false })
     const resumed = rtc.resumeVoiceSession()
     expect(pendingConfirm.value).toBeNull()
     await grantMic()

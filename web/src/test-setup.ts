@@ -35,7 +35,7 @@ config.global.directives = { tooltip, maxChars, fullText, entering }
 setLocale('de')
 
 // The language chosen on the login screen and the persisted settings are the page's state: no test inherits another's.
-beforeEach(() => { resetChosenLocale(); globalThis.localStorage?.clear() })
+beforeEach(() => { resetChosenLocale(); globalThis.localStorage?.clear(); globalThis.sessionStorage?.clear() })
 
 // Unsent drafts live in the page's storage: no test inherits another's.
 beforeEach(() => clearAllDrafts())

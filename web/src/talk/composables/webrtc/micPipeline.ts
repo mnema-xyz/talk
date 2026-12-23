@@ -191,6 +191,11 @@ async function applyNoiseFilter(cx: Cx, ctx: AudioContext, stream: MediaStream, 
     if (!controller.signal.aborted && !isPageUnloading()) cx.hooks.filterFailed(ctx, model)
     return stage
   }
+  // The context was given up while the model loaded (recoverContext): nothing routed through it is heard.
+  if (st.contextStalled) {
+    destroySuppressorSafely(node)
+    return stage
+  }
   try {
     const destination = ctx.createMediaStreamDestination()
     ctx.createMediaStreamSource(stream).connect(node)

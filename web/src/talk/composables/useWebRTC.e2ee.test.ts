@@ -60,7 +60,7 @@ describe('protected media', () => {
     const member = voiceUserFixture({ id: fixtureId(3) })
     voice.channelUsers = { 'ch-1': { [member.id]: member } }
     await nextTick()
-    expect(call.roster).toHaveBeenLastCalledWith([member.id])
+    expect(call.roster).toHaveBeenLastCalledWith([member.id], [])
     const pc = await negotiate()
     present(pc.ontrack)({ track: fakeTrack(), streams: [remoteStreamFor('alice')] })
     expect(call.protectIncoming).toHaveBeenCalledWith(undefined, 'alice', 0)

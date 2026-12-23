@@ -4,7 +4,7 @@ import { mediaSealingSupported } from './support'
 import { WirePacer } from './pacer'
 import { clock } from './clock'
 import type { MediaCall } from './api'
-import { work, newCallState, rosterIds, track, flush, startCall, stopCall, handleStats } from './callEngine'
+import { work, newCallState, rosterIds, track, flush, startCall, stopCall, handleStats, unreadableSince } from './callEngine'
 
 export function mediaSettled(call: MediaCall): Promise<void> {
   return work.get(call) ?? Promise.resolve()
@@ -16,8 +16,9 @@ export function browserMediaCall(guard: MediaGuard = createMediaGuard()): MediaC
 
   const call: MediaCall = {
     start(nextChannel, nextUser) { startCall(s, nextChannel, nextUser) },
-    roster(ids) {
+    roster(ids, awaited = []) {
       s.roster = rosterIds(ids, s.userId)
+      s.awaited = rosterIds(awaited, null)
       s.group?.hint(s.roster)
       track(s, flush(s, s.generation))
     },
@@ -38,6 +39,7 @@ export function browserMediaCall(guard: MediaGuard = createMediaGuard()): MediaC
       return guard.armSender(sender, s.channelId, s.userId, source, layer, dtx)
     },
     canSeal: mediaSealingSupported,
+    unreadableSince: () => unreadableSince(s),
     prepareIncoming(receiver) {
       if (!receiver || !s.channelId) return false
       return guard.armReceiver(receiver, s.channelId, null)

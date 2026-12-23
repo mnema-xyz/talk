@@ -261,6 +261,20 @@ branch) was waived when it landed there and is not reported again.
    grow with a recorded finding. The gate detects a deleted run and a re-run
    cheaply, but not every edit: no commit trailer, variable or label skips
    it, and the script and the workflow are code-owned paths.
+
+   **Before a change to the timing of the media group.** Whoever changes when
+   the group in `web/src/lib/media` sends or waits, or updates `ts-mls`, runs
+   all eight shards of its simulator before the merge, not one of them. The
+   seeds are fixed, so a night does not turn red by chance; but any change of
+   timing sends them on other paths and moves the share of time without keys
+   by about half a point, and with an honest relay there is little room: 6.87 %
+   of 7.10 % (with a hostile one 13.17 % of 13.82 %). In `web/`, with an empty
+   directory of your own as `POOL`:
+
+   ```bash
+   for i in 0 1 2 3 4 5 6 7; do SIM_SWEEP=1 SIM_SHARD=$i/8 SIM_POOL_OUT="$POOL" npx vitest run src/lib/media/groupSim.sweep.test.ts; done
+   SIM_POOL_DIR="$POOL" npx vitest run src/lib/media/groupAvailability.pool.test.ts
+   ```
 3. The same workflow then builds the image and pushes it to GHCR:
    `ghcr.io/mnema-xyz/mnema-talk:X.Y.Z`, `:X.Y` and `:latest` (linux/amd64 and
    linux/arm64), with OCI labels,

@@ -171,3 +171,25 @@ async function swapMicrophone(cx: Cx) {
   await installSwappedTrack(cx, sendStream)
 }
 
+/**
+ * The microphone of a join that went in without it (MIC_WAIT_MS in session.ts). The page says that it waits, and the
+ * microphone goes onto the call as soon as the browser gives it; the lines of the call are there without it.
+ */
+export async function attachLateMicrophone(cx: Cx, capture: Promise<MediaStream | null | false>) {
+  const { voice, st } = cx
+  const toasts = useToastStore()
+  const notice = toasts.info(t('voice.micPending'), { duration: 0 })
+  st.micNotice = notice
+  try {
+    const stream = await capture
+    // Nothing came, or the member left meanwhile and the capture has been let go.
+    if (!stream) return
+    await installSwappedTrack(cx, stream)
+    st.pushToTalk.attach(voice)
+  } catch (err) {
+    console.warn('The microphone could not be set up:', err)
+    toasts.error(t(micErrorKey(err)), withAudioSettings('input-device'))
+  } finally {
+    if (notice !== null) toasts.dismiss(notice)
+  }
+}

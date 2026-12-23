@@ -4,7 +4,7 @@
 // Seeds the protocol does not pass today are in groupSim.known.test.ts.
 import { webcrypto } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { RENEWAL_RACE, renewalsByEpoch, report, runScript, runSeed, someoneStartedOver, type SimPlan, type SimResult } from './groupSimRun.fixture'
+import { RENEWAL_RACE, renewalsByEpoch, report, runScript, runSeed, someoneStartedOver, someoneWasLetInAgain, type SimPlan, type SimResult } from './groupSimRun.fixture'
 
 const previous = globalThis.crypto
 beforeAll(() => { vi.stubGlobal('crypto', webcrypto) })
@@ -102,6 +102,7 @@ describe('two members that renew their leaf for the same epoch', () => {
     // The race did happen: two members sent a renewal for one epoch.
     expect([...renewalsByEpoch(result).values()].some(senders => senders.size === 2)).toBe(true)
     expect(someoneStartedOver(result), report(result, 200)).toBe(false)
+    expect(someoneWasLetInAgain(result), report(result, 200)).toBe(false)
   }, 60_000)
 })
 

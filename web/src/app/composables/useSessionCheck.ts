@@ -2,8 +2,11 @@
 // tell (rate limited, down, no network): that is not "signed out", so it keeps
 // trying with a growing pause, and "Try again" cuts the pause short.
 import { ref } from 'vue'
+import { within } from '../../shared/lib/within'
 
 const MAX_PAUSE_MS = 15000
+/** How long one check may take. One that never settles counts as unanswered. */
+export const CHECK_WAIT_MS = 15_000
 
 export function useSessionCheck<R>(check: () => Promise<R | null>, firstPause = 1000) {
   /** The server did not answer at least once: show the unreachable screen. */
@@ -19,7 +22,7 @@ export function useSessionCheck<R>(check: () => Promise<R | null>, firstPause = 
   async function attempt(): Promise<R | null> {
     trying.value = true
     try {
-      const result = await check()
+      const result = await within(check(), CHECK_WAIT_MS, null)
       if (result === null) lastTriedAt.value = Date.now()
       return result
     } finally {
