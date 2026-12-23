@@ -1,10 +1,13 @@
 import { shallowRef } from 'vue'
 import { clampChars } from '../../shared/lib/textLength'
+import { clearOtherAccountsOutbox } from '../../stores/chat/outboxStorage'
 
 // Unsent composer text per channel and thread, kept in this browser only
 // (localStorage, one record per account) so it survives switching and
-// reloading. It is never sent to the server and is removed on sign-out and
-// account deletion. Every storage access tolerates blocked or full storage.
+// reloading. It is never sent to the server and is removed on sign-out, on
+// account deletion, when another account signs in and when the server ends the
+// session on purpose; a session that merely ran out keeps it for the same
+// account's next sign-in (suspendDrafts). Every storage access tolerates blocked or full storage.
 //
 // Tabs agree on when a session ends: signing in stores a session token next to
 // the drafts, signing out removes it and tells the other tabs (BroadcastChannel,
@@ -26,6 +29,10 @@ type Items = Record<string, Stored>
 
 /** Not under DRAFT_KEY_PREFIX: removing drafts must not remove the token by accident. */
 export const DRAFT_SESSION_KEY = 'mnema.draftsession'
+/** When the session ran out (ms), written once per expiry, so that drafts left waiting for a sign-in do not wait for ever. */
+export const DRAFT_SUSPENDED_KEY = 'mnema.draftsuspended'
+/** Drafts of an account whose session ran out are offered again for this long. */
+export const DRAFT_SUSPENDED_MAX_MS = 7 * 24 * 60 * 60 * 1000
 const CHANNEL_NAME = 'mnema.drafts'
 
 const state = shallowRef<{ uid: string | null; items: Items }>({ uid: null, items: {} })
@@ -59,6 +66,38 @@ export function onDraftSessionEnd(listener: () => void): () => void {
 /** False once the session this tab belongs to was ended or replaced in another tab. */
 export function draftSessionAlive(): boolean {
   return sessionAlive()
+}
+
+// The account whose session ran out (not ended): its drafts stay in storage for its next sign-in.
+let suspendedFor: string | null = null
+const expiredListeners = new Set<() => void>()
+
+/** Calls back when the session ran out by itself, before the account is dropped; the unsent outbox follows the same rule. Returns the way to stop listening. */
+export function onDraftSessionExpired(listener: () => void): () => void {
+  expiredListeners.add(listener)
+  return () => { expiredListeners.delete(listener) }
+}
+
+/** True while this account's drafts wait for it to sign in again after its session ran out: a composer may still save its last text. */
+export function draftsSuspendedFor(uid: string): boolean {
+  return suspendedFor === uid
+}
+
+/**
+ * The session ran out (it was not signed out and the server did not end it): the
+ * drafts stay in this browser, bound to the account, and come back when the same
+ * account signs in again within a week. Another account's sign-in removes them
+ * (beginDraftSession). Every page opened without a sign-in comes here again: the
+ * week counts from the first time, and once it is over the drafts go from disk.
+ */
+export function suspendDrafts() {
+  suspendedFor = state.value.uid ?? (session ?? storedSession())?.split(':')[0] ?? null
+  expiredListeners.forEach(listener => listener())
+  state.value = { uid: null, items: {} }
+  const since = suspendedSince()
+  if (since === null) {
+    try { localStorage.setItem(DRAFT_SUSPENDED_KEY, String(Date.now())) } catch { /* storage blocked: nothing is kept anyway */ }
+  } else if (weekIsOver(since)) clearAllDrafts()
 }
 
 function endSession() {
@@ -250,6 +289,8 @@ export function pruneChannelDrafts(uid: string, channelIds: ReadonlySet<string>)
  * account on this device.
  */
 export function beginDraftSession(uid: string) {
+  suspendedFor = null
+  const lapsed = suspensionLapsed()
   try {
     const existing = localStorage.getItem(DRAFT_SESSION_KEY)
     session = existing?.startsWith(uid + ':') ? existing : newToken(uid)
@@ -263,17 +304,38 @@ export function beginDraftSession(uid: string) {
     const stale: string[] = []
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
-      if (key?.startsWith(DRAFT_KEY_PREFIX) && key !== own) stale.push(key)
+      if (key?.startsWith(DRAFT_KEY_PREFIX) && (key !== own || lapsed)) stale.push(key)
     }
     stale.forEach(key => localStorage.removeItem(key))
   } catch {
     // Storage blocked: nothing was kept.
   }
+  clearOtherAccountsOutbox(uid)
   if (state.value.uid !== null && state.value.uid !== uid) state.value = { uid: null, items: {} }
+}
+
+/** When the session ran out, null without a usable mark (none, unreadable, or ahead of a clock that was set back). */
+function suspendedSince(): number | null {
+  try {
+    const since = Number(localStorage.getItem(DRAFT_SUSPENDED_KEY))
+    return since > 0 && since <= Date.now() ? since : null
+  } catch {
+    return null
+  }
+}
+
+const weekIsOver = (since: number) => Date.now() - since > DRAFT_SUSPENDED_MAX_MS
+
+/** Reads and forgets the mark of an expired session; true when it is older than the drafts may wait for the account. */
+function suspensionLapsed(): boolean {
+  const since = suspendedSince()
+  try { localStorage.removeItem(DRAFT_SUSPENDED_KEY) } catch { /* storage blocked: there was no mark to read either */ }
+  return since !== null && weekIsOver(since)
 }
 
 /** Sign-out and account deletion: every account's drafts leave this browser. */
 export function clearAllDrafts() {
+  suspendedFor = null
   unsaved = false
   refused.value = false
   state.value = { uid: null, items: {} }
@@ -282,6 +344,7 @@ export function clearAllDrafts() {
   ended = false
   try {
     localStorage.removeItem(DRAFT_SESSION_KEY)
+    localStorage.removeItem(DRAFT_SUSPENDED_KEY)
     const stale: string[] = []
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)

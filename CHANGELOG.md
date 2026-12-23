@@ -1,5 +1,28 @@
 # Changelog
 
+## [3.3.33](https://github.com/mnema-xyz/talk/compare/v3.3.32...v3.3.33) (2026-12-23)
+
+
+### Bug Fixes
+
+* **server:** hold one database connection per request and bound the wait for one ([#1052](https://github.com/mnema-xyz/talk/issues/1052)) ([5cd4177](https://github.com/mnema-xyz/talk/commit/5cd4177f17388351032c17a5414adcf77337487d))
+
+## [3.3.32](https://github.com/mnema-xyz/talk/compare/v3.3.31...v3.3.32) (2026-12-23)
+
+
+### Bug Fixes
+
+* add /v3 suffix to Go module path for pkg.go.dev ([#1024](https://github.com/mnema-xyz/talk/issues/1024)) ([8ee6ddf](https://github.com/mnema-xyz/talk/commit/8ee6ddf7e7ba170d7363e3b1b04e5b4cabc7fb27))
+* **talk:** keep the microphone off while muted or deafened ([#1034](https://github.com/mnema-xyz/talk/issues/1034)) ([54f92b7](https://github.com/mnema-xyz/talk/commit/54f92b7757a92058f5e8766fefdfe65ae8006049))
+* **talk:** second sweep bundle (webhooks, import preview, call video layers, accessibility, join reason, pipelines) ([#1042](https://github.com/mnema-xyz/talk/issues/1042)) ([d2dc1a4](https://github.com/mnema-xyz/talk/commit/d2dc1a4538847a4d46e9f489e80fbaf24b21995e))
+* **talk:** sweep bundle (server, backup, deploy, call media, lazy loading, test isolation) ([#1041](https://github.com/mnema-xyz/talk/issues/1041)) ([072b6eb](https://github.com/mnema-xyz/talk/commit/072b6eb5bb8b8466eb17a6bce8009d1a2d657c87))
+
+
+### Documentation
+
+* add multi-platform deploy templates and platform guides ([#1025](https://github.com/mnema-xyz/talk/issues/1025)) ([2906026](https://github.com/mnema-xyz/talk/commit/2906026853544bc2a46ac23f54187a3d9e3d386f))
+* clarify pure AGPL-3.0-only licensing without commercial dual-license ([#1023](https://github.com/mnema-xyz/talk/issues/1023)) ([f259650](https://github.com/mnema-xyz/talk/commit/f2596503c38620b03a747f57ca6135e1d4bb6fac))
+
 ## [3.3.31](https://github.com/mnema-xyz/talk/compare/v3.3.30...v3.3.31) (2026-12-20)
 
 

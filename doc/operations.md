@@ -1556,9 +1556,19 @@ receiver that speaks its webhook format (ntfy, Gotify, email); without one,
 ### A probe from outside, with GitHub Actions only
 
 If you run a public server and keep your fork on GitHub, no extra service is
-needed to learn that it is down. [`prod-probe.yml`](../.github/workflows/prod-probe.yml)
-runs [`scripts/prod-probe.sh`](../scripts/prod-probe.sh) every 15 minutes from a
-GitHub-hosted runner, so it sees what a member outside your network sees:
+needed to learn that it is down, but do not rely on it to be quick.
+[`prod-probe.yml`](../.github/workflows/prod-probe.yml) asks GitHub to run
+[`scripts/prod-probe.sh`](../scripts/prod-probe.sh) every 15 minutes from a
+GitHub-hosted runner. GitHub starts scheduled workflows when it has capacity and
+does not guarantee the time: on the project's own repository it ran about once
+every five hours (30 runs in 160 hours, gaps of 2.7 to 11.5 hours). Treat it as
+a slow second opinion that finds an outage within hours, not minutes, and
+remember that no run is no news: a schedule that stopped looks like a healthy
+server. For an alert you can rely on, run `scripts/prod-probe.sh` from cron on a
+machine of your own outside the server's network (every 5 minutes is fine) and
+let that machine notify you, for example through the Unraid notification or the
+webhook of `scripts/health-check.sh`. When it runs, it sees what a member outside
+your network sees:
 
 - `/api/health` answers `{"status":"ok"}` (three tries before it counts),
 - `/` serves the web client,

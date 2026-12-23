@@ -57,7 +57,19 @@ type APIError struct {
 	// DiscordCode is the Discord JSON error code the bot API reports for this
 	// error; 0 lets WriteDiscordError derive it from the status.
 	DiscordCode int `json:"-"`
+	// SessionState, when set, is sent as the SessionStateHeader.
+	SessionState string `json:"-"`
 }
+
+// SessionStateHeader says why a 401 ended the session, and only says "expired":
+// the session ended by age or by inactivity alone. Anything else (signed out,
+// password changed, account disabled, unknown) sends no header, so a client
+// that cannot read it (a proxy that drops it) treats the session as ended on
+// purpose.
+const SessionStateHeader = "Mnema-Session-State"
+
+// SessionStateExpired is the one value of the SessionStateHeader.
+const SessionStateExpired = "expired"
 
 // WithDiscordCode returns a copy of e that carries the given Discord error
 // code (see the DiscordCode* constants).
@@ -85,6 +97,13 @@ func ErrInvalidInput(msg string) *APIError {
 
 func ErrUnauthorized(msg string) *APIError {
 	return NewAPIError(http.StatusUnauthorized, CodeUnauthorized, msg)
+}
+
+// ErrSessionExpired is ErrUnauthorized for a session that ended by age or inactivity alone.
+func ErrSessionExpired(msg string) *APIError {
+	ae := ErrUnauthorized(msg)
+	ae.SessionState = SessionStateExpired
+	return ae
 }
 
 func ErrForbidden(msg string) *APIError {
@@ -168,6 +187,9 @@ func WriteError(w http.ResponseWriter, err error) {
 	}
 	if ae.RetryAfter > 0 {
 		w.Header().Set("Retry-After", retryAfterSeconds(ae.RetryAfter))
+	}
+	if ae.SessionState != "" {
+		w.Header().Set(SessionStateHeader, ae.SessionState)
 	}
 	WriteJSON(w, ae.Status, ErrorResponse{Error: ae})
 }

@@ -69,9 +69,12 @@ func TestCapacityEstimateListsTheScenariosWithTheirLimits(t *testing.T) {
 	}
 }
 
+// The cores are passed in: on a machine with two cores the CPU, not the
+// upload, is what stops the broadcast scenario, so the answer would depend on
+// where the test runs.
 func TestCapacitySnapshotLimitsByTheConfiguredUpload(t *testing.T) {
 	h := &systemHandler{cfg: &config.Config{VoiceUploadLimitMbit: 40}}
-	e := h.capacitySnapshot().Estimate
+	e := h.capacitySnapshotOn(16, 0).Estimate
 	if e.UploadLimitMbps != 40 || len(e.Scenarios) == 0 {
 		t.Fatalf("%+v", e)
 	}

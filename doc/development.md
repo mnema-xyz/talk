@@ -26,11 +26,13 @@ DATABASE_URL=postgres://mnema:<password>@localhost:5432/mnema_talk?sslmode=disab
 `make build` produces `bin/mnema-talk` with the web app embedded (`make web`
 builds only `web/dist`).
 
-`main` is protected: changes land through a pull request (no approvals
-required) once the `secret-scan`, `backend`, `frontend`, `govulncheck`,
-`docker`, `upgrade-drill (<version>)`, `e2e` and CodeQL `analyze` checks are
-green; squash merge only. Work for the next minor goes to its `release/X.Y.0`
-branch the same way.
+`main` is protected: changes land through a pull request once the
+`secret-scan`, `backend`, `frontend`, `govulncheck`, `docker`,
+`upgrade-drill (<version>)`, `e2e` and CodeQL `analyze` checks are green and
+somebody who wrote none of it has approved the head commit (rule 9 in
+[AGENTS.md](../AGENTS.md); the ruleset does not enforce the approval); squash
+merge only. Work for the next minor goes to its `release/X.Y.0` branch the same
+way.
 
 Frontend source uses strict TypeScript, including Vue scripts, media workers,
 browser tests and build tools. See [the TypeScript contract](typescript.md)

@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useAuthStore } from './auth'
+import { api } from '../shared/lib/api'
 import { locale, setLocale } from '../i18n'
 import { userFixture } from '../test-fixtures.fixture'
-import { DRAFT_KEY_PREFIX, clearAllDrafts, hasDraft, setDraft } from '../chat/lib/drafts'
+import { DRAFT_KEY_PREFIX, beginDraftSession, clearAllDrafts, getDraft, hasDraft, setDraft } from '../chat/lib/drafts'
 import type { User } from '../types/domain'
 
 function respond(body: unknown, status = 200): Promise<Response> {
@@ -189,6 +190,116 @@ describe('unsent drafts', () => {
     auth.user = userFixture({ id: 'me' })
     setDraft('me', 'c:c1', { text: 'unsent', reply: null })
     auth.resetLocalSession()
+    expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}me`)).toBeNull()
+  })
+})
+
+// A 401 on a signed-in page: the session ran out, or the server ended it.
+describe('unsent drafts when the session ends by itself', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  async function unauthorized(header: string | null) {
+    localStorage.clear()
+    clearAllDrafts()
+    const fn = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: { code: 'UNAUTHORIZED', message: 'authentication required' } }), {
+      status: 401, headers: { 'Content-Type': 'application/json', ...(header ? { 'Mnema-Session-State': header } : {}) }
+    })))
+    vi.stubGlobal('fetch', fn)
+    const auth = useAuthStore()
+    auth.user = userFixture({ id: 'me' })
+    beginDraftSession('me')
+    setDraft('me', 'c:c1', { text: 'unsent', reply: null })
+    localStorage.setItem('mnema.outbox.me.nonce1', '{}')
+    expect(await auth.checkAuth()).toBe(false)
+    expect(auth.user).toBeNull()
+    return auth
+  }
+
+  it('keeps them for the same account when the session only ran out, and gives them back at its next sign-in', async () => {
+    await unauthorized('expired')
+    expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}me`)).not.toBeNull()
+    expect(localStorage.getItem('mnema.outbox.me.nonce1')).not.toBeNull()
+    beginDraftSession('me')
+    expect(getDraft('me', 'c:c1')?.text).toBe('unsent')
+    expect(localStorage.getItem('mnema.outbox.me.nonce1')).not.toBeNull()
+  })
+
+  // The page is opened again without a sign-in: nobody is signed in, and the server still says "expired".
+  async function openedAgainAfter(days: number) {
+    vi.setSystemTime(Date.now() + days * 24 * 60 * 60 * 1000)
+    setActivePinia(createPinia())
+    expect(await useAuthStore().checkAuth()).toBe(false)
+  }
+
+  it('counts the week from the expiry, however often the page is opened in between', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    await unauthorized('expired')
+    await openedAgainAfter(3)
+    await openedAgainAfter(3)
+    expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}me`)).not.toBeNull()
+    vi.setSystemTime(Date.now() + 2 * 24 * 60 * 60 * 1000)
+    beginDraftSession('me')
+    expect(getDraft('me', 'c:c1')).toBeNull()
+  })
+
+  it('takes them from disk at the first visit after the week, without a sign-in', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    await unauthorized('expired')
+    for (let visit = 0; visit < 3; visit++) await openedAgainAfter(5)
+    expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}me`)).toBeNull()
+    beginDraftSession('me')
+    expect(getDraft('me', 'c:c1')).toBeNull()
+  })
+
+  it('starts a new week when the account signed in again before the session ran out once more', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const auth = await unauthorized('expired')
+    vi.setSystemTime(Date.now() + 6 * 24 * 60 * 60 * 1000)
+    auth.user = userFixture({ id: 'me' })
+    beginDraftSession('me')
+    await auth.checkAuth()
+    await openedAgainAfter(6)
+    beginDraftSession('me')
+    expect(getDraft('me', 'c:c1')?.text).toBe('unsent')
+  })
+
+  it('drops them, and the unsent messages, from disk when another account signs in', async () => {
+    await unauthorized('expired')
+    beginDraftSession('someone-else')
+    expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}me`)).toBeNull()
+    expect(Object.keys(localStorage).filter(key => key.includes('me.') || key.endsWith('.me'))).toEqual([])
+    expect(localStorage.getItem('mnema.outbox.me.nonce1')).toBeNull()
+    beginDraftSession('me')
+    expect(getDraft('me', 'c:c1')).toBeNull()
+  })
+
+  it('drops them, but not the messages waiting to be sent, when the server did not say the session ran out (no header, as after a sign-out, or one a proxy dropped)', async () => {
+    await unauthorized(null)
+    expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}me`)).toBeNull()
+    expect(localStorage.getItem('mnema.outbox.me.nonce1')).not.toBeNull()
+    beginDraftSession('someone-else')
+    expect(localStorage.getItem('mnema.outbox.me.nonce1')).toBeNull()
+  })
+
+  it('keeps them when two parts of the app asked for the same page and share the answer', async () => {
+    const auth = await unauthorized('expired')
+    auth.user = userFixture({ id: 'me' })
+    beginDraftSession('me')
+    await Promise.allSettled([api('/api/messages/m1/thread', { dedupe: true }), api('/api/messages/m1/thread', { dedupe: true })])
+    expect(auth.user).toBeNull()
+    beginDraftSession('me')
+    expect(getDraft('me', 'c:c1')?.text).toBe('unsent')
+  })
+
+  it('drops them for a header value it does not know', async () => {
+    await unauthorized('revoked')
+    expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}me`)).toBeNull()
+  })
+
+  it('still drops them on an explicit sign-out after the session ran out', async () => {
+    const auth = await unauthorized('expired')
+    stubFetch(userFixture({ id: 'me' }))
+    await auth.logout()
     expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}me`)).toBeNull()
   })
 })

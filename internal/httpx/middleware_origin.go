@@ -122,5 +122,7 @@ func setCORSHeaders(h http.Header, origin string) {
 	h.Set("Access-Control-Allow-Credentials", "true")
 	h.Set("Access-Control-Allow-Headers", "Content-Type,X-Request-Id")
 	h.Set("Access-Control-Allow-Methods", CORSAllowedMethods)
+	// The web client reads why a 401 ended the session (a cross-origin page sees no other response headers).
+	h.Set("Access-Control-Expose-Headers", SessionStateHeader)
 	h.Set("Access-Control-Max-Age", "86400")
 }

@@ -239,8 +239,8 @@ from `JWT_SECRET`, follow
 
 Migration 0102 adds a nullable column to `recovery_codes` that records which
 key a new recovery code is under, so codes under a retired key are no longer
-counted as remaining. Existing codes are untouched, and an older release
-ignores the column.
+counted as remaining. Existing codes are untouched. An older release refuses
+to start after it ([Rollback](#rollback)).
 
 ## Public message and talk totals (migrations 0098 and 0099)
 
@@ -293,6 +293,18 @@ keeps the per-version notes below and the rollback procedure.
 > database migrated by a newer version, but binaries from before that guard
 > existed cannot. To go back, restore a backup taken before the update.
 
+
+**An older release does not run on a migrated database.** From 0.7.20 on it
+refuses to start once a newer one has migrated the database (`the database was
+migrated by a newer version`), whatever the migration did: one new column that
+the older code would never read is enough. Two ways lead on:
+
+- **Your server:** restore the backup taken before the update, then start the
+  old release. What was written since is lost.
+- **Without losing data:** a newer release that contains the repair. Such a
+  release keeps every migration file, also when it takes the change that brought
+  one back out of the code; a release without the file would refuse to start on
+  every server that has updated.
 
 Stop the app before changing its image or database. If the new version applied
 migrations (`migration applied` in its log), restore the pre-update database
@@ -657,6 +669,8 @@ of the pre-update backup (see "Rollback" above).
 
 #### Database
 
+An older release does not start once any of these has run (see [Rollback](#rollback)).
+
 | Migration | Adds |
 |---|---|
 | 0059 | `channels.is_lobby`, `is_temp`, `lobby_id` and `leader_id`: Create-a-Talk lobbies and the temporary Talks they open (see [Talks](talks.md)). Existing channels keep `false` and null. |
@@ -704,16 +718,17 @@ of the pre-update backup (see "Rollback" above).
 | 0101 | `instance_settings.strip_image_metadata`: the Owner's switch for storing JPEG, PNG and WebP attachments without their metadata, on by default. Adds a column only; stored files are not touched. |
 | 0102 | `recovery_codes.key_fingerprint` (nullable): which key a new recovery code is hashed under, so codes under a retired key are not counted as remaining. Existing rows keep `NULL` and stay counted. |
 | 0103 | Triggers that refuse a row naming an erased account (or write another member's row without it), keep a deleted member's messages and profile empty, write report copies without an erased account's text, and write audit entries about an erased account without names and details. Adds functions and triggers only. |
-| 0104 | `channels.last_message_number`: the number of each channel's newest message, written while a new message holds the channel's lock, so `GET /api/read-state` can say exactly which messages its counts include. Adds a column and fills it once from the stored messages (one pass over `messages`); an older release ignores it. |
-| 0105 | The bot platform: `bots.description` and `bots.homepage` (empty by default, filled when a bot is added from a manifest) and `message_components`, the buttons and select menus of bot messages (a new, empty table that goes with its message). Adds two columns with defaults and a table only; an older release ignores them. |
+| 0104 | `channels.last_message_number`: the number of each channel's newest message, written while a new message holds the channel's lock, so `GET /api/read-state` can say exactly which messages its counts include. Adds a column and fills it once from the stored messages (one pass over `messages`). An older release refuses to start after it ([Rollback](#rollback)). |
+| 0105 | The bot platform: `bots.description` and `bots.homepage` (empty by default, filled when a bot is added from a manifest) and `message_components`, the buttons and select menus of bot messages (a new, empty table that goes with its message). Adds two columns with defaults and a table only. An older release refuses to start after it ([Rollback](#rollback)). |
 | 0106 | Messages with a lifetime and auto-delete in hours ([timed messages](timed-messages.md)). `messages.expires_at` (with two checks added without a scan and a partial index, the one pass over `messages`), `scheduled_messages.lifetime_seconds`, `media.width` and `height`, the lifetime and auto-delete default settings in `instance_settings`, and `channels.auto_delete_hours` and `auto_delete_scope`. **`channels.auto_delete_days` is dropped**: a period of 1, 7, 30 or 90 days becomes 24, 168, 720 or 2160 hours; 0 becomes 0 (off for this channel, the opt-out) when the channel's last `channel.auto_delete_set` audit entry turned it off, and otherwise "follows the community default", which is off until the Owner or an Administrator sets one. A call Talk's old period, never applied, is dropped. The API keeps `auto_delete_days`; `PUT /api/admin/channels/{id}/auto-delete` with an empty body (`{}`) now answers 400 (before, it read as `days: 0`). An older release refuses to start on the migrated database. |
-| 0107 | `bots.access_all`: whether a bot was given access to every channel in one step (false for every existing bot, so nothing changes for them). Adds a column with a default only; an older release ignores it. |
-| 0108 | Member invites: `invites.channel_id` (an invite that lands the joiner in a channel; empty for every existing invite), the `member_invite_*` limits on `instance_settings` (7 days, 25 uses, 10 active, 10 per hour) (the per-hour limit counts the audit log). Adds columns with defaults only; an older release ignores them. |
+| 0107 | `bots.access_all`: whether a bot was given access to every channel in one step (false for every existing bot, so nothing changes for them). Adds a column with a default only. An older release refuses to start after it ([Rollback](#rollback)). |
+| 0108 | Member invites: `invites.channel_id` (an invite that lands the joiner in a channel; empty for every existing invite), the `member_invite_*` limits on `instance_settings` (7 days, 25 uses, 10 active, 10 per hour) (the per-hour limit counts the audit log). Adds columns with defaults only. An older release refuses to start after it ([Rollback](#rollback)). |
 | 0109 | The permission *Create invites* (`1 << 30`, see [invites](invites.md)). **A fresh install** gives it to @everyone. **An existing install** does not: members cannot create invites after the upgrade, and only the roles that already hold *Manage invites* get it, so nothing changes for members until the Owner turns it on. |
-| 0110 | `bot_commands.default_member_permissions`: permission bits required to run a slash command by default (NULL for existing commands, so nothing changes for them). Adds a nullable column only; an older release ignores it. |
-| 0111 | Display names: drops direction and invisible format characters (such as U+202E and U+200B) from the names stored before they were cleaned on the way in; a name with nothing left becomes the username. A data change on `users` only; an older release reads the cleaned names as they are. |
+| 0110 | `bot_commands.default_member_permissions`: permission bits required to run a slash command by default (NULL for existing commands, so nothing changes for them). Adds a nullable column only. An older release refuses to start after it ([Rollback](#rollback)). |
+| 0111 | Display names: drops direction and invisible format characters (such as U+202E and U+200B) from the names stored before they were cleaned on the way in; a name with nothing left becomes the username. A data change on `users` only. An older release refuses to start after it ([Rollback](#rollback)). |
 | 0112 | `messages_channel_unread_id_idx`: covering index on `messages (channel_id, created_at) INCLUDE (user_id, parent_id, reply_to_id, id, counted)`, so `GET /api/read-state` and the member list's totals run from the index alone; it replaces `messages_channel_unread_idx` (0076). Adds and drops an index only; building it took about 0.5 s on a million messages and blocks message writes while it runs (at startup, before the server listens). |
-| 0113 | `messages_user_channel_idx` on `messages (user_id, channel_id)`, replacing `messages_user_idx` (0093): serves every lookup by author as before and the lookup "has this member written in this conversation" that a group direct message send runs under the conversation's row lock. Builds the new index, then drops the old one; building takes about 0.5 s per million messages and blocks message writes while it runs (at startup, before the server listens). |
+| 0113 | `messages_user_channel_idx` on `messages (user_id, channel_id)`, replacing `messages_user_idx` (0093): serves every lookup by author as before and the lookup "has this member written in this conversation" that a group direct message send runs under the conversation's row lock. Builds the new index, then drops the old one; building takes about 0.5 s per million messages and blocks message writes while it runs (at startup, before the server listens). An older release refuses to start after it ([Rollback](#rollback)). |
+| 0114 | `revoked_sessions.idle`: marks a session ended by inactivity alone (the sweep sets it), so a 401 can say `Mnema-Session-State: expired` for it and nothing for a sign-out. Adds a column with a default to a small table. An older release refuses to start after it ([Rollback](#rollback)). |
 
 The numbers 0046, 0053, 0055 and 0060 are unused: they were skipped while the releases 1.0, 1.1 and 1.2 were planned (0046 in 1.0, 0053 and 0055 in 1.1, 0060 in 1.2) and no change took them. Migrations are applied in order and nothing depends on the missing numbers, so no file is lost.
 
