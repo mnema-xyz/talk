@@ -612,8 +612,9 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   pushes are late for that long. Measured with 500 such devices at once,
   a working one for each of the same members and a message every five seconds:
   nothing was lost, pushes came up to 22 seconds late at first and within
-  about 3 seconds after half a minute. With 1000, part of the pushes of the
-  first half minute was lost, and none after that. A call that rings has
+  about 3 seconds after half a minute. That is the size this is made for: with
+  1000, part of the pushes of the first half minute was lost before they
+  arrived in full again. A call that rings has
   senders of its own, one for every device, and waits for none of this. It
   replaces a message of the same conversation that still waits for the device,
   because a device shows one notification per conversation.
