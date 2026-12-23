@@ -1,4 +1,4 @@
-import { setMicTrackEnabled } from '../../lib/micEnable'
+import { micWanted, setMicTrackEnabled } from '../../lib/micEnable'
 import { createVoiceGate } from '../../lib/levelMeter'
 import { gamingMicLease } from '../../lib/gamingMicLease'
 import { useToastStore } from '../../../stores/toast'
@@ -118,7 +118,7 @@ export function stopSpeakingDetection(cx: Cx) {
 function gateWithoutMeter({ voice, st }: Cx) {
   const track = st.localAudioStream.value?.getAudioTracks()[0]
   if (!track) return
-  setMicTrackEnabled(track, !voice.isMicTesting && (voice.inputMode !== 'ptt' || voice.isPttPressed), voice)
+  setMicTrackEnabled(track, micWanted(voice), voice)
 }
 
 export function startSpeakingDetection(cx: Cx) {

@@ -1,4 +1,4 @@
-import { setMicTrackEnabled } from '../../lib/micEnable'
+import { micWanted, setMicTrackEnabled } from '../../lib/micEnable'
 import { useToastStore } from '../../../stores/toast'
 import { t } from '../../../i18n'
 import { preloadNoiseSuppressor } from '../../lib/noiseSuppressor'
@@ -121,7 +121,7 @@ async function installSwappedTrack(cx: Cx, sendStream: MediaStream) {
   const { voice, st } = cx
   const track = sendStream.getAudioTracks()[0]
   // Closed like the speaking gate would have it until its first tick.
-  setMicTrackEnabled(track, !voice.isMicTesting && (voice.inputMode !== 'ptt' || voice.isPttPressed), voice)
+  setMicTrackEnabled(track, micWanted(voice), voice)
   st.localAudioStream.value = sendStream
   voice.localAudioStream = sendStream
   const outgoing = activeAudioTrack(cx)

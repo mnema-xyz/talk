@@ -166,3 +166,84 @@ describe('a tab that loads again while it is in a Talk', () => {
     expect(joins(tab.sent)).toEqual([])
   })
 })
+
+const sentMicOf = (tab: ReturnType<typeof page>) => present(present(toRaw(tab.voice.localAudioStream)).getAudioTracks()[0])
+
+describe('a tab that was closed during a call and is opened again', () => {
+  /** The first tab closes, the member goes on in a second one, and what the first tab had kept is what it opens with. */
+  async function memberWentOn(then: (second: ReturnType<typeof page>) => void) {
+    const first = await inTheTalk()
+    window.dispatchEvent(new Event('pagehide'))
+    const kept = Object.entries({ ...sessionStorage })
+    const second = load('another tab', first)
+    const join = second.rtc.joinVoiceChannel('talk')
+    await grantMic()
+    await join
+    then(second)
+    const reopened = load('another tab', second)
+    for (const [key, value] of kept) sessionStorage.setItem(key, value)
+    return reopened
+  }
+
+  it('leaves the call in the tab the member went on in, and asks before it takes it over', async () => {
+    const reopened = await memberWentOn(second => second.voice.toggleMute())
+    expect(await reopened.rtc.resumeVoiceSession()).toBe(false)
+    expect(joins(reopened.sent)).toEqual([])
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+    reopened.voice.channelUsers = { talk: { [me.id]: voiceUserFixture({ id: me.id }) } }
+    void reopened.rtc.joinVoiceChannel('talk')
+    await vi.waitFor(() => expect(pendingConfirm.value).not.toBeNull())
+    expect(joins(reopened.sent)).toEqual([])
+  })
+
+  it('does not go back into a Talk the member has left in another tab', async () => {
+    const reopened = await memberWentOn(second => second.rtc.leaveVoiceChannel())
+    expect(await reopened.rtc.resumeVoiceSession()).toBe(false)
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+  })
+})
+
+describe('a tab that came back from the back/forward cache and then crashed', () => {
+  it('does not come back with the choice from before', async () => {
+    const first = await inTheTalk()
+    window.dispatchEvent(new Event('pagehide'))
+    window.dispatchEvent(new Event('pageshow'))
+    first.voice.toggleMute()
+    // A crash tells the page nothing, so the next one finds the storage as it was.
+    const next = load('a duplicate of this tab', first)
+    expect(await next.rtc.resumeVoiceSession()).toBe(false)
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+  })
+})
+
+describe('push to talk', () => {
+  async function inTheTalkWithPushToTalk() {
+    const tab = page()
+    tab.voice.inputMode = 'ptt'
+    const join = tab.rtc.joinVoiceChannel('talk')
+    await grantMic()
+    await join
+    return tab
+  }
+
+  it('joins with the microphone closed until the key is held', async () => {
+    const tab = await inTheTalkWithPushToTalk()
+    expect(sentMicOf(tab).enabled).toBe(false)
+  })
+
+  it('stays closed when the member only takes the mute away', async () => {
+    const tab = await inTheTalkWithPushToTalk()
+    tab.voice.toggleMute()
+    tab.voice.toggleMute()
+    expect(tab.voice.isMuted).toBe(false)
+    expect(sentMicOf(tab).enabled).toBe(false)
+  })
+
+  it('opens at once when the member unmutes with the key held', async () => {
+    const tab = await inTheTalkWithPushToTalk()
+    tab.voice.toggleMute()
+    tab.voice.isPttPressed = true
+    tab.voice.toggleMute()
+    expect(sentMicOf(tab).enabled).toBe(true)
+  })
+})

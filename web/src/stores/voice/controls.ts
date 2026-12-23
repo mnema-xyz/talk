@@ -1,4 +1,4 @@
-import { setMicTrackEnabled } from '../../talk/lib/micEnable'
+import { micWanted, setMicTrackEnabled } from '../../talk/lib/micEnable'
 import { playSoundEffect } from '../../talk/lib/soundEffects'
 import { DEFAULT_STREAM_QUALITY, normalizeQuality, SCREEN_QUALITY_STORAGE_KEY } from '../../talk/lib/streamQuality'
 import type { ScreenQuality } from '../../talk/lib/streamQuality'
@@ -28,8 +28,10 @@ export function toggleMute(cs: VoiceState) {
 }
 
 function applyMicTracks(cs: VoiceState) {
+  // Unmuting opens nothing by itself with push to talk: only the key does.
+  const wanted = micWanted({ isMicTesting: cs.isMicTesting.value, inputMode: cs.settings.inputMode.value, isPttPressed: cs.isPttPressed.value })
   cs.localAudioStream.value?.getAudioTracks().forEach(track =>
-    setMicTrackEnabled(track, true, { isMuted: cs.isMuted.value, isDeafened: cs.isDeafened.value }))
+    setMicTrackEnabled(track, wanted, { isMuted: cs.isMuted.value, isDeafened: cs.isDeafened.value }))
 }
 
 export function toggleDeafen(cs: VoiceState) {

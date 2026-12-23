@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { save, recent, track, forget, STORAGE_KEY, RESUME_WINDOW_MS } from './voiceSession'
+import { save, recent, track, forget, STORAGE_KEY, LAST_JOIN_KEY, RESUME_WINDOW_MS } from './voiceSession'
+import { present } from '../../media-test.fixture'
 
 const open = { user: 'me', muted: false, deafened: false }
 const pageGoesAway = () => window.dispatchEvent(new Event('pagehide'))
 
-beforeEach(() => sessionStorage.clear())
+beforeEach(() => { sessionStorage.clear(); localStorage.clear() })
 afterEach(() => {
   forget()
   vi.useRealTimers()
@@ -12,12 +13,12 @@ afterEach(() => {
 
 describe('the note a page leaves for its own tab', () => {
   it('counts within the window', () => {
-    save('ch-1', open, 1_000)
+    save('ch-1', open, null, 1_000)
     expect(recent(1_000 + RESUME_WINDOW_MS - 1)).toEqual({ ...open, channelId: 'ch-1' })
   })
 
   it('does not count after the window and is removed', () => {
-    save('ch-1', open, 1_000)
+    save('ch-1', open, null, 1_000)
     expect(recent(1_000 + RESUME_WINDOW_MS + 1)).toBeNull()
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
   })
@@ -27,7 +28,7 @@ describe('the note a page leaves for its own tab', () => {
       sessionStorage.setItem(STORAGE_KEY, text)
       expect(recent()).toBeNull()
     }
-    save('ch-1', open, Date.now() + 60_000)
+    save('ch-1', open, null, Date.now() + 60_000)
     expect(recent()).toBeNull()
   })
 
@@ -71,7 +72,44 @@ describe('the note a page leaves for its own tab', () => {
   })
 })
 
-describe('a browser that keeps no session storage', () => {
+describe('the note of a tab the member has moved on from', () => {
+  const closedTab = () => {
+    track('ch-1', () => open)
+    pageGoesAway()
+    return present(sessionStorage.getItem(STORAGE_KEY))
+  }
+
+  it('counts for nothing once another tab was in a Talk, also after that call ended', () => {
+    const note = closedTab()
+    track('ch-2', () => open)
+    forget()
+    sessionStorage.setItem(STORAGE_KEY, note)
+    expect(recent()).toBeNull()
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+
+  it('counts for nothing when the browser forgot who joined last', () => {
+    closedTab()
+    localStorage.removeItem(LAST_JOIN_KEY)
+    expect(recent()).toBeNull()
+  })
+
+  it('goes when the page comes back from the back/forward cache with its call', () => {
+    closedTab()
+    window.dispatchEvent(new Event('pageshow'))
+    expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
+  })
+})
+
+describe('a browser that keeps no storage', () => {
+  it('joins all the same when it cannot note the join', () => {
+    const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => { throw new DOMException('denied', 'SecurityError') })
+    expect(() => track('ch-1', () => open)).not.toThrow()
+    pageGoesAway()
+    expect(recent()).toBeNull()
+    blocked.mockRestore()
+  })
+
   it('has nothing to come back to, and says nothing', () => {
     const blocked = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => { throw new DOMException('denied', 'SecurityError') })
     expect(() => save('channel', open)).not.toThrow()
