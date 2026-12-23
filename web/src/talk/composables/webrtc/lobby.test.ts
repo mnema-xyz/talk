@@ -130,6 +130,18 @@ describe('Create-a-Talk lobbies in the call layer', () => {
     expect(joinSecond).toHaveBeenCalledWith(TALK)
   })
 
+  it('gives up with a reason when the new Talk cannot be fetched in time', async () => {
+    const { cx, chat } = world()
+    chat.fetchChannels.mockImplementation(() => new Promise<void>(() => {}))
+    const join = vi.fn(async () => {})
+    const joined = joinViaLobby(cx, LOBBY, join)
+    lobbyMoved(cx, { from_channel_id: LOBBY, channel_id: TALK })
+    await vi.advanceTimersByTimeAsync(10_000)
+    await joined
+    expect(join).not.toHaveBeenCalled()
+    expect(useToastStore().toasts).toHaveLength(1)
+  })
+
   it('joins nothing when it is cancelled while the new Talk is being fetched', async () => {
     const { cx, chat } = world()
     let fetched!: () => void

@@ -6,9 +6,11 @@ import { useAuthStore } from '../../../stores/auth'
 import { usePermissionsStore } from '../../../stores/permissions'
 import { mediaCall } from '../../../lib/media/api'
 import { t } from '../../../i18n'
+import { within } from '../../../shared/lib/within'
 import type { SubscribeRequest, ServerEventPayloads } from '../../../types/events'
 import { iceServersExpired, loadIceServersWithin } from './iceServers'
 import { withAudioSettings } from './audioNotice'
+import { attachLateMicrophone } from './audioSettings'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
 import { closeMediaRoom, mediaConnectionAnnounced, openMediaRoom, resetMediaAnnouncements } from './mediaRoom'
@@ -18,6 +20,7 @@ import { aiModel } from './audioMath'
 import { stopCamera } from './camera'
 import { micErrorKey, refreshAudioDevices, requestMicrophone, setupMicPipeline } from './micPipeline'
 import { stopMicTest } from './micTest'
+import { sealingRefusal } from './sealing'
 import { cleanupPeerConnection, handleRemoteCandidate, handleRemoteOffer, setupPeerConnection } from './peer'
 import { stopScreenShare } from './screen'
 import { socketUp } from './socketGap'
@@ -69,8 +72,8 @@ async function captureMicrophone(cx: Cx): Promise<MediaStream | null> {
     useToastStore().error(t(micErrorKey(err)), withAudioSettings('input-device'))
     return null
   } finally {
-    // Only the audio settings show the list, so no join waits for it: Firefox answers enumerateDevices only while its
-    // window is in front, and a page that reloaded behind another window lost its seat in the Talk waiting for that.
+    // Only the settings and the device menus show the list, so no join waits for it: Firefox answers enumerateDevices only
+    // while its window is in front, and a page that reloaded behind another window lost its seat waiting for that.
     void refreshAudioDevices(cx)
   }
 }
@@ -89,6 +92,12 @@ function stopStreams(...streams: (MediaStream | null | undefined)[]) {
   }
 }
 
+/**
+ * How long a join waits for the microphone, its noise filter included, before it goes in without it. A question of the
+ * browser may stay unanswered for as long as the member is elsewhere, and the seat of a reloaded page is held for 30 s.
+ */
+export const MIC_WAIT_MS = 5000
+
 /** Whether the join that started as `me` (generation `gen`) was replaced, ended, or its account signed out or changed. */
 type Superseded = () => boolean
 
@@ -104,23 +113,6 @@ async function prepareAudioPipeline(cx: Cx, superseded: Superseded): Promise<Med
     return false
   }
   return sendStream
-}
-
-/**
- * A browser that cannot seal call media joins nothing; unsealed media is never
- * an option. Null when nothing needs asking, so the join does not wait a tick.
- */
-function sealingRefusal(): Promise<boolean> | null {
-  const probe = mediaCall().canSeal?.()
-  if (!probe) return null
-  return probe.then(able => {
-    if (!able) useToastStore().error(t('voice.mediaUnsupported'))
-    return !able
-  }, () => {
-    // The code that seals did not load (network, an old tab after a deploy): not the browser's fault.
-    useToastStore().error(t('voice.mediaLoadFailed'))
-    return true
-  })
 }
 
 /**
@@ -187,8 +179,11 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   await loadIceServersWithin()
   if (superseded()) return
 
-  const sendStream = await prepareAudioPipeline(cx, superseded)
-  if (sendStream === false) return
+  const capture = prepareAudioPipeline(cx, superseded)
+  const ready = await within(capture, MIC_WAIT_MS, 'late' as const)
+  if (ready === false) return
+  if (ready === 'late') void attachLateMicrophone(cx, capture)
+  const sendStream = ready === 'late' ? null : ready
 
   // A join sent before the realtime socket is up would be dropped and the call
   // would wait for an answer forever (a Talk picked right after the page
@@ -200,8 +195,11 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
     return
   }
 
-  st.localAudioStream.value = sendStream
-  voice.localAudioStream = sendStream
+  // A microphone that came late is there already (attachLateMicrophone).
+  if (sendStream) {
+    st.localAudioStream.value = sendStream
+    voice.localAudioStream = sendStream
+  }
   setupPeerConnection(cx)
   st.joinPendingGen = null
   st.joinSent = true

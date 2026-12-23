@@ -27,6 +27,8 @@ export interface RtcState {
   meteringTrack: MediaStreamTrack | null
   /** With AI noise suppression the captured mic stream only feeds the model; localAudioStream is then the processed stream that is sent, gated and muted. */
   rawMicStream: MediaStream | null
+  /** The notice that the call still waits for its microphone (attachLateMicrophone), while it is up. */
+  micNotice: number | null
   suppressorNode: FilterNode | null
   micPipelineController: AbortController | null
   micTestController: AbortController | null
@@ -156,7 +158,7 @@ export function createRtcState(): RtcState {
     audioContext: null,
     analyser: null,
     meteringTrack: null,
-    rawMicStream: null,
+    rawMicStream: null, micNotice: null,
     suppressorNode: null,
     micPipelineController: null,
     micTestController: null,

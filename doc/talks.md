@@ -57,6 +57,13 @@ removal is recorded in the audit log as `channel.delete` by `system`, with the
 details `temporary: true` and the reason. After a restart the server removes all
 temporary Talks, because nobody is in a Talk then.
 
+## Joining, and coming back after a reload
+
+The server keeps the place of a page that reloads for 30 seconds, so a join waits for the browser only a few of them. A
+microphone the browser has not handed over after 5 seconds (its question is still open, the device hangs, the model of
+the noise filter is still loading) does not hold the member back: they are in the Talk and hear the others, a notice says
+that the microphone is awaited, and it goes onto the running call as soon as it is there.
+
 ## Start a Talk from a direct message
 
 A conversation has no call of its own. In the header of a direct message

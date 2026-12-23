@@ -12,6 +12,7 @@ import gtcrnWasmUrl from '@sapphi-red/web-noise-suppressor/gtcrn.wasm?url'
 import dfnWorkletUrl from './dfn/dfnBridgeWorklet.ts?worker&url'
 import dfnWasmUrl from '../../third_party/deepfilternet3/df_bg.wasm?url'
 import dfnModelUrl from '../../third_party/deepfilternet3/DeepFilterNet3_onnx.tgz?url'
+import { within } from '../../shared/lib/within'
 import { isPageUnloading, watchFilterFrames } from './audioHealth'
 import { createDeepFilterNode } from './dfn/dfnNode'
 import type { FilterNode } from './dfn/dfnNode'
@@ -88,6 +89,12 @@ export function preloadNoiseSuppressor(model: NoiseModel = 'dfn3'): Promise<void
   return MODELS[model].load().then(() => {}, () => {})
 }
 
+/**
+ * How long a microphone waits for the model, and for its worklet in the audio context, before it goes without: a
+ * download that stalls must not keep the member silent. A slow one goes on and is there for the next Talk.
+ */
+export const MODEL_WAIT_MS = 20_000
+
 function isContextCompatible(audioContext: AudioContext, model: NoiseModel): boolean {
   const spec = MODELS[model]
   if (!spec || !isNoiseSuppressionSupported() || !audioContext?.audioWorklet) return false
@@ -148,11 +155,16 @@ export async function createNoiseSuppressorNode(audioContext: AudioContext, mode
   const stale = () => Boolean(options.signal?.aborted || audioContext.state === 'closed' || isPageUnloading())
   if (stale()) return null
 
-  try {
+  const load = async () => {
     const loaded = await loadAssets(model)
+    if (!stale()) await registerWorkletModule(audioContext, model, MODELS[model].workletUrl)
+    return loaded
+  }
+
+  try {
+    const loaded = await within(load(), MODEL_WAIT_MS, null)
     if (stale()) return null
-    await registerWorkletModule(audioContext, model, MODELS[model].workletUrl)
-    if (stale()) return null
+    if (!loaded) throw new Error(`not loaded within ${MODEL_WAIT_MS / 1000} s`)
     const node = await buildNode(audioContext, loaded, options)
     if (node && model === 'dfn3') guardFrames(audioContext, node, model, options)
     return node

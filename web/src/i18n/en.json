@@ -1371,6 +1371,7 @@
     "micFailed": "Microphone unavailable. Check the permission in your browser.",
     "micDeviceReset": "Your saved microphone is not available. Using the default one.",
     "micLost": "Your microphone stopped working. Leave the Talk and join again.",
+    "micPending": "Waiting for your microphone. You are in the Talk and can hear the others. If your browser asks for the microphone, allow it; it then turns on by itself.",
     "memberMuted": "Muted",
     "memberDeafened": "Deafened",
     "kicked": "You were removed from the Talk.",

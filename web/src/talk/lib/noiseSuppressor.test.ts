@@ -75,6 +75,20 @@ describe('createNoiseSuppressorNode', () => {
     expect(mod.isNoiseSuppressionSupported()).toBe(false)
   })
 
+  it.each(['dfn3', 'gtcrn'] as const)('goes without %s when its download stalls, instead of keeping the microphone back', async (model) => {
+    vi.useFakeTimers()
+    try {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.mocked(fetch).mockReturnValue(new Promise<Response>(() => {}))
+      const node = mod.createNoiseSuppressorNode(fakeContext(), model)
+      await vi.advanceTimersByTimeAsync(mod.MODEL_WAIT_MS)
+      expect(await node).toBeNull()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('unavailable'), expect.any(Error))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('gives up a DFN3 filter that processes no frame and reports it, so the call can fall back', async () => {
     vi.useFakeTimers()
     try {
