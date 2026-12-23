@@ -27,7 +27,7 @@ func TestUploadLimitResolution(t *testing.T) {
 	if got, err := h.memberLimit(ctx, perm.Subject{ID: uuid.New(), Owner: true}); err == nil || got != 0 {
 		t.Fatalf("member limit without perms: %d %v", got, err)
 	}
-	if _, _, err := h.GlobalLimit(ctx); err == nil {
+	if _, _, err := h.GlobalLimit(ctx, uuid.New()); err == nil {
 		t.Fatal("global limit without perms must fail")
 	}
 
@@ -36,7 +36,7 @@ func TestUploadLimitResolution(t *testing.T) {
 	if _, err := h.memberLimit(ctx, perm.Subject{ID: uuid.New()}); err == nil {
 		t.Fatal("member limit must fail without a readable state")
 	}
-	if _, _, err := h.GlobalLimit(ctx); err == nil {
+	if _, _, err := h.GlobalLimit(ctx, uuid.New()); err == nil {
 		t.Fatal("global limit must fail without a readable state")
 	}
 }

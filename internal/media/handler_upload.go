@@ -143,7 +143,7 @@ func (h *Handler) insertUploadMessage(ctx context.Context, chID uuid.UUID, user 
 		// The object must not outlive a failed DB write; a committed one
 		// that is only not confirmed on disk keeps it (its rows are there).
 		if !errors.Is(err, db.ErrNotDurable) {
-			h.discard(ctx, in.key)
+			h.drop(ctx, in)
 		}
 		return uuid.Nil, fmt.Errorf("record upload: %w", err)
 	}
@@ -223,7 +223,7 @@ func (h *Handler) uploadAs(w http.ResponseWriter, r *http.Request, gate func(*ht
 	}
 	if caption != nil {
 		if ctx, err = caption(target.allowedMentions); err != nil {
-			h.discard(req.Context(), in.key)
+			h.drop(req.Context(), in)
 			return err
 		}
 	}

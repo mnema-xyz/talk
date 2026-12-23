@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/audit"
 	"github.com/mnema-xyz/talk/v3/internal/auth"
 	"github.com/mnema-xyz/talk/v3/internal/chat/mentions"
@@ -89,6 +90,20 @@ type limitKey struct{}
 // WithUploadLimit returns ctx carrying the file size limit of one request.
 func WithUploadLimit(ctx context.Context, bytes int64) context.Context {
 	return context.WithValue(ctx, limitKey{}, bytes)
+}
+
+type uploaderKey struct{}
+
+// uploaderOf is the account the upload behind ctx is booked to: the webhook's
+// own (see GlobalLimit), or the signed-in member or bot; uuid.Nil without one.
+func uploaderOf(ctx context.Context) uuid.UUID {
+	if id, ok := ctx.Value(uploaderKey{}).(uuid.UUID); ok {
+		return id
+	}
+	if u := auth.UserFrom(ctx); u != nil {
+		return u.ID
+	}
+	return uuid.Nil
 }
 
 // limit is the file size limit of the request behind ctx, never above the

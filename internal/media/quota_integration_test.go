@@ -4,8 +4,10 @@ package media
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -140,6 +142,10 @@ func TestUnknownLengthReservesTheWorstCase(t *testing.T) {
 	if got := AnnouncedSize(r, 5000); got != 42 {
 		t.Fatalf("known length reserved %d", got)
 	}
+	r.ContentLength = 1 << 50
+	if got := AnnouncedSize(r, 5000); got != 5000 {
+		t.Fatalf("a length above the route's limit reserved %d, want the limit", got)
+	}
 
 	f := mediaDB(t)
 	f.h.MaxUploadBytes = 1 << 20
@@ -149,4 +155,50 @@ func TestUnknownLengthReservesTheWorstCase(t *testing.T) {
 	body.ContentLength = -1
 	err := f.h.upload(httptest.NewRecorder(), f.req(body, "channelID", f.channel.String()))
 	requireAPIError(t, err, http.StatusTooManyRequests)
+}
+
+// The bytes of a large upload that is not kept were on the disk all the same,
+// so they count; a small one, or one that never arrived, costs nothing.
+func TestALargeUploadThatIsNotKeptCountsTowardsTheBudget(t *testing.T) {
+	f := mediaDB(t)
+	f.h.MaxUploadBytes = 8 << 20
+	f.h.Quota = Quota{PerUserBytes: 1 << 30}
+	used := func() (n int64) {
+		t.Helper()
+		if err := f.p.QueryRow(context.Background(), `SELECT COALESCE(SUM(bytes), 0)::bigint FROM upload_usage WHERE user_id = $1`, f.user.ID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	send := func(size, cut int, more ...formPart) {
+		t.Helper()
+		full := uploadRequest(t, append([]formPart{{name: "file", filename: "a.txt", mime: "text/plain", value: strings.Repeat("a", size)}}, more...)...)
+		body, err := io.ReadAll(full.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(http.MethodPost, "/upload", &cutReader{b: body, n: len(body) - cut})
+		r.Header.Set("Content-Type", full.Header.Get("Content-Type"))
+		r.ContentLength = int64(len(body))
+		if err := f.h.upload(httptest.NewRecorder(), f.req(r, "channelID", f.channel.String())); err == nil {
+			t.Fatal("the upload was accepted")
+		}
+	}
+	refused := formPart{name: "parent_id", value: "no id"}
+	send(uploadMemory-1, 0, refused)
+	send(1<<20, 1000)
+	if n := used(); n != 0 {
+		t.Fatalf("small uploads that were not kept booked %d bytes", n)
+	}
+	send(6<<20, 0, refused)
+	if n := used(); n != 6<<20 {
+		t.Fatalf("a refused upload of 6 MB booked %d bytes", n)
+	}
+	send(8<<20, 1<<20)
+	if n := used(); n < 12<<20 || n > 14<<20 {
+		t.Fatalf("an upload cut off after 7 MB booked %d bytes on top", n-6<<20)
+	}
+	if n := f.store.Len(); n != 0 {
+		t.Fatalf("%d objects are left", n)
+	}
 }

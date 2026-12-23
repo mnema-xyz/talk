@@ -890,7 +890,7 @@ details and the limits.
   PDF); webhook, bot and username-override names get the same treatment.
   Storage is bounded: each account (member, bot, webhook) may upload
   `UPLOAD_QUOTA_MB_PER_DAY` (default 2048) in any rolling 24 hours, deleted
-  files included, and uploads pause when `MEDIA_MAX_TOTAL_MB` (default off) is
+  files and large uploads that broke off included, and uploads pause when `MEDIA_MAX_TOTAL_MB` (default off) is
   reached or the volume at `MEDIA_DISK_PATH` has less than `MEDIA_MIN_FREE_MB`
   (default 1024) free.
 - **Abuse protection.** Per-client rate limiting (a signed-in member has 600

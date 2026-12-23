@@ -117,7 +117,7 @@ func (h *Handler) insertStaged(ctx context.Context, chID, userID uuid.UUID, in *
 	})
 	if err != nil {
 		// The object must not outlive a failed DB write or a refused file.
-		h.discard(ctx, in.key)
+		h.drop(ctx, in)
 		if _, refused := httpx.AsAPIError(err); refused {
 			return err
 		}

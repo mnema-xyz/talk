@@ -55,7 +55,7 @@ func (h *Handler) readRequest(w http.ResponseWriter, r *http.Request, uploader u
 		}
 		return req, nil
 	case "multipart/form-data":
-		ctx, body, err := h.Media.GlobalLimit(r.Context())
+		ctx, body, err := h.Media.GlobalLimit(r.Context(), uploader)
 		if err != nil {
 			return nil, err
 		}

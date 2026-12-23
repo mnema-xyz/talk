@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/mnema-xyz/talk/v3/internal/db"
 	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
@@ -52,16 +51,17 @@ type reservations struct {
 // be passed as the largest body the route accepts).
 func (h *Handler) ReserveUpload(ctx context.Context, userID uuid.UUID, size int64) (func(), error) {
 	size = max(size, 0)
-	q := h.Quota
-	if err := q.checkFreeSpace(size); err != nil {
-		return nil, err
-	}
-	if q.PerUserBytes <= 0 && q.TotalBytes <= 0 {
+	if h.Quota == (Quota{}) {
 		return func() {}, nil
 	}
 	r := &h.reserved
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// The other uploads in flight need their room too, although part of it may
+	// be written already: the disk is never promised twice.
+	if err := h.Quota.checkFreeSpace(r.total + size); err != nil {
+		return nil, err
+	}
 	if err := h.checkBudgets(ctx, userID, size); err != nil {
 		return nil, err
 	}
@@ -110,13 +110,14 @@ func (h *Handler) checkBudgets(ctx context.Context, userID uuid.UUID, size int64
 	return nil
 }
 
-// AnnouncedSize is the size to reserve for a request: its Content-Length, or
-// the largest body the route accepts when the length is not known.
+// AnnouncedSize is the size to reserve for a request: its Content-Length, but
+// never more than the largest body the route accepts, and that when the length
+// is not known. A client must not reserve room it can never fill.
 func AnnouncedSize(r *http.Request, worstCase int64) int64 {
 	if r.ContentLength < 0 {
 		return worstCase
 	}
-	return r.ContentLength
+	return min(r.ContentLength, worstCase)
 }
 
 func (q Quota) checkFreeSpace(size int64) error {
@@ -137,11 +138,28 @@ func (q Quota) checkFreeSpace(size int64) error {
 // RecordUploadUsage books an upload against the account's daily budget, in the
 // transaction that writes its media row. The row outlives the file and its
 // message: deleting either must not refund the budget.
-func RecordUploadUsage(ctx context.Context, tx pgx.Tx, userID uuid.UUID, size int64) error {
-	if _, err := tx.Exec(ctx, `INSERT INTO upload_usage (user_id, bytes) VALUES ($1, $2)`, userID, size); err != nil {
+func RecordUploadUsage(ctx context.Context, q db.Querier, userID uuid.UUID, size int64) error {
+	if _, err := q.Exec(ctx, `INSERT INTO upload_usage (user_id, bytes) VALUES ($1, $2)`, userID, size); err != nil {
 		return fmt.Errorf("record upload usage: %w", err)
 	}
 	return nil
+}
+
+// bookUnused books the bytes of an upload that reached the storage and are not
+// kept (the client left, or the form or its target was refused). They cost the
+// disk the same until the storage has cleaned up. A file below one part is not
+// booked: nothing of an aborted one is stored, and a member whose connection
+// drops keeps the whole budget.
+func (h *Handler) bookUnused(ctx context.Context, userID uuid.UUID, size int64) {
+	if size < uploadMemory || userID == uuid.Nil {
+		return
+	}
+	// The client may be gone already; the row must be written anyway.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := RecordUploadUsage(ctx, h.DB, userID, size); err != nil {
+		slog.WarnContext(ctx, "could not book an unused upload", "bytes", size, "err", err)
+	}
 }
 
 // pruneUploadUsage drops usage rows older than the budget window.
