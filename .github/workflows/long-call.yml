@@ -66,7 +66,7 @@ jobs:
 
   call:
     needs: [plan, build]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'failure' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'failure' && needs.plan.outputs.runs != '[]' }}
     name: ${{ matrix.run.name }}
     strategy:
       fail-fast: false
@@ -169,6 +169,7 @@ jobs:
 
   webkit:
     needs: [plan, webkit-build]
+    if: ${{ needs.plan.outputs.webkit != '[]' }}
     name: ${{ matrix.run.name }}
     strategy:
       fail-fast: false
@@ -236,3 +237,34 @@ jobs:
           name: readings-${{ matrix.run.name }}
           path: out/
           retention-days: 14
+
+  transform-gc:
+    name: transform gc (${{ matrix.machine }})
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Install the browsers
+        run: |
+          e2e/ci-install-deps.sh chromium
+          cd e2e && npx playwright install chromium
+      - name: Lines that never start
+        run: |
+          core="$PWD/e2e/node_modules/playwright-core"
+          run() { timeout 150 node e2e/long-call/transform-gc.mjs "$core" "$@" || echo "ended: $*"; }
+          run 0 none 60 8
+          run 0 forced 0 8
+          run 0 forced 60 8
+          run 1 forced 60 8
+          run 0 natural 0 30
+          run 0 natural 60 30
+          run 1 natural 60 30
