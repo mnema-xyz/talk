@@ -135,6 +135,19 @@ export function resumeRemoteAudio(voiceStore: VoiceStore) {
   remoteAudioElements.forEach(el => el.play().catch(() => { voiceStore.audioBlocked = true }))
 }
 
+/**
+ * The microphone is open now, and with it most browsers play sound that no click asked for: tries what was blocked once
+ * more. The banner goes only when everything plays; where the browser still wants a click, it stays.
+ */
+export function retryBlockedAudio(voiceStore: VoiceStore) {
+  if (!voiceStore.audioBlocked) return
+  playbackContext?.resume().catch(() => { ignorePlaybackError() })
+  const attempts = [...remoteAudioElements.values()].map(el => el.play())
+  void Promise.all(attempts).then(() => {
+    if (playbackContext?.state !== 'suspended') voiceStore.audioBlocked = false
+  }).catch(() => { ignorePlaybackError() })
+}
+
 /** The call is over: every element and the playback context go. */
 export function releaseRemoteAudio() {
   remoteAudioElements.forEach(el => {

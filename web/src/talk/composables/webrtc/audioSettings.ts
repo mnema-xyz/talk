@@ -8,6 +8,7 @@ import { micErrorKey, requestMicrophone, setupMicPipeline, teardownMicPipeline }
 import { startMicTest } from './micTest'
 import { aiModel } from './audioMath'
 import { noticeOnce, withAudioSettings } from './audioNotice'
+import { retryBlockedAudio } from './remoteAudio'
 import { activeAudioTrack, applyQos } from './senders'
 import { startSpeakingDetection, stopSpeakingDetection } from './voiceAudio'
 
@@ -186,6 +187,7 @@ export async function attachLateMicrophone(cx: Cx, capture: Promise<MediaStream 
     if (!stream) return
     await installSwappedTrack(cx, stream)
     st.pushToTalk.attach(voice)
+    retryBlockedAudio(voice)
   } catch (err) {
     console.warn('The microphone could not be set up:', err)
     toasts.error(t(micErrorKey(err)), withAudioSettings('input-device'))
