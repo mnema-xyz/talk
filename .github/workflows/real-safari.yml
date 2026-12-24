@@ -111,6 +111,9 @@ jobs:
     # The Intel machines are a pool of their own; the scarce ARM ones stay free for the checks of a release. Of the images with
     # Safari 27.2 only this one works: on macos-26-intel its driver finds no Safari (actions/runner-images#15262), on macos-26
     # (ARM) pages stay blank (#15474).
+    # One machine at a time, whatever is pushed meanwhile.
+    concurrency:
+      group: real-safari-machine
     runs-on: macos-15-intel
     timeout-minutes: 50
     steps:
