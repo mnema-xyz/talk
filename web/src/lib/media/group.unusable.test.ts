@@ -2,10 +2,10 @@
 // it does not come into the tree, its sender alone stays out, and a tree that
 // holds one already (an earlier version let it in) gets rid of it.
 import { webcrypto } from 'node:crypto'
-import { nodeTypes } from 'ts-mls'
+import { defaultProposalTypes, nodeTypes } from 'ts-mls'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureId } from '../../test-fixtures.fixture'
-import { inner, large, littleEndian, oddPackage, oddRenewal, offers, type Odd, type OddKeys } from './badPackages.fixture'
+import { FIELD, inner, judgesLikeFirefox, large, littleEndian, oddPackage, oddRenewal, offers, type Odd, type OddKeys } from './badPackages.fixture'
 import { MediaGroup, type MediaStep } from './group'
 import { suite } from './groupTree'
 import { unusableLeaves } from './groupUsable'
@@ -18,7 +18,9 @@ const [alice, bob, carol, dora, erin, frank] = [1, 2, 3, 4, 5, 6].map(fixtureId)
 const zeros = new Uint8Array(32)
 
 async function open(id: string): Promise<MediaGroup> {
-  return await MediaGroup.open(id, fixtureId(9)) as MediaGroup
+  const group = await MediaGroup.open(id, fixtureId(9)) as MediaGroup
+  if (id === bob) judgesLikeFirefox(group)
+  return group
 }
 
 /** A room behind an honest relay: every wire reaches everybody else, in the order sent. */
@@ -70,6 +72,7 @@ const odd: [string, Odd][] = [
   ['a leaf key that only Firefox refuses', { leafKey: littleEndian(2n ** 256n - 39n) }],
   ['a leaf key of 5 bytes', { leafKey: new Uint8Array(5).fill(9) }],
   ['a first key of zeros', { initKey: zeros }],
+  ['a signature key that browsers judge differently', { signatureKey: littleEndian(FIELD + 1n) }],
   ['a leaf of 4000 bytes', large(4000)],
   ['a leaf that fits into no welcome with the others', large(31_200)],
   ['a leaf that fits into no welcome', large(32_000)],
@@ -95,6 +98,7 @@ describe('a key package with', () => {
     room.groups.set(carol, other).set(erin, newcomer)
     await room.enter(frank)
     expect(await room.together([alice, bob, dora, frank])).toContain(frank)
+    expect(inner(room.group(alice)).pending.size).toBe(0)
     // The newcomer's next package has a key of its own again.
     await room.enter(erin)
     expect(await room.together([alice, bob, dora, erin, frank])).toEqual([alice, bob, carol, dora, erin, frank])
@@ -118,11 +122,34 @@ async function letIn(what: Odd) {
 }
 
 describe('a member that an earlier version let in with', () => {
-  it.each(odd.filter(([, what]) => !what.initKey).slice(0, 5))('%s: the others stay with the group, and it goes with the next commit', async (_, what) => {
+  it.each(odd.filter(([, what]) => !what.initKey && !what.signatureKey).slice(0, 5))('%s: the others stay with the group, and it goes with the next commit', async (_, what) => {
     await letIn(what)
     expect(await room.together([alice, bob, dora])).toEqual([alice, bob, carol, dora])
     await room.enter(dora)
     expect(await room.together([alice, bob, dora])).toEqual([alice, bob, dora])
+  })
+
+  it('a signature key that browsers judge differently: whoever could not follow comes back', async () => {
+    await letIn({ signatureKey: littleEndian(FIELD + 1n) })
+    expect(await room.together([alice, dora])).toEqual([alice, bob, carol, dora])
+    await room.enter(bob)
+    expect(await room.together([alice, bob, dora])).toEqual([alice, bob, dora])
+  })
+
+  it('a leaf of 4000 bytes: a renewal of another member is taken as ever', async () => {
+    await letIn(large(4000))
+    const [renewal] = await inner(room.group(dora)).commit([], true)
+    const steps = [await room.group(alice).receive(dora, renewal as Uint8Array), await room.group(bob).receive(dora, renewal as Uint8Array)]
+    expect(steps.map(step => step.wires)).toEqual([[], []])
+    expect(await room.together([alice, bob, dora])).toEqual([alice, bob, carol, dora])
+  })
+
+  it('a leaf key of zeros: nobody else may be taken out for it', async () => {
+    await letIn({ leafKey: zeros })
+    const held = inner(room.group(bob)).state
+    const [commit] = await inner(room.group(alice)).commit([{ proposalType: defaultProposalTypes.remove, remove: { removed: 2 } }], false)
+    await room.group(bob).receive(alice, commit as Uint8Array)
+    expect(inner(room.group(bob)).state).toBe(held)
   })
 
   it('a leaf key of zeros: it is taken out when it leaves', async () => {
@@ -177,7 +204,10 @@ describe('a member that renews its leaf', () => {
     const wire = await oddRenewal(inner(room.group(carol)).state, { key: zeros })
     const [good] = await inner(room.group(dora)).commit([], true)
     await room.send(dora, good as Uint8Array)
+    const left = inner(room.group(alice)).state
     await room.send(carol, wire)
+    // Nothing leads back to the epoch the committer gave up.
+    expect(left.keySchedule.exporterSecret.every(byte => byte === 0)).toBe(true)
     expect(await room.together([alice, bob, dora])).toEqual([alice, bob, carol, dora])
     for (const id of [alice, bob, dora]) expect(unusableLeaves(inner(room.group(id)).state).size).toBe(0)
     await room.enter(dora)

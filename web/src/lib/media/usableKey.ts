@@ -1,30 +1,37 @@
-// X25519 takes any 32 bytes for a key, but with these the shared secret is
-// always zero, so browsers refuse to encrypt to them (RFC 7748, section 6.1;
-// RFC 9180, section 7.1.4). They are the points of small order. The highest bit
-// of a key does not count.
-const FF30 = 'ff'.repeat(30)
-const SMALL_ORDER = new Set([
-  '00'.repeat(32),
-  `01${'00'.repeat(31)}`,
-  'e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800',
-  '5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157',
-  `ec${FF30}7f`,
-  `ed${FF30}7f`,
-  `ee${FF30}7f`,
+// Which public keys all members can use. Libraries differ in what they do with
+// a key that is not written the way RFC 7748 and RFC 8032 write it, and with
+// the few points of small order (RFC 9180, section 7.1.4). So the form of the
+// key decides, by its bytes alone, and every browser comes to the same answer.
+// The server has the same rule (internal/ws/mediaframe/keypackage.go).
+
+/** 2^255 - 19, the field of both curves. Numbers are hex here, the highest digit first: they compare like text. */
+const FIELD = `7${'f'.repeat(61)}ed`
+
+/** 0, 1 and FIELD - 1, which stand for points of small order on both curves. */
+const SMALL = ['0'.repeat(64), `${'0'.repeat(63)}1`, `7${'f'.repeat(61)}ec`]
+/** With the two points of order 8: their u for X25519, their y for Ed25519. */
+const SMALL_X25519 = new Set([
+  ...SMALL,
+  '00b8495f16056286fdb1329ceb8d09da6ac49ff1fae35616aeb8413b7c7aebe0',
+  '57119fd0dd4e22d8868e1c58c45c44045bef839c55b1d0b1248c50a3bc959c5f',
 ])
-// Firefox also refuses these five, exactly as they are, although they would do.
-const REFUSED_BY_FIREFOX = new Set([
-  `d9${FF30}ff`,
-  `da${FF30}ff`,
-  `db${FF30}ff`,
-  'cdeb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b880',
-  '4c9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f11d7',
+const SMALL_ED25519 = new Set([
+  ...SMALL,
+  '05fc536d880238b13933c6d305acdfd5f098eff289f4c345b027b2c28f95e826',
+  '7a03ac9277fdc74ec6cc392cfa53202a0f67100d760b3cba4fd84d3d706a17c7',
 ])
 
-const toHex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+/** The 32 bytes of a key, lowest first, as a number. */
+const toNumber = (key: Uint8Array) => Array.from(key, byte => byte.toString(16).padStart(2, '0')).reverse().join('')
 
-/** Whether every browser can encrypt something to this X25519 key. The answer does not depend on the browser, so all members agree. */
+/** Whether something can be encrypted to this X25519 key. */
 export function isUsableKey(key: Uint8Array): boolean {
-  if (key.byteLength !== 32 || REFUSED_BY_FIREFOX.has(toHex(key))) return false
-  return !SMALL_ORDER.has(toHex(key.map((byte, i) => (i === 31 ? byte & 0x7f : byte))))
+  const u = toNumber(key)
+  return key.byteLength === 32 && u < FIELD && !SMALL_X25519.has(u)
+}
+
+/** Whether a signature under this Ed25519 key can be judged. The highest bit is the sign of x, all others are y. */
+export function isUsableSignatureKey(key: Uint8Array): boolean {
+  const y = toNumber(key.map((byte, i) => (i === 31 ? byte & 0x7f : byte)))
+  return key.byteLength === 32 && y < FIELD && !SMALL_ED25519.has(y)
 }

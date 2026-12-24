@@ -1,26 +1,18 @@
 import { webcrypto } from 'node:crypto'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { FIELD, littleEndian } from './badPackages.fixture'
 import { suite } from './groupTree'
-import { isUsableKey } from './usableKey'
+import { isUsableKey, isUsableSignatureKey } from './usableKey'
 
 beforeAll(() => { vi.stubGlobal('crypto', webcrypto) })
 
 const bytes = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], byte => Number.parseInt(byte, 16))
-const ff = (first: string) => bytes(`${first}${'ff'.repeat(30)}7f`)
-const highestBit = (key: Uint8Array) => key.map((byte, i) => i === 31 ? byte | 0x80 : byte)
-
-const smallOrder = [
-  new Uint8Array(32), bytes(`01${'00'.repeat(31)}`), ff('ec'), ff('ed'), ff('ee'),
-  bytes('e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800'),
-  bytes('5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157'),
-]
-
-/** Measured with Firefox 162: it compares the raw bytes with a list of its own. */
-const refusedByFirefox = [
-  ...['d9', 'da', 'db'].map(first => highestBit(ff(first))),
-  bytes('cdeb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b880'),
-  bytes('4c9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f11d7'),
-]
+const HIGHEST = 2n ** 255n
+const withHighestBit = (key: Uint8Array) => key.map((byte, i) => (i === 31 ? byte | 0x80 : byte))
+const lengths = [0, 5, 31, 33, 64].map(length => new Uint8Array(length).fill(9))
+/** Every number that fits but is not below the field, so each stands for one that has another form. */
+const notReduced = Array.from({ length: 19 }, (_, i) => littleEndian(FIELD + BigInt(i)))
+const small = [0n, 1n, FIELD - 1n].map(n => littleEndian(n))
 
 /** Whether the crypto of the group can really do it, here in Node. */
 async function encrypts(key: Uint8Array): Promise<boolean> {
@@ -33,19 +25,37 @@ async function encrypts(key: Uint8Array): Promise<boolean> {
   }
 }
 
-describe('a key that something can be encrypted to', () => {
-  it.each<[string, Uint8Array[], boolean]>([
-    ['refuses the points of small order', smallOrder, false],
-    ['also with the highest bit set', smallOrder.map(highestBit), false],
-    ['refuses other lengths', [new Uint8Array(0), new Uint8Array(5).fill(9), new Uint8Array(31).fill(9), new Uint8Array(33).fill(9)], false],
-    ['takes the neighbours of those points', [ff('eb'), ff('ef'), bytes(`02${'00'.repeat(31)}`)], true],
-    ['takes any other', Array.from({ length: 50 }, () => webcrypto.getRandomValues(new Uint8Array(32))), true],
-  ])('%s, as the crypto of the group does', async (_, keys, usable) => {
-    for (const key of keys) expect([isUsableKey(key), await encrypts(key)]).toEqual([usable, usable])
+describe('isUsableKey', () => {
+  const order8 = ['e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800', '5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157'].map(bytes)
+
+  it('refuses the points of small order, to which nothing can be encrypted, and other lengths', async () => {
+    for (const key of [...small, ...order8, ...lengths]) expect([isUsableKey(key), await encrypts(key)]).toEqual([false, false])
   })
 
-  it('refuses what only Firefox refuses, but not the same keys without the highest bit', async () => {
-    for (const key of refusedByFirefox) expect([isUsableKey(key), await encrypts(key)]).toEqual([false, true])
-    for (const key of refusedByFirefox) expect(isUsableKey(key.map((byte, i) => i === 31 ? byte & 0x7f : byte))).toBe(true)
+  it('refuses every key that is not in the usual form, whether this browser takes it or not', () => {
+    for (const key of notReduced) expect(isUsableKey(key)).toBe(false)
+    for (const key of [...small, ...order8, ...notReduced, littleEndian(9n)]) expect(isUsableKey(withHighestBit(key))).toBe(false)
+  })
+
+  it('takes the neighbours of those, and the keys that are made', async () => {
+    const { hpke } = await suite()
+    const made = await Promise.all(Array.from({ length: 50 }, async () => hpke.exportPublicKey((await hpke.generateKeyPair()).publicKey)))
+    for (const key of [littleEndian(2n), littleEndian(FIELD - 2n), ...made]) expect([isUsableKey(key), await encrypts(key)]).toEqual([true, true])
+  })
+})
+
+describe('isUsableSignatureKey', () => {
+  const order8 = ['26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05', 'c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a'].map(bytes)
+
+  it('refuses the points of small order with either sign, every form that is not reduced, and other lengths', () => {
+    const refused = [...small, ...order8, ...notReduced]
+    for (const key of [...refused, ...refused.map(withHighestBit), ...lengths]) expect(isUsableSignatureKey(key)).toBe(false)
+  })
+
+  it('takes both signs of others, and the keys that are made', async () => {
+    const { signature } = await suite()
+    const made = await Promise.all(Array.from({ length: 50 }, async () => (await signature.keygen()).publicKey))
+    expect(made.some(key => ((key[31] as number) & 0x80) !== 0)).toBe(true)
+    for (const key of [littleEndian(3n), littleEndian(3n + HIGHEST), littleEndian(FIELD - 2n), ...made]) expect(isUsableSignatureKey(key)).toBe(true)
   })
 })

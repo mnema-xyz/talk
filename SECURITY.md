@@ -565,8 +565,8 @@ details and the limits.
   multiply the allowance. The relay of media handshakes checks only their
   framing (an MLS key package, welcome or public message, or a heartbeat or
   capability message of the exact size) and that a key package has a usual size
-  and public keys that every browser can encrypt to; the rest of the content
-  stays opaque to the server, and anything that is not shaped like one of these is not fanned
+  and public keys in the usual form, none of them of small order; the rest of
+  the content stays opaque to the server, and anything that is not shaped like one of these is not fanned
   out to the room. ICE candidates in a client's answer SDP get the same
   vetting and budget as trickled ones (no loopback, link-local, multicast,
   unspecified or name addresses, at most 64 per peer).
@@ -985,7 +985,8 @@ details and the limits.
   old leaf (a member who came back); a remove must be of a member the roster no
   longer lists, one silent for about the absence limit by the receiver's own
   clock, one the commit replaces, or one whose leaf cannot be used. A key
-  package or a leaf can be used when every browser can encrypt to its keys and
+  package or a leaf can be used when its keys are in the form of RFC 7748 and
+  RFC 8032 and not of small order, so that every browser judges them alike, and
   it takes no more than 640 bytes (`groupUsable.ts`); a member does not let in
   a package that cannot, and the committer puts a commit of its own in the
   place of a renewal that cannot. A browser that slept, and the member being

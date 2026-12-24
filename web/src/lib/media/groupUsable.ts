@@ -1,5 +1,6 @@
 import { encode, keyPackageEncoder, nodeTypes, protocolVersions, type ClientState, type KeyPackage, type LeafNode } from 'ts-mls'
-import { isUsableKey } from './usableKey'
+import { keyPackageWire } from './groupTree'
+import { isUsableKey, isUsableSignatureKey } from './usableKey'
 
 /**
  * The most a key package, or a leaf, may take; ours take 358 to 524 bytes. A
@@ -7,13 +8,19 @@ import { isUsableKey } from './usableKey'
  */
 export const PACKAGE_MAX_BYTES = 640
 
-/** Whether this package can be used: its keys can be encrypted to, and it leaves room for the others. */
+/** Whether this package can be used: all members judge its keys alike and can encrypt to them, and it leaves room for the others. */
 export function isUsablePackage(keyPackage: KeyPackage): boolean {
-  return isUsableKey(keyPackage.initKey) && isUsableKey(keyPackage.leafNode.hpkePublicKey) && encode(keyPackageEncoder, keyPackage).byteLength <= PACKAGE_MAX_BYTES
+  // Null for one that the library reads but cannot write.
+  const wire = keyPackageWire(keyPackage)
+  return wire !== null && wire.byteLength <= PACKAGE_MAX_BYTES && isUsableKey(keyPackage.initKey) && hasUsableKeys(keyPackage.leafNode)
+}
+
+function hasUsableKeys({ hpkePublicKey, signaturePublicKey }: LeafNode): boolean {
+  return isUsableKey(hpkePublicKey) && isUsableSignatureKey(signaturePublicKey)
 }
 
 function isUsableLeaf(leafNode: LeafNode): boolean {
-  if (!isUsableKey(leafNode.hpkePublicKey)) return false
+  if (!hasUsableKeys(leafNode)) return false
   // The library offers no encoder for a leaf alone.
   const alone = { version: protocolVersions.mls10, cipherSuite: 1, initKey: new Uint8Array(), leafNode, extensions: [], signature: new Uint8Array() }
   return encode(keyPackageEncoder, alone as KeyPackage).byteLength <= PACKAGE_MAX_BYTES

@@ -25,11 +25,23 @@ describe('isUsablePackage', () => {
     expect(isUsablePackage(publicPackage)).toBe(true)
   })
 
-  it('refuses one with a key nothing can be encrypted to, and one that is too large', async () => {
+  it('refuses one with a key that not all can use, and one that is too large', async () => {
     expect(await usable({})).toBe(true)
     expect(await usable({ leafKey: zeros })).toBe(false)
     expect(await usable({ initKey: zeros })).toBe(false)
+    expect(await usable({ signatureKey: zeros })).toBe(false)
     expect(await usable(large(PACKAGE_MAX_BYTES))).toBe(false)
+    // Twice the usual size is too large already.
+    expect(await usable(large(400))).toBe(false)
+  })
+})
+
+describe('isUsablePackage, for a package the library reads but cannot write', () => {
+  it('refuses it and does not throw', async () => {
+    const { publicPackage } = await oddPackage(fixtureId(1))
+    // Read as bytes, but written as the lists this type of extension has.
+    const extensions = [{ extensionType: 3, extensionData: new Uint8Array(2) }] as unknown as typeof publicPackage.extensions
+    expect(isUsablePackage({ ...publicPackage, extensions })).toBe(false)
   })
 })
 

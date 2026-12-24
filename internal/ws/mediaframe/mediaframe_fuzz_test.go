@@ -11,7 +11,7 @@ import (
 // length, and a key package up to its largest size.
 func FuzzWellFormedHandshake(f *testing.F) {
 	for _, seed := range [][]byte{
-		keyPackageWire(anyKey, anyKey, 370), keyPackageWire(anyKey, make([]byte, 32), 370), mlsWire(mlsKeyPackage, 100), mlsWire(mlsWelcome, 100), mlsWire(mlsPublicMessage, 100),
+		keyPackageWire(anyKey, anyKey, anyKey, 370), keyPackageWire(anyKey, make([]byte, 32), anyKey, 370), mlsWire(mlsKeyPackage, 100), mlsWire(mlsWelcome, 100), mlsWire(mlsPublicMessage, 100),
 		sizedWire('H', heartbeatBytes), sizedWire('C', capabilityBytes),
 		mlsWire(2, 100), mlsWire(4, 100), mlsWire(0, 100), mlsWire(9, 100),
 		{0, 2, 0, mlsKeyPackage, 1, 2}, {0, 1, 0}, nil,
