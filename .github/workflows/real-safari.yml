@@ -151,7 +151,7 @@ jobs:
         timeout-minutes: 23
         env:
           CALL_DATABASE: postgres://mnema@127.0.0.1:55432/mnema_safari?sslmode=disable
-          CALL_STORE: http://127.0.0.1:58333
+          CALL_STORE: http://127.0.0.1:38333
         run: |
           node e2e/real-safari/conduct.ts out/safari safari servers/darwin "$(jq -r .safari e2e/real-safari/steps.json)" & call=$!
           (sleep 1260; kill "$call") & limit=$!
@@ -171,7 +171,7 @@ jobs:
         timeout-minutes: 16
         env:
           CALL_DATABASE: postgres://mnema@127.0.0.1:55432/mnema_webkit?sslmode=disable
-          CALL_STORE: http://127.0.0.1:58333
+          CALL_STORE: http://127.0.0.1:38333
         run: |
           node e2e/real-safari/conduct.ts out/webkit webkit servers/darwin "$(jq -r .webkit e2e/real-safari/steps.json)" & call=$!
           (sleep 840; kill "$call") & limit=$!
