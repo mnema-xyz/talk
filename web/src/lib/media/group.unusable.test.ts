@@ -2,6 +2,7 @@
 // it does not come into the tree, its sender alone stays out, and a tree that
 // holds one already (an earlier version let it in) gets rid of it.
 import { webcrypto } from 'node:crypto'
+import { nodeTypes } from 'ts-mls'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureId } from '../../test-fixtures.fixture'
 import { inner, large, littleEndian, oddPackage, oddRenewal, offers, type Odd, type OddKeys } from './badPackages.fixture'
@@ -100,25 +101,43 @@ describe('a key package with', () => {
   })
 })
 
+/** Carol comes in with `what`: the committer does not look at it, as the version before did not. */
+async function letIn(what: Odd) {
+  const other = await open(carol)
+  const own = await oddPackage(carol, what)
+  offers(other, own)
+  room.groups.set(carol, other)
+  const roster = [...room.groups.keys()].sort()
+  for (const id of [bob, dora]) await room.group(id).receive(carol, inner(other).hello() as Uint8Array)
+  inner(room.group(alice)).pending.set(carol, own.publicPackage)
+  const step = await room.group(alice).sync(roster)
+  for (const id of [bob, dora]) {
+    room.group(id).hint(roster)
+    for (const wire of step.wires) await room.group(id).receive(alice, wire)
+  }
+}
+
 describe('a member that an earlier version let in with', () => {
   it.each(odd.filter(([, what]) => !what.initKey).slice(0, 5))('%s: the others stay with the group, and it goes with the next commit', async (_, what) => {
-    const other = await open(carol)
-    const own = await oddPackage(carol, what)
-    offers(other, own)
-    room.groups.set(carol, other)
-    // The committer does not look at it, as the version before did not.
-    for (const id of [bob, dora]) await room.group(id).receive(carol, inner(other).hello() as Uint8Array)
-    inner(room.group(alice)).pending.set(carol, own.publicPackage)
-    const step = await room.group(alice).sync([...room.groups.keys()].sort())
-    for (const id of [bob, dora]) {
-      room.group(id).hint([...room.groups.keys()])
-      for (const wire of step.wires) await room.group(id).receive(alice, wire)
-    }
+    await letIn(what)
     expect(await room.together([alice, bob, dora])).toEqual([alice, bob, carol, dora])
-
     await room.enter(dora)
     expect(await room.together([alice, bob, dora])).toEqual([alice, bob, dora])
   })
+
+  it('a leaf key of zeros: it is taken out when it leaves', async () => {
+    await letIn({ leafKey: zeros })
+    room.groups.delete(carol)
+    await room.settle()
+    expect(await room.together([alice, bob, dora])).toEqual([alice, bob, dora])
+  })
+})
+
+it('a committer below a node that cannot be used goes on without the others below it', async () => {
+  const { ratchetTree } = inner(room.group(alice)).state
+  ratchetTree[1] = { nodeType: nodeTypes.parent, parent: { hpkePublicKey: zeros, parentHash: new Uint8Array(), unmergedLeaves: [] } }
+  expect(await inner(room.group(alice)).commit([], false)).toHaveLength(1)
+  expect(await room.together([alice])).toEqual([alice, dora])
 })
 
 describe('a member that renews its leaf', () => {
@@ -138,6 +157,19 @@ describe('a member that renews its leaf', () => {
     expect(unusableLeaves(inner(room.group(bob)).state).size).toBe(0)
     await room.enter(dora)
     expect(await room.together([alice, bob, dora])).toEqual([alice, bob, carol, dora])
+  })
+
+  it('with a leaf key of zeros: only the committer answers, and not again when it goes on', async () => {
+    await room.enter(carol)
+    const odds = () => oddRenewal(inner(room.group(carol)).state, { key: zeros })
+    const first = await odds()
+    expect((await room.group(bob).receive(carol, first)).wires).toEqual([])
+    const answer = await room.group(alice).receive(carol, first)
+    expect(answer.wires).toHaveLength(1)
+    for (const id of [bob, carol, dora]) await room.group(id).receive(alice, answer.wires[0] as Uint8Array)
+    expect(await room.together([alice, bob, carol, dora])).toEqual([alice, bob, carol, dora])
+    const again = await room.group(alice).receive(carol, await odds())
+    expect(again).toMatchObject({ wires: [], epoch: answer.epoch })
   })
 
   it('right after another member did: the others end up together, without the leaf that cannot be used', async () => {
