@@ -1,15 +1,19 @@
 {
-  "next": { "commit": "7044184fcf78442f2dfc31774f9e401f70fb8db6", "version": "3.3.39" },
+  "next": {"commit": "7044184fcf78442f2dfc31774f9e401f70fb8db6", "version": "3.3.39"},
   "runs": [
-    {"name": "calm-released", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "released", "after": "released"},
-    {"name": "calm-next", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "b", "image": "next", "after": "next"},
-    {"name": "long-released-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "released", "after": "released"},
-    {"name": "long-next-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "next", "after": "next"},
-    {"name": "long-released-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "released", "after": "released"},
-    {"name": "long-next-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "next", "after": "next"},
-    {"name": "long-released-c", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "c", "image": "released", "after": "released"},
-    {"name": "long-next-c", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "c", "image": "next", "after": "next"},
-    {"name": "long-update-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "released", "after": "next"}
+    {"name": "calm-released", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "released", "after": "released", "burn": 0},
+    {"name": "calm-next", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "b", "image": "next", "after": "next", "burn": 0},
+    {"name": "restarts-released", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "a", "image": "released", "after": "released", "burn": 0},
+    {"name": "restarts-next", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "a", "image": "next", "after": "next", "burn": 0},
+    {"name": "restarts-released-busy", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "a", "image": "released", "after": "released", "burn": 3},
+    {"name": "restarts-next-busy", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "a", "image": "next", "after": "next", "burn": 3},
+    {"name": "long-update-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "released", "after": "next", "burn": 0},
+    {"name": "long-released-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "released", "after": "released", "burn": 0},
+    {"name": "long-next-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "next", "after": "next", "burn": 0},
+    {"name": "long-released-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "released", "after": "released", "burn": 0},
+    {"name": "long-next-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "next", "after": "next", "burn": 0},
+    {"name": "long-released-c", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "c", "image": "released", "after": "released", "burn": 0},
+    {"name": "long-next-c", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "c", "image": "next", "after": "next", "burn": 0}
   ],
   "webkit": [
     {"name": "webkit-released", "image": "released"},

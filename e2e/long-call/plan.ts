@@ -60,6 +60,16 @@ function long(roles: Record<Role, string>): Step[] {
   return steps
 }
 
+/** One restart a minute: every one makes all eight members build a new connection. */
+function restarts(roles: Record<Role, string>): Step[] {
+  return [
+    { at: 5, who: roles.still, do: 'camera', on: true },
+    { at: 10, who: roles.camera, do: 'camera', on: true },
+    { at: 15, who: roles.sharer, do: 'share', on: true },
+    ...Array.from({ length: 14 }, (_, i): Step => ({ at: 60 + i * 75, who: '', do: 'restart' })),
+  ]
+}
+
 /** Safari's engine runs on macOS machines only, without networks of its own, and those stop answering after some twenty minutes: three members, twelve minutes. */
 function webkit(): Step[] {
   return [
@@ -93,6 +103,7 @@ export function planOf(name: string, cast: string): Plan {
   const roles = CASTS[cast]
   if (!roles) throw new Error(`no cast ${cast}`)
   if (name === 'calm') return { seconds: clock(11, 40), roles, browsers: EIGHT, steps: calm(roles) }
+  if (name === 'restarts') return { seconds: clock(19), roles, browsers: EIGHT, steps: restarts(roles) }
   if (name === 'long') return { seconds: clock(30), roles, browsers: EIGHT, steps: alternate(long(roles)) }
   throw new Error(`no plan ${name}`)
 }

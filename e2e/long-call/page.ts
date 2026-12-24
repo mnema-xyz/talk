@@ -27,8 +27,8 @@ export interface Look {
   /** Who sends a camera / a screen, as the server says. */
   cams: string[]
   screens: string[]
-  /** Cameras this page asked the server not to send, because their tile is not on screen. */
-  off: string[]
+  /** Whose tile is on screen, at least in part: the app has the others' cameras switched off. */
+  seen: string[]
   capped: string[]
   unreadable: string[]
   /** Sound by speaker; the sound of a screen is under 'screen:<id>'. */
@@ -53,7 +53,7 @@ interface AppState {
     audioBlocked?: boolean, isMuted?: boolean, isCameraOn?: boolean, isScreenSharing?: boolean
     channelUsers?: Record<string, Record<string, unknown>>
     mediaState?: Record<string, { channel_id?: string, camera?: boolean, screen?: boolean }>
-    offscreenCameras?: Record<string, true>, cappedCameras?: Record<string, true>, unreadableSince?: Record<string, number>
+    cappedCameras?: Record<string, true>, unreadableSince?: Record<string, number>
     mediaVerification?: { epoch: number, code: string, members: string[] } | null
   }
 }
@@ -80,27 +80,27 @@ export function installDevices(options: { firefox: boolean }): void {
   // A small camera: eight members share one machine.
   const ask = media.getUserMedia
   media.getUserMedia = function (constraints) {
-    if (constraints && typeof constraints.video === 'object') constraints = { ...constraints, video: { ...constraints.video, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 10, max: 15 } } }
+    if (constraints && typeof constraints.video === 'object') constraints = { ...constraints, video: { ...constraints.video, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 7, max: 10 } } }
     return ask.call(this, constraints)
   }
   // Headless browsers have no screen to share: a drawing that changes, with a sound of its own.
   media.getDisplayMedia = async () => {
     const canvas = document.createElement('canvas')
-    canvas.width = 960
-    canvas.height = 540
+    canvas.width = 640
+    canvas.height = 360
     const pen = canvas.getContext('2d') as CanvasRenderingContext2D
     let n = 0
     const draw = () => {
       pen.fillStyle = `hsl(${(n * 11) % 360} 60% 45%)`
-      pen.fillRect(0, 0, 960, 540)
+      pen.fillRect(0, 0, 640, 360)
       pen.fillStyle = '#fff'
-      pen.font = '40px sans-serif'
-      for (let i = 0; i < 6; i++) pen.fillText(`screen ${n} line ${i}`, 40 + (n * 13 + i * 70) % 500, 70 + i * 75)
+      pen.font = '28px sans-serif'
+      for (let i = 0; i < 6; i++) pen.fillText(`screen ${n} line ${i}`, 30 + (n * 13 + i * 70) % 300, 45 + i * 50)
       n++
     }
     draw()
-    const timer = setInterval(draw, 125)
-    const stream = canvas.captureStream(8)
+    const timer = setInterval(draw, 200)
+    const stream = canvas.captureStream(5)
     const context = new AudioContext()
     const tone = context.createOscillator()
     const level = context.createGain()
@@ -184,7 +184,9 @@ export function installProbe(): void {
   const sound = async (look: Look, connection: RTCPeerConnection, index: number) => {
     const names = speakersOf(connection)
     const midOf = new Map(connection.getTransceivers().map(line => [line.receiver.track.id, line.mid]))
-    ;(await connection.getStats()).forEach((stat: Record<string, unknown>) => {
+    // Firefox may never answer for a connection that is closed meanwhile.
+    const stats = await Promise.race([connection.getStats(), new Promise<null>((resolve) => { setTimeout(() => resolve(null), 1500) })])
+    stats?.forEach((stat: Record<string, unknown>) => {
       if (stat['kind'] !== 'audio') return
       if (stat['type'] === 'media-source') look.mic = (look.mic ?? 0) + Number(stat['totalAudioEnergy'] ?? 0)
       if (stat['type'] !== 'inbound-rtp') return
@@ -213,12 +215,17 @@ export function installProbe(): void {
       epoch: voice.mediaVerification?.epoch ?? null, code: (voice.mediaVerification?.code ?? '').slice(0, 8), holders: voice.mediaVerification?.members.length ?? 0,
       listed: Object.keys((talk && voice.channelUsers?.[talk]) || {}),
       cams: media.filter(([, now]) => now.camera).map(([id]) => id), screens: media.filter(([, now]) => now.screen).map(([id]) => id),
-      off: Object.keys(voice.offscreenCameras ?? {}), capped: Object.keys(voice.cappedCameras ?? {}), unreadable: Object.keys(voice.unreadableSince ?? {}),
+      seen: [], capped: Object.keys(voice.cappedCameras ?? {}), unreadable: Object.keys(voice.unreadableSince ?? {}),
       lines: {}, mic: null, tiles: {}, stage: null,
       still: players.filter(player => player.paused || player.muted || player.volume === 0).map(player => `${player.dataset['source'] === 'screen' ? 'screen:' : ''}${player.dataset['userId'] ?? ''}`),
       players: players.length, toasts: (all.toast?.toasts ?? []).map(toast => String(toast.text ?? '').slice(0, 120)),
     }
-    for (const tile of document.querySelectorAll<HTMLElement>('[data-participant-tile]')) look.tiles[tile.dataset['userId'] ?? ''] = pictureOf(tile.querySelector('video'))
+    for (const tile of document.querySelectorAll<HTMLElement>('[data-participant-tile]')) {
+      const id = tile.dataset['userId'] ?? ''
+      look.tiles[id] = pictureOf(tile.querySelector('video'))
+      const [box, frame] = [tile.getBoundingClientRect(), tile.closest('[data-testid="talk-strip"], [data-testid="talk-grid"]')?.getBoundingClientRect()]
+      if (box.width > 0 && (!frame || (box.right > frame.left + 4 && box.left < frame.right - 4 && box.bottom > frame.top + 4 && box.top < frame.bottom - 4))) look.seen.push(id)
+    }
     const stage = document.querySelector<HTMLElement>('[data-testid="stage"]')
     if (stage) look.stage = { source: stage.dataset['stageSource'] ?? '', picture: pictureOf(stage.querySelector('video')) }
     for (const [index, connection] of open.entries()) await sound(look, connection, open.length - index)

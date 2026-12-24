@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       # The other half of the machines stays free for everybody else.
-      max-parallel: 7
+      max-parallel: 8
       matrix:
         run: ${{ fromJSON(needs.plan.outputs.runs) }}
     runs-on: ${{ matrix.run.machine }}
@@ -105,6 +105,10 @@ jobs:
           e2e/long-call/net.sh
           docker run -d --name proxy --network host -v "$PWD/e2e/long-call/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          # Any answer will do: the server behind it does not run yet.
+          for _ in $(seq 30); do curl -sk -o /dev/null https://talk.test/ && break; sleep 1; done
+          curl -sk -o /dev/null https://talk.test/
+          sudo timeout 90 apt-get install -y --no-install-recommends conntrack tcpdump >/dev/null || echo "no network tools: the notes about the network stay short"
       - name: The call
         timeout-minutes: 45
         env:
@@ -112,6 +116,7 @@ jobs:
           AFTER: ${{ matrix.run.after == 'next' && 'mnema-talk:next' || env.RELEASED }}
           PLAN: ${{ matrix.run.plan }}
           CAST: ${{ matrix.run.cast }}
+          LONG_BURN: ${{ matrix.run.burn }}
         run: node e2e/long-call/conduct.ts out "$PLAN" "$CAST" "$IMAGE" "$AFTER"
       - name: Readings
         if: ${{ !cancelled() }}

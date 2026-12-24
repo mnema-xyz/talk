@@ -9,8 +9,8 @@ import type { Line, Look, Picture } from './page.ts'
 export const SLOT_MS = 500
 /** Two readings further apart than this say nothing about the time between them. */
 const BLIND_MS = 1700
-/** Energy that half a second of a test voice at least makes (measured: a hundred times more). */
-const SOUND = 2e-5
+/** Energy half a second must have to be a voice: Firefox's quiet test tone makes 4e-3, Chromium's voice 9e-2, the echo a browser makes up for a gap less than this. */
+const SOUND = 2e-4
 /** The shortest gap that counts. */
 const SILENT_SLOTS = 2
 const PICTURE_SLOTS = 5
@@ -71,7 +71,7 @@ export function runsOf(slots: Slot[], expected: boolean[], least: number): { fro
   return runs.filter(run => run.to - run.from + 1 >= least)
 }
 
-const DISTURBS = /^(restart|reload|drop|leave|join|share)/
+const DISTURBS = /^(restart|reload|rejoin|drop|leave|join|share)/
 
 /** What happened around the beginning of a gap: to one of the two, to the server, or to somebody else. */
 export function causeOf(gap: { from: number, to: number }, pair: string[], happenings: Happening[]): Pick<Gap, 'cause' | 'near' | 'after'> {
@@ -166,13 +166,14 @@ export function judge(run: Run): { pairs: Pair[], gaps: Gap[], forbidden: { view
 
       const camera = want(source.name, /^camera on$/, /^camera off$/, 'done')
       if (camera.some(Boolean)) {
-        const unseen = onSlots(readings, run.from, count, (_, now) => (now.off.includes(source.id) || now.capped.includes(source.id) ? 0 : 1))
+        // A tile that came into view gets three seconds for its first picture.
+        const onScreen = onSlots(readings, run.from, count, (_, now) => (now.seen.includes(source.id) && !now.capped.includes(source.id) ? 1 : 0))
         const seen = onSlots(readings, run.from, count, (before, now) => {
           const picture = now.tiles[source.id]
           if (isBlack(picture)) return 0
           return picture?.h !== before?.tiles[source.id]?.h ? 1 : 0
         })
-        take('camera', viewer, source, seen, both(together, camera, unseen.map(slot => slot !== 0)), PICTURE_SLOTS, (from, to) => {
+        take('camera', viewer, source, seen, both(together, camera, onScreen.map((slot, i) => slot === 1 && onScreen[i - 6] !== 0)), PICTURE_SLOTS, (from, to) => {
           const looks = readings.filter(({ t }) => t >= from && t <= to).filter(isLook)
           const share = (is: (look: Look) => boolean) => looks.filter(is).length / Math.max(1, looks.length)
           const words = []
@@ -185,7 +186,7 @@ export function judge(run: Run): { pairs: Pair[], gaps: Gap[], forbidden: { view
       }
       const shared = want(source.name, /^share on$/, /^share off$/, 'done')
       if (shared.some(Boolean)) {
-        const watching = both(together, shared, want(viewer.name, /^watch$/, /^(leave|reload.*)$/, 'done'))
+        const watching = both(together, shared, want(viewer.name, /^watch$/, /^(leave|rejoin|reload.*)$/, 'done'))
         const seen = onSlots(readings, run.from, count, (before, now) => {
           const picture = now.stage?.source === source.id ? now.stage.picture : null
           return !isBlack(picture) && picture?.h !== before?.stage?.picture?.h ? 1 : 0
@@ -223,6 +224,28 @@ function health(run: Run, count: number) {
     const blind = onSlots(readings, run.from, count, () => 1).filter(slot => slot === null).length / Math.max(1, count)
     return [name, { blind, starved: starved / Math.max(1, known), slow: slow / Math.max(1, known) }]
   }))
+}
+
+export interface Built { member: string, at: number, seconds: number, dead: string[] }
+/** Every connection a page built and held for 25 s: from whom packets came without a single sample being played, although it was connected. */
+export function connections(run: Run): Built[] {
+  const names = new Map(run.people.map(({ id, name }) => [id, name]))
+  const built: Built[] = []
+  for (const { name } of run.people) {
+    const groups = new Map<string, Look[]>()
+    for (const look of (run.readings.get(name) ?? []).filter(isLook)) {
+      if (look.talk && look.conn.at(-1) === 'connected') groups.set(`${look.load}/${look.made}`, [...groups.get(`${look.load}/${look.made}`) ?? [], look])
+    }
+    for (const looks of groups.values()) {
+      const [first, last] = [looks[0] as Look, looks.at(-1) as Look]
+      if (last.t - first.t < 25_000) continue
+      const near = (ms: number) => looks.reduce((best, look) => (Math.abs(look.t - first.t - ms) < Math.abs(best.t - first.t - ms) ? look : best))
+      const [a, b] = [near(15_000), near(24_000)]
+      const dead = Object.keys(b.lines).filter(speaker => growth(a, b, speaker, 'pk') > 100 && growth(a, b, speaker, 'pl') === 0)
+      built.push({ member: name, at: Math.round((first.t - run.from) / 1000), seconds: Math.round((last.t - first.t) / 1000), dead: dead.map(speaker => names.get(speaker) ?? 'screen') })
+    }
+  }
+  return built
 }
 
 // --- The report ----------------------------------------------------------------
@@ -263,6 +286,12 @@ export function report(out: string): { text: string, green: boolean, result: Ret
       return pair ? `${pair.lostS} (${pair.longestS})` : ''
     })]))
   }
+  const built = connections(run)
+  const stuck = built.filter(one => one.dead.length)
+  text.push(`## Connections built: ${built.length}, connected but dead: ${stuck.length}`, ...stuck.map(one => `- ${clock(one.at)} ${one.member}: packets from ${one.dead.join(', ')} make no sound, for ${one.seconds} s`), '')
+  const restarts = run.happenings.filter(one => one.what === 'restart')
+  const thrown = run.happenings.filter(one => one.what === 'rejoin')
+  if (restarts.length) table(['restart at', 'answered after s', 'thrown out'], restarts.map((one, i) => [clock((one.from - run.from) / 1000), (one.to - one.from) / 1000, thrown.filter(out => out.from > one.from && out.from < (restarts[i + 1]?.from ?? Infinity) && out.from < one.to + 75_000).map(out => out.who).join(' ')]))
   text.push('## Lost seconds by cause')
   const causes = new Map<string, Gap[]>()
   for (const gap of result.gaps) causes.set(`${gap.kind} | ${gap.near} | ${gap.cause}`, [...causes.get(`${gap.kind} | ${gap.near} | ${gap.cause}`) ?? [], gap])

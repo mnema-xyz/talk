@@ -27,7 +27,7 @@ function launch(): Promise<Browser> {
     // No service of the browser's maker is reachable here.
     'network.captive-portal-service.enabled': false, 'network.connectivity-service.enabled': false,
   } })
-  return chromium.launch({ args: ['--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream=fps=10', `--use-file-for-fake-audio-capture=${config.voice}`, '--enable-precise-memory-info'] })
+  return chromium.launch({ args: ['--mute-audio', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream=fps=7', `--use-file-for-fake-audio-capture=${config.voice}`, '--enable-precise-memory-info'] })
 }
 
 function overhear() {
@@ -80,7 +80,10 @@ async function look() {
   if (reading) return
   reading = true
   const asked = Date.now()
-  const answer: Look | null | string = await page.evaluate(() => window.__long?.read() ?? null).catch((error: unknown) => String(error).slice(0, 80))
+  const answer: Look | null | string = await Promise.race([
+    page.evaluate(() => window.__long?.read() ?? null).catch((error: unknown) => String(error).slice(0, 80)),
+    new Promise<string>((resolve) => { setTimeout(() => resolve('no answer'), 4000) }),
+  ])
   reading = false
   readings.write(`${JSON.stringify(answer !== null && typeof answer === 'object' ? { ...answer, took: Date.now() - asked } : { t: asked, nothing: answer ?? 'loading' })}\n`)
 }
@@ -115,7 +118,7 @@ const orders: Record<string, (...args: never[]) => Promise<unknown>> = {
   async open() {
     browser = await launch()
     context = await browser.newContext({
-      baseURL: config.url, locale: 'en-US', ignoreHTTPSErrors: true, serviceWorkers: 'block', viewport: { width: 1360, height: 800 },
+      baseURL: config.url, locale: 'en-US', ignoreHTTPSErrors: true, serviceWorkers: 'block', viewport: { width: 1200, height: 700 },
       ...(config.browser === 'firefox' ? {} : { permissions: ['microphone', 'camera'] }),
     })
     const answer = await context.request.post('/api/auth/login', { data: { username: config.username, password: config.password }, headers: { origin: config.url } })
@@ -143,21 +146,25 @@ const orders: Record<string, (...args: never[]) => Promise<unknown>> = {
     await press('Leave')
     await settled('leave', now => now.currentChannelId === null)
   },
+  // Already as wished: a second click would turn it round.
   async mute(on: boolean) {
+    if ((await voice())?.isMuted === on) return 'already'
     await press(on ? 'Mute' : 'Unmute')
-    await settled('mute', now => now.isMuted === on)
+    return settled('mute', now => now.isMuted === on)
   },
   async camera(on: boolean) {
+    if ((await voice())?.isCameraOn === on) return 'already'
     await press(on ? 'Turn on camera' : 'Turn off camera')
-    await settled('camera', now => now.isCameraOn === on)
+    return settled('camera', now => now.isCameraOn === on)
   },
   async share(on: boolean) {
+    if ((await voice())?.isScreenSharing === on) return 'already'
     await page.getByTestId('voice-panel-share').click({ timeout: 15_000 })
     if (on) {
       const submit = page.getByTestId('stream-modal-submit')
       await submit.waitFor({ timeout: 1500 }).then(() => submit.click(), () => undefined)
     }
-    await settled('share', now => now.isScreenSharing === on)
+    return settled('share', now => now.isScreenSharing === on)
   },
   async watch() {
     await page.getByTestId('screen-card-action').first().click({ timeout: 30_000 })
@@ -170,6 +177,7 @@ const orders: Record<string, (...args: never[]) => Promise<unknown>> = {
     // Whether the page came back into the Talk by itself.
     await settled('back in the Talk', now => now.currentChannelId !== null, 45_000)
   },
+  async inside() { return (await voice())?.currentChannelId ?? null },
   async unblock() {
     const now = await voice()
     if (now?.audioBlocked) await page.locator('button.fixed.bottom-4').click({ timeout: 5000 })

@@ -123,13 +123,44 @@ async function watchShare(member: Member) {
   if (sharing && sharing !== member.name) await event(member.name, 'watch', () => member.tell('watch'))
 }
 
+/** Who is meant to be in the call, and with what: a member who is thrown out comes back like a person would, ten seconds later. */
+const present = new Set<string>()
+const cameras = new Set<string>()
+const missing = new Map<string, number>()
+let looking = false
+async function bringBack(): Promise<void> {
+  if (looking) return
+  looking = true
+  await Promise.all(members.filter(member => present.has(member.name)).map(async (member) => {
+    const inside = await Promise.race([member.tell('inside').catch(() => 'unknown'), pause(3000).then(() => 'unknown')])
+    if (inside !== null) return void missing.delete(member.name)
+    const since = missing.get(member.name) ?? Date.now()
+    missing.set(member.name, since)
+    if (Date.now() - since < 10_000) return
+    missing.delete(member.name)
+    member.queue = member.queue.then(async () => {
+      if (!present.has(member.name) || await member.tell('inside') !== null) return
+      await event(member.name, 'rejoin', () => member.tell('join'))
+      if (cameras.has(member.name)) await event(member.name, 'camera on', () => member.tell('camera', true))
+      if (sharing === member.name) {
+        await event(member.name, 'share on', () => member.tell('share', true))
+        await Promise.all(members.filter(other => present.has(other.name)).map(watchShare))
+      } else await watchShare(member)
+    }).catch((error: unknown) => say(`rejoin: ${String(error).slice(0, 200)}`))
+  }))
+  looking = false
+}
+
 async function perform(step: Step): Promise<void> {
   if (step.do === 'restart') {
     await event('', 'restart', () => server.replace(imageAfter))
+    await pause(5000)
+    await server.facts('five seconds after a restart')
     return
   }
   const member = byName(step.who)
   if (step.do === 'mute') await event(step.who, step.on ? 'mute' : 'unmute', () => member.tell('mute', step.on))
+  if (step.do === 'camera') cameras[step.on ? 'add' : 'delete'](step.who)
   if (step.do === 'camera') await event(step.who, step.on ? 'camera on' : 'camera off', () => member.tell('camera', step.on))
   if (step.do === 'share') {
     if (!step.on) sharing = ''
@@ -151,9 +182,11 @@ async function perform(step: Step): Promise<void> {
     await watchShare(member)
   }
   if (step.do === 'leave') {
+    present.delete(step.who)
     await event(step.who, 'leave', () => member.tell('leave'))
     await pause(step.forS * 1000)
     await event(step.who, 'join', () => member.tell('join'))
+    present.add(step.who)
     await watchShare(member)
   }
   if (step.do === 'drop') await event(step.who, `drop ${step.forS} s ${step.way}`, async () => {
@@ -183,7 +216,11 @@ async function main() {
     await Promise.all(members.slice(i, i + 2).map(async (member) => { write('browsers.jsonl', { name: member.name, ...(await member.tell('open') as object) }) }))
   }
   say('everybody is signed in')
-  for (const member of members) {
+  // The tiles stand in the order of joining: whoever has a camera comes first and stays on everybody's screen.
+  const first = [plan.roles.still, plan.roles.camera, plan.roles.sharer]
+  const joining = [...members].sort((a, b) => (first.indexOf(a.name) + 9) % 9 - (first.indexOf(b.name) + 9) % 9)
+  for (const member of joining) {
+    present.add(member.name)
     await event(member.name, 'join', () => member.tell('join'))
     await pause(3000)
   }
@@ -191,6 +228,10 @@ async function main() {
   const start = Date.now()
   write('events.jsonl', { id: 0, who: '', what: 'start', from: start, to: start })
   say('the clock starts')
+  await server.facts('start')
+  // A machine that is busy with something else, as with a game: so many cores are taken all the time.
+  const burners = Array.from({ length: Number(process.env['LONG_BURN'] ?? 0) }, () => spawn('sh', ['-c', 'while :; do :; done'], { stdio: 'ignore' }))
+  const watching = setInterval(() => void bringBack(), 5000)
   const steps = [...plan.steps].sort((a, b) => a.at - b.at)
   const running: Promise<unknown>[] = []
   for (const step of steps) {
@@ -208,6 +249,8 @@ async function main() {
   await pause(start + plan.seconds * 1000 - Date.now())
   await Promise.all(running)
   write('events.jsonl', { id: -1, who: '', what: 'end', from: Date.now(), to: Date.now() })
+  for (const burner of burners) burner.kill('SIGKILL')
+  clearInterval(watching)
   clearInterval(metrics)
   clearInterval(machine)
   await Promise.all(members.map(member => Promise.race([member.tell('close').catch(() => null), pause(20_000)])))

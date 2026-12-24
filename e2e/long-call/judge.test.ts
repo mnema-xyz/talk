@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Look } from './page.ts'
-import { causeOf, judge, onSlots, runsOf, wanted, type Happening, type Reading, type Run } from './judge.ts'
+import { causeOf, connections, judge, onSlots, runsOf, wanted, type Happening, type Reading, type Run } from './judge.ts'
 
 const T0 = 1_000_000
 const [A, B] = [{ name: 'm1', id: 'a', browser: 'chromium' }, { name: 'm2', id: 'b', browser: 'chromium' }]
@@ -15,7 +15,7 @@ function page(seconds: number, silent: (s: number) => boolean, frozen: (s: numbe
     if (!silent(i / 2)) energy += 0.01
     if (!frozen(i / 2)) picture++
     readings.push({ t: T0 + i * 500, load: 1, me: 'a', sock: true, talk: 't', conn: ['connected'], made: 1, blocked: false, muted: false, cam: false, share: false, epoch: 1, code: '', holders: 2, listed: [], cams: ['b'], screens: [],
-      off: [], capped: [], unreadable: [], lines: { b: [{ k: '1', e: energy, s: i * 24_000, pl: i * 24_000, pk: i * 25 }] }, mic: 1, tiles: { b: { w: 640, l: 90, v: 30, h: picture, f: picture } }, stage: null, still: [], players: 1, toasts: [] } satisfies Look)
+      seen: ['b'], capped: [], unreadable: [], lines: { b: [{ k: '1', e: energy, s: i * 24_000, pl: i * 24_000, pk: i * 25 }] }, mic: 1, tiles: { b: { w: 640, l: 90, v: 30, h: picture, f: picture } }, stage: null, still: [], players: 1, toasts: [] } satisfies Look)
   }
   return readings
 }
@@ -64,4 +64,14 @@ test('wanted follows the orders on and off', () => {
 })
 test('an event explains only what begins with it', () => {
   assert.equal(causeOf({ from: T0 + 40_000, to: T0 + 45_000 }, ['m1'], [happening(1, 'm1', 'reload', 20, 25)]).near, 'none')
+})
+test('a tile that is not on screen is not missed', () => {
+  const readings = page(60, () => false, () => true).map(reading => ('nothing' in reading ? reading : { ...reading, seen: [] }))
+  assert.deepEqual(judge(call(readings, 60, happening(3, 'm2', 'camera on', 1))).gaps.filter(gap => gap.kind === 'camera'), [])
+})
+test('packets that make no sample on a connected line are a dead connection', () => {
+  const alive = page(60, () => false)
+  const dead = alive.map(reading => ('nothing' in reading ? reading : { ...reading, lines: { b: [{ ...reading.lines['b']?.[0] as NonNullable<Look['lines'][string]>[number], pl: 0, s: 0 }] } }))
+  assert.deepEqual(connections(call(alive, 60)).map(one => one.dead), [[]])
+  assert.deepEqual(connections(call(dead, 60)).map(one => one.dead), [['m2']])
 })

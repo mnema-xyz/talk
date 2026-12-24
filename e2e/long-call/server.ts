@@ -32,6 +32,8 @@ export abstract class Server {
   /** Puts a server of `image` in place of the running one; resolves with when it was told to stop and when the new one answered. */
   abstract replace(image: string): Promise<{ down: number, up: number }>
   abstract stop(): Promise<void>
+  /** Notes how the media port is reached now, for whoever has to find out why nobody gets through. */
+  async facts(_label: string): Promise<void> { /* nothing to note without containers */ }
   /** Memory the server's processes hold (not the file cache) and processor seconds used since it started. */
   abstract usage(): { anon: number, cpu: number } | null
 
@@ -128,6 +130,17 @@ export class ComposeServer extends Server {
     this.#logs.on('error', () => undefined)
     const { stdout } = await run('docker', ['inspect', '-f', '{{.Id}}', 'mnema-talk'])
     this.#group = `/sys/fs/cgroup/system.slice/docker-${stdout.trim()}.scope`
+  }
+
+  override async facts(label: string): Promise<void> {
+    const look = async (program: string, ...args: string[]) => run(program, args, { timeout: 8000, maxBuffer: 1 << 24 }).then(({ stdout }) => stdout, (error: unknown) => String(error).slice(0, 300))
+    const parts = await Promise.all([
+      look('docker', 'exec', 'mnema-talk', 'sh', '-c', 'ip -o -4 addr; ip -4 route; cat /proc/net/udp'),
+      look('docker', 'inspect', '-f', '{{json .NetworkSettings.Networks}}', 'mnema-talk'),
+      look('sudo', 'sh', '-c', 'iptables -t nat -S | grep -E "50000|MASQ"; conntrack -L -p udp 2>/dev/null | grep 50000 | head -60'),
+      look('sudo', 'sh', '-c', 'timeout 2 tcpdump -nni any -c 80 udp port 50000 2>&1'),
+    ])
+    appendFileSync(join(this.out, 'net.txt'), `\n##### ${new Date().toISOString()} ${label}\n${parts.join('\n--\n')}\n`)
   }
 
   usage(): { anon: number, cpu: number } | null {
