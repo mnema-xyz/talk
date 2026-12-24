@@ -416,41 +416,46 @@ export async function labPage(): Promise<void> {
     element.play().then(() => { book[name] = 'plays' }, (error: unknown) => { book[name] = String((error as Error).name) })
   }
   const make = (stream: MediaStream | null) => Object.assign(new Audio(), { srcObject: stream })
+  // As the app keeps its players: in the document, but not displayed.
+  const sink = document.body.appendChild(document.createElement('div'))
+  sink.style.display = 'none'
   const before = await voice()
-  const [kept, ended, emptied] = [make(before.stream), make(before.stream), make(before.stream)]
-  const silent = make(source.createMediaStreamDestination().stream)
-  const paused = make(source.createMediaStreamDestination().stream)
-  const bare = make(new MediaStream())
-  const loaded = make(null)
-  loaded.load()
-  for (const [name, element] of Object.entries({ kept, ended, emptied, silent, paused, bare })) play(name, element, primed)
+  const used = Array.from({ length: 3 }, () => make(before.stream))
+  for (const [i, element] of used.entries()) {
+    element.autoplay = true
+    sink.append(element)
+    play(`used ${i + 1}`, element, primed)
+  }
+  const created = Array.from({ length: 12 }, () => new Audio())
   const idle = new AudioContext()
   void idle.resume()
   await wait(1500)
-  paused.pause()
   facts['primed in front'] = { ...primed, 'idle context': idle.state, 'source context': source.state }
   await send('front', facts)
   for (let i = 0; i < 150 && document.visibilityState === 'visible'; i++) await wait(300)
   await wait(2000)
   // The connection ends, as at a restart of the server; the new voices come six seconds later.
   before.end()
-  emptied.srcObject = null
+  for (const element of used) {
+    element.pause()
+    element.srcObject = null
+    element.remove()
+  }
   await wait(6000)
   const promises: Record<string, string> = {}
   const watched: Record<string, () => number> = {}
   const begin = async (name: string, element: HTMLAudioElement) => {
     element.srcObject = (await voice()).stream
+    element.autoplay = true
+    element.volume = 1
     const from = element.currentTime
     watched[name] = () => Math.round((element.currentTime - from) * 100) / 100
     play(name, element, promises)
+    sink.append(element)
   }
   await begin('new player', new Audio())
-  await begin('its connection ended', ended)
-  await begin('its connection ended, stream taken away', emptied)
-  await begin('primed with a silent stream', silent)
-  await begin('primed with a silent stream, then paused', paused)
-  await begin('primed with an empty stream', bare)
-  await begin('only loaded, never played', loaded)
+  for (const [i, element] of used.entries()) await begin(`used before ${i + 1}`, element)
+  for (const [i, element] of created.entries()) await begin(`only created ${i + 1}`, element)
   const meter = idle.createAnalyser()
   idle.createMediaStreamSource((await voice()).stream).connect(meter)
   meter.connect(idle.destination)

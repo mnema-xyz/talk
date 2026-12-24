@@ -1,4 +1,4 @@
 {
-  "safari": "join,hidden-lab,late-first-join,plain-lab",
+  "safari": "hidden-lab,plain-lab",
   "webkit": "join,camera,screen-chromium,mute,reload,reload-other,restart,late-permission,no-microphone,rejoin"
 }
