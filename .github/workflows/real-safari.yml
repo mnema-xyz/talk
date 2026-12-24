@@ -132,16 +132,19 @@ jobs:
           sw_vers
           safaridriver --version
           system_profiler SPAudioDataType
-          for attempt in 1 2 3; do
-            brew install postgresql@18 seaweedfs && break
-            [ "$attempt" -lt 3 ] || exit 1
-            sleep 10
-          done
-          echo "$(brew --prefix postgresql@18)/bin" >> "$GITHUB_PATH"
+          # Homebrew has no ready-made packages for Intel any more: the projects' own builds, by checksum.
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          fetch() { curl -fsSL --retry 3 -o "$1" "$2" && echo "$3  $1" | shasum -a 256 -c - && tar -xzf "$1"; }
+          fetch weed.tar.gz https://github.com/seaweedfs/seaweedfs/releases/download/4.58/darwin_amd64.tar.gz 26a095630f61bf16ea7585cb4ff4eef737a60a10d641a98345e21d4094ff203f & weed=$!
+          fetch postgres.tar.gz https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-x86_64-apple-darwin.tar.gz 9cd649259d6bf4af60a235e772c83853df215b63f4c1967c2eed7f9376aefb89
+          wait "$weed"
+          for tool in "$PWD" "$(dirname "$(find "$PWD" -name initdb -type f | head -1)")"; do echo "$tool" >> "$GITHUB_PATH"; done
+          cd "$GITHUB_WORKSPACE"
           (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && npx playwright install webkit chromium firefox)
           sudo safaridriver --enable
           chmod +x servers/darwin
       - name: Database and storage
+        id: ready
         run: e2e/real-safari/setup.sh
       # A machine that stopped answering never reports the limit of a step, so each call is ended from inside before it.
       - name: The call with Safari
@@ -164,7 +167,7 @@ jobs:
             !out/**/*.wav
           retention-days: 14
       - name: The call with Playwright's WebKit
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         timeout-minutes: 16
         env:
           CALL_DATABASE: postgres://mnema@127.0.0.1:55432/mnema_webkit?sslmode=disable
