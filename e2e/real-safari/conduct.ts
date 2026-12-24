@@ -68,7 +68,7 @@ class Member {
   async open(kind: Kind) {
     const voice = join(out, `${this.who}.wav`)
     writeVoice(voice, this.who.charCodeAt(0) % 7)
-    this.driver = await openDriver(kind, voice)
+    this.driver = await openDriver(kind, voice, out)
     await this.driver.goto(`${URL_}/__plain?who=${this.who}`)
     for (const end = Date.now() + 30_000; !facts.has(this.who) && Date.now() < end;) await pause(200)
     say(`${this.who} = ${kind} ${this.driver.version}: ${JSON.stringify(facts.get(this.who) ?? 'the plain page said nothing')}`)
@@ -335,7 +335,7 @@ async function main() {
 
 let failed: unknown = null
 await main().catch((error: unknown) => { failed = error; say(`BROKEN: ${String(error)}`) })
-if (failed) await S?.shot('end')
+if (failed && S?.driver) await S.shot('end')
 await Promise.all(members.map(member => member.driver?.close().catch(() => undefined)))
 await server.stop()
 gate.close()

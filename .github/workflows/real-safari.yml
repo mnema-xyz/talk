@@ -142,6 +142,9 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && npx playwright install webkit chromium firefox)
           sudo safaridriver --enable
+          # Its very first start takes long and may show a welcome window; the call shall meet a Safari that was up once.
+          open -g -a Safari; sleep 25; screencapture -x "$RUNNER_TEMP/first.png" || true; pkill -x Safari || true
+          mkdir -p out/safari && cp "$RUNNER_TEMP/first.png" out/safari/ || true
           chmod +x servers/darwin
       - name: Database and storage
         id: ready

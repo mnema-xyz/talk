@@ -1,7 +1,8 @@
 // Two ways to steer a browser, with the same few moves: Playwright for the browsers it ships, and Safari's own driver
 // (safaridriver, the WebDriver protocol) for the Safari that is installed on the machine.
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test'
 
 export const pause = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, Math.max(0, ms)) })
@@ -78,7 +79,21 @@ class Safari implements Driver {
     this.version = version
   }
 
-  static async open(): Promise<Driver> {
+  /** Safari's first start on a fresh machine takes longer than its driver waits: another try finds it ready. */
+  static async open(out: string): Promise<Driver> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await Safari.#start()
+      } catch (error) {
+        console.log(`Safari, attempt ${attempt}: ${String(error).slice(0, 300)}`)
+        spawnSync('screencapture', ['-x', join(out, `machine-${attempt}.png`)], { timeout: 10_000 })
+        if (attempt === 5) throw error
+        await pause(5000)
+      }
+    }
+  }
+
+  static async #start(): Promise<Driver> {
     const port = 4500 + Math.floor(Math.random() * 400)
     const program = spawn('safaridriver', ['-p', String(port)], { stdio: ['ignore', 'inherit', 'inherit'] })
     for (const end = Date.now() + 15_000; !(await fetch(`http://127.0.0.1:${port}/status`).then(answer => answer.ok, () => false));) {
@@ -86,7 +101,7 @@ class Safari implements Driver {
       await pause(200)
     }
     // The microphone and camera are Safari's own test devices; the page is on plain http on this machine.
-    const made = await call(`http://127.0.0.1:${port}`, 'POST', '/session', { capabilities: { alwaysMatch: { 'browserName': 'safari', 'webkit:WebRTC': { DisableInsecureMediaCapture: true, DisableICECandidateFiltering: false } } } }) as { sessionId: string, capabilities: Record<string, unknown> }
+    const made = await call(`http://127.0.0.1:${port}`, 'POST', '/session', { capabilities: { alwaysMatch: { 'browserName': 'safari', 'webkit:WebRTC': { DisableInsecureMediaCapture: true, DisableICECandidateFiltering: false } } } }).catch((error: unknown) => { program.kill(); throw error }) as { sessionId: string, capabilities: Record<string, unknown> }
     console.log(`Safari: ${JSON.stringify(made.capabilities)}`)
     const safari = new Safari(program, `http://127.0.0.1:${port}/session/${made.sessionId}`, String(made.capabilities['browserVersion']))
     await safari.#ask('POST', '/timeouts', { script: 30_000, pageLoad: 60_000, implicit: 0 })
@@ -142,4 +157,4 @@ async function call(base: string, method: string, path: string, body?: unknown):
   return value
 }
 
-export const openDriver = (kind: Kind, voice: string): Promise<Driver> => kind === 'safari' ? Safari.open() : Playwright.open(kind, voice)
+export const openDriver = (kind: Kind, voice: string, out: string): Promise<Driver> => kind === 'safari' ? Safari.open(out) : Playwright.open(kind, voice)
