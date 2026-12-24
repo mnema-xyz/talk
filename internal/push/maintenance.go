@@ -3,6 +3,7 @@ package push
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/mnema-xyz/talk/v3/internal/worker"
 )
@@ -12,6 +13,9 @@ import (
 func (s *Service) sweepMaintenance(ctx context.Context) {
 	worker.Tick(worker.JobPushSweep, func() error {
 		s.co.sweep()
+		s.failures.sweep(s.Now())
+		s.jobs.sweepLate(time.Now())
+		s.calls.sweepLate(time.Now())
 		return worker.IgnoreDone(ctx, s.pruneEnded(ctx))
 	})
 }

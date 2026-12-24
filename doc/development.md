@@ -71,6 +71,11 @@ make backup-drill      # backup -> change -> restore on a throwaway stack (FROM_
 make postgres-upgrade-drill # the one-time PostgreSQL 17 -> 18 move
 ```
 
+The shared test pool (`internal/testutil`) reports code that takes a second
+database connection while it holds one, for example inside a transaction:
+`go test` prints both places and fails the package. Use the transaction for
+everything the code asks inside it, and do slow work before or after.
+
 ### Browser tests (e2e)
 
 `make e2e` (= `e2e/run.sh`) builds the web app and the binary, starts a
