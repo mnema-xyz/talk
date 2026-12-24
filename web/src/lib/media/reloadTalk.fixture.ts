@@ -16,6 +16,7 @@ import { PREVIOUS_EPOCH_MS, STALE_SEAL_MS } from './bounds'
 import { browserMediaCall, mediaSettled } from './browserCall'
 import { decodeWire } from './callEngine'
 import { wireKind } from './groupRoom.fixture'
+import { holdWire } from './heldWires'
 import type { MediaCall } from './api'
 import { MediaGroup } from './group'
 import type { FrameStats, MediaGuard } from './guard'
@@ -193,7 +194,7 @@ export class ReloadTalk {
   private send(tab: TalkTab, wire: string) {
     if (tab.closed || tab.down) return
     if (!tab.joined) {
-      tab.held.push(wire)
+      holdWire(tab.held, wire)
       return
     }
     this.relay(tab, wire)
