@@ -382,14 +382,21 @@ export function installAuto(): void {
   }, 500)
 }
 
-/** The laboratory: which way of playing a new voice starts while the page is in the background. No app. */
+/**
+ * The laboratory: which way of playing a new voice starts while the page is in the background, with the microphone open or
+ * (`?listen`) without. No app. Known from the first round: a new player waits for the front, one that plays takes a new stream.
+ */
 export async function labPage(): Promise<void> {
+  const listen = new URL(location.href).searchParams.has('listen')
   const facts: Record<string, unknown> = {}
   const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
-  const context = new AudioContext()
-  const voice = async (): Promise<MediaStream> => {
-    const tone = context.createOscillator()
-    const target = context.createMediaStreamDestination()
+  const send = (who: string, more: object) => fetch('/__facts', { method: 'POST', body: JSON.stringify({ who: `lab ${who}${listen ? ' listen' : ''}`, ...more }) })
+  if (!listen) await Promise.race([navigator.mediaDevices.getUserMedia({ audio: true }), wait(30_000)])
+  const source = new AudioContext()
+  await Promise.race([source.resume(), wait(1000)])
+  const voice = async (): Promise<{ stream: MediaStream, end: () => void }> => {
+    const tone = source.createOscillator()
+    const target = source.createMediaStreamDestination()
     tone.connect(target)
     tone.start()
     const [a, b] = [new RTCPeerConnection(), new RTCPeerConnection()]
@@ -401,68 +408,54 @@ export async function labPage(): Promise<void> {
     await b.setRemoteDescription(a.localDescription as RTCSessionDescription)
     await b.setLocalDescription()
     await a.setRemoteDescription(b.localDescription as RTCSessionDescription)
-    return new MediaStream([await arrived])
+    return { stream: new MediaStream([await arrived]), end: () => { a.close(); b.close() } }
   }
-  const player = (stream: MediaStream, autoplay: boolean) => {
-    const element = new Audio()
-    element.srcObject = stream
-    element.autoplay = autoplay
-    document.body.append(element)
-    return element
+  const primed: Record<string, string> = {}
+  const play = (name: string, element: HTMLAudioElement, book: Record<string, string>) => {
+    book[name] = 'pending'
+    element.play().then(() => { book[name] = 'plays' }, (error: unknown) => { book[name] = String((error as Error).name) })
   }
-  const microphone = await navigator.mediaDevices.getUserMedia({ audio: true })
-  await context.resume()
-  const early = [player(await voice(), true), player(await voice(), true), player(await voice(), true)] as const
-  const shared = new MediaStream([(await voice()).getAudioTracks()[0] as MediaStreamTrack])
-  const sharedPlayer = player(shared, true)
-  for (const element of [...early, sharedPlayer]) await element.play()
-  const spare = new Audio()
-  spare.srcObject = early[2].srcObject
-  spare.muted = true
-  await spare.play()
-  for (let i = 0; i < 100 && document.visibilityState === 'visible'; i++) await wait(300)
-  await wait(3000)
-  facts['hidden'] = document.visibilityState
-  // Everything from here on is made while nobody looks at the page.
+  const make = (stream: MediaStream | null) => Object.assign(new Audio(), { srcObject: stream })
+  const before = await voice()
+  const [kept, ended, emptied] = [make(before.stream), make(before.stream), make(before.stream)]
+  const silent = make(source.createMediaStreamDestination().stream)
+  const paused = make(source.createMediaStreamDestination().stream)
+  const bare = make(new MediaStream())
+  const loaded = make(null)
+  loaded.load()
+  for (const [name, element] of Object.entries({ kept, ended, emptied, silent, paused, bare })) play(name, element, primed)
+  const idle = new AudioContext()
+  void idle.resume()
+  await wait(1500)
+  paused.pause()
+  facts['primed in front'] = { ...primed, 'idle context': idle.state, 'source context': source.state }
+  await send('front', facts)
+  for (let i = 0; i < 150 && document.visibilityState === 'visible'; i++) await wait(300)
+  await wait(2000)
+  // The connection ends, as at a restart of the server; the new voices come six seconds later.
+  before.end()
+  emptied.srcObject = null
+  await wait(6000)
   const promises: Record<string, string> = {}
   const watched: Record<string, () => number> = {}
-  const start = (name: string, element: HTMLAudioElement) => {
-    promises[name] = 'pending'
+  const begin = async (name: string, element: HTMLAudioElement) => {
+    element.srcObject = (await voice()).stream
     const from = element.currentTime
     watched[name] = () => Math.round((element.currentTime - from) * 100) / 100
-    element.play().then(() => { promises[name] = 'plays' }, (error: unknown) => { promises[name] = String((error as Error).name) })
+    play(name, element, promises)
   }
-  watched['a player that was there before'] = (() => { const from = early[0].currentTime; return () => Math.round((early[0].currentTime - from) * 100) / 100 })()
-  start('new player, autoplay and play (the app)', player(await voice(), true))
-  start('new player, only play', player(await voice(), false))
-  start('new player outside the document', Object.assign(new Audio(), { srcObject: await voice() }))
-  early[1].srcObject = await voice()
-  start('old player, new stream', early[1])
-  spare.srcObject = await voice()
-  start('old muted player, new stream', spare)
-  spare.muted = false
-  const muted = Object.assign(new Audio(), { srcObject: await voice(), muted: true })
-  start('new player, muted', muted)
-  shared.addTrack((await voice()).getAudioTracks()[0] as MediaStreamTrack)
-  start('old player, a second voice in its stream', sharedPlayer)
-  // Web Audio: a voice through a context that runs already, and through one made now.
-  const level = (ctx: AudioContext, stream: MediaStream) => {
-    const meter = ctx.createAnalyser()
-    ctx.createMediaStreamSource(stream).connect(meter)
-    meter.connect(ctx.destination)
-    return () => { const data = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(data); return Math.max(...data) }
-  }
-  const running = level(context, await voice())
-  const fresh = new AudioContext()
-  void fresh.resume()
-  const young = level(fresh, await voice())
-  const report = () => ({ ...Object.fromEntries(Object.entries(watched).map(([name, played]) => [name, `${promises[name] ?? ''} ${played()} s`])),
-    'web audio, running context': `${context.state} level ${running().toFixed(2)}`, 'web audio, new context': `${fresh.state} level ${young().toFixed(2)}` })
-  await wait(8000)
-  facts['made 8 s ago, page in the background'] = report()
-  await fetch('/__facts', { method: 'POST', body: JSON.stringify({ who: 'lab hidden', ...facts }) })
-  for (let i = 0; i < 100 && document.visibilityState !== 'visible'; i++) await wait(300)
-  await wait(3000)
-  await fetch('/__facts', { method: 'POST', body: JSON.stringify({ who: 'lab front', 'three seconds after the page came to the front': report() }) })
-  microphone.getTracks().forEach(track => track.stop())
+  await begin('new player', new Audio())
+  await begin('its connection ended', ended)
+  await begin('its connection ended, stream taken away', emptied)
+  await begin('primed with a silent stream', silent)
+  await begin('primed with a silent stream, then paused', paused)
+  await begin('primed with an empty stream', bare)
+  await begin('only loaded, never played', loaded)
+  const meter = idle.createAnalyser()
+  idle.createMediaStreamSource((await voice()).stream).connect(meter)
+  meter.connect(idle.destination)
+  await wait(6000)
+  const data = new Float32Array(meter.fftSize)
+  meter.getFloatTimeDomainData(data)
+  await send('hidden', { ...facts, visible: document.visibilityState, 'six seconds later, in the background': Object.fromEntries(Object.entries(watched).map(([name, played]) => [name, `${promises[name]} ${played()} s`])), 'idle context': `${idle.state} level ${Math.max(...data).toFixed(2)}` })
 }

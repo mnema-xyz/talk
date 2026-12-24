@@ -243,18 +243,33 @@ const steps: Record<string, () => Promise<void>> = {
     await S.driver.cover(false)
     await look('S in front again', 8)
   },
-  /** Before the call: which way of playing a new voice works in the background. The app's page comes back afterwards. */
+  /** Which way of playing a new voice works in the background, with a microphone and without. */
   async 'hidden-lab'() {
-    await S.driver.goto(`${URL_}/__lab`)
-    await pause(9000)
-    await S.driver.cover(true)
-    for (const end = Date.now() + 45_000; !facts.has('lab hidden') && Date.now() < end;) await pause(300)
-    say(`  ${JSON.stringify(facts.get('lab hidden') ?? 'nothing', null, 1)}`)
-    await S.driver.cover(false)
-    for (const end = Date.now() + 15_000; !facts.has('lab front') && Date.now() < end;) await pause(300)
-    say(`  ${JSON.stringify(facts.get('lab front') ?? 'nothing', null, 1)}`)
+    for (const listen of ['', ' listen']) {
+      await S.driver.goto(`${URL_}/__lab${listen ? '?listen' : ''}`)
+      await known(`lab front${listen}`, 20)
+      await S.driver.cover(true)
+      await known(`lab hidden${listen}`, 45)
+      await S.driver.cover(false)
+    }
     await S.driver.goto(`${URL_}/`)
-    await S.until('back in the Talk', now => !!now.talk && now.linked === true, 40_000)
+    await S.until('the app again', now => now.me === S.account.id, 40_000)
+  },
+  /** A first join by a real click, and the question answered late. */
+  async 'late-first-join'() {
+    await S.set('__ask', 'late:60000')
+    await S.leave()
+    await pause(2000)
+    await S.driver.reload()
+    await S.until('the app again', now => now.me === S.account.id && !now.talk, 40_000)
+    // The answer comes 60 s after the page loaded; the click some time before it.
+    await pause(40_000)
+    const from = Date.now()
+    await S.driver.click(CHANNEL)
+    await look('joined by a click, no answer yet', 15, { from })
+    await pause(5000)
+    await look('joined by a click, answered late', 15)
+    await S.set('__ask', null)
   },
   async minimized() {
     await S.driver.minimize(true)
@@ -336,6 +351,20 @@ const steps: Record<string, () => Promise<void>> = {
     await unblock('screen-own-real')
     await steps['screen-own']?.().finally(() => S.set('__screen', null))
   },
+  /** The laboratory in a Safari without its driver: another tab comes in front of it. */
+  async 'plain-lab'() {
+    await S.leave().catch(() => undefined)
+    await S.driver.close()
+    await pause(3000)
+    for (const who of ['lab front', 'lab hidden']) facts.delete(who)
+    spawnSync('open', ['-a', 'Safari', `${URL_}/__lab`])
+    await pause(8000)
+    say(`  the answer: ${allow()}`)
+    await known('lab front', 20)
+    spawnSync('screencapture', ['-x', join(out, 'plain-lab.png')], { timeout: 10_000 })
+    spawnSync('open', ['-a', 'Safari', `${URL_}/favicon.svg`])
+    await known('lab hidden', 45)
+  },
   /** Safari without its driver, which switches off the rule that sound needs a click: the page goes into the Talk by itself. */
   async 'plain-safari'() {
     await S.leave().catch(() => undefined)
@@ -361,6 +390,12 @@ const steps: Record<string, () => Promise<void>> = {
     await look('loaded again and answered', 15)
     photo('reloaded-answered')
   },
+}
+
+/** Waits for what a page of the laboratory found out. */
+async function known(who: string, seconds: number) {
+  for (const end = Date.now() + seconds * 1000; !facts.has(who) && Date.now() < end;) await pause(300)
+  say(`  ${JSON.stringify(facts.get(who) ?? `${who}: nothing`, null, 1)}`)
 }
 
 let plainAccount: Account
