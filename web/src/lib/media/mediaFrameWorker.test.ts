@@ -206,7 +206,7 @@ describe('media frame worker', () => {
     vi.stubGlobal('self', scope)
     vi.stubGlobal('crypto', webcrypto)
     await import('./mediaFrameWorker')
-    const port = { onmessage: null as ((event: { data: unknown }) => void) | null }
+    const port = { onmessage: null as ((event: { data: unknown }) => void) | null, postMessage() {} }
     let enqueue: (frame: { data: ArrayBuffer }) => void = () => {}
     let close: () => void = () => {}
     const readable = new ReadableStream<{ data: ArrayBuffer }>({ start(controller) { enqueue = frame => controller.enqueue(frame); close = () => controller.close() } })
@@ -308,7 +308,7 @@ describe('media frame worker', () => {
     // One worker serves every line of the call, as the guard sets it up.
     const line = async (packets: ArrayBuffer[], first = false) => {
       const written: unknown[] = []
-      const port = { onmessage: null as ((event: { data: unknown }) => void) | null }
+      const port = { onmessage: null as ((event: { data: unknown }) => void) | null, postMessage() {} }
       let done: () => void = () => {}
       const finished = new Promise<void>((resolve) => { done = resolve })
       let push: (data: ArrayBuffer) => void = () => {}
@@ -337,7 +337,7 @@ describe('media frame worker', () => {
     vi.stubGlobal('self', scope)
     await import('./mediaFrameWorker')
     const written: unknown[] = []
-    const port = { onmessage: null as ((event: { data: unknown }) => void) | null }
+    const port = { onmessage: null as ((event: { data: unknown }) => void) | null, postMessage() {} }
     let done: () => void = () => {}
     const finished = new Promise<void>((resolve) => { done = resolve })
     const readable = new ReadableStream({ start(controller) { controller.enqueue({ data: new Uint8Array([1]).buffer }); controller.close() } })
@@ -356,7 +356,7 @@ describe('media frame worker', () => {
     const scope: WorkerScope = { onrtctransform: null }
     vi.stubGlobal('self', scope)
     await import('./mediaFrameWorker')
-    const port = { onmessage: null as ((event: { data: unknown }) => void) | null }
+    const port = { onmessage: null as ((event: { data: unknown }) => void) | null, postMessage() {} }
     const readable = new ReadableStream({
       start(controller) { controller.close() },
     })
@@ -615,7 +615,7 @@ describe('media frame worker, lines and the retired frame version', () => {
       await import('./mediaFrameWorker')
       const readable = new ReadableStream()
       const writable = new WritableStream()
-      scope.onrtctransform?.({ transformer: { readable, writable, options: { port: { onmessage: null }, direction: 'send', channelId: 'channel', senderId: 'alice', source } } })
+      scope.onrtctransform?.({ transformer: { readable, writable, options: { port: { onmessage: null, postMessage() {} }, direction: 'send', channelId: 'channel', senderId: 'alice', source } } })
       expect(readable.locked).toBe(false)
     }
   })
