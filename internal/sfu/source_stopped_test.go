@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/pion/webrtc/v4"
 )
 
 // afterHoldoff waits until late packets of a source stopped just now are no
@@ -108,6 +109,7 @@ func TestLayerArrivingAfterTheStopWaitsForTheNextStart(t *testing.T) {
 	if err := r.SetCameraLayers(pub.id, []Layer{{1280, 720, 30}, {640, 360, 30}, {320, 180, 15}}); err != nil {
 		t.Fatal(err)
 	}
+	waitSFUCondition(t, "the first answer", func() bool { return pub.peer.PC.CurrentRemoteDescription() != nil })
 	r.RemoveUserSource(pub.id, SourceCamera)
 	if err := r.SetCameraLayers(pub.id, []Layer{{1280, 720, 30}, {640, 360, 30}, {320, 180, 15}}); err != nil {
 		t.Fatal(err)
@@ -117,6 +119,38 @@ func TestLayerArrivingAfterTheStopWaitsForTheNextStart(t *testing.T) {
 	assertStaysStopped(t, r, pub.id, SourceCamera)
 	r.SourceStarted(pub.id, SourceCamera)
 	waitSources(t, r, pub.id, SourceCamera, 3)
+}
+
+// A camera or share switched off and on again before the first answer goes out
+// with that answer. The web client up to 3.3.38 sends only the stop then. Later
+// stops are kept again.
+func TestVideoStoppedBeforeTheFirstAnswerIsPublishedWithIt(t *testing.T) {
+	s := newTestSFU(t)
+	room := uuid.New()
+	pub := newClient(t)
+	pub.publishVideo("screen-line")
+	pub.publishVideo("camera")
+	pub.joinWith(func(offer func(webrtc.SessionDescription)) (*Peer, error) {
+		r, p, err := s.Join(room, pub.id, "", offer, nil)
+		if err == nil {
+			r.RemoveUserSource(pub.id, SourceCamera)
+			r.RemoveUserSource(pub.id, SourceScreen)
+		}
+		return p, err
+	})
+	r := s.Room(room)
+	waitSources(t, r, pub.id, SourceCamera, 1)
+	waitSources(t, r, pub.id, SourceScreen, 1)
+
+	r.RemoveUserSource(pub.id, SourceCamera)
+	r.RemoveUserSource(pub.id, SourceScreen)
+	// Somebody who speaks joins, so the publisher answers another offer: that
+	// answer is not the first and starts nothing.
+	speaker := newClient(t)
+	speaker.publishAudio("mic")
+	speaker.join(s, room)
+	waitTrack(t, pub)
+	assertStaysStopped(t, r, pub.id, SourceCamera, SourceScreen)
 }
 
 // A start announced by someone without a connection in the room is ignored.

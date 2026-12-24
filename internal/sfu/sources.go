@@ -74,6 +74,18 @@ func (p *Peer) setSourceStopped(source Source, stopped bool) {
 	p.stopped.And(^uint32(withSound(source)))
 }
 
+// forgetEarlyStops is called with every answer, before is the connection's
+// state ahead of it. No media flows before the first answer, so a source
+// stopped until then has no late packets to hold back. What comes with that
+// answer is on, also from a client that did not say so: web clients up to
+// 3.3.38 send the stop but no start for a camera switched off and on before the
+// offer.
+func (p *Peer) forgetEarlyStops(before remoteState) {
+	if before.current == nil {
+		p.stopped.Store(0)
+	}
+}
+
 func (p *Peer) sourceStopped(s Source) bool {
 	return p != nil && SourceSet(p.stopped.Load()).Has(s)
 }
