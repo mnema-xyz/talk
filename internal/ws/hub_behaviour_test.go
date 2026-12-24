@@ -213,6 +213,50 @@ func TestSignalingRejectsMalformedAndUnavailableSubscriptions(t *testing.T) {
 	c.handle("webrtc_candidate", []byte(`{"candidate":"invalid candidate"}`))
 }
 
+// A stopped camera or screen is published again only after its owner said that
+// it is on, not by packets that were still on their way.
+func TestStoppedVideoReturnsOnlyAfterItsOwnerStartsIt(t *testing.T) {
+	h, s := newSFUHub(t)
+	ch := voiceCh()
+	c := testClient(h, auth.User{ID: uuid.New()})
+	h.joinVoice(c, ch)
+	t.Cleanup(func() { h.leaveCurrentVoice(c); h.Close() })
+	room := s.Room(ch.ID)
+	shown := func(source sfu.Source) bool {
+		t.Helper()
+		if err := room.PublishTestVideo(c.User.ID, source); err != nil {
+			t.Fatal(err)
+		}
+		state := room.MediaStates()[c.User.ID]
+		return state == sfu.MediaState{Screen: source == sfu.SourceScreen, Camera: source == sfu.SourceCamera}
+	}
+	for _, tc := range []struct {
+		source      sfu.Source
+		stop, start string
+		payload     string
+	}{
+		{sfu.SourceCamera, "webrtc_camera_stop", "webrtc_request_keyframe", `{"source":"camera"}`},
+		{sfu.SourceScreen, "webrtc_screenshare_stop", "webrtc_screenshare_start", `{}`},
+	} {
+		if !shown(tc.source) {
+			t.Fatalf("the first %s was not published", tc.source)
+		}
+		c.handle(tc.stop, nil)
+		if shown(tc.source) {
+			t.Fatalf("late packets published the stopped %s", tc.source)
+		}
+		c.handle("webrtc_request_keyframe", nil) // asks for the videos it watches, starts nothing
+		if shown(tc.source) {
+			t.Fatalf("a request for others' videos started the %s", tc.source)
+		}
+		c.handle(tc.start, []byte(tc.payload))
+		if !shown(tc.source) {
+			t.Fatalf("the %s was not published after its start", tc.source)
+		}
+		c.handle(tc.stop, nil)
+	}
+}
+
 func TestFreshConnectionReceivesExistingMediaState(t *testing.T) {
 	h, s := newSFUHub(t)
 	ch := voiceCh()

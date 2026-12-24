@@ -386,9 +386,11 @@ func publisherVerdict(info *TrackInfo) packetVerdict {
 
 // resumeStoppedTrack re-adds a track whose publisher stopped and started the
 // same transceiver again: the browser keeps the SSRC, so no new OnTrack fires.
+// A packet alone does not say that it started: a retransmission or a frame that
+// was queued can arrive long after the stop, and nobody would stop it again.
 func (r *Room) resumeStoppedTrack(key string, info *TrackInfo) {
 	at := info.resumeAt.Load()
-	if at == 0 || steadyNanos(layerNow()) <= at {
+	if at == 0 || info.publisher.sourceStopped(info.Source) || steadyNanos(layerNow()) <= at {
 		return
 	}
 	if info.resumeAt.CompareAndSwap(at, 0) {

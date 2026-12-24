@@ -197,6 +197,10 @@ func TestCapsFetchesPerRequester(t *testing.T) {
 		_, _ = w.Write([]byte(`<title>x</title>`))
 	}))
 	defer srv.Close()
+	// Runs before srv.Close, which waits for the held handlers: a failure below
+	// must not hang there.
+	letGo := sync.OnceFunc(func() { close(release) })
+	defer letGo()
 	f := New()
 	f.allowPrivate = true
 
@@ -217,7 +221,7 @@ func TestCapsFetchesPerRequester(t *testing.T) {
 	if _, err := f.Preview(WithRequester(context.Background(), "other"), srv.URL+"/?who=other"); err != nil {
 		t.Fatalf("other member starved: %v", err)
 	}
-	close(release)
+	letGo()
 	wg.Wait()
 	if got := peak.Load(); got != maxFetchesPerRequester {
 		t.Fatalf("peak fetches of one member %d, want %d", got, maxFetchesPerRequester)

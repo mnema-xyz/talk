@@ -12,6 +12,7 @@ import { stopCaptureWatch, syncLayers } from './layers'
 import { dropMissingSenderClones } from './layerClones'
 import { syncCameraLayers } from './cameraLayerSync'
 import { bindPublishSenders, tuneBoundSenders } from './senders'
+import { announceCamera } from './camera'
 
 export function cleanupPeerConnection(cx: Cx) {
   const { voice, st } = cx
@@ -238,6 +239,8 @@ async function finishOfferNegotiation(
   bound: ReturnType<typeof bindPublishSenders>,
   isCurrent: () => boolean
 ): Promise<void> {
+  // A camera switched on while the line was still missing goes out with this offer.
+  if (bound.camera && cx.st.localCameraStream.value) announceCamera(cx)
   await tuneBoundSenders(cx, bound.fresh)
   if (!isCurrent()) return
   if (!(await startWaitingScreen(cx, bound, isCurrent))) return

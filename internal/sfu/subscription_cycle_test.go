@@ -369,9 +369,9 @@ func TestResumeBudgetOutlivesCapturesAndRejoins(t *testing.T) {
 	}
 }
 
-// TestTrackPastItsResumeBudgetStaysStopped: a publisher that keeps sending
-// after it stopped its share is published again after the holdoff, but not
-// once its resume budget is spent; then the share stays stopped for a while.
+// TestTrackPastItsResumeBudgetStaysStopped: a publisher that stops its share
+// and starts it at once is published again after the holdoff, but not once its
+// resume budget is spent; then the share stays stopped for a while.
 func TestTrackPastItsResumeBudgetStaysStopped(t *testing.T) {
 	_, r, viewer, publisher := subscriptionRoom(t)
 	if err := r.Subscribe(viewer.id, publisher.id, SourceScreen, false, true); err != nil {
@@ -381,6 +381,7 @@ func TestTrackPastItsResumeBudgetStaysStopped(t *testing.T) {
 	cycle := func() bool {
 		r.RemoveUserSource(publisher.id, SourceScreen)
 		waitSFUCondition(t, "screen stopped", func() bool { return sentSender(viewer.peer.PC) == nil })
+		r.SourceStarted(publisher.id, SourceScreen)
 		if err := r.Subscribe(viewer.id, publisher.id, SourceScreen, false, true); err != nil {
 			t.Fatal(err)
 		}
@@ -394,7 +395,7 @@ func TestTrackPastItsResumeBudgetStaysStopped(t *testing.T) {
 		return false
 	}
 	if !cycle() {
-		t.Fatal("a share that keeps sending after its stop was not published again")
+		t.Fatal("a share started again was not published again")
 	}
 	r.mu.Lock()
 	r.resumeBudgets[sourceKey{publisher.id, SourceScreen}] = &resumeBudget{at: layerNow()}
