@@ -49,6 +49,9 @@ func TestLogSaysWhenNobodyGetsDirectMedia(t *testing.T) {
 	direct := func(who uuid.UUID) sfu.ICEConnected {
 		return sfu.ICEConnected{Remote: netip.MustParseAddr("198.51.100.9"), RemoteType: "prflx", Member: who}
 	}
+	looped := func(who uuid.UUID) sfu.ICEConnected {
+		return sfu.ICEConnected{Remote: netip.MustParseAddr("203.0.113.7"), RemoteType: "prflx", Member: who}
+	}
 	anna := member()
 	cases := map[string]struct {
 		events []sfu.ICEConnected
@@ -60,6 +63,7 @@ func TestLogSaysWhenNobodyGetsDirectMedia(t *testing.T) {
 		"somebody was direct before":             {[]sfu.ICEConnected{direct(member()), relayed(anna), relayed(member())}, 0},
 		"somebody was direct in between":         {[]sfu.ICEConnected{relayed(anna), direct(member()), relayed(member())}, 0},
 		"connection tests take the relay anyway": {[]sfu.ICEConnected{relayed(uuid.Nil), relayed(uuid.Nil), relayed(anna)}, 0},
+		"home router showing its public address": {[]sfu.ICEConnected{looped(anna), looped(member())}, 0},
 		"a direct connection test counts":        {[]sfu.ICEConnected{relayed(anna), direct(uuid.Nil), relayed(member())}, 0},
 		"unreadable remote ends say nothing":     {[]sfu.ICEConnected{relayed(anna), {Member: member()}}, 0},
 	}

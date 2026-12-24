@@ -71,7 +71,7 @@ func (s *SFU) Probe(ctx context.Context, owner, offerSDP string) (string, error)
 		return "", err
 	}
 	s.watchProbe(pc, owner)
-	return answer, nil
+	return withoutHidden(answer, hiddenAddresses(s.udpMux, announced)), nil
 }
 
 // vetProbeOffer parses the offer, refuses anything but a data channel and

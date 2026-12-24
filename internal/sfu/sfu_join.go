@@ -49,6 +49,7 @@ func (s *SFU) Join(channelID, userID uuid.UUID, connID string, sendOffer func(we
 	// every join, leave and lookup of every room.
 	log := joinLogger(userID, connID)
 	api, announced, rtcpCap := s.connAPI(log)
+	sendOffer, sendICE = tellAnnounced(hiddenAddresses(s.udpMux, announced), sendOffer, sendICE)
 	conn, err := newReceiveConn(api, s.iceServers, log)
 	if err != nil {
 		return nil, nil, err

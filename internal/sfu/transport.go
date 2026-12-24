@@ -66,7 +66,7 @@ func openUDPMux(port, portMin, portMax uint16, announceIPs []string) (ice.UDPMux
 		_ = mux.Close()
 		return nil, errors.New("no usable interfaces for SFU UDP mux")
 	}
-	return newReachableMux(mux, network, announceIPs), nil
+	return newEverySocketMux(mux, announceIPs), nil
 }
 
 // udpSocketBuffer is the kernel buffer asked for on every media socket. A

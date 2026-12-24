@@ -31,13 +31,15 @@ func noteMediaPath(cfg *config.Config, setup *setupcheck.Runtime, ev sfu.ICEConn
 
 // cameThroughRelay says whether the other end is a TURN relay. The built-in
 // one shows either as the relay candidate the browser named or, when its first
-// packet was faster, as a peer-reflexive one at the server's own address.
+// packet was faster, as a peer-reflexive one at the address of the server's own
+// socket. The announced address says nothing: a home router shows it for
+// members of its own network who come in directly.
 func cameThroughRelay(ev sfu.ICEConnected, ep sfu.Endpoints) bool {
 	if ev.RemoteType == "relay" {
 		return true
 	}
 	own := func(ip net.IP) bool { return ip.Equal(ev.Remote.AsSlice()) }
-	return ev.RemoteType == "prflx" && (slices.ContainsFunc(ep.Announced, own) || slices.ContainsFunc(ep.Local, own))
+	return ev.RemoteType == "prflx" && slices.ContainsFunc(ep.Local, own)
 }
 
 // provesOutsideReach says whether a finished ICE connection shows that the

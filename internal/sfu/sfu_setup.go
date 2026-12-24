@@ -3,6 +3,7 @@ package sfu
 import (
 	"fmt"
 	"log/slog"
+	"net"
 
 	"github.com/google/uuid"
 	"github.com/pion/ice/v4"
@@ -175,7 +176,7 @@ func buildSettingEngine(portMin, portMax uint16, announceIPs []string, mux ice.U
 	// candidate makes the server dial any host:port the client names.
 	settingEngine.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6})
 	settingEngine.DisableActiveTCP(true)
-	if err := configureICEAddresses(&settingEngine, announceIPs); err != nil {
+	if err := configureICEAddresses(&settingEngine, announceIPs, ipv4Sockets(mux)); err != nil {
 		return settingEngine, err
 	}
 	if err := configureICEPorts(&settingEngine, portMin, portMax, mux); err != nil {
@@ -184,7 +185,7 @@ func buildSettingEngine(portMin, portMax uint16, announceIPs []string, mux ice.U
 	return settingEngine, nil
 }
 
-func configureICEAddresses(se *webrtc.SettingEngine, announceIPs []string) error {
+func configureICEAddresses(se *webrtc.SettingEngine, announceIPs []string, sockets []*net.UDPAddr) error {
 	if filter := announceIPFilter(announceIPs); filter != nil {
 		se.SetIPFilter(filter)
 	}
@@ -192,7 +193,7 @@ func configureICEAddresses(se *webrtc.SettingEngine, announceIPs []string) error
 		se.SetIncludeLoopbackCandidate(true)
 	}
 	if len(announceIPs) > 0 {
-		if err := se.SetICEAddressRewriteRules(announceRewriteRules(announceIPs)...); err != nil {
+		if err := se.SetICEAddressRewriteRules(announceRewriteRules(announceIPs, sockets)...); err != nil {
 			return fmt.Errorf("failed to set announced addresses: %w", err)
 		}
 	}

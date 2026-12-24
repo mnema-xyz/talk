@@ -1,22 +1,18 @@
 package sfu
 
 import (
-	"bufio"
 	"context"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/netip"
-	"os"
 	"slices"
-	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/mnema-xyz/talk/v3/internal/safego"
 	"github.com/pion/ice/v4"
-	"github.com/pion/transport/v5"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -57,16 +53,26 @@ func ResolveAnnounce(ctx context.Context, entries []string) ([]string, error) {
 // together form one catch-all rule. Replace is the mode Pion defaults to for
 // host candidates. The addresses come from ResolveAnnounce, which accepts
 // plain IPs and host names only, so there is no "external/local" form.
-func announceRewriteRules(ips []string) []webrtc.ICEAddressRewriteRule {
-	rules := make([]webrtc.ICEAddressRewriteRule, 0, 1)
-	if len(ips) > 0 {
-		rules = append(rules, webrtc.ICEAddressRewriteRule{
-			External:        slices.Clone(ips),
-			AsCandidateType: webrtc.ICECandidateTypeHost,
-			Mode:            webrtc.ICEAddressRewriteReplace,
+//
+// With several sockets behind one mux the rule is for the first one alone (see
+// everySocketMux), and an announced address that is another socket's own is
+// left to that socket.
+func announceRewriteRules(ips []string, sockets []*net.UDPAddr) []webrtc.ICEAddressRewriteRule {
+	rule := webrtc.ICEAddressRewriteRule{
+		External:        slices.Clone(ips),
+		AsCandidateType: webrtc.ICECandidateTypeHost,
+		Mode:            webrtc.ICEAddressRewriteReplace,
+	}
+	if len(sockets) > 1 {
+		rule.Local = sockets[0].IP.String()
+		rule.External = slices.DeleteFunc(rule.External, func(ip string) bool {
+			return slices.ContainsFunc(sockets[1:], func(a *net.UDPAddr) bool { return a.IP.String() == ip })
 		})
 	}
-	return rules
+	if len(rule.External) == 0 {
+		return []webrtc.ICEAddressRewriteRule{}
+	}
+	return []webrtc.ICEAddressRewriteRule{rule}
 }
 
 // KeepAnnounceCurrent re-resolves host-name entries every interval and
@@ -153,127 +159,165 @@ func (s *SFU) KeepAnnounceDetected(ctx context.Context, every time.Duration, ext
 	})
 }
 
-// reachableMux is a UDP mux that names the socket members reach first.
+// everySocketMux serves a member on every IPv4 socket of the mux.
 //
-// The mux has one socket per address. With announced addresses every IPv4
-// socket would be offered under the same address and port, so Pion registers a
-// member with the first one only, and packets that arrive at another socket
-// find nobody. Which one is first is the kernel's order of the interfaces, and
-// Docker creates those of a container with two networks in either order: when
-// an internal network came first, no member got a direct media connection
-// until the next restart.
-type reachableMux struct {
+// The mux has one socket per address. All IPv4 sockets are offered under the
+// announced addresses and the same port, so Pion registers a member with the
+// first socket only, and packets that arrive at another one find nobody. Which
+// one members reach cannot be told beforehand: Docker creates the interfaces of
+// a container with two networks in either order, and neither the order nor the
+// routes say where packets come in (a VPN with the default route, the ingress
+// network of Docker Swarm).
+//
+// So only the first socket stands for the announced addresses, and each other
+// one becomes a candidate of its own, under its own address, that the browser
+// is not told of (hiddenAddresses). A browser's check that arrives there is
+// answered there, and ICE goes on with the socket that works.
+type everySocketMux struct {
 	ice.UDPMux
-	addrs []net.Addr
+	// extra are the IPv4 sockets after the first.
+	extra map[string]bool
 }
 
-func (m reachableMux) GetListenAddresses() []net.Addr { return slices.Clone(m.addrs) }
-
-// newReachableMux puts the address members reach in front (reachableFirst).
-func newReachableMux(mux ice.UDPMux, network transport.Net, announceIPs []string) ice.UDPMux {
-	was := mux.GetListenAddresses()
-	addrs := reachableFirst(was, ipv4s(announceIPs), addressesOf(network, defaultRouteInterfaces()))
-	if at := firstIPv4(addrs); at >= 0 && addrs[at] != was[at] {
-		slog.Info("webrtc: members reach the socket with the default route, not the first one", "socket", addrs[at].String(), "first", was[at].String())
+func newEverySocketMux(mux ice.UDPMux, announceIPs []string) ice.UDPMux {
+	sockets := ipv4Sockets(mux)
+	if len(announceIPs) == 0 || len(sockets) < 2 {
+		return mux
 	}
-	return reachableMux{UDPMux: mux, addrs: addrs}
+	extra := make(map[string]bool, len(sockets)-1)
+	for _, a := range sockets[1:] {
+		extra[a.String()] = true
+	}
+	slog.Info("webrtc: members are served on every socket", "sockets", fmt.Sprint(sockets))
+	return everySocketMux{UDPMux: mux, extra: extra}
 }
 
-// reachableFirst returns addrs with the first IPv4 address replaced in its
-// place when members cannot reach it. A machine's own announced address is
-// reached directly, and everything forwarded to the machine (a router, Docker's
-// published ports) arrives where the default route is. The order changes only
-// when the first IPv4 address is neither and another one is: several real
-// interfaces, a host without a default route and platforms on which the routes
-// are not known keep the kernel's order.
-func reachableFirst(addrs []net.Addr, announced, routed []net.IP) []net.Addr {
-	first := firstIPv4(addrs)
-	if first < 0 {
-		return addrs
+func (m everySocketMux) GetConn(ufrag string, addr net.Addr) (net.PacketConn, error) {
+	conn, err := m.UDPMux.GetConn(ufrag, addr)
+	if err != nil || !m.extra[addr.String()] {
+		return conn, err
 	}
-	in := func(list []net.IP) func(net.Addr) bool {
-		return func(a net.Addr) bool { ip := ipv4Of(a); return ip != nil && containsIP(list, ip) }
+	if fast, ok := conn.(ice.AddrPortReaderWriter); ok {
+		return &quietConn{PacketConn: conn, io: fast}, nil
 	}
-	if in(announced)(addrs[first]) || in(routed)(addrs[first]) {
-		return addrs
-	}
-	at := slices.IndexFunc(addrs, in(announced))
-	if at < 0 {
-		at = slices.IndexFunc(addrs, in(routed))
-	}
-	if at < 0 {
-		return addrs
-	}
-	out := slices.Delete(slices.Clone(addrs), at, at+1)
-	return slices.Insert(out, first, addrs[at])
+	return conn, nil
 }
 
-func firstIPv4(addrs []net.Addr) int {
-	return slices.IndexFunc(addrs, func(a net.Addr) bool { return ipv4Of(a) != nil })
+// quietConn sends nothing until something arrived on it. The server checks
+// every address a browser names from every socket; from one that members do not
+// reach, those packets would leave the machine with an address nobody can
+// answer to.
+type quietConn struct {
+	net.PacketConn
+	io    ice.AddrPortReaderWriter
+	heard atomic.Bool
 }
 
-func ipv4Of(a net.Addr) net.IP {
-	if u, ok := a.(*net.UDPAddr); ok {
-		return u.IP.To4()
+func (c *quietConn) ReadFromAddrPort(b []byte) (int, netip.AddrPort, error) {
+	n, from, err := c.io.ReadFromAddrPort(b)
+	c.note(err)
+	return n, from, err
+}
+
+func (c *quietConn) ReadFrom(b []byte) (int, net.Addr, error) {
+	n, from, err := c.PacketConn.ReadFrom(b)
+	c.note(err)
+	return n, from, err
+}
+
+func (c *quietConn) note(err error) {
+	if err == nil && !c.heard.Load() {
+		c.heard.Store(true)
 	}
-	return nil
 }
 
-// addressesOf lists the IPv4 addresses of the named interfaces.
-func addressesOf(network transport.Net, names []string) []net.IP {
-	var out []net.IP
-	for _, name := range names {
-		iface, err := network.InterfaceByName(name)
-		if err != nil {
-			continue
+func (c *quietConn) WriteToAddrPort(b []byte, to netip.AddrPort) (int, error) {
+	if !c.heard.Load() {
+		return len(b), nil
+	}
+	return c.io.WriteToAddrPort(b, to)
+}
+
+func (c *quietConn) WriteTo(b []byte, to net.Addr) (int, error) {
+	if !c.heard.Load() {
+		return len(b), nil
+	}
+	return c.PacketConn.WriteTo(b, to)
+}
+
+// ipv4Sockets lists the addresses of the mux's IPv4 sockets, in its order.
+func ipv4Sockets(mux ice.UDPMux) []*net.UDPAddr {
+	if mux == nil {
+		return nil
+	}
+	var out []*net.UDPAddr
+	for _, a := range mux.GetListenAddresses() {
+		if u, ok := a.(*net.UDPAddr); ok && u.IP.To4() != nil {
+			out = append(out, u)
 		}
-		addrs, err := iface.Addrs()
-		if err != nil {
-			continue
+	}
+	return out
+}
+
+// hiddenAddresses are those of the server's own socket addresses that browsers
+// must not be told: the ones that are not announced.
+func hiddenAddresses(mux ice.UDPMux, announceIPs []string) []string {
+	if len(announceIPs) == 0 {
+		return nil
+	}
+	var out []string
+	for _, a := range ipv4Sockets(mux) {
+		if ip := a.IP.String(); !slices.Contains(announceIPs, ip) {
+			out = append(out, ip)
 		}
-		for _, a := range addrs {
-			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil {
-				out = append(out, n.IP.To4())
+	}
+	return out
+}
+
+// tellAnnounced wraps what hands offers and candidates to a browser so that
+// they carry no hidden address.
+func tellAnnounced(hidden []string, offer func(webrtc.SessionDescription), candidate func(*webrtc.ICECandidateInit)) (func(webrtc.SessionDescription), func(*webrtc.ICECandidateInit)) {
+	if len(hidden) == 0 {
+		return offer, candidate
+	}
+	tellOffer, tellCandidate := offer, candidate
+	if offer != nil {
+		tellOffer = func(d webrtc.SessionDescription) {
+			d.SDP = withoutHidden(d.SDP, hidden)
+			offer(d)
+		}
+	}
+	if candidate != nil {
+		tellCandidate = func(c *webrtc.ICECandidateInit) {
+			if !namesHidden(c.Candidate, hidden) {
+				candidate(c)
 			}
 		}
 	}
-	return out
+	return tellOffer, tellCandidate
 }
 
-// defaultRouteInterfaces names the interfaces with an IPv4 default route in the
-// main routing table; none where that table cannot be read (every platform but
-// Linux). Tests replace it.
-var defaultRouteInterfaces = func() []string {
-	f, err := os.Open("/proc/net/route")
-	if err != nil {
-		return nil
+// withoutHidden removes the candidate lines of hidden addresses from an SDP.
+func withoutHidden(sdp string, hidden []string) string {
+	if len(hidden) == 0 {
+		return sdp
 	}
-	defer f.Close()
-	return parseDefaultRoutes(f)
+	var out strings.Builder
+	for line := range strings.Lines(sdp) {
+		if c, ok := strings.CutPrefix(line, "a="); ok && namesHidden(c, hidden) {
+			continue
+		}
+		out.WriteString(line)
+	}
+	return out.String()
 }
 
-// Flags of a route (linux/route.h).
-const (
-	routeUp     = 0x1
-	routeReject = 0x200
-)
-
-// parseDefaultRoutes reads the format of /proc/net/route: a header, then one
-// route per line with the interface, destination, gateway, flags and, as the
-// eighth field, the mask, all numbers in hexadecimal.
-func parseDefaultRoutes(r io.Reader) []string {
-	var out []string
-	lines := bufio.NewScanner(r)
-	for lines.Scan() {
-		f := strings.Fields(lines.Text())
-		if len(f) < 8 || f[1] != "00000000" || f[7] != "00000000" {
-			continue
-		}
-		flags, err := strconv.ParseUint(f[3], 16, 16)
-		if err != nil || flags&routeUp == 0 || flags&routeReject != 0 || slices.Contains(out, f[0]) {
-			continue
-		}
-		out = append(out, f[0])
+// namesHidden reports whether a candidate ("candidate:" and its fields, the
+// address being the fifth) is one of a hidden address.
+func namesHidden(candidate string, hidden []string) bool {
+	if !strings.HasPrefix(candidate, "candidate:") {
+		return false
 	}
-	return out
+	f := strings.Fields(candidate)
+	return len(f) > 4 && slices.Contains(hidden, f[4])
 }
