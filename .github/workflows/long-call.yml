@@ -12,13 +12,14 @@ concurrency:
   group: long-call-${{ github.sha }}
 
 env:
-  RELEASED: ghcr.io/mnema-xyz/mnema-talk:3.3.38
+  RELEASED: ghcr.io/mnema-xyz/mnema-talk:3.3.40
 
 jobs:
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      calm: ${{ steps.runs.outputs.calm }}
       runs: ${{ steps.runs.outputs.runs }}
       build: ${{ steps.runs.outputs.build }}
       webkit: ${{ steps.runs.outputs.webkit }}
@@ -34,12 +35,13 @@ jobs:
       - id: runs
         run: |
           {
+            echo "calm=$(jq -c .calm e2e/long-call/runs.json)"
             echo "runs=$(jq -c .runs e2e/long-call/runs.json)"
             echo "webkit=$(jq -c .webkit e2e/long-call/runs.json)"
-            echo "build=$(jq -c '[.runs[] | .image, .after] | any(. == "next")' e2e/long-call/runs.json)"
+            echo "build=$(jq -c '[(.calm + .runs)[] | .image, .after] | any(. == "next")' e2e/long-call/runs.json)"
           } >> "$GITHUB_OUTPUT"
 
-  # The commit named in runs.json; nothing is published.
+  # This very commit: the release and the changes to be tried are merged into this branch. Nothing is published.
   build:
     needs: plan
     if: ${{ needs.plan.outputs.build == 'true' }}
@@ -53,9 +55,7 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build
         run: |
-          git worktree add --detach ../next "$(jq -r .next.commit e2e/long-call/runs.json)"
-          cd ../next
-          docker buildx build --load --build-arg VERSION="$(jq -r .next.version "$GITHUB_WORKSPACE/e2e/long-call/runs.json")" --build-arg REVISION="$(git rev-parse HEAD)" -t mnema-talk:next .
+          docker buildx build --load --build-arg VERSION="$(jq -r .next.version e2e/long-call/runs.json)" --build-arg REVISION="$(git rev-parse HEAD)" -t mnema-talk:next .
           docker save mnema-talk:next | zstd -3 -o "$RUNNER_TEMP/next.tar.zst"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -64,9 +64,82 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  call:
+  # A call that nobody touches must be whole, else no other number counts.
+  calm:
     needs: [plan, build]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'failure' && needs.plan.outputs.runs != '[]' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'failure' && needs.plan.outputs.calm != '[]' }}
+    name: ${{ matrix.run.name }}
+    strategy:
+      fail-fast: false
+      # The other half of the machines stays free for everybody else.
+      max-parallel: 8
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.calm) }}
+    runs-on: ${{ matrix.run.machine }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Install the browsers
+        timeout-minutes: 12
+        run: |
+          e2e/ci-install-deps.sh chromium firefox
+          cd e2e && npx playwright install chromium firefox
+      - name: Audio device
+        timeout-minutes: 5
+        run: e2e/ci-audio-sink.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ matrix.run.image == 'next' || matrix.run.after == 'next' }}
+        with:
+          name: image-next
+          path: ${{ runner.temp }}/image
+      - name: Images
+        run: |
+          if [ -f "$RUNNER_TEMP/image/next.tar.zst" ]; then zstd -dc "$RUNNER_TEMP/image/next.tar.zst" | docker load; fi
+          docker pull -q "$RELEASED"
+      - name: Networks and HTTPS
+        run: |
+          e2e/long-call/net.sh
+          proxy=caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          for attempt in 1 2 3 4 5; do docker pull -q "$proxy" && break; echo "pull failed (attempt $attempt)"; sleep 15; done
+          docker run -d --name proxy --network host -v "$PWD/e2e/long-call/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            "$proxy"
+          # Any answer will do: the server behind it does not run yet.
+          for _ in $(seq 30); do curl -sk -o /dev/null https://talk.test/ && break; sleep 1; done
+          curl -sk -o /dev/null https://talk.test/ || { docker logs proxy; exit 1; }
+          sudo timeout 90 apt-get install -y --no-install-recommends conntrack tcpdump >/dev/null || echo "no network tools: the notes about the network stay short"
+      - name: The call
+        timeout-minutes: 45
+        env:
+          IMAGE: ${{ matrix.run.image == 'next' && 'mnema-talk:next' || env.RELEASED }}
+          AFTER: ${{ matrix.run.after == 'next' && 'mnema-talk:next' || env.RELEASED }}
+          PLAN: ${{ matrix.run.plan }}
+          CAST: ${{ matrix.run.cast }}
+          LONG_BURN: ${{ matrix.run.burn }}
+        run: node e2e/long-call/conduct.ts out "$PLAN" "$CAST" "$IMAGE" "$AFTER"
+      - name: Readings
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          node e2e/long-call/judge.ts out || status=$?
+          rm -f out/*.wav
+          zstd -q --rm out/*.jsonl
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: readings-${{ matrix.run.name }}
+          path: out/
+          retention-days: 14
+          compression-level: 3
+
+  call:
+    needs: [plan, build, calm]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'failure' && needs.calm.result != 'failure' && needs.plan.outputs.runs != '[]' }}
     name: ${{ matrix.run.name }}
     strategy:
       fail-fast: false
@@ -103,11 +176,13 @@ jobs:
       - name: Networks and HTTPS
         run: |
           e2e/long-call/net.sh
+          proxy=caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          for attempt in 1 2 3 4 5; do docker pull -q "$proxy" && break; echo "pull failed (attempt $attempt)"; sleep 15; done
           docker run -d --name proxy --network host -v "$PWD/e2e/long-call/Caddyfile:/etc/caddy/Caddyfile:ro" \
-            caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+            "$proxy"
           # Any answer will do: the server behind it does not run yet.
           for _ in $(seq 30); do curl -sk -o /dev/null https://talk.test/ && break; sleep 1; done
-          curl -sk -o /dev/null https://talk.test/
+          curl -sk -o /dev/null https://talk.test/ || { docker logs proxy; exit 1; }
           sudo timeout 90 apt-get install -y --no-install-recommends conntrack tcpdump >/dev/null || echo "no network tools: the notes about the network stay short"
       - name: The call
         timeout-minutes: 45
@@ -156,7 +231,7 @@ jobs:
         run: |
           mkdir servers
           git worktree add --detach ../released "v${RELEASED##*:}"
-          git worktree add --detach ../next "$(jq -r .next.commit e2e/long-call/runs.json)"
+          git worktree add --detach ../next HEAD
           for build in released next; do
             (cd "../$build/web" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
             (cd "../$build" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o "$GITHUB_WORKSPACE/servers/$build" ./cmd/server)
@@ -238,27 +313,3 @@ jobs:
           path: out/
           retention-days: 14
 
-  transform-gc:
-    name: transform gc (${{ matrix.machine }})
-    strategy:
-      fail-fast: false
-      matrix:
-        machine: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.machine }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - name: Install the browsers
-        run: |
-          e2e/ci-install-deps.sh chromium
-          cd e2e && npx playwright install chromium
-      - name: Lines that never start
-        run: |
-          core="$PWD/e2e/node_modules/playwright-core"
-          run() { timeout 150 node e2e/long-call/transform-gc.mjs "$core" "$@" || echo "ended: $*"; }
-          timeout 150 node e2e/long-call/worker-rule.mjs "$core"
