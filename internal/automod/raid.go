@@ -24,6 +24,8 @@ func (e *Engine) OnJoin(ctx context.Context, userID uuid.UUID) {
 	if e == nil {
 		return
 	}
+	ctx, cancel := afterwards(ctx)
+	defer cancel()
 	set, err := e.current(ctx)
 	if err != nil || set.raid == nil {
 		if err != nil {

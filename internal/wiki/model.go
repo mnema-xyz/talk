@@ -28,9 +28,9 @@ const (
 	KeepRevisions = 100
 	// MaxPosition is the highest position among siblings.
 	MaxPosition = 1 << 20
-	// KeepRevisionDays is how long the last revision of each editor and day
-	// outlives the latest KeepRevisions: a flood of saves cannot push the
-	// good revisions of the last quarter out of the history.
+	// KeepRevisionDays is how long after it was replaced the last revision of
+	// each editor and day outlives the latest KeepRevisions: a flood of saves
+	// cannot push a text the page showed in the last quarter out of the history.
 	KeepRevisionDays = 90
 	// EditsPerMinute caps the writes of one member (saves, restores, moves,
 	// locks and deletes).

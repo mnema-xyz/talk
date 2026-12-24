@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 
@@ -91,13 +90,12 @@ func (l *Log) finalizeEntry(
 	m routeMatch,
 	before map[string]any,
 	name string,
-	req map[string]any,
-	reqMark string,
+	req request,
 	response []byte,
 ) Entry {
 	e := newEntry(r, m.rt, m.params, m.known)
 	e.TargetName = name
-	addRequestDetails(&e, m.params, req, reqMark)
+	req.addTo(&e, m.params)
 	if before != nil {
 		l.addStateChange(ctx, &e, m.rt, m.params, before)
 	}
@@ -128,7 +126,7 @@ func (l *Log) serve(next http.Handler, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	req, reqMark := peekRequest(r, m.known && m.rt.NoBody)
+	req := peekRequest(r, m.known && m.rt.NoBody)
 	before, name := l.captureBefore(ctx, m.rt, m.params, m.known)
 
 	ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
@@ -143,49 +141,8 @@ func (l *Log) serve(next http.Handler, w http.ResponseWriter, r *http.Request) {
 	// because the client disconnected meanwhile.
 	after, cancel := afterCommit(ctx)
 	defer cancel()
-	e := l.finalizeEntry(after, r, m, before, name, req, reqMark, resp.buf.Bytes())
+	e := l.finalizeEntry(after, r, m, before, name, req, resp.buf.Bytes())
 	l.RecordOrLog(after, e)
-}
-
-func shouldSkipBody(r *http.Request, noBody bool) bool {
-	if noBody || r.Body == nil {
-		return true
-	}
-	if r.Body == http.NoBody {
-		return true
-	}
-	return strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/")
-}
-
-// peekRequest reads the body for the entry and puts it back for the handler.
-// It is read whatever the Content-Type says: the handler may decode it
-// regardless, and an entry must not lose its request to a mislabelled one.
-// Anything that is not a JSON object, or does not fit in the limit, is marked
-// instead of dropped silently.
-func peekRequest(r *http.Request, noBody bool) (req map[string]any, mark string) {
-	if shouldSkipBody(r, noBody) {
-		return nil, ""
-	}
-	head, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBody+1))
-	// Whatever was read goes back in front of the rest, even after a read
-	// error, so the handler sees the same bytes (and the same error) as without us.
-	r.Body = struct {
-		io.Reader
-		io.Closer
-	}{io.MultiReader(bytes.NewReader(head), r.Body), r.Body}
-	if err != nil {
-		return nil, "request_unparsed"
-	}
-	switch {
-	case len(head) > maxRequestBody:
-		mark = "request_truncated"
-	case len(bytes.TrimSpace(head)) == 0:
-	default:
-		if err := json.Unmarshal(head, &req); err != nil {
-			req, mark = nil, "request_unparsed"
-		}
-	}
-	return req, mark
 }
 
 // newEntry names the action and target of the request. A route the table does
@@ -200,20 +157,6 @@ func newEntry(r *http.Request, rt Route, params map[string]string, known bool) E
 	e.Action = "admin." + strings.ToLower(r.Method)
 	e.Details["path"] = strings.TrimPrefix(r.URL.Path, AdminPrefix)
 	return e
-}
-
-// addRequestDetails keeps the path parameters and the request body (or the
-// mark saying why it is missing) with the entry.
-func addRequestDetails(e *Entry, params map[string]string, req map[string]any, reqMark string) {
-	if len(params) > 0 {
-		e.Details["params"] = params
-	}
-	if reqMark != "" {
-		e.Details[reqMark] = true
-	}
-	if req != nil {
-		e.Details["request"] = req
-	}
 }
 
 // addStateChange records the state before and after the handler ran. It

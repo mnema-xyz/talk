@@ -576,9 +576,11 @@
       "srvTooManyOpenTalksFor": "Für diese Lobby sind zu viele Talks offen.",
       "srvTooManyOverwrites": "Zu viele Berechtigungs-Überschreibungen.",
       "srvTooManyRequests": "Zu viele Anfragen. Versuche es gleich noch einmal.",
+      "srvTooManyRequestsAtOnce": "Zu viele Anfragen gleichzeitig. Warte, bis eine davon fertig ist.",
       "srvTooManyRoles": "Zu viele Rollen.",
       "srvTooManyRolesThisServer": "Zu viele Rollen. Diese Community hat {a} und der Import fügt {b} hinzu (höchstens {c}).",
       "srvTooManySearchesAtOnce": "Zu viele Suchen gleichzeitig. Warte, bis die laufenden fertig sind.",
+      "srvTooManySummariesAtOnce": "Die ungelesenen Nachrichten werden schon mehrfach gezählt. Versuche es gleich noch einmal.",
       "srvTooManyUnsentFilesAt": "Zu viele ungesendete Dateien (höchstens {a}). Sende oder entferne zuerst einige.",
       "srvTypeMustBeTextVoice": "Der Typ muss „text“, „voice“ oder „forum“ sein.",
       "srvTypeMustBeRoleOr": "Der Typ muss „role“ oder „member“ sein.",
@@ -4969,6 +4971,7 @@
     "adminDropped": "Administrator wird nie importiert.",
     "everyoneTitle": "@everyone von Discord",
     "everyoneBody": "Nur zur Information: Deine eigene @everyone-Rolle bleibt unverändert. Bei Discord hatte sie: {list}",
+    "notCarriedOver": "Nicht übernommen: Bei Discord durfte @everyone das nicht, hier dürfen es die Mitglieder: {list}. Prüfe nach dem Import die Berechtigungen.",
     "skippedTitle": "Übersprungen, hier ohne Entsprechung",
     "note": {
       "announcement_to_text": "ein Ankündigungskanal wird ein Textkanal",
@@ -4976,7 +4979,24 @@
       "forum_to_text": "ein Forumkanal wird ein Textkanal",
       "topic_shortened": "das Thema wurde gekürzt",
       "slow_mode_capped": "der Langsam-Modus wird auf {seconds} Sekunden begrenzt",
-      "age_restriction_not_imported": "die Altersbeschränkung wird nicht übernommen"
+      "age_restriction_not_imported": "die Altersbeschränkung wird nicht übernommen",
+      "hidden_from_everyone": "für @everyone verborgen, wie auf Discord",
+      "join_closed_to_everyone": "@everyone kann nicht beitreten, wie auf Discord",
+      "roles_left_out": "bleibt für {roles} geschlossen: Prüfe nach dem Import die Berechtigungen dieses Kanals",
+      "write_closed_to_everyone": "@everyone kann nicht schreiben, wie auf Discord",
+      "roles_read_only": "bleibt für {roles} schreibgeschützt: Prüfe nach dem Import die Berechtigungen dieses Kanals",
+      "rights_not_carried_over": "nicht übernommen, @everyone darf es hier: {rights}"
+    },
+    "right": {
+      "link_previews": "Linkvorschauen zeigen",
+      "read_history": "Frühere Nachrichten lesen",
+      "voice_activity": "Ohne Push-to-Talk sprechen",
+      "change_name": "Den eigenen Namen ändern",
+      "slash_commands": "Slash-Befehle nutzen",
+      "raise_hand": "In einer Stage die Hand heben",
+      "start_threads": "Threads beginnen",
+      "write_in_threads": "In Threads schreiben",
+      "create_polls": "Umfragen erstellen"
     },
     "skipped": {
       "channel_type_unsupported": "{name} (der Discord-Kanaltyp {type} hat hier keine Entsprechung)"

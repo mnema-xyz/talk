@@ -33,9 +33,11 @@ func insertRevision(ctx context.Context, q db.Querier, page uuid.UUID, rev int, 
 }
 
 // pruneRevisions thins the history of a page: the latest KeepRevisions stay,
-// and so does, for KeepRevisionDays, the last revision of every editor and
-// day, so a flood of saves by one account cannot push everyone else's good
-// revisions out. A revision a kept restore points to stays too.
+// and so does, for KeepRevisionDays after it was replaced, the last revision of
+// every editor and day, so a flood of saves by one account cannot push everyone
+// else's good revisions out. The days count from the replacement and not from
+// the save: a text that was the page for months is as old as its successor. A
+// revision a kept restore points to stays too.
 func pruneRevisions(ctx context.Context, q db.Querier, page uuid.UUID, latest int) error {
 	cutoff := latest - KeepRevisions // revisions up to this one are older than the latest KeepRevisions
 	if cutoff < 1 {
@@ -47,7 +49,8 @@ func pruneRevisions(ctx context.Context, q db.Querier, page uuid.UUID, latest in
 		WHERE r.page_id = $1 AND r.rev <= $2
 		  AND NOT EXISTS (SELECT 1 FROM wiki_revisions k
 		                  WHERE k.page_id = r.page_id AND k.restored_from = r.rev AND k.rev > $2)
-		  AND NOT (r.created_at >= $3 AND r.rev = (
+		  AND NOT ((SELECT n.created_at FROM wiki_revisions n
+		            WHERE n.page_id = r.page_id AND n.rev > r.rev ORDER BY n.rev LIMIT 1) >= $3 AND r.rev = (
 		        SELECT max(d.rev) FROM wiki_revisions d
 		        WHERE d.page_id = r.page_id AND d.editor_id IS NOT DISTINCT FROM r.editor_id
 		          AND d.created_at::date = r.created_at::date))`, page, cutoff, since)

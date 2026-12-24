@@ -55,6 +55,13 @@ func apply(root, env string, set func(int64) int64, log *slog.Logger) Result {
 	return Result{Source: source, Limit: limit, Container: container}
 }
 
+// Container is the memory limit of this container in bytes, zero when there is
+// none or it cannot be read.
+func Container() int64 {
+	_, limit := cgroupLimit("/sys/fs/cgroup")
+	return limit
+}
+
 // cgroupLimit reads the memory limit of this container: cgroup v2 first, then
 // v1. It returns zero when there is none or it cannot be read.
 func cgroupLimit(root string) (source string, limit int64) {

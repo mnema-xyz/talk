@@ -169,7 +169,9 @@ func SetJSONReadDeadline(w http.ResponseWriter) {
 }
 
 // MaxBody caps request bodies at limit bytes, rejecting a declared oversize
-// Content-Length before any byte is read.
+// Content-Length before any byte is read. JSON routes (a limit of at most
+// DefaultMaxBody) also get a read deadline and a bound on the large bodies in
+// flight.
 func MaxBody(limit int64) func(http.Handler) http.Handler { return maxBody(limit, WriteError) }
 
 // MaxBodyDiscord is MaxBody with the bot API's Discord-shaped error.
@@ -186,6 +188,12 @@ func maxBody(limit int64, refuse func(http.ResponseWriter, error)) func(http.Han
 			}
 			if limit <= DefaultMaxBody {
 				SetJSONReadDeadline(w)
+				done, err := BoundJSONBody(r)
+				if err != nil {
+					refuse(w, err)
+					return
+				}
+				defer done()
 			}
 			if r.Body != nil {
 				r.Body = http.MaxBytesReader(w, r.Body, limit)

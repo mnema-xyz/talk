@@ -115,9 +115,9 @@ General rules:
 | Variable | Default | Meaning and validation |
 |---|---|---|
 | `MAX_UPLOAD_SIZE_MB` | `50` | The hard ceiling for a single upload, 1–2048, and the initial limit. The Owner can lower it in the System tab and per role (see [roles](roles-and-permissions.md#upload-size)), never raise it above this value. Your reverse proxy must allow at least this body size. |
-| `UPLOAD_QUOTA_MB_PER_DAY` | `2048` | What one account (member, bot or webhook) may upload in any rolling 24 hours; further uploads answer 429. Deleted files and messages still count: usage is booked per upload, apart from the files. `0` turns the budget off. |
+| `UPLOAD_QUOTA_MB_PER_DAY` | `2048` | What one account (member, bot or webhook) may upload in any rolling 24 hours; further uploads answer 429. Deleted files and messages still count: usage is booked per upload, apart from the files. So do the bytes of an upload of 5 MB or more that reached the storage and was not kept, because it broke off or was refused. `0` turns the budget off. |
 | `MEDIA_MAX_TOTAL_MB` | `0` | Pauses all uploads (503) once the stored media reaches this size. `0` = no cap. |
-| `MEDIA_MIN_FREE_MB` / `MEDIA_DISK_PATH` | `1024` / empty | Pauses uploads (503) while the filesystem at `MEDIA_DISK_PATH` has less than this much free. The app can only see disks it has mounted: with the bundled SeaweedFS container, mount its data volume read-only into the app and point `MEDIA_DISK_PATH` at it, or watch the volume from outside. Empty path = off. |
+| `MEDIA_MIN_FREE_MB` / `MEDIA_DISK_PATH` | `1024` / empty | Pauses uploads (503) while the filesystem at `MEDIA_DISK_PATH` has less than this much free, the uploads in flight counted in. The app can only see disks it has mounted: with the bundled SeaweedFS container, mount its data volume read-only into the app and point `MEDIA_DISK_PATH` at it, or watch the volume from outside. Empty path = off. |
 | `BACKUP_STATUS_FILE` | empty (compose: `/backup-status/status.json`) | The status file `scripts/backup.sh` writes after each backup, as the app sees it: an absolute path, anything else is rejected at startup. The bundled compose file mounts `./backup-status` there read-only. Admin → Status shows the age of the last backup and its restore test ([Backups and restore](#backups-and-restore)); empty = *not reported*. |
 | `EMOJI_MAX` | `200` | How many custom emoji the community may hold, 0-2000. `0` allows no new ones; existing ones keep working. Each is at most 256 KiB in object storage (`emoji/`). |
 | `MEDIA_RETENTION_DAYS` | `0` | `0` = never delete media automatically. A positive number deletes media older than that many days. Negative values are rejected. |
@@ -220,7 +220,7 @@ logs at 3 x 10 MB.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `APP_MEM_LIMIT` | `1g` | Memory cap of the app container, including its RAM-backed `/tmp`. Uploads stream to S3 in 5 MB parts, so each upload in flight needs about 5 MB, whatever `MAX_UPLOAD_SIZE_MB` is. |
+| `APP_MEM_LIMIT` | `1g` | Memory cap of the app container, including its RAM-backed `/tmp`. Uploads stream to S3 in 5 MB parts, so each upload in flight needs about 5 MB, whatever `MAX_UPLOAD_SIZE_MB` is. Uploads in flight may take a quarter of this cap together (51 at `1g`, 12 at `256m`, never more than 64), and one member, bot or webhook at most 8 of them (at most half of all places); more from one member answer 429, and when all places are taken an upload waits up to 15 seconds and then answers 503. |
 | `APP_TMP_SIZE` | `64m` | Size of the app's `/tmp` tmpfs (scratch only; uploads no longer pass through it). |
 | `POSTGRES_MEM_LIMIT` | `1g` | Memory cap of PostgreSQL. |
 | `SEAWEEDFS_MEM_LIMIT` | `1g` | Memory cap of SeaweedFS. |
@@ -1008,7 +1008,18 @@ atomically and world-readable, without secrets:
 ```
 
 `result` is `passed`, `failed` or `skipped`. A failed restore test keeps the
-backup, prunes nothing and makes the script exit non-zero, so cron reports it.
+backup and makes the script exit non-zero, so cron reports it. The last backup
+that passed its test stays however old it is, until a newer one passes, also
+when a run skips the test (`.last-restorable-<id>` in `BACKUP_DIR` names it, with
+a checksum when it is encrypted). It is checked again before anything is pruned;
+the others older than `KEEP_DAYS` then go as usual, so a test that fails for lack
+of space cannot fill the disk. In doubt nothing is pruned, and the script prints
+`WARNING: no older backup was removed` with the reason: the last good backup is
+missing or damaged, none has passed yet, the name could not be written, or
+another installation keeps its backups in the same folder (give each its own
+`BACKUP_DIR`; after moving the deployment directory, delete the note of the old
+place). With `RESTORE_TEST=0` from the start no backup is known to be good, and
+old ones are pruned after each readable new one.
 A failed backup leaves the previous status file as it was. The bundled
 `docker-compose.yml` mounts `./backup-status` read-only at `/backup-status` and
 sets `BACKUP_STATUS_FILE`; with your own compose file add both:
@@ -1045,7 +1056,8 @@ chat and calls are not affected. The order makes the copy consistent:
    unsent attachments, the orphan report and the export sweep) wait while it
    is held, and the script waits up to `BACKUP_LOCK_WAIT` seconds for one that
    is running. The orphan cleanup (`POST /api/admin/media/orphans/cleanup`)
-   answers `409 CONFLICT` during a backup. Servers up to 3.0.0 do not know
+   and the manual pruning (`POST /api/admin/media/prune`) answer `409 CONFLICT`
+   during a backup. Servers up to 3.0.0 do not know
    the lock: their jobs keep running and can leave orphaned files behind.
 2. It freezes the storage, fixes one database snapshot, copies the storage
    volume and lets the storage continue.
@@ -1088,7 +1100,8 @@ BACKUP_AGE_IDENTITY=/root/mnema-backup.key ./scripts/restore.sh /srv/backups/mne
 `restore.sh` unpacks the file into a temporary folder next to it (allow the
 disk space), restores from it and removes the plain copy again. Retention
 (`KEEP_DAYS`) removes old `*.tar.age` files after a successful backup without
-opening them; each was validated before it was encrypted. Until the restore
+opening them; each was validated before it was encrypted, and the last one that
+passed its restore test is protected by its checksum. Until the restore
 test has finished, the new backup lies unencrypted in `BACKUP_DIR`.
 
 ## Verifying a release image
@@ -1638,7 +1651,7 @@ Counters only go up (use `rate()` or `increase()`); gauges are current values.
 | `mnema_http_requests_total{route,class}` | counter | Requests by chi route pattern (`/api/channels/{channelID}/messages`) and status class `1xx`..`5xx`. Unknown paths are `unmatched`. |
 | `mnema_http_request_duration_seconds{route}` | histogram | Latency per route pattern (WebSocket upgrades are counted but not timed). |
 | `mnema_http_requests_in_flight` | gauge | Requests being served now. |
-| `mnema_ratelimit_hits_total{limiter}` | counter | Requests refused with 429, by limiter: `api_user` (600 a minute per member for requests that change something), `api_user_read` (3000 a minute per member for GET, HEAD and OPTIONS; reads have their own budget so browsing never uses up what a member may post), `upload`, `link_preview`, `poll_create` (10 a minute), `poll_vote`, `pin` (60 pins or unpins a minute), `emoji_upload` (10 per 10 minutes), `edit_history`, `export_download`, `dm_start` (new conversations), `block`, `report`, `saved`, `forward`, `thread_follow`, `slash_nick`, `test_mail`, `wiki`, `talk`, `talk_create`, `event_comment`, `later_change`, `self_roles`, `discord_import`, `connection_probe`, `speed_test` and `speed_test_ip`, `auth_options`, the bot, webhook, gateway, push, e-mail, password-reset, invite-preview and community-icon limiters, `ws_user`, `ws_ip` and `ws_report`, and `other` for the few without a name. |
+| `mnema_ratelimit_hits_total{limiter}` | counter | Requests refused with 429 (503 when the shared places of a bound on requests in flight are taken), by limiter: `api_user` (600 a minute per member for requests that change something), `api_user_read` (3000 a minute per member for GET, HEAD and OPTIONS; reads have their own budget so browsing never uses up what a member may post), `upload`, `upload_parallel` (uploads in flight, see `APP_MEM_LIMIT`), `large_body` (JSON bodies above 64 KB in flight: 8 per address, 32 in total), `link_preview`, `poll_create` (10 a minute), `poll_vote`, `pin` (60 pins or unpins a minute), `emoji_upload` (10 per 10 minutes), `edit_history`, `export_download`, `dm_start` (new conversations), `block`, `report`, `saved`, `forward`, `thread_follow`, `slash_nick`, `test_mail`, `wiki`, `talk`, `talk_create`, `event_comment`, `later_change`, `self_roles`, `discord_import`, `connection_probe`, `speed_test` and `speed_test_ip`, `auth_options`, the bot, webhook, gateway, push, e-mail, password-reset, invite-preview and community-icon limiters, `ws_user`, `ws_ip` and `ws_report`, and `other` for the few without a name. |
 | `mnema_ws_online_users`, `mnema_ws_connections` | gauge | Distinct online users and open WebSockets. |
 | `mnema_ws_connections_total` | counter | Accepted realtime connections (reconnect churn). |
 | `mnema_ws_events_sent_total`, `mnema_ws_events_received_total` | counter | Event throughput to and from clients. |
@@ -1680,10 +1693,12 @@ Counters only go up (use `rate()` or `increase()`); gauges are current values.
 
 Objects in storage that no row refers to (a failed delete, a crash during an
 upload) are invisible to members and only take space. Once a day the app
-counts those older than 24 hours under `uploads/`, `avatars/`, `banners/` and
-`covers/` (no media row) and under `exports/` (no data export row, such as
-the archive of an erased account whose file delete failed) and logs a warning
-when it finds any; it never deletes them on its own.
+counts those older than 24 hours under `uploads/`, `avatars/`, `banners/`,
+`covers/` and `wiki/` (no media row), under `emoji/` (no custom emoji) and under
+`exports/` (no data export row, such as the archive of an erased account whose
+file delete failed) and logs a warning when it finds any; it never deletes them
+on its own. If other programs use the same bucket, they must keep out of these
+prefixes.
 
 ```sh
 # as admin (session cookie): count, then remove
@@ -1692,7 +1707,7 @@ POST /api/admin/media/orphans/cleanup   -> {"count": 2, "bytes": 150, "deleted":
 ```
 
 Objects with such a row, objects younger than 24 hours and anything outside
-those five prefixes are never touched.
+those seven prefixes are never touched.
 
 ## Logs
 

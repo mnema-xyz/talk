@@ -6476,6 +6476,13 @@
             },
             "type": "array"
           },
+          "not_carried_over": {
+            "description": "NotCarriedOver names what this community's @everyone may do although\nDiscord's could not, and what the import does not take away on the new\nchannels either: permission keys, and codes such as write_in_threads for\nwhat is part of another permission here.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "permission_keys": {
             "items": {
               "type": "string"
@@ -11809,7 +11816,7 @@
         ]
       },
       "put": {
-        "description": "Replaces every setting of a rule; its kind cannot change. Needs the Administrator permission. Recorded in the audit log as automod.rule_update.",
+        "description": "Replaces every setting of a rule; its kind cannot change. Exempt roles and channels the rule already had and that were deleted since are dropped. Needs the Administrator permission. Recorded in the audit log as automod.rule_update.",
         "operationId": "updateAutomodRule",
         "parameters": [
           {
@@ -17987,7 +17994,7 @@
     },
     "/api/admin/media/orphans": {
       "get": {
-        "description": "Objects in storage (uploads/, avatars/, banners/, covers/, exports/) that no row refers to (a media row, or for exports/ the row of a data export), older than 24 hours: left behind by a failed delete or a crash during an upload or an export. Nothing shows them; they only take space. Lists the whole bucket prefix, so it may take a while. Owner only (403 otherwise).",
+        "description": "Objects in storage (uploads/, avatars/, banners/, covers/, wiki/, emoji/, exports/) that no row refers to (a media row, for emoji/ a custom emoji, for exports/ the row of a data export), older than 24 hours: left behind by a failed delete or a crash during an upload or an export. Nothing shows them; they only take space. Lists the whole bucket prefix, so it may take a while. Owner only (403 otherwise).",
         "operationId": "getMediaOrphans",
         "responses": {
           "200": {
@@ -18221,6 +18228,16 @@
               }
             },
             "description": "FORBIDDEN: only the Owner may do this, or cross-origin request rejected."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "CONFLICT: an online backup is running; nothing was deleted."
           },
           "429": {
             "content": {

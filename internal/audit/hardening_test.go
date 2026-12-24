@@ -89,6 +89,95 @@ func TestMiddlewareMarksBodiesItCannotParse(t *testing.T) {
 	rec(`{}`, "multipart/form-data; boundary=x")
 }
 
+func TestTheRequestShowsTheValueTheHandlerUsed(t *testing.T) {
+	for _, tc := range []struct {
+		body     string
+		repeated int
+	}{
+		{`{"duration_seconds":60,"DURATION_SECONDS":2419200}`, 2},
+		{`{"duration_seconds":60,"Duration_\u017feconds":2419200}`, 2},
+		{`{"DURATION_SECONDS":2419200}`, 0},
+		{`{"duration_seconds":60,"duration_seconds":2419200,"other":{"a":[1]}}`, 2},
+		{`{"duration_seconds":2419200,"DURATION_SECONDS":null}`, 2},
+		{`{"duration_seconds":null,"duration_seconds":2419200,"duration_seconds":null}`, 3},
+	} {
+		var handler struct {
+			Seconds float64 `json:"duration_seconds"`
+		}
+		if err := json.Unmarshal([]byte(tc.body), &handler); err != nil {
+			t.Fatal(err)
+		}
+		req, err := decodeRequest([]byte(tc.body))
+		if err != nil || req.fields["duration_seconds"] != handler.Seconds || handler.Seconds != 2419200 {
+			t.Errorf("%s: the entry says %v, the handler used %v (%v)", tc.body, req.fields, handler.Seconds, err)
+		}
+		if all := req.repeated["duration_seconds"]; len(all) != tc.repeated {
+			t.Errorf("%s: %d values kept, want %d", tc.body, len(all), tc.repeated)
+		}
+	}
+	for _, body := range []string{`[1]`, `{"a":1} {`, `{"a":1e999}`, `{"a"`, `"x"`} {
+		if req, err := decodeRequest([]byte(body)); err == nil {
+			t.Errorf("%s decoded to %v", body, req)
+		}
+	}
+	if req, err := decodeRequest([]byte(`null`)); req.fields != nil || err != nil {
+		t.Errorf("null: %v %v", req, err)
+	}
+}
+
+// A field that may be null means "none" when null comes last, which only the
+// handler knows: the entry keeps both values, and still hides secrets.
+func TestAFieldNamedTwiceKeepsAllItsValues(t *testing.T) {
+	f := &capturingDB{}
+	h := (&Log{DB: f}).Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/admin/brand-new", strings.NewReader(`{"until":60,"UNTIL":null,"token":"a1","token":"b2"}`)))
+	if !strings.Contains(f.details, `"request_repeated":{"token":"[redacted]","until":[60,null]}`) {
+		t.Errorf("details = %s", f.details)
+	}
+}
+
+func TestDetailsHoldNothingTheDatabaseCannotStore(t *testing.T) {
+	bad := "a\x00b\xff"
+	out := SanitizeDetails(map[string]any{
+		"text": bad, "content": Content(bad), bad: "key", "list": []any{bad}, "nested": map[string]string{"x": bad},
+	})
+	raw, err := json.Marshal(out)
+	if err != nil || strings.Contains(string(raw), `\u0000`) || strings.Contains(string(raw), "\\x00") {
+		t.Fatalf("details with a zero character: %s, %v", raw, err)
+	}
+	if want := "a\uFFFDb\uFFFD"; out["text"] != want || out["content"] != want || out[want] != "key" {
+		t.Errorf("the rest of the text must stay: %q", out)
+	}
+}
+
+// refusingDB refuses an entry with details, as PostgreSQL does for a value it cannot store.
+type refusingDB struct {
+	capturingDB
+	err   error
+	tries int
+}
+
+func (f *refusingDB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	f.tries++
+	if !strings.Contains(string(args[6].([]byte)), "details_unavailable") {
+		return pgconn.CommandTag{}, f.err
+	}
+	return f.capturingDB.Exec(ctx, sql, args...)
+}
+
+func TestARefusedEntryIsKeptWithoutItsDetails(t *testing.T) {
+	f := &refusingDB{err: &pgconn.PgError{Code: "22P05"}}
+	(&Log{DB: f}).RecordOrLog(context.Background(), Entry{Action: "channel.delete", Details: map[string]any{"a": "b"}})
+	if f.tries != 2 || !strings.Contains(f.details, "details_unavailable") {
+		t.Errorf("the entry is lost: %d tries, %q", f.tries, f.details)
+	}
+	f = &refusingDB{err: errors.New("connection lost")} // the entry may be stored already
+	(&Log{DB: f}).RecordOrLog(context.Background(), Entry{Action: "channel.delete"})
+	if f.tries != 1 {
+		t.Errorf("an entry that may be stored was written %d times", f.tries)
+	}
+}
+
 func TestViewerErrorsAndMissing(t *testing.T) {
 	l := &Log{DB: &fakeDB{queryErr: errors.New("unused")}, Viewer: func(context.Context) (Viewer, error) { return Viewer{}, errors.New("perm down") }}
 	if err := l.list(httptest.NewRecorder(), httptest.NewRequest("GET", "/x", nil)); err == nil || err.Error() != "perm down" {
@@ -131,9 +220,8 @@ func TestPeekRequestKeepsTheBodyAfterAReadError(t *testing.T) {
 	boom := errors.New("connection reset")
 	r := httptest.NewRequest(http.MethodPost, "/api/x", nil)
 	r.Body = &brokenBody{data: []byte(`{"name":"a`), err: boom}
-	req, mark := peekRequest(r, false)
-	if req != nil || mark != "request_unparsed" {
-		t.Fatalf("got %v %q", req, mark)
+	if req := peekRequest(r, false); req.fields != nil || req.mark != "request_unparsed" {
+		t.Fatalf("got %+v", req)
 	}
 	got, err := io.ReadAll(r.Body)
 	if string(got) != `{"name":"a` || !errors.Is(err, boom) {

@@ -6,7 +6,7 @@ import { Hash, Volume2, Lock } from '@lucide/vue'
 import type { DiscordimportPlan, DiscordimportPlanChannel, DiscordimportPlanRole } from '../../types/rest'
 import { roleColorCss } from '../../shared/lib/permissions'
 import { t } from '../../i18n'
-import { importHintText } from '../lib/discordImportHints'
+import { importHintText, importRightNames } from '../lib/discordImportHints'
 
 // roles are the Discord roles to choose for (the plan of a preview without a
 // mapping lists them all); roleMap says which of them join an existing role.
@@ -137,6 +137,7 @@ function sameNameHint(role: DiscordimportPlanRole): string {
     <section class="rounded-lg border border-mnema-hairline bg-mnema-surface px-4 py-3 text-xs text-mnema-tertiary">
       <div class="font-medium text-mnema-muted">{{ $t('discordImport.everyoneTitle') }}</div>
       <p>{{ $t('discordImport.everyoneBody', { list: plan.everyone.permission_keys.map(permName).join(', ') || $t('discordImport.noPermissions') }) }}</p>
+      <p v-if="plan.everyone.not_carried_over?.length" class="mt-1 text-mnema-muted" data-testid="import-not-carried-over">{{ $t('discordImport.notCarriedOver', { list: importRightNames(plan.everyone.not_carried_over) }) }}</p>
     </section>
 
     <section v-if="plan.skipped.length" class="rounded-lg border border-mnema-hairline bg-mnema-surface px-4 py-3 text-xs text-mnema-tertiary" data-testid="import-skipped">

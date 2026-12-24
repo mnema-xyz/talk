@@ -65,6 +65,12 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// errBackupRunning refuses what deletes stored files during an online backup:
+// the backup's database would name files its copy of the storage lacks.
+func errBackupRunning() error {
+	return httpx.ErrConflict("a backup is running; try again when it has finished")
+}
+
 // prune handles POST /api/admin/media/prune.
 //
 // @Summary Delete old chat attachments
@@ -78,6 +84,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 // @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): malformed JSON, unknown JSON fields, bad IDs or failed validation."
 // @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
 // @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: only the Owner may do this, or cross-origin request rejected."
+// @Failure 409 {object} httpx.ErrorResponse "CONFLICT: an online backup is running; nothing was deleted."
 // @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
 // @Header 429 {integer} Retry-After "Seconds until the client may retry."
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
@@ -95,8 +102,14 @@ func (h *Handler) prune(w http.ResponseWriter, r *http.Request) error {
 	if days < 1 {
 		return httpx.ErrInvalidInput("retention is disabled; pass days explicitly")
 	}
-	n, err := PruneOlderThan(r.Context(), h.DB, h.Store, days)
-	res := PruneResult{PrunedCount: n, CutoffDays: days}
+	res := PruneResult{CutoffDays: days}
+	ran, err := h.DB.TryOutsideBackup(r.Context(), func() (err error) {
+		res.PrunedCount, err = PruneOlderThan(r.Context(), h.DB, h.Store, days)
+		return err
+	})
+	if !ran && err == nil {
+		return errBackupRunning()
+	}
 	var skipped *PruneSkippedError
 	if errors.As(err, &skipped) {
 		// The run worked; storage refused some keys. Report what was pruned.
@@ -151,7 +164,7 @@ type PruneResult struct {
 // orphans handles GET /api/admin/media/orphans.
 //
 // @Summary Count orphaned media objects
-// @Description Objects in storage (uploads/, avatars/, banners/, covers/, exports/) that no row refers to (a media row, or for exports/ the row of a data export), older than 24 hours: left behind by a failed delete or a crash during an upload or an export. Nothing shows them; they only take space. Lists the whole bucket prefix, so it may take a while. Owner only (403 otherwise).
+// @Description Objects in storage (uploads/, avatars/, banners/, covers/, wiki/, emoji/, exports/) that no row refers to (a media row, for emoji/ a custom emoji, for exports/ the row of a data export), older than 24 hours: left behind by a failed delete or a crash during an upload or an export. Nothing shows them; they only take space. Lists the whole bucket prefix, so it may take a while. Owner only (403 otherwise).
 // @ID getMediaOrphans
 // @Tags Admin
 // @Produce json
@@ -198,7 +211,7 @@ func (h *Handler) cleanupOrphans(w http.ResponseWriter, r *http.Request) error {
 		return err
 	})
 	if !ran && err == nil {
-		return httpx.ErrConflict("a backup is running; try again when it has finished")
+		return errBackupRunning()
 	}
 	if o != nil && o.Deleted > 0 {
 		slog.Info("orphaned media removed", "audit", "media_orphans", "admin_id", admin.ID, "admin", admin.Username, "deleted", o.Deleted, "bytes", o.Bytes)

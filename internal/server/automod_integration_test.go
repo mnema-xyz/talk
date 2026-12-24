@@ -6,11 +6,13 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/mnema-xyz/talk/v3/internal/automod"
 	"github.com/mnema-xyz/talk/v3/internal/events"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
 )
@@ -355,6 +357,31 @@ func TestExemptRolesAndChannelsSkipTheRule(t *testing.T) {
 	wantStatus(t, "member in the exempt channel", f.say(f.member, offtopic, "spam"), http.StatusCreated)
 	wantStatus(t, "exempt role", f.say(vip, f.general, "spam"), http.StatusCreated)
 	wantStatus(t, "exempt role, edit", vip.put("/api/channels/"+f.general.String()+"/messages/"+f.a.send(vip, f.general, "fine").String(), map[string]any{"content": "spam"}), http.StatusOK)
+}
+
+func TestARuleStaysEditableAfterAnExemptRoleAndChannelWereDeleted(t *testing.T) {
+	f := newAutomodFixture(t)
+	gone, kept := createRole(t, f.admin, "gone", 0), createRole(t, f.admin, "kept", 0)
+	channel := f.a.createChannel(f.admin, "old", "text")
+	rule := wordRule("No spam", "block", "spam")
+	rule["exempt_roles"], rule["exempt_channels"] = []uuid.UUID{gone, kept}, []uuid.UUID{channel}
+	created := f.admin.post("/api/admin/automod/rules", rule)
+	wantStatus(t, "create", created, http.StatusCreated)
+	var stored automod.Rule
+	created.decode(t, &stored)
+	wantStatus(t, "delete the role", f.admin.delete("/api/admin/roles/"+gone.String()), http.StatusNoContent)
+	wantStatus(t, "delete the channel", f.admin.delete("/api/admin/channels/"+channel.String()), http.StatusNoContent)
+
+	// The dialog sends back what the rule holds.
+	rule["enabled"] = false
+	res := f.admin.put("/api/admin/automod/rules/"+stored.ID.String(), rule)
+	wantStatus(t, "switch the rule off", res, http.StatusOK)
+	res.decode(t, &stored)
+	if stored.Enabled || !slices.Equal(stored.ExemptRoles, []uuid.UUID{kept}) || len(stored.ExemptChannels) != 0 {
+		t.Errorf("stored = %+v", stored)
+	}
+	rule["exempt_roles"] = []uuid.UUID{uuid.New()}
+	wantStatus(t, "a role that never was in the rule", f.admin.put("/api/admin/automod/rules/"+stored.ID.String(), rule), http.StatusBadRequest)
 }
 
 func TestInADirectMessageOnlyLinksAndMentionSpamApplyAndNoTextIsKept(t *testing.T) {

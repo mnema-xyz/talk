@@ -6,6 +6,7 @@ package moderation
 
 import (
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -82,8 +83,10 @@ func (h *Handler) getAutomod(w http.ResponseWriter, r *http.Request) error {
 }
 
 // parseRule reads and validates a rule body and checks the roles and channels
-// it exempts exist.
-func (h *Handler) parseRule(r *http.Request) (automod.RuleInput, error) {
+// it exempts exist. stored is the rule it replaces, if any: a role or channel
+// that rule exempts and that was deleted since is dropped, or the rule could
+// not be changed any more.
+func (h *Handler) parseRule(r *http.Request, stored automod.Rule) (automod.RuleInput, error) {
 	var in automod.RuleInput
 	if err := httpx.DecodeJSON(r, &in); err != nil {
 		return in, err
@@ -96,20 +99,29 @@ func (h *Handler) parseRule(r *http.Request) (automod.RuleInput, error) {
 	if err != nil {
 		return in, err
 	}
+	knownRole := func(id uuid.UUID) bool { _, ok := snap.Role(id); return ok }
+	// A conversation's call Talk is no community channel: a rule naming it
+	// would hand its id to every Administrator, so it is as unknown as a
+	// channel that does not exist.
+	knownChannel := func(id uuid.UUID) bool { return snap.KnowsChannel(id) && !snap.IsDMTalk(id) }
+	in.ExemptRoles = dropDeleted(in.ExemptRoles, stored.ExemptRoles, knownRole)
+	in.ExemptChannels = dropDeleted(in.ExemptChannels, stored.ExemptChannels, knownChannel)
 	for _, id := range in.ExemptRoles {
-		if _, ok := snap.Role(id); !ok {
+		if !knownRole(id) {
 			return in, httpx.ErrInvalidInput("exempt_roles: unknown role " + id.String())
 		}
 	}
 	for _, id := range in.ExemptChannels {
-		// A conversation's call Talk is no community channel: a rule naming it
-		// would hand its id to every Administrator, so it is as unknown as a
-		// channel that does not exist.
-		if !snap.KnowsChannel(id) || snap.IsDMTalk(id) {
+		if !knownChannel(id) {
 			return in, httpx.ErrInvalidInput("exempt_channels: unknown channel " + id.String())
 		}
 	}
 	return in, nil
+}
+
+// dropDeleted returns ids without those that are gone but were stored before.
+func dropDeleted(ids, stored []uuid.UUID, known func(uuid.UUID) bool) []uuid.UUID {
+	return slices.DeleteFunc(ids, func(id uuid.UUID) bool { return !known(id) && slices.Contains(stored, id) })
 }
 
 // createRule handles POST /api/admin/automod/rules.
@@ -132,7 +144,7 @@ func (h *Handler) parseRule(r *http.Request) (automod.RuleInput, error) {
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
 // @Router /api/admin/automod/rules [post]
 func (h *Handler) createRule(w http.ResponseWriter, r *http.Request) error {
-	in, err := h.parseRule(r)
+	in, err := h.parseRule(r, automod.Rule{})
 	if err != nil {
 		return err
 	}
@@ -148,7 +160,7 @@ func (h *Handler) createRule(w http.ResponseWriter, r *http.Request) error {
 // updateRule handles PUT /api/admin/automod/rules/{id}.
 //
 // @Summary Replace an automod rule
-// @Description Replaces every setting of a rule; its kind cannot change. Needs the Administrator permission. Recorded in the audit log as automod.rule_update.
+// @Description Replaces every setting of a rule; its kind cannot change. Exempt roles and channels the rule already had and that were deleted since are dropped. Needs the Administrator permission. Recorded in the audit log as automod.rule_update.
 // @ID updateAutomodRule
 // @Tags Moderation
 // @Accept json
@@ -170,7 +182,15 @@ func (h *Handler) updateRule(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	in, err := h.parseRule(r)
+	rules, _, err := automod.ListRules(r.Context(), h.DB)
+	if err != nil {
+		return err
+	}
+	var stored automod.Rule // empty for an unknown id, which UpdateRule refuses
+	if i := slices.IndexFunc(rules, func(rule automod.Rule) bool { return rule.ID == id }); i >= 0 {
+		stored = rules[i]
+	}
+	in, err := h.parseRule(r, stored)
 	if err != nil {
 		return err
 	}

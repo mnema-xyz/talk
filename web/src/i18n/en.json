@@ -576,9 +576,11 @@
       "srvTooManyOpenTalksFor": "Too many Talks are open for this lobby.",
       "srvTooManyOverwrites": "Too many permission overrides.",
       "srvTooManyRequests": "Too many requests. Try again in a moment.",
+      "srvTooManyRequestsAtOnce": "Too many requests at the same time. Wait until one is done.",
       "srvTooManyRoles": "Too many roles.",
       "srvTooManyRolesThisServer": "Too many roles. This community has {a} and the import adds {b} (at most {c}).",
       "srvTooManySearchesAtOnce": "Too many searches at once. Wait for the running ones to finish.",
+      "srvTooManySummariesAtOnce": "The unread messages are being counted several times already. Try again in a moment.",
       "srvTooManyUnsentFilesAt": "Too many unsent files (at most {a}). Send or remove some first.",
       "srvTypeMustBeTextVoice": "The type must be “text”, “voice” or “forum”.",
       "srvTypeMustBeRoleOr": "The type must be “role” or “member”.",
@@ -4969,6 +4971,7 @@
     "adminDropped": "Administrator is never imported.",
     "everyoneTitle": "Discord’s @everyone",
     "everyoneBody": "For information only: your own @everyone role is not changed. Discord’s had: {list}",
+    "notCarriedOver": "Not carried over: Discord’s @everyone could not do this, members here can: {list}. Check the permissions after the import.",
     "skippedTitle": "Skipped, no counterpart here",
     "note": {
       "announcement_to_text": "an announcement channel becomes a text channel",
@@ -4976,7 +4979,24 @@
       "forum_to_text": "a forum channel becomes a text channel",
       "topic_shortened": "the topic was shortened",
       "slow_mode_capped": "slow mode is capped at {seconds} seconds",
-      "age_restriction_not_imported": "the age restriction is not imported"
+      "age_restriction_not_imported": "the age restriction is not imported",
+      "hidden_from_everyone": "hidden from @everyone, as on Discord",
+      "join_closed_to_everyone": "@everyone cannot join, as on Discord",
+      "roles_left_out": "stays closed for {roles}: check the permissions of this channel after the import",
+      "write_closed_to_everyone": "@everyone cannot write, as on Discord",
+      "roles_read_only": "stays read-only for {roles}: check the permissions of this channel after the import",
+      "rights_not_carried_over": "not carried over, @everyone may do it here: {rights}"
+    },
+    "right": {
+      "link_previews": "Show link previews",
+      "read_history": "Read earlier messages",
+      "voice_activity": "Speak without push-to-talk",
+      "change_name": "Change their own name",
+      "slash_commands": "Use slash commands",
+      "raise_hand": "Raise a hand in a Stage",
+      "start_threads": "Start threads",
+      "write_in_threads": "Write in threads",
+      "create_polls": "Create polls"
     },
     "skipped": {
       "channel_type_unsupported": "{name} (Discord channel type {type} has no counterpart)"

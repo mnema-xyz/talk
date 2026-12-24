@@ -64,6 +64,21 @@ func TestMediaPruningHoldsOffDuringABackup(t *testing.T) {
 	}
 }
 
+func TestManualPruningIsRefusedDuringABackup(t *testing.T) {
+	f := mediaDB(t)
+	id := f.attachment(t, "uploads/expired", false)
+	execMedia(t, f.p, `UPDATE media SET created_at = NOW() - INTERVAL '30 days' WHERE id = $1`, id)
+	f.backupRunning(t)
+	err := f.h.prune(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/?days=7", nil))
+	var apiErr *httpx.APIError
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusConflict {
+		t.Fatalf("err = %v, want 409", err)
+	}
+	if !f.store.Has("uploads/expired") {
+		t.Fatal("pruning deleted an object during a backup")
+	}
+}
+
 func TestOrphanCleanupIsRefusedDuringABackup(t *testing.T) {
 	f := mediaDB(t)
 	f.store.Put("uploads/orphan", []byte("x"), time.Now().Add(-48*time.Hour))

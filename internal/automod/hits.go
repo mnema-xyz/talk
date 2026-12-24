@@ -63,6 +63,8 @@ type snapshotMessage struct {
 // It never fails the message: the queue is a best-effort record, logged when
 // it cannot be written.
 func (e *Engine) record(ctx context.Context, p Post, dm bool, r *compiled, outcome string, message uuid.UUID) {
+	ctx, cancel := afterwards(ctx)
+	defer cancel()
 	opened, err := e.insertHit(ctx, p, dm, r, outcome, message)
 	if err != nil {
 		slog.Error("automod hit not recorded", "rule", r.Name, "err", err)

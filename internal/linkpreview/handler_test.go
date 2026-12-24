@@ -75,7 +75,7 @@ func assertBusyHeaders(t *testing.T, res *http.Response) {
 	if res.Header.Get("Retry-After") != "1" {
 		t.Fatalf("expected Retry-After 1, got %q", res.Header.Get("Retry-After"))
 	}
-	if res.Header.Get("Cache-Control") != "" {
+	if res.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("unexpected Cache-Control: %q", res.Header.Get("Cache-Control"))
 	}
 }

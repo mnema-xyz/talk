@@ -147,11 +147,15 @@ func TestOldRevisionsArePrunedButNotThoseAKeptRestorePointsTo(t *testing.T) {
 	if _, err := w.s.RestoreRevision(ctx, w.bob, p.Slug, 2, RestoreInput{BaseRev: 5}, false); err != nil {
 		t.Fatal(err)
 	}
-	// The first six revisions are older than the quarter the daily last ones are kept for.
+	// Revision 7 replaces the restore. The first seven revisions are older than
+	// the quarter the daily last ones are kept for after they were replaced.
+	if _, err := w.edit(p.Slug, 6, "seven"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := w.p.Exec(ctx, `UPDATE wiki_revisions SET created_at = created_at - interval '200 days'`); err != nil {
 		t.Fatal(err)
 	}
-	for rev := 6; rev < 103; rev++ { // up to revision 103: the latest 100 are 4 to 103
+	for rev := 7; rev < 103; rev++ { // up to revision 103: the latest 100 are 4 to 103
 		if _, err := w.edit(p.Slug, rev, strings.Repeat("w", rev)); err != nil {
 			t.Fatal(err)
 		}
@@ -216,6 +220,48 @@ func TestAFloodOfSavesDoesNotPushTheGoodRevisionOut(t *testing.T) {
 	}
 	if _, err := w.s.RestoreRevision(ctx, w.alice, p.Slug, good.Page.Rev, RestoreInput{BaseRev: rev}, false); err != nil {
 		t.Fatalf("restore the good revision: %v", err)
+	}
+}
+
+// The days a revision is kept count from its replacement: a text that was the
+// page for months is kept like one saved yesterday, and goes 90 days later.
+func TestATextThatWasThePageForMonthsStaysRestorable(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	p := w.page(t, "House rules", nil)
+	good, err := w.s.Change(ctx, w.alice, p.Slug, PageChange{BaseRev: 1, Content: ptr("the good rules")}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	age := func(days int) {
+		t.Helper()
+		if _, err := w.p.Exec(ctx, `UPDATE wiki_revisions SET created_at = created_at - make_interval(days => $2) WHERE page_id = $1`, p.ID, days); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rev := good.Page.Rev
+	save := func(n int) {
+		t.Helper()
+		for i := range n {
+			e, err := w.edit(p.Slug, rev, []string{"other one", "other two"}[i%2])
+			if err != nil {
+				t.Fatal(err)
+			}
+			rev = e.Page.Rev
+		}
+	}
+	age(KeepRevisionDays + 10)
+	save(KeepRevisions + 5)
+	if r, err := w.s.Revision(ctx, p.Slug, good.Page.Rev, true); err != nil || *r.Content != "the good rules" {
+		t.Fatalf("the text of the last months is gone: %v", err)
+	}
+	if _, err := w.s.Revision(ctx, p.Slug, 1, true); err == nil {
+		t.Fatal("a revision replaced more than 90 days ago is still kept")
+	}
+	age(KeepRevisionDays + 1)
+	save(KeepRevisions + 1)
+	if _, err := w.s.Revision(ctx, p.Slug, good.Page.Rev, true); err == nil {
+		t.Fatal("90 days after its replacement the revision is still kept")
 	}
 }
 

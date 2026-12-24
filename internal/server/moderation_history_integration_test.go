@@ -239,6 +239,7 @@ func TestNotesNeverReachTheMemberTheirExportOrTheAuditReaders(t *testing.T) {
 	f := newHistoryFixture(t)
 	secret := "watch this one, secret-moderator-wording"
 	f.addNote(f.mod, f.member, secret, true)
+	wantStatus(t, "timeout", f.admin.post("/api/admin/users/"+f.member.user.ID.String()+"/timeout", map[string]any{"duration_seconds": 60}), http.StatusOK)
 
 	// Not in anything the member can fetch about themselves.
 	for _, path := range []string{"/api/users/me", "/api/members", "/api/users/me/export"} {
@@ -252,10 +253,14 @@ func TestNotesNeverReachTheMemberTheirExportOrTheAuditReaders(t *testing.T) {
 	f.a.waitForExport(f.member)
 	dl := f.member.get("/api/users/me/export/download")
 	wantStatus(t, "download", dl, http.StatusOK)
-	for name, content := range unzipAll(t, dl.body) {
-		if strings.Contains(content, "secret-moderator-wording") || strings.Contains(strings.ToLower(content), "moderation_note") {
+	files := unzipAll(t, dl.body)
+	for name, content := range files {
+		if strings.Contains(content, "secret-moderator-wording") || strings.Contains(content, "moderation.note") || strings.Contains(content, "moderation_note") {
 			t.Errorf("%s of the export holds moderator data", name)
 		}
+	}
+	if !strings.Contains(files["audit.json"], "moderation.timeout") {
+		t.Errorf("what staff did to the account is missing: %s", files["audit.json"])
 	}
 
 	// The audit log says that a note was written, never what it says, and only

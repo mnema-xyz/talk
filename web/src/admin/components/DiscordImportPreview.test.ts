@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DiscordImportPreview from './DiscordImportPreview.vue'
 import { setLocale, t } from '../../i18n'
-import { IMPORT_NOTE_CODES, IMPORT_SKIP_CODES } from '../lib/discordImportHints'
+import { IMPORT_NOTE_CODES, IMPORT_RIGHT_CODES, IMPORT_SKIP_CODES } from '../lib/discordImportHints'
 
 const base: DiscordimportPlan = {
   code: 'AbCdEf123456', template_name: '', source_name: 'Source', server_name: '',
@@ -52,10 +52,53 @@ describe('DiscordImportPreview', () => {
     expect(groups[1]).toContain('a note')
   })
 
+  it('says in both languages which channels stay closed, and for whom', () => {
+    const plan: DiscordimportPlan = {
+      ...base,
+      channels: [{
+        source_id: '2', category_source_id: '1', category: 'Empty', name: 'staff', type: 'text', source_type: 'text', topic: '', slow_mode_seconds: 0, user_limit: 0, private: true, overwrites: [],
+        notes: ['hidden', 'closed for some'], note_hints: [{ code: 'hidden_from_everyone', params: {} }, { code: 'roles_left_out', params: { roles: 'Verified, Guests' } }]
+      }],
+      counts: { categories: 1, channels: 1, roles: 1 }
+    }
+    const row = () => mount(DiscordImportPreview, { props: { plan } }).get('[data-testid="import-channel"]')
+    expect(row().find('[aria-label="private"]').exists()).toBe(true)
+    expect(row().text()).toContain('hidden from @everyone, as on Discord')
+    expect(row().text()).toContain('stays closed for Verified, Guests')
+    const english = row().text()
+    setLocale('de')
+    expect(row().text()).toContain(t('discordImport.note.hidden_from_everyone'))
+    expect(row().text()).toContain(t('discordImport.note.roles_left_out', { roles: 'Verified, Guests' }))
+    expect(row().text()).not.toBe(english)
+  })
+
+  it('names in both languages what is not carried over, for the server and for a channel', () => {
+    const plan: DiscordimportPlan = {
+      ...base,
+      everyone: { ...base.everyone, not_carried_over: ['attach_files', 'write_in_threads'] },
+      channels: [{
+        source_id: '2', category_source_id: '1', category: 'Empty', name: 'news', type: 'text', source_type: 'text', topic: '', slow_mode_seconds: 0, user_limit: 0, private: false, overwrites: [],
+        notes: ['read-only', 'rights'], note_hints: [{ code: 'write_closed_to_everyone', params: {} }, { code: 'rights_not_carried_over', params: { rights: ['read_history', 'create_member_invites'] } }]
+      }],
+      counts: { categories: 1, channels: 1, roles: 1 }
+    }
+    const text = (id: string) => mount(DiscordImportPreview, { props: { plan } }).get(`[data-testid="${id}"]`).text()
+    expect(text('import-not-carried-over')).toContain('Attach files, Write in threads')
+    expect(text('import-channel')).toContain('@everyone cannot write, as on Discord')
+    expect(text('import-channel')).toContain('@everyone may do it here: Read earlier messages, Create invites')
+    setLocale('de')
+    expect(text('import-not-carried-over')).toContain(`${t('perm.attach_files.name')}, ${t('discordImport.right.write_in_threads')}`)
+    expect(text('import-channel')).toContain(t('discordImport.note.write_closed_to_everyone'))
+    expect(text('import-channel')).toContain(`${t('discordImport.right.read_history')}, ${t('perm.create_member_invites.name')}`)
+    expect(text('import-channel')).not.toContain('Read earlier messages')
+    expect(mount(DiscordImportPreview, { props: { plan: base } }).find('[data-testid="import-not-carried-over"]').exists()).toBe(false)
+  })
+
   it('has a translation in both locales for every hint code the server can send', () => {
     const keys = [
       ...IMPORT_NOTE_CODES.map(c => `discordImport.note.${c}`),
-      ...IMPORT_SKIP_CODES.map(c => `discordImport.skipped.${c}`)
+      ...IMPORT_SKIP_CODES.map(c => `discordImport.skipped.${c}`),
+      ...IMPORT_RIGHT_CODES.map(c => `discordImport.right.${c}`)
     ]
     for (const l of ['en', 'de'] as const) {
       setLocale(l)

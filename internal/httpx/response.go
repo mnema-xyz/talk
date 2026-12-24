@@ -171,9 +171,17 @@ func AsAPIError(err error) (*APIError, bool) {
 	return nil, false
 }
 
-// WriteJSON writes v as JSON with the given status.
+// WriteJSON writes v as JSON with the given status. An error is never kept by
+// a cache, whatever lifetime the handler had set for its answer: a browser that
+// stored a short failure under an immutable address would never ask again.
 func WriteJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	h := w.Header()
+	if status >= http.StatusBadRequest {
+		h.Set("Cache-Control", "no-store")
+		h.Del("ETag")
+		h.Del("Last-Modified")
+	}
+	h.Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }

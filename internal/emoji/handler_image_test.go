@@ -1,11 +1,37 @@
 package emoji
 
 import (
+	"context"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v3/internal/media"
 )
+
+// failingStore is an object storage that is restarting.
+type failingStore struct{ media.Store }
+
+func (failingStore) GetObjectFrom(context.Context, string, int64) (io.ReadCloser, error) {
+	return nil, errors.New("storage is restarting")
+}
+
+// The address of an emoji never changes, so a browser that kept a failure for
+// the lifetime of the picture would show it broken for a year.
+func TestAFailureToReadAnEmojiIsNotCached(t *testing.T) {
+	h := &Handler{Store: failingStore{}}
+	w := httptest.NewRecorder()
+	httpx.Handle(func(w http.ResponseWriter, r *http.Request) error {
+		return h.writeImage(w, r, "key", TypePNG, strings.Repeat("ab", 32), false)
+	})(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != http.StatusInternalServerError || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("ETag") != "" {
+		t.Errorf("status %d with %v", w.Code, w.Header())
+	}
+}
 
 func TestWriteImageRevalidatesWithWeakAndListedValidators(t *testing.T) {
 	hash := strings.Repeat("ab", 32)

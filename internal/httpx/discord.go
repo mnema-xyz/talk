@@ -37,11 +37,16 @@ func WriteDiscordRateLimit(w http.ResponseWriter, retry time.Duration, global bo
 }
 
 // WriteDiscordError renders err in Discord's error shape. Anything that is
-// not an *APIError collapses to a logged, sanitized 500.
+// not an *APIError collapses to a logged, sanitized 500. A 429 that knows its
+// waiting time says it like every other rate limit.
 func WriteDiscordError(w http.ResponseWriter, err error) {
 	ae, ok := AsAPIError(err)
 	if !ok {
 		ae = ErrServer(err)
+	}
+	if ae.Status == http.StatusTooManyRequests && ae.RetryAfter > 0 {
+		WriteDiscordRateLimit(w, ae.RetryAfter, false)
+		return
 	}
 	if ae.RetryAfter > 0 {
 		w.Header().Set("Retry-After", retryAfterSeconds(ae.RetryAfter))

@@ -23,13 +23,16 @@ type Orphans struct {
 
 // orphanPrefixes are the key spaces the app writes. Other objects in a
 // shared bucket are never looked at.
-var orphanPrefixes = []string{"uploads/", "avatars/", "banners/", "covers/", "exports/"}
+var orphanPrefixes = []string{"uploads/", "avatars/", "banners/", "covers/", "wiki/", "emoji/", "exports/"}
 
 // Objects of these key spaces are referred to by media rows, except a data
-// export's archive, which its data_exports row names.
+// export's archive, which its data_exports row names, and the pictures of a
+// custom emoji (the image and the first frame of an animation).
 const (
 	mediaKeys  = `SELECT s3_key FROM media WHERE s3_key = ANY($1) AND NOT is_deleted`
 	exportKeys = `SELECT s3_key FROM data_exports WHERE s3_key = ANY($1)`
+	emojiKeys  = `SELECT s3_key FROM custom_emoji WHERE s3_key = ANY($1)
+		UNION ALL SELECT still_s3_key FROM custom_emoji WHERE still_s3_key = ANY($1)`
 )
 
 // orphanMinAge skips objects younger than this: an upload stores its object
@@ -71,8 +74,11 @@ func FindOrphans(ctx context.Context, p *db.Pool, store Store, remove bool) (*Or
 
 // orphanLookup is the query that finds which keys of prefix a row refers to.
 func orphanLookup(prefix string) string {
-	if prefix == "exports/" {
+	switch prefix {
+	case "exports/":
 		return exportKeys
+	case "emoji/":
+		return emojiKeys
 	}
 	return mediaKeys
 }

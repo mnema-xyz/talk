@@ -1,6 +1,7 @@
 package readstate
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -28,7 +29,7 @@ import (
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
 // @Router /api/read-state [get]
 func (a API) readState(w http.ResponseWriter, r *http.Request) error {
-	states, err := GetReadStates(r.Context(), a.DB, auth.UserFrom(r.Context()))
+	states, err := a.countUnread(r.Context(), auth.UserFrom(r.Context()))
 	if err != nil {
 		return err
 	}
@@ -37,6 +38,16 @@ func (a API) readState(w http.ResponseWriter, r *http.Request) error {
 	}
 	httpx.WriteJSON(w, http.StatusOK, states)
 	return nil
+}
+
+// countUnread is GetReadStates in one of the member's places (see slots.go).
+func (a API) countUnread(ctx context.Context, user *auth.User) ([]ReadState, error) {
+	done, err := counting.acquire(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	return GetReadStates(ctx, a.DB, user)
 }
 
 // channelParam returns the {channelID} of an existing channel (text or

@@ -24,7 +24,7 @@ func (h *Handler) StoreFilePart(ctx context.Context, part *multipart.Part) (*Sto
 }
 
 // DiscardFile deletes a stored file that will not be used.
-func (h *Handler) DiscardFile(ctx context.Context, f *StoredFile) { h.discard(ctx, f.key) }
+func (h *Handler) DiscardFile(ctx context.Context, f *StoredFile) { h.drop(ctx, f) }
 
 // RecordFile attaches a stored file to a message inside tx.
 func (h *Handler) RecordFile(ctx context.Context, tx pgx.Tx, f *StoredFile, uploader, channel, message uuid.UUID) error {
@@ -41,12 +41,14 @@ func (h *Handler) RecordFile(ctx context.Context, tx pgx.Tx, f *StoredFile, uplo
 func (h *Handler) FormError(ctx context.Context, err error) error { return h.formError(ctx, err) }
 
 // GlobalLimit returns ctx carrying the global upload limit (webhooks have no
-// member, hence no role) and the transport body ceiling for the request.
-func (h *Handler) GlobalLimit(ctx context.Context) (context.Context, int64, error) {
+// member, hence no role) and the uploader its files are booked to, and the
+// transport body ceiling for the request.
+func (h *Handler) GlobalLimit(ctx context.Context, uploader uuid.UUID) (context.Context, int64, error) {
 	v, err := h.Perms.GlobalUploadLimitBytes(ctx)
 	if err != nil {
 		return ctx, 0, err
 	}
 	limit := min(h.MaxUploadBytes, v)
+	ctx = context.WithValue(ctx, uploaderKey{}, uploader)
 	return WithUploadLimit(ctx, limit), bodyLimit(limit), nil
 }

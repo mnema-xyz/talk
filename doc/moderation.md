@@ -608,11 +608,17 @@ they outlive the accounts they mention.
 
 The request body is captured whatever its `Content-Type` says, and a body that
 is not a JSON object or is too large is marked (`request_unparsed`,
-`request_truncated`) instead of dropped. The `changes` of an edit do not come
-from the request at all: the audited fields are read before and after the
-change and compared, so they show what really happened. If an entry grows
-beyond its size limit, the request is trimmed first (`request_truncated`), then
-`after`, `before` and `params`; `changes` is kept.
+`request_truncated`) instead of dropped. A field named twice (in any letter
+case) shows its last value that is not null, and `request_repeated` lists all of
+them. Characters the database cannot store are replaced, and an entry it still
+refuses is written without its details (`details_unavailable`), so nothing a
+request contains keeps the action off the record. The entry is written after the
+action: when the database cannot be reached at that moment, the action stands and
+only the server log names it (`audit log write failed`). The `changes` of an edit do not come from the
+request at all: the audited fields are read before and after the change and
+compared, so they show what really happened. If an entry grows beyond its size
+limit, the request is trimmed first (`request_truncated`), then `after`,
+`before` and `params`; `changes` is kept.
 
 ### Access
 

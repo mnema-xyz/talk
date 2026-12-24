@@ -43,6 +43,16 @@ func TestVPSCaddyStackTrustsOnlyItsProxy(t *testing.T) {
 	}
 }
 
+// Coolify and Dokploy route through Traefik, which drops a container from its
+// routes while it is unhealthy. Chat works without the object storage, so the
+// check must not fail with it (doc/deployment.md, health probes).
+func TestTheTemplateBehindARoutingProxyChecksLivenessOnly(t *testing.T) {
+	compose := platformCompose(t, "coolify")
+	if !strings.Contains(compose, "http://127.0.0.1:8080/api/health/live ") || strings.Contains(compose, ":8080/api/health ") {
+		t.Error("the app's health check must ask /api/health/live")
+	}
+}
+
 // Every template publishes the app port the same way, so PUBLISH_ADDR (which
 // the platform notes tell the user to set) works in all of them that publish it.
 func TestPlatformTemplatesPublishTheAppPortThroughPublishAddr(t *testing.T) {

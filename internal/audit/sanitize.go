@@ -46,7 +46,7 @@ func SanitizeDetails(details map[string]any) map[string]any {
 		return map[string]any{}
 	}
 	out, _ := sanitize(details, 0).(map[string]any)
-	for _, key := range []string{"request", "after", "before", "params"} {
+	for _, key := range []string{"request", "request_repeated", "after", "before", "params"} {
 		if size(out) <= maxDetailBytes {
 			return out
 		}
@@ -103,7 +103,7 @@ func sanitize(v any, depth int) any {
 	case []any:
 		return sanitizeList(x, depth)
 	case Content:
-		return clip(string(x), MaxContentRunes)
+		return clip(storable(string(x)), MaxContentRunes)
 	case string:
 		return cleanString(x)
 	default:
@@ -154,6 +154,7 @@ func sanitizeMap(m map[string]any, depth int) map[string]any {
 		if n++; n > maxItems {
 			break
 		}
+		k = storable(k)
 		if secretKey(k) {
 			out[k] = redacted
 			continue
@@ -178,7 +179,7 @@ func sanitizeList(list []any, depth int) []any {
 // address (so a change is still visible): paths can carry tokens too
 // (https://host/hooks/<token>). Other strings are only bounded in length.
 func cleanString(s string) string {
-	return clip(urlPattern.ReplaceAllStringFunc(s, func(raw string) string {
+	return clip(urlPattern.ReplaceAllStringFunc(storable(s), func(raw string) string {
 		u, err := url.Parse(raw)
 		if err != nil || u.Host == "" {
 			return "[url]"
@@ -186,6 +187,12 @@ func cleanString(s string) string {
 		sum := sha256.Sum256([]byte(raw))
 		return strings.ToLower(u.Scheme) + "://" + u.Host + " [sha256:" + hex.EncodeToString(sum[:4]) + "]"
 	}), maxStringRunes)
+}
+
+// storable replaces what PostgreSQL cannot keep in a text or JSON value (the
+// zero character, invalid UTF-8), so no input can make an entry unwritable.
+func storable(s string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "\uFFFD")
 }
 
 // urlPattern finds web addresses anywhere in a string, in any letter case.

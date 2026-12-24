@@ -131,6 +131,9 @@ func (e *mimeError) Error() string { return e.msg }
 // never the client header, is authoritative. Adopted from mnema.xyz.
 func reconcileMIME(declared string, head []byte, allow map[string]bool, imageOnly bool) (string, error) {
 	sniffed := normalizeMIME(http.DetectContentType(head))
+	if declared == "audio/mpeg" && sniffed == "application/octet-stream" && startsWithMP3Frame(head) {
+		sniffed = "audio/mpeg" // DetectContentType knows an MP3 only by its ID3 tag
+	}
 
 	if concreteSniff[sniffed] {
 		if !allow[sniffed] {

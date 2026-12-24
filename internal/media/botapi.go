@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/mnema-xyz/talk/v3/internal/auth"
 	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
 	"github.com/mnema-xyz/talk/v3/internal/httpx"
 )
@@ -15,7 +16,7 @@ import (
 // MountBot registers the bot API's file upload and download routes (the bot
 // authentication middleware must already apply). send is the per-channel send limit.
 func (h *Handler) MountBot(r chi.Router, send func(http.Handler) http.Handler) {
-	r.With(httpx.MaxBodyDiscord(h.UploadBodyLimit()), send).Post("/channels/{channelID}/upload", httpx.HandleDiscord(h.botUpload))
+	r.With(httpx.MaxBodyDiscord(h.UploadBodyLimit()), send, h.InFlight.By(auth.UserKey, httpx.WriteDiscordError)).Post("/channels/{channelID}/upload", httpx.HandleDiscord(h.botUpload))
 	r.Get("/media/{id}", httpx.HandleDiscord(h.botDownload))
 }
 

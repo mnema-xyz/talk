@@ -51,6 +51,8 @@ type storedUpload struct {
 	size     int64
 	// width and height are a picture's size; nil for anything else.
 	width, height *int
+	// uploader is the account that sent it, for bookUnused.
+	uploader uuid.UUID
 }
 
 // errFileTooLarge stops a streamed file at the size limit.
@@ -110,7 +112,7 @@ func (f *uploadForm) readParts(mr *multipart.Reader) error {
 
 func (f *uploadForm) discardStored() {
 	if f.stored != nil {
-		f.h.discard(f.ctx, f.stored.key)
+		f.h.drop(f.ctx, f.stored)
 	}
 }
 
@@ -253,10 +255,11 @@ func (h *Handler) storePart(ctx context.Context, part *multipart.Part) (*storedU
 	key := storageKey("uploads", id, mimeType)
 	stored := h.toStore(ctx, mimeType, body)
 	if err := h.Store.Upload(ctx, key, stored, mimeType, -1); err != nil {
+		h.bookUnused(ctx, uploaderOf(ctx), stored.n)
 		return nil, h.uploadError(ctx, err, body)
 	}
 	width, height := pictureSize(mimeType, stored.head)
-	return &storedUpload{id: id, key: key, filename: filename, mime: mimeType, size: stored.n, width: width, height: height}, nil
+	return &storedUpload{id: id, key: key, filename: filename, mime: mimeType, size: stored.n, width: width, height: height, uploader: uploaderOf(ctx)}, nil
 }
 
 func (h *Handler) readUploadHeader(ctx context.Context, part *multipart.Part) ([]byte, error) {
@@ -315,7 +318,13 @@ func (h *Handler) formError(ctx context.Context, err error) error {
 	return httpx.ErrInvalidInput("invalid multipart form")
 }
 
-// discard deletes a stored upload that will not be used.
+// drop deletes a file that was just stored and will not be used.
+func (h *Handler) drop(ctx context.Context, f *storedUpload) {
+	h.discard(ctx, f.key)
+	h.bookUnused(ctx, f.uploader, f.size)
+}
+
+// discard deletes a stored object that will not be used.
 func (h *Handler) discard(ctx context.Context, key string) {
 	if err := h.Store.Delete(context.WithoutCancel(ctx), key); err != nil {
 		slog.Warn("orphaned upload", "key", key, "err", err)
