@@ -185,6 +185,66 @@ func TestScreenViewersClearedWhenSharerStops(t *testing.T) {
 	expectNoViewers(t, late)
 }
 
+// A server that stops drops its members one after another. Those whose turn has
+// not come must not hear that the share they watch ended: it goes on as soon as
+// everybody is back on the restarted server.
+func TestStoppingServerDoesNotEndTheShareForItsViewers(t *testing.T) {
+	for name, stopping := range map[string]bool{"the server stops": true, "only the sharer drops out": false} {
+		t.Run(name, func(t *testing.T) {
+			h, voiceSFU := newSFUHub(t)
+			h.VoiceGrace = time.Hour
+			ch := voiceCh()
+			sharer := testClient(h, auth.User{ID: uuid.New(), Username: "sharer"})
+			viewer := testClient(h, auth.User{ID: uuid.New(), Username: "viewer"})
+			h.joinVoice(sharer, ch)
+			h.joinVoice(viewer, ch)
+			startShare(t, voiceSFU, ch.ID, sharer, sharer, viewer)
+			sendLayers(sharer, []sfu.Layer{{Width: 1280, Height: 720, FPS: 30}})
+			subscribeScreen(viewer, sharer.User.ID, true)
+			expectViewers(t, viewer, ch.ID, sharer.User.ID, viewer.User.ID)
+			drainTypes(t, viewer)
+
+			// Where Hub.Close stands after it dropped the sharer and before the viewer.
+			h.mu.Lock()
+			h.closed = stopping
+			h.mu.Unlock()
+			h.unregister(sharer)
+
+			if !stopping {
+				if _, ok := nextEventOf(viewer, "webrtc_media_state", viewersWait); !ok {
+					t.Fatal("the viewer never heard that the share ended")
+				}
+				return
+			}
+			ended := []string{"webrtc_media_state", "screen_viewers", "screen_layers"}
+			if got := eventTypesWithin(t, viewer, quietWait); slices.ContainsFunc(got, func(e string) bool { return slices.Contains(ended, e) }) {
+				t.Errorf("the stopping server told the viewer %v", got)
+			}
+		})
+	}
+}
+
+// eventTypesWithin lists the types of the events c gets within the time.
+func eventTypesWithin(t *testing.T, c *Client, within time.Duration) []string {
+	t.Helper()
+	var types []string
+	timeout := time.After(within)
+	for {
+		select {
+		case raw := <-c.send:
+			var ev struct {
+				Type string `json:"type"`
+			}
+			if err := json.Unmarshal(raw, &ev); err != nil {
+				t.Fatal(err)
+			}
+			types = append(types, ev.Type)
+		case <-timeout:
+			return types
+		}
+	}
+}
+
 func TestScreenViewersFollowLeavesAndDisconnects(t *testing.T) {
 	h, voiceSFU := newSFUHub(t)
 	h.VoiceGrace = time.Hour
