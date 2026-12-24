@@ -1,4 +1,6 @@
 // What a stretch of readings says: who really heard and saw whom, and for how long not.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { Reading } from './gate.ts'
 
 /** Less than this between two readings is silence (sum of level squared times seconds). */
@@ -25,12 +27,15 @@ function pairs(readings: Reading[], from: number, to: number): [Reading, Reading
   return inside.slice(1).map((now, i): [Reading, Reading] => [inside[i] as Reading, now]).filter(([, now]) => now.t >= from)
 }
 
+/** WebKit's page start drifts by milliseconds; a new page is at least a second younger than the last reading of the old one. */
+const sameLoad = (was: Reading, now: Reading) => Math.abs((was.load ?? 0) - (now.load ?? 0)) < 500
+
 /** Sound counts when its energy grew and its player runs: energy alone grows in a player that is not allowed to play, too. */
 export function heard(readings: Reading[], speaker: string, from: number, to: number): Verdict {
   const seen = pairs(readings, from, to)
   let [energy, packets] = [false, false]
   const marks = seen.map(([was, now]) => {
-    const before = new Map((was.load === now.load ? was.lines?.[speaker] ?? [] : []).map(line => [line.k, line]))
+    const before = new Map((sameLoad(was, now) ? was.lines?.[speaker] ?? [] : []).map(line => [line.k, line]))
     let sound = false
     for (const line of now.lines?.[speaker] ?? []) {
       if (line.e - (before.get(line.k)?.e ?? 0) > SOUND) sound = true
@@ -59,3 +64,18 @@ export function seen(readings: Reading[], source: string, from: number, to: numb
 export const tell = (verdict: Verdict) => verdict.first === null
   ? `NEVER${verdict.why ? ` (${verdict.why})` : ''}`
   : `from ${verdict.first.toFixed(1)} s, longest gap ${verdict.gap.toFixed(1)} s${verdict.end ? '' : `, NOT at the end${verdict.why ? ` (${verdict.why})` : ''}`}`
+
+// node e2e/real-safari/judge.ts <out>: judges the readings of a finished call again.
+if (process.argv[1] === import.meta.filename) {
+  const out = process.argv[2] ?? 'out'
+  const readings = new Map<string, Reading[]>()
+  const of = (who: string) => {
+    const known = readings.get(who) ?? readFileSync(join(out, `${who}.jsonl`), 'utf8').trim().split('\n').map(line => JSON.parse(line) as Reading)
+    readings.set(who, known)
+    return known
+  }
+  for (const row of JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')) as { step: string, broke?: string, listener: string, kind: string, name: string, source: string, from: number, to: number }[]) {
+    if (row.broke) console.log(`! ${row.step}: ${row.broke}`)
+    else console.log(`${row.step}: ${row.listener} ${row.kind} ${row.name}: ${tell((row.kind === 'sees' ? seen : heard)(of(row.listener), row.source, row.from, row.to))}`)
+  }
+}
