@@ -156,6 +156,17 @@ describe('an engine that arrives late or without a seal check', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('takes every line for working until the engine is here, then asks it', async () => {
+    const line = {} as RTCRtpReceiver
+    const call = lazyBrowserMediaCall(() => Promise.resolve({ browserMediaCall: () => ({ ...engineCall(), carried: () => false }) as MediaCall }))
+    expect(call.carried?.(line)).toBe(true)
+    await call.canSeal?.()
+    expect(call.carried?.(line)).toBe(false)
+    const older = lazyBrowserMediaCall(() => Promise.resolve({ browserMediaCall: () => engineCall() as MediaCall }))
+    await older.canSeal?.()
+    expect(older.carried?.(line)).toBe(true)
+  })
+
   it('takes an engine without a seal check as able, and stops it once it is here', async () => {
     const engine = engineCall()
     const { canSeal: _unused, ...withoutCheck } = engine

@@ -34,6 +34,7 @@ export interface MediaStat {
   framesEncoded?: number
   totalEncodeTime?: number
   mediaSourceId?: string
+  totalAudioEnergy?: number
   encoderImplementation?: string
   decoderImplementation?: string
   powerEfficientEncoder?: boolean

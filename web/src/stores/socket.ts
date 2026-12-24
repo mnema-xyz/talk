@@ -177,6 +177,18 @@ export function retrySocketNow(s: SocketState) {
 }
 
 /**
+ * Gives up a connection that works for a new one, for a call that needs a new media connection: the server keeps the
+ * seat and sets the call up again when the member resumes it, the same way as after its own close code 4002.
+ */
+export function renewSocket(s: SocketState) {
+  const socket = s.ws.value
+  const accountId = s.host?.accountId()
+  if (!socket || !accountId || !s.isConnected.value) return
+  detachSocket(socket)
+  handleSocketClose(s, { socket, generation: s.socketGeneration, accountId })
+}
+
+/**
  * Visibility and network events reconnect too, but must not restart a connect
  * that is likely still going well: a socket that has been connecting for less
  * than half the connect timeout is left alone. The user's own request always wins.

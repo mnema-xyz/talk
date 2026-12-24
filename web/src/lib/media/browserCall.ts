@@ -40,6 +40,7 @@ export function browserMediaCall(guard: MediaGuard = createMediaGuard()): MediaC
     },
     canSeal: mediaSealingSupported,
     unreadableSince: () => unreadableSince(s),
+    carried: line => guard.carried(line),
     prepareIncoming(receiver) {
       if (!receiver || !s.channelId) return false
       return guard.armReceiver(receiver, s.channelId, null)

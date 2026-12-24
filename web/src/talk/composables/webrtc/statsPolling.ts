@@ -88,8 +88,8 @@ export function createStatsPolling({ connection, screenAudioGuard, senders }: St
     if (voiceStore) voiceStore.rtcStats = null
   }
 
-  /** diagSink: where stream diagnostics go (the server log, via the WebSocket). */
-  function start(voiceStore: VoiceStore, diagSink: (payload: Record<string, JsonValue | undefined>) => void) {
+  /** diagSink: where stream diagnostics go (the server log, via the WebSocket). inspect: sees every report of the connection too. */
+  function start(voiceStore: VoiceStore, diagSink: (payload: Record<string, JsonValue | undefined>) => void, inspect?: (conn: RTCPeerConnection, report: RTCStatsReport) => void) {
     stop(voiceStore)
     lastVideoBytes.clear()
     const mine = generation
@@ -109,6 +109,7 @@ export function createStatsPolling({ connection, screenAudioGuard, senders }: St
         const summary = summarizeStats(report.values(), lastSample, { lines, micState: micStateOf(lineSenders.find(([line]) => line === 'mic')?.[1]) })
         lastSample = summary.sample
         voiceStore.rtcStats = summary
+        inspect?.(conn, report)
         elapsedMs += period
         if (elapsedMs >= nextDiagMs) {
           nextDiagMs += DIAG_EVERY_MS

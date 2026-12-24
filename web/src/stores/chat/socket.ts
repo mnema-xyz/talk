@@ -10,7 +10,7 @@ import { useReportsOpenStore } from '../reportsOpen'
 import { useServerFeaturesStore } from '../serverFeatures'
 import { useLaterStore } from '../later'
 import { useSavedStore } from '../saved'
-import { closeSocket, installSocketRetry, openSocket, retrySocketNow, sendSocketEvent, type SocketHost, type SocketState } from '../socket'
+import { closeSocket, installSocketRetry, openSocket, renewSocket, retrySocketNow, sendSocketEvent, type SocketHost, type SocketState } from '../socket'
 import { uninstallGlobalSearch } from '../../chat/lib/globalSearch'
 import type { Cx } from './state'
 import { fetchChannels } from './channels'
@@ -118,6 +118,11 @@ function transportOf(cx: Cx): SocketState {
 /** The member asked for it: skip the wait and reconnect immediately. */
 export function retryNow(cx: Cx) {
   retrySocketNow(transportOf(cx))
+}
+
+/** The call needs a new media connection, which only a new socket brings (see renewSocket). */
+export function renewConnection(cx: Cx) {
+  renewSocket(transportOf(cx))
 }
 
 export function initWebSocket(cx: Cx) {
