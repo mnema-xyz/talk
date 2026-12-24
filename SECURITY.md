@@ -983,7 +983,11 @@ details and the limits.
   of an identity that already holds a leaf, unless the same commit removes the
   old leaf (a member who came back); a remove must be of a member the roster no
   longer lists, one silent for about the absence limit by the receiver's own
-  clock, or one the commit replaces. A browser that slept, and the member being
+  clock, one the commit replaces, or one whose leaf cannot be used. A key
+  package or a leaf can be used when every browser can encrypt to its keys and
+  it takes no more than 640 bytes (`groupUsable.ts`); a member does not let in
+  a package that cannot, and the committer puts a commit of its own in the
+  place of a renewal that cannot. A browser that slept, and the member being
   removed itself, take a removal on the committer's word, since neither can
   judge silence. A commit from the committer whose first violation is an add of a
   key package the relay never delivered to this receiver is held for one offer wait (4 seconds), since

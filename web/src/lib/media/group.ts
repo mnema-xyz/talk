@@ -23,14 +23,10 @@ import { suite, mlsContext, newKeyPackage, credentialIdentity, sameBytes, wipeCo
 import { GroupBase } from './groupBase'
 import { GroupBehind } from './groupBehind'
 import { addedIds } from './groupEntry'
+import { isUsablePackage } from './groupUsable'
 
 type ProcessedPublicMessage = Awaited<ReturnType<typeof processPublicMessage>>
-import {
-  validCapBits,
-  isKnownSigner, invalidHandshakeWire, invalidHandshakeSender,
-  decodeHandshake, vetProposals,
-  isRivalWelcome, shouldIgnoreWelcome, commitWinsConflict,
-} from './groupVet'
+import { validCapBits, isKnownSigner, invalidHandshakeWire, invalidHandshakeSender, decodeHandshake, vetProposals, isRivalWelcome, shouldIgnoreWelcome, commitWinsConflict } from './groupVet'
 export { frameVerifiers, onlyRenewsLeaf } from './groupTree'
 export type { MediaStep } from './groupParams'
 
@@ -99,6 +95,8 @@ export class MediaGroup extends GroupBehind {
     const id = credentialIdentity(keyPackage.leafNode.credential)
     if (id !== from) return this.step()
     this.relay(from, keyPackage)
+    // Noted above all the same: a committer of an earlier version lets it in, and I stay with the group.
+    if (!isUsablePackage(keyPackage)) return this.step()
     const known = this.state ? treeLeafSigner(this.state, from) : null
     const same = known !== null && sameBytes(known, keyPackage.leafNode.signaturePublicKey)
     if (members?.has(from)) return this.receiveReturningMember(from, wire, keyPackage, same, batch)
@@ -211,11 +209,12 @@ export class MediaGroup extends GroupBehind {
       // Every commit funnels through this: nobody's identity or signature key may change, and no
       // leaf but the sender's own may get a new encryption key, except leaves the commit removes.
       if (!onlyRenewsLeaf(previous, processed.newState, members?.get(from) as number, this.vetted)) {
-        wipeConsumed(processed.consumed)
+        // What the trial used up belongs to the state I keep.
         this.wipeRejected(processed.newState)
         return this.step()
       }
       if (isUpdate) {
+        if (this.mustReplace(processed.newState, from)) return await this.replaceUpdate(from, processed.newState)
         this.updates.set(from, clock.now())
         return this.adoptUpdate(previous, processed.newState, processed.consumed, from)
       }
@@ -316,6 +315,7 @@ export class MediaGroup extends GroupBehind {
     this.state = saved.state
     this.current = saved.current
     this.previousEpoch = saved.previousEpoch
+    if (renewal && this.mustReplace(processed.newState, from)) return this.replaceUpdate(from, processed.newState, mine)
     const adopted = await this.adopt(processed.newState, keepsEveryLeaf(saved.state, processed.newState) ? 'soft' : 'commit')
     if (!adopted || !renewal) wipeConsumed([...processed.consumed, ...saved.held])
     if (!adopted) {
@@ -347,7 +347,7 @@ export class MediaGroup extends GroupBehind {
    * - it removes only a member the roster no longer lists, one silent for
    *   about the absence limit, or one it replaces. A browser that slept cannot
    *   judge silence and takes a removal on the committer's word, as does the
-   *   member removed itself.
+   *   member removed itself. An unusable leaf (groupUsable.ts) may always go.
    * Anything else is ignored, like input from an untrusted rival.
    */
   protected validator(state: ClientState, from: string): IncomingMessageCallback {
@@ -368,7 +368,7 @@ export class MediaGroup extends GroupBehind {
       const removedAt = vetProposals(
         members, proposals, from, this.hinted, this.userId, this.room,
         this.timing, this.sleptRecently(), (id, kp) => this.wasRelayed(id, kp),
-        clock.now(), this.alive
+        clock.now(), this.aliveIn(state)
       )
       if (!removedAt) return 'reject'
       this.vetted = removedAt
