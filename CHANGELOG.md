@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.36](https://github.com/mnema-xyz/talk/compare/v3.3.35...v3.3.36) (2026-12-24)
+
+
+### Bug Fixes
+
+* **server:** keep memory, disk, history and audit log within their promises ([#1056](https://github.com/mnema-xyz/talk/issues/1056)) ([10b71c7](https://github.com/mnema-xyz/talk/commit/10b71c7e8fc2342fb6641c10102d9afa660674e5))
+
 ## [3.3.35](https://github.com/mnema-xyz/talk/compare/v3.3.34...v3.3.35) (2026-12-23)
 
 
