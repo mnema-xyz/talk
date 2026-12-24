@@ -253,11 +253,22 @@ func (c *Client) handleDiag(payload json.RawMessage) {
 	// is logged at warn so the default level shows it, together with the
 	// candidate types it gathered and how many ICE servers it had.
 	var d struct {
-		ICE string `json:"ice"`
+		ICE     string `json:"ice"`
+		Event   string `json:"event"`
+		Lines   int    `json:"lines"`
+		Renewal int    `json:"renewal"`
 	}
 	level := slog.LevelDebug
-	if json.Unmarshal(payload, &d) == nil && d.ICE == "failed" {
-		level = slog.LevelWarn
+	if json.Unmarshal(payload, &d) == nil {
+		if d.ICE == "failed" {
+			level = slog.LevelWarn
+		}
+		// Shown at the default level as well, because nobody else learns that a call mended itself. It says how often
+		// that happens and not to whom, and once per connection: a renewal always brings the page a new one.
+		if d.Event == "dead_lines" && !c.deadLinesLogged {
+			c.deadLinesLogged = true
+			slog.Warn("webrtc lines carried nothing, a page renewed its call", "lines", d.Lines, "renewal", d.Renewal)
+		}
 	}
 	c.logger().Log(context.Background(), level, "webrtc client diag", "user", c.User.Username, "diag", json.RawMessage(payload))
 }

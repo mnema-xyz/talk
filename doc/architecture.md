@@ -1175,7 +1175,9 @@ and Administrators) gathers version, update state, database, storage, backup and
   socket and resumes the call on a new media connection, as after close code
   `4002`: at most once a minute and three times in a call
   ([`deadLines.ts`](../web/src/talk/composables/webrtc/deadLines.ts)). The
-  server log then has a `webrtc client diag` with `"event":"dead_lines"`.
+  server log then says `webrtc lines carried nothing, a page renewed its call`
+  with the number of lines and which renewal of the call it was, not whose; at
+  debug the `webrtc client diag` with `"event":"dead_lines"` says that too.
 - **Screen shares are opt-in per viewer** so an idle viewer costs no
   bandwidth ([`subscriptions.go`](../internal/sfu/subscriptions.go)).
 - **Invite-only, one Owner.** No public registration; the Owner is seeded
