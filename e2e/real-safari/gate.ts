@@ -2,11 +2,11 @@
 // browser alike. Safari's driver cannot add a script to a page before the page's own ones run.
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { connect } from 'node:net'
-import { installDevices, installProbe, plainPage, type Look } from './page.ts'
+import { installAuto, installDevices, installProbe, plainPage, type Look } from './page.ts'
 
 export interface Reading extends Partial<Look> { who: string | null, t: number, notes: string[] }
 
-const SCRIPT = `;(${installDevices.toString()})();(${installProbe.toString()})();`
+const SCRIPT = `;(${installDevices.toString()})();(${installProbe.toString()})();(${installAuto.toString()})();`
 const PLAIN = `localStorage.setItem('__who', new URL(location.href).searchParams.get('who') ?? '');void (${plainPage.toString()})();`
 
 async function bodyOf(message: IncomingMessage): Promise<Buffer> {

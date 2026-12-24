@@ -1,6 +1,7 @@
 // One call of three: the browser under test (S), Chromium (C) and Firefox (F). Goes through what people do in a Talk and says
 // after each step who really heard and saw whom.
 //   node e2e/real-safari/conduct.ts <out> <safari|webkit|chromium> <server binary> [<step>,<step>...]
+import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { cpus, freemem, loadavg } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -303,13 +304,47 @@ const steps: Record<string, () => Promise<void>> = {
     await unblock('screen-own-real')
     await steps['screen-own']?.().finally(() => S.set('__screen', null))
   },
+  /** Safari without its driver, which switches off the rule that sound needs a click: the page goes into the Talk by itself. */
+  async 'plain-safari'() {
+    await S.leave().catch(() => undefined)
+    await S.driver.close()
+    await pause(3000)
+    const P = new Member('P', plainAccount)
+    members.splice(0, 1, P)
+    const enter = Buffer.from(JSON.stringify({ username: plainAccount.name, password: plainAccount.password })).toString('base64')
+    const photo = (name: string) => { spawnSync('screencapture', ['-x', join(out, `plain-${name}.png`)], { timeout: 10_000 }) }
+    const from = Date.now()
+    spawnSync('open', ['-a', 'Safari', `${URL_}/__plain?who=P&enter=${encodeURIComponent(enter)}`])
+    await look('Safari without a driver, nobody answers the microphone question', 30, { from })
+    say(`  P: ${JSON.stringify(facts.get('P') ?? 'the plain page said nothing')}`)
+    photo('question')
+    say(`  the answer: ${allow()}`)
+    await look('after an attempt to answer it', 12)
+    photo('answered')
+    // The page loads itself again 45 s after it went in.
+    await P.until('loaded again', now => now.t - (now.load ?? 0) < 4000 && now.t > from + 40_000, 60_000)
+    await look('Safari without a driver, loaded again', 20)
+    photo('reloaded')
+    say(`  the answer: ${allow()}`)
+    await look('loaded again and answered', 15)
+    photo('reloaded-answered')
+  },
+}
+
+let plainAccount: Account
+/** Presses Allow in Safari's question, as far as the machine lets a script do that. */
+function allow(): string {
+  const script = 'tell application "System Events" to tell process "Safari"\nset found to {}\nrepeat with w in windows\nrepeat with e in (entire contents of w)\ntry\nif class of e is button and (name of e is "Allow" or title of e is "Allow") then\nclick e\nreturn "pressed"\nend if\nend try\nend repeat\nend repeat\nreturn "no such button"\nend tell'
+  const { stdout, stderr } = spawnSync('osascript', ['-e', script], { encoding: 'utf8', timeout: 20_000 })
+  return `${stdout}${stderr}`.trim().slice(0, 300) || 'no answer in time'
 }
 
 async function main() {
   await server.start()
   const health = (await server.request('GET', '/api/health')).json
   say(`server ${JSON.stringify(health)}, ${cpus().length} cores, ${cpus()[0]?.model}`)
-  const accounts = await server.accounts(['owner', 'subject', 'fox'])
+  const accounts = await server.accounts(['owner', 'subject', 'fox', 'plain'])
+  plainAccount = accounts[3] as Account
   await server.request('POST', '/api/admin/channels', { name: TITLE, type: 'voice' }, accounts[0]?.cookie)
   members.push(new Member('S', accounts[1] as Account), new Member('C', accounts[0] as Account), new Member('F', accounts[2] as Account))
   ;[S, C, F] = members as [Member, Member, Member]

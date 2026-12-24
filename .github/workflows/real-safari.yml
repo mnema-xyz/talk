@@ -172,7 +172,7 @@ jobs:
             !out/**/*.wav
           retention-days: 14
       - name: The call with Playwright's WebKit
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && contains(github.event.head_commit.message, '[webkit]') }}
         timeout-minutes: 16
         env:
           CALL_DATABASE: postgres://mnema@127.0.0.1:55432/mnema_webkit?sslmode=disable

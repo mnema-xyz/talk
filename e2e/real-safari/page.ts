@@ -337,6 +337,16 @@ export async function plainPage(): Promise<void> {
   await a.setRemoteDescription(b.localDescription as RTCSessionDescription)
   const remote = await arrived
   await attempt('sound without a click', remote)
+  const send = () => fetch('/__facts', { method: 'POST', body: JSON.stringify({ who: localStorage.getItem('__who'), ...facts }) })
+  // A Safari nobody steers: the page signs in and goes to the app by itself, and there into the Talk (installAuto).
+  const enter = new URL(location.href).searchParams.get('enter')
+  if (enter) {
+    localStorage.setItem('__auto', '1')
+    facts['sign in'] = (await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: atob(enter) })).status
+    await send()
+    location.replace('/')
+    return
+  }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     facts['microphone'] = JSON.stringify(stream.getAudioTracks()[0]?.getSettings())
@@ -348,5 +358,20 @@ export async function plainPage(): Promise<void> {
   a.close()
   b.close()
   void context.close()
-  await fetch('/__facts', { method: 'POST', body: JSON.stringify({ who: localStorage.getItem('__who'), ...facts }) })
+  await send()
+}
+
+/** Without a driver: enters the Talk once by a click that is none (no person made it), and loads the page again after a while. */
+export function installAuto(): void {
+  if (localStorage.getItem('__auto') !== '1') return
+  const loads = Number(sessionStorage.getItem('__loads') ?? 0) + 1
+  sessionStorage.setItem('__loads', String(loads))
+  if (loads > 1) return
+  const timer = setInterval(() => {
+    const channel = [...document.querySelectorAll<HTMLElement>('[data-channel-type="voice"]')].find(each => each.textContent?.includes('Safari call'))
+    if (!channel) return
+    clearInterval(timer)
+    channel.click()
+    setTimeout(() => location.reload(), 45_000)
+  }, 500)
 }

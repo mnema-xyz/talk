@@ -120,7 +120,9 @@ class Safari implements Driver {
         const found = await this.#ask('POST', '/elements', { using: 'xpath', value: xpath }) as Record<string, string>[]
         for (const each of found) {
           const id = each[ELEMENT] as string
-          if (await this.#ask('GET', `/element/${id}/displayed`) !== true) continue
+          // Safari's driver does not know the question whether an element is displayed.
+          const { width, height } = await this.#ask('GET', `/element/${id}/rect`) as { width: number, height: number }
+          if (!width || !height) continue
           return void await this.#ask('POST', `/element/${id}/click`, {})
         }
       } catch (error) { last = error }
