@@ -8,7 +8,10 @@ export type Step =
   | { at: number, who: string, do: 'drop', forS: number, way: 'silent' | 'link' }
   | { at: number, who: '', do: 'restart' }
 
-export interface Plan { seconds: number, roles: Record<Role, string>, steps: Step[] }
+export type Browsers = ('chromium' | 'firefox' | 'webkit')[]
+export interface Plan { seconds: number, roles: Partial<Record<Role, string>>, browsers: Browsers, steps: Step[] }
+
+const EIGHT: Browsers = ['chromium', 'chromium', 'chromium', 'chromium', 'chromium', 'chromium', 'firefox', 'firefox']
 
 /** m1 to m6 are Chromium, m7 and m8 Firefox; m1 has the lowest id, the member who lets others in. The casts differ in who has the trouble. */
 const CASTS: Record<string, Record<Role, string>> = {
@@ -57,6 +60,22 @@ function long(roles: Record<Role, string>): Step[] {
   return steps
 }
 
+/** Safari's engine runs on macOS machines only, without networks of its own, and those stop answering after some twenty minutes: three members, twelve minutes. */
+function webkit(): Step[] {
+  return [
+    { at: 5, who: 'm1', do: 'camera', on: true },
+    { at: 90, who: 'm2', do: 'mute', on: true }, { at: 105, who: 'm2', do: 'mute', on: false },
+    { at: 120, who: 'm2', do: 'camera', on: true }, { at: 170, who: 'm2', do: 'camera', on: false }, { at: 180, who: 'm2', do: 'camera', on: true },
+    { at: 230, who: 'm2', do: 'reload', times: 1 },
+    { at: 290, who: 'm3', do: 'reload', times: 1 },
+    { at: 340, who: 'm2', do: 'leave', forS: 20 },
+    { at: 400, who: 'm2', do: 'reload', times: 2 },
+    { at: 500, who: '', do: 'restart' },
+    { at: 600, who: 'm1', do: 'reload', times: 1 },
+    { at: 660, who: 'm2', do: 'mute', on: true }, { at: 675, who: 'm2', do: 'mute', on: false },
+  ]
+}
+
 /** Makes the camera and mute steps of a member alternate, whatever was left out around the restart. */
 function alternate(steps: Step[]): Step[] {
   const now = new Map<string, boolean>()
@@ -70,9 +89,10 @@ function alternate(steps: Step[]): Step[] {
 }
 
 export function planOf(name: string, cast: string): Plan {
+  if (name === 'webkit') return { seconds: clock(12), roles: { still: 'm1' }, browsers: ['webkit', 'webkit', 'chromium'], steps: webkit() }
   const roles = CASTS[cast]
   if (!roles) throw new Error(`no cast ${cast}`)
-  if (name === 'calm') return { seconds: clock(11, 40), roles, steps: calm(roles) }
-  if (name === 'long') return { seconds: clock(30), roles, steps: alternate(long(roles)) }
+  if (name === 'calm') return { seconds: clock(11, 40), roles, browsers: EIGHT, steps: calm(roles) }
+  if (name === 'long') return { seconds: clock(30), roles, browsers: EIGHT, steps: alternate(long(roles)) }
   throw new Error(`no plan ${name}`)
 }

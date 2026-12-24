@@ -5,7 +5,18 @@
     "tree": "ac68d8f70c64a635954679de704d2f0a29081b5f"
   },
   "runs": [
-    { "name": "calm-x64", "machine": "ubuntu-24.04", "plan": "calm", "cast": "a", "image": "released", "after": "released" },
-    { "name": "calm-arm", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "released", "after": "released" }
+    {"name": "calm-released", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "released", "after": "released"},
+    {"name": "calm-next", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "b", "image": "next", "after": "next"},
+    {"name": "long-released-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "released", "after": "released"},
+    {"name": "long-next-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "next", "after": "next"},
+    {"name": "long-released-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "released", "after": "released"},
+    {"name": "long-next-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "next", "after": "next"},
+    {"name": "long-released-c", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "c", "image": "released", "after": "released"},
+    {"name": "long-next-c", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "c", "image": "next", "after": "next"},
+    {"name": "long-update-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "released", "after": "next"}
+  ],
+  "webkit": [
+    {"name": "webkit-released", "image": "released"},
+    {"name": "webkit-next", "image": "next"}
   ]
 }

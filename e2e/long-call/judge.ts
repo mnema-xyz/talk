@@ -158,7 +158,8 @@ export function judge(run: Run): { pairs: Pair[], gaps: Gap[], forbidden: { view
       const muted = want(source.name, /^mute$/, /^unmute$/)
       const mutedLonger = muted.map((value, i) => value || muted.slice(Math.max(0, i - 3), i).some(Boolean))
       const heard = onSlots(readings, run.from, count, (before, now) => (growth(before, now, source.id, 'e') > SOUND && !now.still.includes(source.id) ? 1 : 0))
-      take('sound', viewer, source, heard, both(together, not(mutedLonger)), SILENT_SLOTS, soundWhy(viewer, source.id))
+      // WebKit's test microphone beeps once a second or less and the gate closes in between.
+      take('sound', viewer, source, heard, both(together, not(mutedLonger)), source.browser === 'webkit' ? 6 : SILENT_SLOTS, soundWhy(viewer, source.id))
       // Who is muted must not be heard: also the proof that the reading can tell sound from silence.
       const leaked = heard.filter((slot, i) => slot === 1 && muted[i] && muted.slice(Math.max(0, i - 4), i).every(Boolean) && i > 4).length / 2
       if (leaked) forbidden.push({ viewer: viewer.name, source: source.name, seconds: leaked })

@@ -67,6 +67,14 @@ export function installDevices(options: { firefox: boolean }): void {
     // Firefox's test microphone is a steady tone, which the encoder may take for silence.
     if (options.firefox) localStorage.setItem('mnema_dtx', 'false')
   } catch { return }
+  // Playwright's Firefox comes without the module that opens H.264, which Chromium would send a screen in: everybody uses VP8.
+  if (window.RTCRtpSender?.getCapabilities) {
+    const able = window.RTCRtpSender.getCapabilities.bind(window.RTCRtpSender)
+    window.RTCRtpSender.getCapabilities = (kind) => {
+      const all = able(kind)
+      return all && { ...all, codecs: all.codecs.filter(codec => !/h264/i.test(codec.mimeType)) }
+    }
+  }
   const media = window.MediaDevices?.prototype
   if (!media) return
   // A small camera: eight members share one machine.

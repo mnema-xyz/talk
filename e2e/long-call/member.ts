@@ -23,7 +23,7 @@ function launch(): Promise<Browser> {
   if (config.browser === 'webkit') return webkit.launch()
   if (config.browser === 'firefox') return firefox.launch({ firefoxUserPrefs: {
     'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true, 'media.volume_scale': '0.0',
-    'media.navigator.audio.fake_frequency': 440, 'media.peerconnection.ice.obfuscate_host_addresses': false, 'media.peerconnection.ice.loopback': true,
+    'media.navigator.audio.fake_frequency': 440, 'media.peerconnection.ice.obfuscate_host_addresses': false,
     // No service of the browser's maker is reachable here.
     'network.captive-portal-service.enabled': false, 'network.connectivity-service.enabled': false,
   } })
