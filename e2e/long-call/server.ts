@@ -27,10 +27,12 @@ export class Server {
     this.#dir = options.dir
     this.#out = options.out
     copyFileSync(options.compose, join(options.dir, 'docker-compose.yml'))
+    // A fixed address for the way in from the proxy, the only one whose word about the members' addresses the server takes.
+    writeFileSync(join(options.dir, 'net.yml'), 'networks:\n  mnema-network:\n    ipam:\n      config:\n        - subnet: 172.30.77.0/24\n          gateway: 172.30.77.1\n')
     this.#env = {
       APP_ENV: 'production', PUBLIC_URL: options.url, JWT_SECRET: secret(32), POSTGRES_PASSWORD: secret(), S3_ACCESS_KEY: `call${secret(4)}`, S3_SECRET_KEY: secret(),
       ADMIN_USERNAME: 'owner', ADMIN_INITIAL_PASSWORD: `call-${secret(8)}`, METRICS_TOKEN: secret(),
-      TRUSTED_PROXY_CIDRS: '172.16.0.0/12', UPDATE_CHECK_ENABLED: 'false', LINK_PREVIEWS_ENABLED: 'false', CLOCK_CHECK_ENABLED: 'false', PUSH_ENABLED: 'false',
+      TRUSTED_PROXY_CIDRS: '172.30.77.1/32', COMPOSE_FILE: 'docker-compose.yml:net.yml', UPDATE_CHECK_ENABLED: 'false', LINK_PREVIEWS_ENABLED: 'false', CLOCK_CHECK_ENABLED: 'false', PUSH_ENABLED: 'false',
       WEBRTC_NAT_1TO1_IP: options.address,
     }
   }
@@ -39,7 +41,10 @@ export class Server {
 
   async start(image: string): Promise<void> {
     writeFileSync(join(this.#dir, '.env'), Object.entries({ ...this.#env, MNEMA_IMAGE: image }).map(([key, value]) => `${key}=${value}\n`).join(''), { mode: 0o600 })
-    await this.#compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '240')
+    await this.#compose('up', '-d', '--no-build', '--wait', '--wait-timeout', '240').catch(async (error: unknown) => {
+      const { stdout, stderr } = await run('docker', ['logs', '--tail', '20', 'mnema-talk']).catch(() => ({ stdout: '', stderr: '' }))
+      throw new Error(`the server did not start: ${stdout}${stderr}`, { cause: error })
+    })
     await this.#follow()
   }
 
