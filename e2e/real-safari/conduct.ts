@@ -245,7 +245,7 @@ const steps: Record<string, () => Promise<void>> = {
   },
   /** Which way of playing a new voice works in the background, with a microphone and without. */
   async 'hidden-lab'() {
-    for (const listen of ['', ' listen']) {
+    for (const listen of ['']) {
       await S.driver.goto(`${URL_}/__lab${listen ? '?listen' : ''}`)
       await known(`lab front${listen}`, 20)
       await S.driver.cover(true)

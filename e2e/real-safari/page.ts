@@ -391,6 +391,8 @@ export async function labPage(): Promise<void> {
   const facts: Record<string, unknown> = {}
   const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
   const send = (who: string, more: object) => fetch('/__facts', { method: 'POST', body: JSON.stringify({ who: `lab ${who}${listen ? ' listen' : ''}`, ...more }) })
+  const loaded = () => { const element = new Audio(); element.load(); return element }
+  const early = [loaded(), loaded()]
   if (!listen) await Promise.race([navigator.mediaDevices.getUserMedia({ audio: true }), wait(30_000)])
   const source = new AudioContext()
   await Promise.race([source.resume(), wait(1000)])
@@ -426,7 +428,14 @@ export async function labPage(): Promise<void> {
     sink.append(element)
     play(`used ${i + 1}`, element, primed)
   }
-  const created = Array.from({ length: 12 }, () => new Audio())
+  const ready: Record<string, HTMLAudioElement[]> = {
+    'only created': [new Audio(), new Audio()],
+    'loaded before the microphone was open': early,
+    'loaded': Array.from({ length: 8 }, loaded),
+    'played with an empty stream': [make(new MediaStream()), make(new MediaStream())],
+    'played without a stream': [new Audio(), new Audio()],
+  }
+  for (const element of [...ready['played with an empty stream'] ?? [], ...ready['played without a stream'] ?? []]) element.play().catch(() => undefined)
   const idle = new AudioContext()
   void idle.resume()
   await wait(1500)
@@ -455,7 +464,7 @@ export async function labPage(): Promise<void> {
   }
   await begin('new player', new Audio())
   for (const [i, element] of used.entries()) await begin(`used before ${i + 1}`, element)
-  for (const [i, element] of created.entries()) await begin(`only created ${i + 1}`, element)
+  for (const [name, elements] of Object.entries(ready)) for (const [i, element] of elements.entries()) await begin(`${name} ${i + 1}`, element)
   const meter = idle.createAnalyser()
   idle.createMediaStreamSource((await voice()).stream).connect(meter)
   meter.connect(idle.destination)
