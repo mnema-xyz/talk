@@ -1,5 +1,5 @@
 import * as voiceSession from '../../lib/voiceSession'
-import { setMicTrackEnabled } from '../../lib/micEnable'
+import { micWanted, setMicTrackEnabled } from '../../lib/micEnable'
 import { preloadNoiseSuppressor } from '../../lib/noiseSuppressor'
 import { useToastStore } from '../../../stores/toast'
 import { myUserId } from '../../../stores/voice/state'
@@ -200,8 +200,8 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
 
   // A microphone that came late is there already (attachLateMicrophone).
   if (sendStream) {
-    // Closed for a muted member before anything can send it, not only with the first tick of the speaking detection.
-    setMicTrackEnabled(sendStream.getAudioTracks()[0], true, voice)
+    // Closed for a muted member, or with push to talk, before anything can send it, not only with the first tick of the speaking detection.
+    setMicTrackEnabled(sendStream.getAudioTracks()[0], micWanted(voice), voice)
     st.localAudioStream.value = sendStream
     voice.localAudioStream = sendStream
   }

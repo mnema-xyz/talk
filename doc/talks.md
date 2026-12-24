@@ -66,11 +66,17 @@ that the microphone is awaited, and it goes onto the running call as soon as it 
 
 A tab comes back into a Talk by itself only if this very tab was in it, went away less than 30 seconds ago (a reload, or
 a closed tab that is opened again) and is still signed in as the same member. It comes back as it was: who was muted is
-muted, who was deafened is deafened, both before the page asks for the microphone. Any other tab of the browser, a
+muted, who was deafened is deafened, both before the page asks for the microphone, and with push to talk the microphone
+is closed until the key is held. Any other tab of the browser, a
 duplicated one too, only shows who is in the Talk and [asks before it takes the call over](#taking-a-call-over-from-another-device).
 The page leaves the note for this in the tab's `sessionStorage` at the moment it goes away, so a tab or browser that
 crashed, a browser that keeps no session storage and a desktop app that was quit do not come back by themselves: the
 member joins again, and for up to 30 seconds is asked whether to take over the seat that is still held.
+
+Whoever closes the tab of the call and goes on in another tab of the browser keeps the call there: the closed tab, opened
+again, neither takes it back by itself nor brings its old microphone setting with it, and asks like any other tab. It
+knows from an id that every join leaves in `localStorage`; a browser that cannot store it does not come back by itself.
+A call that went on on another device is not known to the tab: opened again within the 30 seconds, it takes the call back.
 
 ## Start a Talk from a direct message
 

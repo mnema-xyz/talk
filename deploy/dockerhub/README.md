@@ -1,7 +1,7 @@
 # Mnema Talk
 
 **A small, self-hosted home for one community: text channels, drop-in Talks
-and screen sharing up to 4K at 60 FPS, in one Go binary.**
+and screen sharing built for up to 4K at 60 FPS, in one Go binary.**
 
 Website and docs: **[mnema.xyz](https://mnema.xyz)** ·
 Source: [GitHub](https://github.com/mnema-xyz/talk) ·
@@ -71,9 +71,9 @@ The same command works for the Docker Hub references.
 ## Features in short
 
 - Text channels with threads, reactions, mentions, pins, polls and search.
-- Talks: one-click voice and video rooms with screen sharing up to 4K at 60 FPS.
-  Microphone, camera and screen are end-to-end encrypted (MLS-derived keys).
-  Text is not end-to-end encrypted, by design.
+- Talks: one-click voice and video rooms with screen sharing built for up to
+  4K at 60 FPS. Microphone, camera and screen are end-to-end encrypted
+  (MLS-derived keys). Text is not end-to-end encrypted, by design.
 - Roles, private channels, moderation, webhooks and a bot platform with
   official MIT-licensed SDKs
   ([`@mnema-xyz/bot-sdk`](https://www.npmjs.com/package/@mnema-xyz/bot-sdk) for

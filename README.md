@@ -1,7 +1,10 @@
 # Mnema Talk
 
 **A small, self-hosted home for one community: text channels, drop-in Talks
-and screen sharing up to 4K at 60 FPS, in one Go binary.**
+and screen sharing built for up to 4K at 60 FPS, in one Go binary.**
+
+Mnema Talk is a self-hosted Discord alternative for a group that wants its own
+place: a friends' server, a club, a guild or a small team.
 
 [![CI](https://github.com/mnema-xyz/talk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mnema-xyz/talk/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/mnema-xyz/talk)](https://github.com/mnema-xyz/talk/releases/latest)
@@ -10,9 +13,8 @@ and screen sharing up to 4K at 60 FPS, in one Go binary.**
 
 ![Mnema Talk: the #dev-log channel of a small game studio, with a code block, reactions, an @mention and a thread under a bug report](doc/images/chat.png)
 
-Mnema Talk is a self-hosted chat and voice server for a group that wants its
-own place: friends, a club, a guild or a small team. It has one community
-instead of many servers, private direct messages without a back door for moderators, no ringing and its own quiet, dark
+A Mnema Talk server has one community instead of many servers, private direct
+messages without a back door for moderators, no ringing and its own quiet, dark
 design. It keeps the parts that make a community server useful: roles, private
 channels, webhooks, bots and a call you can join with one click. Invite-only,
 no accounts on someone else's platform.
@@ -33,7 +35,7 @@ no accounts on someone else's platform.
   in the browser with MLS-derived keys, so an honest server that relays them
   cannot read them. Text messages are *not* end-to-end encrypted and stay
   readable by the server, by design.
-- **Screen sharing built for quality.** Share the source up to 4K at 60 FPS
+- **Screen sharing built for quality.** Share the source, built for up to 4K at 60 FPS
   (hardware encoding in the browser, so the result depends on your machine and
   network). Each viewer picks a quality layer or leaves it on Auto, and
   watching is opt-in. Our tests use synthetic capture, not real 4K/60 hardware.
@@ -67,7 +69,7 @@ no accounts on someone else's platform.
   others raise a hand and a member with *Manage stage* accepts it. Members in a
   Talk can send emoji reactions that float over their tile. Details in
   [doc/talks.md](doc/talks.md).
-- **Screen sharing up to source quality**, up to 4K at 60 FPS with hardware
+- **Screen sharing up to source quality**, built for up to 4K at 60 FPS with hardware
   encoding in the browser. A share is sent as the source plus smaller **layers**;
   every viewer picks a layer or leaves it on **Auto**, which follows the
   receiver reports, so each viewer is served separately. Watching is opt-in
