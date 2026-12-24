@@ -115,7 +115,9 @@ export function installDevices(): void {
     const kind = constraints?.video ? 'camera' : 'microphone'
     note(`asks for the ${kind}`)
     if (ask === 'deny') throw new DOMException('refused by the test', 'NotAllowedError')
-    if (ask.startsWith('late:')) await new Promise((resolve) => { setTimeout(resolve, Number(ask.slice(5))) })
+    // A person answers once; what the page asks for after that is granted at once.
+    const wait = ask.startsWith('late:') ? Number(ask.slice(5)) - performance.now() : 0
+    if (wait > 0) await new Promise((resolve) => { setTimeout(resolve, wait) })
     try {
       const stream = await getUserMedia.call(this, constraints)
       note(`has the ${kind}: ${stream.getTracks().map(track => `${track.label} ${JSON.stringify(track.getSettings())}`).join(', ')}`)

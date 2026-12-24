@@ -127,7 +127,7 @@ async function look(step: string, seconds: number, options: { from?: number, pic
   const from = options.from ?? to - seconds * 1000
   const row = (kind: string, listener: Member, source: string, name: string) => {
     const verdict = (kind === 'sees' ? seen : heard)(listener.readings, source, from, to)
-    results.push({ step, listener: listener.who, kind, name, ...verdict })
+    results.push({ step, listener: listener.who, kind, name, source, from, to, ...verdict })
     say(`  ${step}: ${listener.who} ${kind} ${name}: ${tell(verdict)}`)
   }
   for (const listener of members) for (const speaker of members) if (speaker !== listener) row('hears', listener, speaker.account.id, speaker.who)
@@ -254,6 +254,21 @@ const steps: Record<string, () => Promise<void>> = {
   async 'late-permission'() {
     await S.set('__ask', 'late:8000')
     await reload('reload, the microphone question answered after 8 s', 30)
+    await S.set('__ask', null)
+  },
+  /** How long after joining S has no keys, by how long the microphone question stood open. */
+  async 'late-keys'() {
+    for (const late of [0, 3000, 8000, 0, 3000, 8000, 15_000, 8000]) {
+      await S.set('__ask', late ? `late:${late}` : null)
+      const from = Date.now()
+      await S.driver.reload()
+      await pause(late + 22_000)
+      const mine = S.readings.filter(reading => reading.t > from && (reading.load ?? 0) >= from - 1000)
+      const at = (is: (reading: Reading) => boolean) => { const found = mine.find(is); return found ? `${((found.t - from) / 1000).toFixed(1)} s` : 'never' }
+      const last = mine.at(-1)
+      say(`  question open ${late / 1000} s: connected ${at(now => now.linked === true)}, keys ${at(now => now.epoch !== null && now.epoch !== undefined)} (epoch ${last?.epoch}), microphone ${at(now => now.mic !== null && now.mic !== undefined)}, `
+        + `C hears S ${tell(heard(C.readings, S.account.id, from, Date.now()))}, F hears S ${tell(heard(F.readings, S.account.id, from, Date.now()))}, blocked ${last?.blocked}`)
+    }
     await S.set('__ask', null)
   },
   async 'no-microphone'() {

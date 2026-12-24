@@ -44,7 +44,7 @@ export function heard(readings: Reading[], speaker: string, from: number, to: nu
   return verdictOf(marks, from, to, why)
 }
 
-/** A picture counts when frames were shown and the copy of it changed. */
+/** A picture counts when the copy of it changed; a frame counter that runs (Firefox has none for a stream) has to agree. */
 export function seen(readings: Reading[], source: string, from: number, to: number): Verdict {
   const picture = (reading: Reading) => source === 'stage' ? reading.stage?.picture : reading.tiles?.[source]
   const list = pairs(readings, from, to)
@@ -52,7 +52,7 @@ export function seen(readings: Reading[], source: string, from: number, to: numb
   const now = last && picture(last)
   return verdictOf(list.map(([a, b]) => {
     const [was, is] = [picture(a), picture(b)]
-    return { t: b.t, good: !!is && is.w > 0 && is.f > 0 && is.f !== was?.f && is.h !== was?.h }
+    return { t: b.t, good: !!is && is.w > 0 && (is.f === 0 || is.f !== was?.f) && is.h !== was?.h }
   }), from, to, !now ? 'no picture' : now.w === 0 ? 'black' : now.v < 3 ? 'one colour' : '')
 }
 

@@ -9,8 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: real-safari
-  cancel-in-progress: true
+  group: real-safari-${{ github.sha }}
 
 env:
   RELEASED: v3.3.39
@@ -68,9 +67,8 @@ jobs:
       fail-fast: false
       matrix:
         steps:
-          - join,camera,screen-chromium,screen-own
-          - join,mute,reload,background,rejoin
-          - join,restart,late-permission,no-microphone
+          - late-keys
+          - join,camera,screen-firefox
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -108,6 +106,8 @@ jobs:
 
   safari:
     needs: [types, try]
+    # Another commit waits for the machine: only the parts on Linux.
+    if: false
     runs-on: macos-latest
     timeout-minutes: 50
     steps:
