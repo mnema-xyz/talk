@@ -1,0 +1,164 @@
+name: Real Safari
+
+# A Talk with the Safari that is installed on a macOS build machine (e2e/real-safari/README.md). Runs only on its own branch.
+on:
+  push:
+    branches: [test/real-safari]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-safari
+  cancel-in-progress: true
+
+env:
+  RELEASED: v3.3.39
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Build the released version for macOS and Linux
+        run: |
+          mkdir servers
+          git worktree add --detach ../released "$RELEASED"
+          (cd ../released/web && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
+          cd ../released
+          flags="-X github.com/mnema-xyz/talk/internal/version.Version=${RELEASED#v}"
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "$flags" -o "$GITHUB_WORKSPACE/servers/darwin" ./cmd/server
+          CGO_ENABLED=0 go build -trimpath -ldflags "$flags" -o "$GITHUB_WORKSPACE/servers/linux" ./cmd/server
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: servers
+          path: servers/
+          retention-days: 2
+      - name: Types of the test
+        run: |
+          (cd web && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && npm run typecheck)
+
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: servers
+          path: servers
+      - name: Install
+        run: |
+          docker compose -f e2e/docker-compose.yml up -d --wait
+          e2e/ci-install-deps.sh chromium firefox
+          cd e2e && npm ci --ignore-scripts --no-audit --no-fund && npx playwright install chromium firefox
+      - name: The call with Chromium in Safari's place
+        env:
+          CALL_DATABASE: postgres://mnema:mnema@127.0.0.1:55432/mnema_e2e?sslmode=disable
+          CALL_STORE: http://127.0.0.1:58333
+        run: |
+          chmod +x servers/linux
+          timeout 1200 node e2e/real-safari/conduct.ts out/chromium chromium servers/linux "$(jq -r .try e2e/real-safari/steps.json)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: readings-try
+          path: |
+            out/
+            !out/**/*.wav
+          retention-days: 7
+
+  safari:
+    needs: try
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - name: Not while a release needs the machines
+        run: |
+          now="$(date -u +%d%H%M)"
+          if [ "$now" -ge 250500 ] && [ "$now" -lt 250750 ]; then echo "::error::the machines belong to the release now"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: servers
+          path: servers
+      - name: Install
+        timeout-minutes: 10
+        run: |
+          sw_vers
+          safaridriver --version
+          system_profiler SPAudioDataType
+          for attempt in 1 2 3; do
+            brew install postgresql@18 seaweedfs && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 10
+          done
+          echo "$(brew --prefix postgresql@18)/bin" >> "$GITHUB_PATH"
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && npx playwright install webkit chromium firefox)
+          sudo safaridriver --enable
+          chmod +x servers/darwin
+      - name: Database and storage
+        run: e2e/real-safari/setup.sh
+      # A machine that stopped answering never reports the limit of a step, so each call is ended from inside before it.
+      - name: The call with Safari
+        timeout-minutes: 23
+        env:
+          CALL_DATABASE: postgres://mnema@127.0.0.1:55432/mnema_safari?sslmode=disable
+          CALL_STORE: http://127.0.0.1:58333
+        run: |
+          node e2e/real-safari/conduct.ts out/safari safari servers/darwin "$(jq -r .safari e2e/real-safari/steps.json)" & call=$!
+          (sleep 1260; kill "$call") & limit=$!
+          status=0; wait "$call" || status=$?
+          kill "$limit" 2>/dev/null || true
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: readings-safari
+          path: |
+            out/safari/
+            !out/**/*.wav
+          retention-days: 14
+      - name: The call with Playwright's WebKit
+        if: ${{ !cancelled() }}
+        timeout-minutes: 16
+        env:
+          CALL_DATABASE: postgres://mnema@127.0.0.1:55432/mnema_webkit?sslmode=disable
+          CALL_STORE: http://127.0.0.1:58333
+        run: |
+          node e2e/real-safari/conduct.ts out/webkit webkit servers/darwin "$(jq -r .webkit e2e/real-safari/steps.json)" & call=$!
+          (sleep 840; kill "$call") & limit=$!
+          status=0; wait "$call" || status=$?
+          kill "$limit" 2>/dev/null || true
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: readings-webkit
+          path: |
+            out/webkit/
+            !out/**/*.wav
+          retention-days: 14

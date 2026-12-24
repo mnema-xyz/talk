@@ -1,0 +1,5 @@
+{
+  "try": "join,camera,screen-chromium,screen-own,mute,reload,background,restart,late-permission,no-microphone,rejoin",
+  "safari": "join,camera,screen-chromium,screen-firefox,screen-own,mute,reload,reload-other,background,restart,late-permission,no-microphone,rejoin,reload-twice,reload-muted,restart-background,defaults,screen-own-real",
+  "webkit": "join,camera,screen-chromium,mute,reload,reload-other,restart,late-permission,no-microphone,rejoin"
+}
