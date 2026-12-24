@@ -564,8 +564,9 @@ details and the limits.
   and media handshakes per second), so several sockets of one member do not
   multiply the allowance. The relay of media handshakes checks only their
   framing (an MLS key package, welcome or public message, or a heartbeat or
-  capability message of the exact size); the content stays opaque to the
-  server, and anything that is not shaped like one of these is not fanned
+  capability message of the exact size) and that a key package has a usual size
+  and public keys that every browser can encrypt to; the rest of the content
+  stays opaque to the server, and anything that is not shaped like one of these is not fanned
   out to the room. ICE candidates in a client's answer SDP get the same
   vetting and budget as trickled ones (no loopback, link-local, multicast,
   unspecified or name addresses, at most 64 per peer).

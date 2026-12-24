@@ -7,11 +7,11 @@ import (
 
 // FuzzWellFormedHandshake checks the framing guard never panics and accepts
 // nothing but the five message shapes of the protocol: the two signed
-// messages at their exact size, and an MLS 1.0 key package, welcome or public
-// message of any length.
+// messages at their exact size, an MLS 1.0 welcome or public message of any
+// length, and a key package up to its largest size.
 func FuzzWellFormedHandshake(f *testing.F) {
 	for _, seed := range [][]byte{
-		mlsWire(mlsKeyPackage, 100), mlsWire(mlsWelcome, 100), mlsWire(mlsPublicMessage, 100),
+		keyPackageWire(anyKey, anyKey, 370), keyPackageWire(anyKey, make([]byte, 32), 370), mlsWire(mlsKeyPackage, 100), mlsWire(mlsWelcome, 100), mlsWire(mlsPublicMessage, 100),
 		sizedWire('H', heartbeatBytes), sizedWire('C', capabilityBytes),
 		mlsWire(2, 100), mlsWire(4, 100), mlsWire(0, 100), mlsWire(9, 100),
 		{0, 2, 0, mlsKeyPackage, 1, 2}, {0, 1, 0}, nil,
@@ -39,7 +39,7 @@ func FuzzWellFormedHandshake(f *testing.F) {
 			if format := raw[3]; format != mlsPublicMessage && format != mlsWelcome && format != mlsKeyPackage {
 				t.Fatalf("MLS wire format %d accepted", format)
 			}
-			if !longer {
+			if !longer && (raw[3] != mlsKeyPackage || len(raw) < keyPackageMaxBytes) {
 				t.Fatal("an MLS message is refused once it is a byte longer")
 			}
 		default:

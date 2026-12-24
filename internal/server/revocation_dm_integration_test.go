@@ -100,9 +100,9 @@ func (w *conversationWorld) measure() map[string]cellResult {
 	w.aliceWS.send("talk_reaction", map[string]any{"emoji": "👍"})
 	_, relayed := w.carolWS.expect("talk_reaction", time.Second)
 	got[cellRoomEvents] = cellResult{stopped: !relayed, took: time.Since(start)}
-	// An MLS message, framing only (0, version 1, 0, wire format 5): the hub
+	// An MLS message, framing only (0, version 1, 0, wire format 3): the hub
 	// relays it without reading it.
-	wire := base64.StdEncoding.EncodeToString(append([]byte{0, 1, 0, 5}, make([]byte, 64)...))
+	wire := base64.StdEncoding.EncodeToString(append([]byte{0, 1, 0, 3}, make([]byte, 64)...))
 	w.aliceWS.send("media_handshake", map[string]any{"channel_id": w.talk, "wire": wire})
 	_, relayed = w.carolWS.expect("media_handshake", time.Second)
 	got[cellKeyMessages] = cellResult{stopped: !relayed, took: time.Since(start)}
