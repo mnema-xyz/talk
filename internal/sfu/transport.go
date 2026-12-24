@@ -52,13 +52,13 @@ func openUDPMux(port, portMin, portMax uint16, announceIPs []string) (ice.UDPMux
 	if port < portMin || port > portMax {
 		return nil, fmt.Errorf("UDP mux port %d must be inside UDP range %d-%d", port, portMin, portMax)
 	}
-	options, err := buildUDPMuxOptions(announceIPs)
+	network, err := muxNet()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("SFU UDP mux network: %w", err)
 	}
 	// Pion binds separately to each usable IPv4/IPv6 interface. Its constructor
 	// closes previously opened sockets if a later bind fails.
-	mux, err := ice.NewMultiUDPMuxFromPort(int(port), options...)
+	mux, err := ice.NewMultiUDPMuxFromPort(int(port), udpMuxOptions(network, announceIPs)...)
 	if err != nil {
 		return nil, fmt.Errorf("listen on SFU UDP mux port: %w", err)
 	}
@@ -66,7 +66,7 @@ func openUDPMux(port, portMin, portMax uint16, announceIPs []string) (ice.UDPMux
 		_ = mux.Close()
 		return nil, errors.New("no usable interfaces for SFU UDP mux")
 	}
-	return mux, nil
+	return newReachableMux(mux, network, announceIPs), nil
 }
 
 // udpSocketBuffer is the kernel buffer asked for on every media socket. A
@@ -76,11 +76,7 @@ func openUDPMux(port, portMin, portMax uint16, announceIPs []string) (ice.UDPMux
 // most net.core.rmem_max / wmem_max (doc/deployment.md, "UDP socket buffers").
 const udpSocketBuffer = 4 << 20
 
-func buildUDPMuxOptions(announceIPs []string) ([]ice.UDPMuxFromPortOption, error) {
-	network, err := muxNet()
-	if err != nil {
-		return nil, fmt.Errorf("SFU UDP mux network: %w", err)
-	}
+func udpMuxOptions(network transport.Net, announceIPs []string) []ice.UDPMuxFromPortOption {
 	options := []ice.UDPMuxFromPortOption{
 		ice.UDPMuxFromPortWithReadBufferSize(udpSocketBuffer),
 		ice.UDPMuxFromPortWithWriteBufferSize(udpSocketBuffer),
@@ -92,7 +88,7 @@ func buildUDPMuxOptions(announceIPs []string) ([]ice.UDPMuxFromPortOption, error
 	if announcesLoopback(announceIPs) {
 		options = append(options, ice.UDPMuxFromPortWithLoopback())
 	}
-	return options, nil
+	return options
 }
 
 // fastNet is the standard network with UDP sockets that send from many

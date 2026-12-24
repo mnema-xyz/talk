@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"sync/atomic"
 
+	"github.com/google/uuid"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -16,6 +17,9 @@ type ICEConnected struct {
 	// RemoteType is the candidate type of the remote end ("host", "srflx",
 	// "prflx" or "relay").
 	RemoteType string
+	// Member is the user whose Talk connection it is; the zero UUID for a
+	// connection test, which takes the relay on purpose.
+	Member uuid.UUID
 }
 
 // iceObserver hands every successful ICE connection (voice peers and the
@@ -32,7 +36,7 @@ func (s *SFU) SetICEConnectedHandler(fn func(ICEConnected)) {
 	s.iceSeen.fn.Store(&fn)
 }
 
-func (o *iceObserver) connected(pair *webrtc.ICECandidatePair) {
+func (o *iceObserver) connected(member uuid.UUID, pair *webrtc.ICECandidatePair) {
 	if o == nil {
 		return
 	}
@@ -40,7 +44,7 @@ func (o *iceObserver) connected(pair *webrtc.ICECandidatePair) {
 	if fn == nil || *fn == nil {
 		return
 	}
-	var ev ICEConnected
+	ev := ICEConnected{Member: member}
 	if pair != nil && pair.Remote != nil {
 		if a, err := netip.ParseAddr(pair.Remote.Address); err == nil {
 			ev.Remote = a.Unmap()

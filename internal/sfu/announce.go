@@ -1,15 +1,22 @@
 package sfu
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/netip"
+	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/pion/ice/v4"
+	"github.com/pion/transport/v5"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -144,4 +151,129 @@ func (s *SFU) KeepAnnounceDetected(ctx context.Context, every time.Duration, ext
 			}
 		}
 	})
+}
+
+// reachableMux is a UDP mux that names the socket members reach first.
+//
+// The mux has one socket per address. With announced addresses every IPv4
+// socket would be offered under the same address and port, so Pion registers a
+// member with the first one only, and packets that arrive at another socket
+// find nobody. Which one is first is the kernel's order of the interfaces, and
+// Docker creates those of a container with two networks in either order: when
+// an internal network came first, no member got a direct media connection
+// until the next restart.
+type reachableMux struct {
+	ice.UDPMux
+	addrs []net.Addr
+}
+
+func (m reachableMux) GetListenAddresses() []net.Addr { return slices.Clone(m.addrs) }
+
+// newReachableMux puts the address members reach in front (reachableFirst).
+func newReachableMux(mux ice.UDPMux, network transport.Net, announceIPs []string) ice.UDPMux {
+	was := mux.GetListenAddresses()
+	addrs := reachableFirst(was, ipv4s(announceIPs), addressesOf(network, defaultRouteInterfaces()))
+	if at := firstIPv4(addrs); at >= 0 && addrs[at] != was[at] {
+		slog.Info("webrtc: members reach the socket with the default route, not the first one", "socket", addrs[at].String(), "first", was[at].String())
+	}
+	return reachableMux{UDPMux: mux, addrs: addrs}
+}
+
+// reachableFirst returns addrs with the first IPv4 address replaced in its
+// place when members cannot reach it. A machine's own announced address is
+// reached directly, and everything forwarded to the machine (a router, Docker's
+// published ports) arrives where the default route is. The order changes only
+// when the first IPv4 address is neither and another one is: several real
+// interfaces, a host without a default route and platforms on which the routes
+// are not known keep the kernel's order.
+func reachableFirst(addrs []net.Addr, announced, routed []net.IP) []net.Addr {
+	first := firstIPv4(addrs)
+	if first < 0 {
+		return addrs
+	}
+	in := func(list []net.IP) func(net.Addr) bool {
+		return func(a net.Addr) bool { ip := ipv4Of(a); return ip != nil && containsIP(list, ip) }
+	}
+	if in(announced)(addrs[first]) || in(routed)(addrs[first]) {
+		return addrs
+	}
+	at := slices.IndexFunc(addrs, in(announced))
+	if at < 0 {
+		at = slices.IndexFunc(addrs, in(routed))
+	}
+	if at < 0 {
+		return addrs
+	}
+	out := slices.Delete(slices.Clone(addrs), at, at+1)
+	return slices.Insert(out, first, addrs[at])
+}
+
+func firstIPv4(addrs []net.Addr) int {
+	return slices.IndexFunc(addrs, func(a net.Addr) bool { return ipv4Of(a) != nil })
+}
+
+func ipv4Of(a net.Addr) net.IP {
+	if u, ok := a.(*net.UDPAddr); ok {
+		return u.IP.To4()
+	}
+	return nil
+}
+
+// addressesOf lists the IPv4 addresses of the named interfaces.
+func addressesOf(network transport.Net, names []string) []net.IP {
+	var out []net.IP
+	for _, name := range names {
+		iface, err := network.InterfaceByName(name)
+		if err != nil {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil {
+				out = append(out, n.IP.To4())
+			}
+		}
+	}
+	return out
+}
+
+// defaultRouteInterfaces names the interfaces with an IPv4 default route in the
+// main routing table; none where that table cannot be read (every platform but
+// Linux). Tests replace it.
+var defaultRouteInterfaces = func() []string {
+	f, err := os.Open("/proc/net/route")
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	return parseDefaultRoutes(f)
+}
+
+// Flags of a route (linux/route.h).
+const (
+	routeUp     = 0x1
+	routeReject = 0x200
+)
+
+// parseDefaultRoutes reads the format of /proc/net/route: a header, then one
+// route per line with the interface, destination, gateway, flags and, as the
+// eighth field, the mask, all numbers in hexadecimal.
+func parseDefaultRoutes(r io.Reader) []string {
+	var out []string
+	lines := bufio.NewScanner(r)
+	for lines.Scan() {
+		f := strings.Fields(lines.Text())
+		if len(f) < 8 || f[1] != "00000000" || f[7] != "00000000" {
+			continue
+		}
+		flags, err := strconv.ParseUint(f[3], 16, 16)
+		if err != nil || flags&routeUp == 0 || flags&routeReject != 0 || slices.Contains(out, f[0]) {
+			continue
+		}
+		out = append(out, f[0])
+	}
+	return out
 }
