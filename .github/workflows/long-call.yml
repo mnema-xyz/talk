@@ -1,0 +1,127 @@
+name: Long call
+
+# A call of eight members over half an hour, each in a network of their own (e2e/long-call/README.md). Runs only on its own branch.
+on:
+  push:
+    branches: [test/long-call]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-call-${{ github.sha }}
+
+env:
+  RELEASED: ghcr.io/mnema-xyz/mnema-talk:3.3.38
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runs: ${{ steps.runs.outputs.runs }}
+      build: ${{ steps.runs.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Check the rules the readings are judged by
+        run: node --test e2e/long-call/judge.test.ts
+      - id: runs
+        run: |
+          echo "runs=$(jq -c .runs e2e/long-call/runs.json)" >> "$GITHUB_OUTPUT"
+          echo "build=$(jq -c '[.runs[] | .image, .after] | any(. == "next")' e2e/long-call/runs.json)" >> "$GITHUB_OUTPUT"
+
+  # The two branches named in runs.json, joined; nothing is published.
+  build:
+    needs: plan
+    if: ${{ needs.plan.outputs.build == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build
+        run: |
+          read -r first second tree < <(jq -r '.next | "\(.first) \(.second) \(.tree)"' e2e/long-call/runs.json)
+          git worktree add --detach ../next "$first"
+          cd ../next
+          git -c user.name=test -c user.email=test@localhost merge --no-edit "$second"
+          [ "$(git rev-parse 'HEAD^{tree}')" = "$tree" ]
+          docker buildx build --load --build-arg REVISION="$(git rev-parse HEAD)" -t mnema-talk:next .
+          docker save mnema-talk:next | zstd -3 -o "$RUNNER_TEMP/next.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-next
+          path: ${{ runner.temp }}/next.tar.zst
+          retention-days: 1
+          compression-level: 0
+
+  call:
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result != 'failure' }}
+    name: ${{ matrix.run.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.plan.outputs.runs) }}
+    runs-on: ${{ matrix.run.machine }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Install the browsers
+        timeout-minutes: 12
+        run: |
+          e2e/ci-install-deps.sh chromium firefox
+          cd e2e && npx playwright install chromium firefox
+      - name: Audio device
+        timeout-minutes: 5
+        run: e2e/ci-audio-sink.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ matrix.run.image == 'next' || matrix.run.after == 'next' }}
+        with:
+          name: image-next
+          path: ${{ runner.temp }}/image
+      - name: Images
+        run: |
+          if [ -f "$RUNNER_TEMP/image/next.tar.zst" ]; then zstd -dc "$RUNNER_TEMP/image/next.tar.zst" | docker load; fi
+          docker pull -q "$RELEASED"
+      - name: Networks and HTTPS
+        run: |
+          e2e/long-call/net.sh
+          docker run -d --name proxy --network host -v "$PWD/e2e/long-call/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+      - name: The call
+        timeout-minutes: 45
+        env:
+          IMAGE: ${{ matrix.run.image == 'next' && 'mnema-talk:next' || env.RELEASED }}
+          AFTER: ${{ matrix.run.after == 'next' && 'mnema-talk:next' || env.RELEASED }}
+          PLAN: ${{ matrix.run.plan }}
+          CAST: ${{ matrix.run.cast }}
+        run: node e2e/long-call/conduct.ts out "$PLAN" "$CAST" "$IMAGE" "$AFTER"
+      - name: Readings
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          node e2e/long-call/judge.ts out || status=$?
+          rm -f out/*.wav
+          zstd -q --rm out/*.jsonl
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: readings-${{ matrix.run.name }}
+          path: out/
+          retention-days: 14
+          compression-level: 3

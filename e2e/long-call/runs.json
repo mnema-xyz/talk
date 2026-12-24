@@ -1,0 +1,11 @@
+{
+  "next": {
+    "first": "9b0183416fe4e5b243bf4afca164763be19fa000",
+    "second": "25ca4cb731f83cffc8eb93b6bf79ed692e7e89e7",
+    "tree": "ac68d8f70c64a635954679de704d2f0a29081b5f"
+  },
+  "runs": [
+    { "name": "calm-x64", "machine": "ubuntu-24.04", "plan": "calm", "cast": "a", "image": "released", "after": "released" },
+    { "name": "calm-arm", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "released", "after": "released" }
+  ]
+}
