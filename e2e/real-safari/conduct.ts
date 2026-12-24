@@ -243,6 +243,28 @@ const steps: Record<string, () => Promise<void>> = {
     await S.driver.cover(false)
     await look('S in front again', 8)
   },
+  /** Before the call: which way of playing a new voice works in the background. The app's page comes back afterwards. */
+  async 'hidden-lab'() {
+    await S.driver.goto(`${URL_}/__lab`)
+    await pause(9000)
+    await S.driver.cover(true)
+    for (const end = Date.now() + 45_000; !facts.has('lab hidden') && Date.now() < end;) await pause(300)
+    say(`  ${JSON.stringify(facts.get('lab hidden') ?? 'nothing', null, 1)}`)
+    await S.driver.cover(false)
+    for (const end = Date.now() + 15_000; !facts.has('lab front') && Date.now() < end;) await pause(300)
+    say(`  ${JSON.stringify(facts.get('lab front') ?? 'nothing', null, 1)}`)
+    await S.driver.goto(`${URL_}/`)
+    await S.until('back in the Talk', now => !!now.talk && now.linked === true, 40_000)
+  },
+  async minimized() {
+    await S.driver.minimize(true)
+    await pause(4000)
+    const from = Date.now()
+    await C.driver.reload()
+    await look('C reloads while the window of S is put away', 20, { from })
+    await S.driver.minimize(false)
+    await look('the window of S is back', 8)
+  },
   async restart() { await restart('restart, 3 s', 2500, 45) },
   async 'restart-background'() {
     await S.driver.cover(true)
@@ -271,6 +293,16 @@ const steps: Record<string, () => Promise<void>> = {
         + `C hears S ${tell(heard(C.readings, S.account.id, from, Date.now()))}, F hears S ${tell(heard(F.readings, S.account.id, from, Date.now()))}, blocked ${last?.blocked}`)
     }
     await S.set('__ask', null)
+  },
+  /** The same, and six seconds after the answer the players are asked to play once more, without a click. */
+  async 'late-retry'() {
+    await S.set('__retry', '1')
+    await S.set('__ask', 'late:8000')
+    const from = Date.now()
+    await S.driver.reload()
+    await look('microphone after 8 s, players asked again at 14 s', 28, { from })
+    await S.set('__ask', null)
+    await S.set('__retry', null)
   },
   async 'no-microphone'() {
     await S.set('__ask', 'deny')
@@ -332,10 +364,10 @@ const steps: Record<string, () => Promise<void>> = {
 }
 
 let plainAccount: Account
-/** Presses Allow in Safari's question, as far as the machine lets a script do that. */
+/** Presses Allow in Safari's question like a mouse does: its place in the picture of the machine (plain-question.png). */
 function allow(): string {
-  const script = 'tell application "System Events" to tell process "Safari"\nset found to {}\nrepeat with w in windows\nrepeat with e in (entire contents of w)\ntry\nif class of e is button and (name of e is "Allow" or title of e is "Allow") then\nclick e\nreturn "pressed"\nend if\nend try\nend repeat\nend repeat\nreturn "no such button"\nend tell'
-  const { stdout, stderr } = spawnSync('osascript', ['-e', script], { encoding: 'utf8', timeout: 20_000 })
+  const script = 'ObjC.import("CoreGraphics"); const at = $.CGPointMake(960, 558); for (const kind of [5, 1, 2]) { $.CGEventPost(0, $.CGEventCreateMouseEvent($(), kind, at, 0)); delay(0.15) } "pressed"'
+  const { stdout, stderr } = spawnSync('osascript', ['-l', 'JavaScript', '-e', script], { encoding: 'utf8', timeout: 20_000 })
   return `${stdout}${stderr}`.trim().slice(0, 300) || 'no answer in time'
 }
 

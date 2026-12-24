@@ -30,10 +30,13 @@ function pairs(readings: Reading[], from: number, to: number): [Reading, Reading
 /** WebKit's page start drifts by milliseconds; a new page is at least a second younger than the last reading of the old one. */
 const sameLoad = (was: Reading, now: Reading) => Math.abs((was.load ?? 0) - (now.load ?? 0)) < 500
 
-/** Sound counts when its energy grew and its player runs: energy alone grows in a player that is not allowed to play, too. */
+/**
+ * Sound counts when its energy grew and its player went on: in WebKit the energy grows although the player is not allowed to
+ * play, or was never started because the page is in the background.
+ */
 export function heard(readings: Reading[], speaker: string, from: number, to: number): Verdict {
   const seen = pairs(readings, from, to)
-  let [energy, packets] = [false, false]
+  let [energy, packets, stands] = [false, false, false]
   const marks = seen.map(([was, now]) => {
     const before = new Map((sameLoad(was, now) ? was.lines?.[speaker] ?? [] : []).map(line => [line.k, line]))
     let sound = false
@@ -42,10 +45,13 @@ export function heard(readings: Reading[], speaker: string, from: number, to: nu
       if (line.pk > (before.get(line.k)?.pk ?? 0)) packets = true
     }
     energy ||= sound
-    return { t: now.t, good: sound && !now.still?.includes(speaker) }
+    const same = sameLoad(was, now) ? was.played?.[speaker] ?? 0 : 0
+    const runs = (now.played?.[speaker] ?? 0) !== same
+    stands ||= sound && !runs
+    return { t: now.t, good: sound && runs }
   })
   const last = seen.at(-1)?.[1]
-  const why = !seen.length ? 'no readings' : last?.still?.includes(speaker) ? 'player stands still' : energy ? '' : packets ? 'packets, no sound' : last?.lines?.[speaker] ? 'line without packets' : 'no line'
+  const why = !seen.length ? 'no readings' : last?.still?.includes(speaker) ? 'player is paused' : stands ? 'player does not go on' : energy ? '' : packets ? 'packets, no sound' : last?.lines?.[speaker] ? 'line without packets' : 'no line'
   return verdictOf(marks, from, to, why)
 }
 

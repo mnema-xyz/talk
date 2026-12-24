@@ -18,6 +18,8 @@ export interface Driver {
   run(body: string): Promise<unknown>
   /** Opens another tab in front of the page, or takes it away again. */
   cover(on: boolean): Promise<void>
+  /** Puts the window away, or brings it back. */
+  minimize(on: boolean): Promise<void>
   shot(file: string): Promise<void>
   close(): Promise<void>
 }
@@ -61,6 +63,7 @@ class Playwright implements Driver {
     }
   }
 
+  async minimize() { /* a headless browser has no window */ }
   async shot(file: string) { await this.#page.screenshot({ path: file, timeout: 15_000 }) }
   async close() { await Promise.race([this.#browser.close(), pause(10_000)]) }
 }
@@ -145,6 +148,7 @@ class Safari implements Driver {
     }
   }
 
+  async minimize(on: boolean) { await (on ? this.#ask('POST', '/window/minimize', {}) : this.#ask('POST', '/window/rect', { x: 0, y: 0, width: 1280, height: 860 })) }
   async shot(file: string) { writeFileSync(file, Buffer.from(await this.#ask('GET', '/screenshot') as string, 'base64')) }
   async close() {
     await Promise.race([call(this.#base, 'DELETE', '').catch(() => undefined), pause(10_000)])

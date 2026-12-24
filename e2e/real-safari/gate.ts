@@ -2,7 +2,7 @@
 // browser alike. Safari's driver cannot add a script to a page before the page's own ones run.
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { connect } from 'node:net'
-import { installAuto, installDevices, installProbe, plainPage, type Look } from './page.ts'
+import { installAuto, installDevices, installProbe, labPage, plainPage, type Look } from './page.ts'
 
 export interface Reading extends Partial<Look> { who: string | null, t: number, notes: string[] }
 
@@ -19,6 +19,8 @@ export function openGate(port: number, target: number, onReading: (reading: Read
   const own = async (path: string, message: IncomingMessage, answer: ServerResponse): Promise<boolean> => {
     const send = (type: string, body: string) => { answer.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' }).end(body) }
     if (path === '/__probe.js') send('text/javascript', SCRIPT)
+    else if (path === '/__lab.js') send('text/javascript', `void (${labPage.toString()})().catch(error => fetch('/__facts', { method: 'POST', body: JSON.stringify({ who: 'lab hidden', broke: String(error) }) }));`)
+    else if (path === '/__lab') send('text/html', '<!doctype html><title>lab</title><p>lab</p><body><script src="/__lab.js"></script>')
     else if (path === '/__plain.js') send('text/javascript', PLAIN)
     else if (path === '/__plain') send('text/html', '<!doctype html><title>plain</title><p>plain page</p><script src="/__plain.js"></script>')
     else if (path === '/__look') { onReading(JSON.parse(String(await bodyOf(message))) as Reading); send('text/plain', '') }
