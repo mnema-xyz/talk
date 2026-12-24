@@ -15,6 +15,9 @@ import (
 	"github.com/pion/turn/v5"
 )
 
+// testSecret stands for the server's session secret.
+const testSecret = "turnrelay-test-session-secret"
+
 // harness is a relay in front of a fake SFU: one UDP socket on the allowed
 // media port, and a second ("victim") on another port of the same address,
 // standing for any other service on the host.
@@ -64,7 +67,7 @@ func newHarness(t *testing.T, o harnessOpts) *harness {
 		relayPort := probe.LocalAddr().(*net.UDPAddr).Port
 		_ = probe.Close()
 		h.srv, err = Start(Options{
-			Port: relayPort, BindAddr: "127.0.0.1",
+			Port: relayPort, BindAddr: "127.0.0.1", SessionSecret: testSecret,
 			Target:   func() Target { return *h.target.Load() },
 			MayRelay: o.mayRelay,
 			Limits:   o.limits,
@@ -274,9 +277,12 @@ func TestCredentials(t *testing.T) {
 			t.Fatal("a wrong password allocated")
 		}
 	})
-	t.Run("credential of another relay instance", func(t *testing.T) {
-		other := newHarness(t, harnessOpts{})
-		ou, op, _ := other.srv.Credentials(id)
+	t.Run("credential signed with another session secret", func(t *testing.T) {
+		other, err := newAuthority("another-session-secret")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ou, op, _ := other.mint(id, time.Unix(0, h.clock.Load()), CredentialTTL)
 		if _, err := h.dial(ou, op).Allocate(); err == nil {
 			t.Fatal("credentials signed by another secret allocated")
 		}
@@ -422,7 +428,7 @@ func TestOneTransportMayFailToBind(t *testing.T) {
 	port := probe.Addr().(*net.TCPAddr).Port // TCP taken, UDP free (most likely)
 	sfu := listenUDP(t)
 	p := uint16(sfu.LocalAddr().(*net.UDPAddr).Port)
-	srv, err := Start(Options{Port: port, BindAddr: "127.0.0.1", Target: func() Target {
+	srv, err := Start(Options{Port: port, BindAddr: "127.0.0.1", SessionSecret: testSecret, Target: func() Target {
 		return Target{LocalIPs: []net.IP{net.IPv4(127, 0, 0, 1)}, PortMin: p, PortMax: p}
 	}})
 	if err != nil {
@@ -452,7 +458,7 @@ func TestStartFailsWhenNothingCanBind(t *testing.T) {
 	defer tcp.Close()
 	sfu := listenUDP(t)
 	p := uint16(sfu.LocalAddr().(*net.UDPAddr).Port)
-	if _, err := Start(Options{Port: port, BindAddr: "127.0.0.1", Target: func() Target {
+	if _, err := Start(Options{Port: port, BindAddr: "127.0.0.1", SessionSecret: testSecret, Target: func() Target {
 		return Target{LocalIPs: []net.IP{net.IPv4(127, 0, 0, 1)}, PortMin: p, PortMax: p}
 	}}); err == nil {
 		t.Fatal("started although neither UDP nor TCP could bind")
@@ -566,7 +572,7 @@ func TestProbeLoopReportsInStatus(t *testing.T) {
 	t.Cleanup(func() { probeFirstDelay = previous })
 	port, sfu := freePort(t), listenUDP(t)
 	p := uint16(sfu.LocalAddr().(*net.UDPAddr).Port)
-	srv, err := Start(Options{Port: port, BindAddr: "127.0.0.1", PublicHost: "127.0.0.1", MayRelay: func(uuid.UUID) bool { return true },
+	srv, err := Start(Options{Port: port, BindAddr: "127.0.0.1", SessionSecret: testSecret, PublicHost: "127.0.0.1", MayRelay: func(uuid.UUID) bool { return true },
 		Target: func() Target { return Target{LocalIPs: []net.IP{net.IPv4(127, 0, 0, 1)}, PortMin: p, PortMax: p} }})
 	if err != nil {
 		t.Fatal(err)

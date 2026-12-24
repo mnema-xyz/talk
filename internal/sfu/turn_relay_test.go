@@ -117,7 +117,7 @@ func relayFor(t *testing.T, s *SFU) *turnrelay.Server {
 	ep := s.Endpoints()
 	relay, err := turnrelay.Start(turnrelay.Options{
 		Port:     freeRelayPort(t, ep.PortMin, ep.PortMax),
-		BindAddr: "127.0.0.1",
+		BindAddr: "127.0.0.1", SessionSecret: "relay-test-secret",
 		Target: func() turnrelay.Target {
 			ep := s.Endpoints()
 			return turnrelay.Target{LocalIPs: ep.Local, Announced: ep.Announced, PortMin: ep.PortMin, PortMax: ep.PortMax}

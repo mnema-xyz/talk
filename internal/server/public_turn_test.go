@@ -33,7 +33,7 @@ func startTestRelay(t *testing.T, mayRelay func(uuid.UUID) bool) *turnrelay.Serv
 	var last string
 	for range 8 {
 		relay, err := turnrelay.Start(turnrelay.Options{
-			Port: freeLocalPort(t), BindAddr: "127.0.0.1", MayRelay: mayRelay,
+			Port: freeLocalPort(t), BindAddr: "127.0.0.1", MayRelay: mayRelay, SessionSecret: "relay-test-secret",
 			Target: func() turnrelay.Target {
 				return turnrelay.Target{LocalIPs: []net.IP{net.IPv4(127, 0, 0, 1)}, PortMin: media, PortMax: media}
 			},

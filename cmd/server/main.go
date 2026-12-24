@@ -279,9 +279,10 @@ func startTURN(cfg *config.Config, voice *sfu.SFU) (*turnrelay.Server, func()) {
 	}
 	port := int(cfg.WebRTCBuiltinTURNPort)
 	relay, err := turnrelay.Start(turnrelay.Options{
-		Port:       port,
-		PublicHost: cfg.TURNPublicHost(),
-		Target:     func() turnrelay.Target { return turnTarget(voice.Endpoints()) },
+		Port:          port,
+		PublicHost:    cfg.TURNPublicHost(),
+		SessionSecret: cfg.JWTSecret,
+		Target:        func() turnrelay.Target { return turnTarget(voice.Endpoints()) },
 	})
 	if err != nil {
 		slog.Warn("built-in TURN relay unavailable, continuing without it: members behind strict firewalls may get no voice",

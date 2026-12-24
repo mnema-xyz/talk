@@ -723,8 +723,11 @@ nothing else:
 - Credentials are minted by `GET /api/webrtc/config` for the signed-in member
   and only for members who may join a Talk. They are TURN REST style
   (`<expiry>:<member id>:<token version>:<session id>` plus an HMAC), signed
-  with a random secret generated at every start, so they stop working at a
-  restart and are not `WEBRTC_TURN_SECRET`. They are valid for 12 hours (a
+  with a key derived from `JWT_SECRET` (nothing to set or to back up, and not
+  `WEBRTC_TURN_SECRET`), so they still work after a restart and a call over the
+  relay comes back after an update. Replacing `JWT_SECRET` ends them, also with
+  the old value in `JWT_SECRET_PREVIOUS`: a page that is open gets new ones
+  within the hour or when it is reloaded. They are valid for 12 hours (a
   running call cannot renew them, so this is deliberately longer than a long
   call), never past the sign-in session that asked for them, and they are
   bound to that session: once it is signed out (or "log out everywhere", a
