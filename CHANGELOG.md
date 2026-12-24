@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.37](https://github.com/mnema-xyz/talk/compare/v3.3.36...v3.3.37) (2026-12-24)
+
+
+### Bug Fixes
+
+* **push:** send calls at once and give every member a fair share of the push senders ([#1053](https://github.com/mnema-xyz/talk/issues/1053)) ([3a0b6ac](https://github.com/mnema-xyz/talk/commit/3a0b6ac6a4cd12f8850ebf249810648ac583bb4c))
+
 ## [3.3.36](https://github.com/mnema-xyz/talk/compare/v3.3.35...v3.3.36) (2026-12-24)
 
 
