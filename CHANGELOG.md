@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.3.39](https://github.com/mnema-xyz/talk/compare/v3.3.38...v3.3.39) (2026-12-24)
+
+
+### Bug Fixes
+
+* **talk:** keep a stopped camera or screen off until it is started again ([#1064](https://github.com/mnema-xyz/talk/issues/1064)) ([da8564a](https://github.com/mnema-xyz/talk/commit/da8564ad328db066953df82081bbdd21b9392349))
+* **talk:** keep calls over the built-in relay working after a server restart ([#1065](https://github.com/mnema-xyz/talk/issues/1065)) ([7044184](https://github.com/mnema-xyz/talk/commit/7044184fcf78442f2dfc31774f9e401f70fb8db6))
+
 ## [3.3.38](https://github.com/mnema-xyz/talk/compare/v3.3.37...v3.3.38) (2026-12-24)
 
 
