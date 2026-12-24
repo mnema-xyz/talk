@@ -108,8 +108,10 @@ jobs:
 
   safari:
     needs: [types, build]
-    # The Intel machines are a pool of their own; the scarce ARM ones stay free for the checks of a release.
-    runs-on: macos-26-intel
+    # The Intel machines are a pool of their own; the scarce ARM ones stay free for the checks of a release. Of the images with
+    # Safari 27.2 only this one works: on macos-26-intel its driver finds no Safari (actions/runner-images#15262), on macos-26
+    # (ARM) pages stay blank (#15474).
+    runs-on: macos-15-intel
     timeout-minutes: 50
     steps:
       - name: Not while a release needs the machines
@@ -142,9 +144,6 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && npx playwright install webkit chromium firefox)
           sudo safaridriver --enable
-          # Its very first start takes long and may show a welcome window; the call shall meet a Safari that was up once.
-          open -g -a Safari; sleep 25; screencapture -x "$RUNNER_TEMP/first.png" || true; pkill -x Safari || true
-          mkdir -p out/safari && cp "$RUNNER_TEMP/first.png" out/safari/ || true
           chmod +x servers/darwin
       - name: Database and storage
         id: ready
