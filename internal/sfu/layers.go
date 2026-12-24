@@ -264,6 +264,19 @@ func (g *layerGroup) detach(info *TrackInfo) {
 	g.retarget()
 }
 
+// attached is the layers the group has, best first.
+func (g *layerGroup) attached() []*TrackInfo {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var infos []*TrackInfo
+	for _, info := range g.infos {
+		if info != nil {
+			infos = append(infos, info)
+		}
+	}
+	return infos
+}
+
 // markLive sets the live bit of info's layer again when its packets resume
 // after the share was stopped.
 func (g *layerGroup) markLive(info *TrackInfo) {

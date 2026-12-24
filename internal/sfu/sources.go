@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/pion/webrtc/v4"
 )
 
 // Source tells what a forwarded track carries. Audio and screen tracks are
@@ -54,6 +55,67 @@ func (p *Peer) SetDeniedSources(set SourceSet) { p.denied.Store(uint32(set)) }
 func (p *Peer) DeniedSources() SourceSet { return SourceSet(p.denied.Load()) }
 
 func (p *Peer) sourceDenied(s Source) bool { return SourceSet(p.denied.Load()).Has(s) }
+
+// withSound is source and what travels with it: a shared screen's sound.
+func withSound(source Source) SourceSet {
+	set := SourceSet(0).With(source)
+	if source == SourceScreen {
+		set = set.With(SourceScreenAudio)
+	}
+	return set
+}
+
+// setSourceStopped records whether the client said it stopped sending source.
+func (p *Peer) setSourceStopped(source Source, stopped bool) {
+	if stopped {
+		p.stopped.Or(uint32(withSound(source)))
+		return
+	}
+	p.stopped.And(^uint32(withSound(source)))
+}
+
+func (p *Peer) sourceStopped(s Source) bool {
+	return p != nil && SourceSet(p.stopped.Load()).Has(s)
+}
+
+func (r *Room) peerOf(userID uuid.UUID) *Peer {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.peers[userID]
+}
+
+// SourceStarted is called when publisherID's client announces that it sends
+// its screen or camera (again). It allows a stopped source to be published
+// with its next packet, and asks for a keyframe: everyone watching gets a
+// decodable picture right away, and a source that has nothing new to send
+// (a still screen) sends that next packet. A track whose first packets have
+// not arrived yet needs neither; its viewers get a keyframe when they are
+// added to it.
+func (r *Room) SourceStarted(publisherID uuid.UUID, source Source) {
+	peer := r.peerOf(publisherID)
+	if peer == nil {
+		return
+	}
+	peer.setSourceStopped(source, false)
+	for _, info := range r.latestCapture(publisherID, source) {
+		info.requestKeyframe()
+	}
+}
+
+// latestCapture is the video track of publisherID's newest capture of source,
+// or its layers, published or not.
+func (r *Room) latestCapture(publisherID uuid.UUID, source Source) []*TrackInfo {
+	r.mu.RLock()
+	info := r.latestSources[trackKey(publisherID, string(source))]
+	r.mu.RUnlock()
+	switch {
+	case info == nil || info.Kind != webrtc.RTPCodecTypeVideo:
+		return nil
+	case info.group == nil:
+		return []*TrackInfo{info}
+	}
+	return info.group.attached()
+}
 
 // takeViewerTrack removes and returns the outgoing layered track trackID.
 func (p *Peer) takeViewerTrack(trackID string) *viewerTrack {

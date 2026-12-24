@@ -1,3 +1,4 @@
+import { toRaw } from 'vue'
 import { useToastStore } from '../../../stores/toast'
 import { t } from '../../../i18n'
 import { mediaUnprotected } from './mediaRoom'
@@ -33,6 +34,11 @@ function isCameraCaptureOutdated(st: Cx['st'], gen: number, captureGen: number):
   return gen !== st.joinGeneration || captureGen !== st.cameraCaptureGeneration || Boolean(st.localCameraStream.value)
 }
 
+/** Tells the server that the camera is on: after a stop it publishes the camera only then, and asks it for a fresh picture. */
+export function announceCamera(cx: Cx) {
+  cx.chat.sendWSEvent('webrtc_request_keyframe', { source: 'camera' })
+}
+
 async function attachCameraTrack(cx: Cx, track: MediaStreamTrack) {
   if ('contentHint' in track) track.contentHint = 'motion'
   track.onended = () => stopCamera(cx)
@@ -40,10 +46,11 @@ async function attachCameraTrack(cx: Cx, track: MediaStreamTrack) {
     // The server hears of the layers before the first video: that is when it decides to take them.
     declareCameraLayers(cx, track, cx.st.cameraLayerSenders.some(Boolean))
     await cx.st.cameraSender.replaceTrack(track).catch(() => {})
+    // Switched off again meanwhile: the server heard of the stop, and a start after it would bring the camera back.
+    if (toRaw(cx.st.localCameraStream.value)?.getVideoTracks()[0] !== track) return
+    announceCamera(cx)
     await tuneSender(cx.st.cameraSender, cameraSenderParams(cx))
     await syncCameraLayers(cx)
-    // The server asks the sender's own camera; a plain request is for the videos it watches.
-    cx.chat.sendWSEvent('webrtc_request_keyframe', { source: 'camera' })
   }
 }
 
