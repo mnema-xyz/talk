@@ -45,13 +45,32 @@ jobs:
           name: servers
           path: servers/
           retention-days: 2
+
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
       - name: Types of the test
         run: |
           (cd web && npm ci --ignore-scripts --no-audit --no-fund)
           (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && npm run typecheck)
 
   try:
+    name: try ${{ strategy.job-index }}
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        steps:
+          - join,camera,screen-chromium,screen-own
+          - join,mute,reload,background,rejoin
+          - join,restart,late-permission,no-microphone
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -74,20 +93,21 @@ jobs:
         env:
           CALL_DATABASE: postgres://mnema:mnema@127.0.0.1:55432/mnema_e2e?sslmode=disable
           CALL_STORE: http://127.0.0.1:58333
+          STEPS: ${{ matrix.steps }}
         run: |
           chmod +x servers/linux
-          timeout 1200 node e2e/real-safari/conduct.ts out/chromium chromium servers/linux "$(jq -r .try e2e/real-safari/steps.json)"
+          timeout 1200 node e2e/real-safari/conduct.ts out/chromium chromium servers/linux "$STEPS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: readings-try
+          name: readings-try-${{ strategy.job-index }}
           path: |
             out/
             !out/**/*.wav
           retention-days: 7
 
   safari:
-    needs: try
+    needs: [types, try]
     runs-on: macos-latest
     timeout-minutes: 50
     steps:

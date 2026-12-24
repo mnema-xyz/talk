@@ -116,7 +116,7 @@ class Member {
 }
 
 const members: Member[] = []
-const nameOf = (id: string) => id.startsWith('screen:') ? `screen ${nameOf(id.slice(7))}` : members.find(member => member.account.id === id)?.who ?? id.slice(0, 8)
+const nameOf = (id: string): string => id.startsWith('screen:') ? `screen ${nameOf(id.slice(7))}` : members.find(member => member.account.id === id)?.who ?? id.slice(0, 8)
 let [S, C, F] = [] as unknown as [Member, Member, Member]
 
 const results: Record<string, unknown>[] = []
