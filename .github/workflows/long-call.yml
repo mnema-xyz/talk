@@ -39,7 +39,7 @@ jobs:
             echo "build=$(jq -c '[.runs[] | .image, .after] | any(. == "next")' e2e/long-call/runs.json)"
           } >> "$GITHUB_OUTPUT"
 
-  # The two branches named in runs.json, joined; nothing is published.
+  # The commit named in runs.json; nothing is published.
   build:
     needs: plan
     if: ${{ needs.plan.outputs.build == 'true' }}
@@ -53,12 +53,9 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build
         run: |
-          read -r first second tree < <(jq -r '.next | "\(.first) \(.second) \(.tree)"' e2e/long-call/runs.json)
-          git worktree add --detach ../next "$first"
+          git worktree add --detach ../next "$(jq -r .next.commit e2e/long-call/runs.json)"
           cd ../next
-          git -c user.name=test -c user.email=test@localhost merge --no-edit "$second"
-          [ "$(git rev-parse 'HEAD^{tree}')" = "$tree" ]
-          docker buildx build --load --build-arg REVISION="$(git rev-parse HEAD)" -t mnema-talk:next .
+          docker buildx build --load --build-arg VERSION="$(jq -r .next.version "$GITHUB_WORKSPACE/e2e/long-call/runs.json")" --build-arg REVISION="$(git rev-parse HEAD)" -t mnema-talk:next .
           docker save mnema-talk:next | zstd -3 -o "$RUNNER_TEMP/next.tar.zst"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -154,10 +151,7 @@ jobs:
         run: |
           mkdir servers
           git worktree add --detach ../released "v${RELEASED##*:}"
-          read -r first second tree < <(jq -r '.next | "\(.first) \(.second) \(.tree)"' e2e/long-call/runs.json)
-          git worktree add --detach ../next "$first"
-          git -C ../next -c user.name=test -c user.email=test@localhost merge --no-edit "$second"
-          [ "$(git -C ../next rev-parse 'HEAD^{tree}')" = "$tree" ]
+          git worktree add --detach ../next "$(jq -r .next.commit e2e/long-call/runs.json)"
           for build in released next; do
             (cd "../$build/web" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
             (cd "../$build" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o "$GITHUB_WORKSPACE/servers/$build" ./cmd/server)

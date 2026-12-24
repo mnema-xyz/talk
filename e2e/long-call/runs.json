@@ -1,9 +1,5 @@
 {
-  "next": {
-    "first": "9b0183416fe4e5b243bf4afca164763be19fa000",
-    "second": "25ca4cb731f83cffc8eb93b6bf79ed692e7e89e7",
-    "tree": "ac68d8f70c64a635954679de704d2f0a29081b5f"
-  },
+  "next": { "commit": "7044184fcf78442f2dfc31774f9e401f70fb8db6", "version": "3.3.39" },
   "runs": [
     {"name": "calm-released", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "released", "after": "released"},
     {"name": "calm-next", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "b", "image": "next", "after": "next"},
