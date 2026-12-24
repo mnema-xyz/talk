@@ -74,7 +74,7 @@ func TestSessionCredentialsRefusedUntilTheCheckIsInstalled(t *testing.T) {
 }
 
 func TestSessionCredentialsNeverOutliveTheSession(t *testing.T) {
-	a, err := newAuthority()
+	a, err := newAuthority(testSecret)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,8 +18,8 @@ const maxEnded = 1 << 16
 // the auth handler, which runs before the integrity check and may not ask the
 // database, refuse a dead session's credential with 401 Unauthorized. Each
 // entry is kept for CredentialTTL, after which every credential it could
-// refuse has expired anyway. The secret is per start, so nothing needs to
-// survive a restart.
+// refuse has expired anyway. After a restart nothing is remembered: the
+// session check, which asks the database, then refuses such a credential.
 type ended struct {
 	mu       sync.Mutex
 	sessions map[string]time.Time       // session id -> forget after

@@ -2,7 +2,6 @@ package turnrelay
 
 import (
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
@@ -16,19 +15,22 @@ import (
 // authority mints and checks TURN credentials in the TURN REST style
 // (draft-uberti-behave-turn-rest): the username is "<expiry unix>:<member
 // id>", or "<expiry unix>:<member id>:<token version>:<session id>" for
-// credentials bound to a sign-in session (see Session), and the password the HMAC of the username under a secret only this
-// process knows. The secret is random per start, so credentials never
-// outlive a restart (browsers fetch a new set on every join) and nothing is
-// stored or shared; it is deliberately not WEBRTC_TURN_SECRET, which belongs
-// to an external coturn.
+// credentials bound to a sign-in session (see Session), and the password the
+// HMAC of the username under a key derived from the server's session secret.
+// The key is the same after a restart: an open tab keeps its credentials for up
+// to an hour, and a call that needs the relay must come back after an update.
+// It is deliberately not WEBRTC_TURN_SECRET, which belongs to an external coturn.
 type authority struct{ secret []byte }
 
-func newAuthority() (*authority, error) {
-	secret := make([]byte, 32)
-	if _, err := rand.Read(secret); err != nil {
-		return nil, err
+// newAuthority derives the signing key, so the session secret itself is never
+// used directly as an HMAC key for a second purpose.
+func newAuthority(sessionSecret string) (*authority, error) {
+	if sessionSecret == "" {
+		return nil, errors.New("turn: no session secret to derive the credential key from")
 	}
-	return &authority{secret: secret}, nil
+	m := hmac.New(sha256.New, []byte(sessionSecret))
+	m.Write([]byte("mnema-turn-relay-key-v1"))
+	return &authority{secret: m.Sum(nil)}, nil
 }
 
 func (a *authority) password(username string) string {

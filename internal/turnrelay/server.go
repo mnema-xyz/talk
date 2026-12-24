@@ -43,7 +43,7 @@ func Start(opts Options) (*Server, error) {
 	if t.portOK(opts.Port) {
 		return nil, fmt.Errorf("turn: port %d lies inside the SFU's media port range %d-%d", opts.Port, t.PortMin, t.PortMax)
 	}
-	auth, err := newAuthority()
+	auth, err := newAuthority(opts.SessionSecret)
 	if err != nil {
 		return nil, err
 	}
