@@ -463,6 +463,19 @@ export async function labPage(): Promise<void> {
     sink.append(element)
   }
   await begin('new player', new Audio())
+  // Made ready only now: just before the voice, some time before it, and by a second attempt.
+  for (let i = 1; i <= 3; i++) await begin(`new player, loaded in the background ${i}`, loaded())
+  const older = [loaded(), loaded()]
+  await wait(1500)
+  for (const [i, element] of older.entries()) await begin(`loaded in the background 1.5 s before ${i + 1}`, element)
+  const emptyFirst = make(new MediaStream())
+  emptyFirst.play().catch(() => undefined)
+  await wait(500)
+  await begin('played with an empty stream in the background', emptyFirst)
+  const second = new Audio()
+  await begin('new player, loaded after its stream', second)
+  second.load()
+  play('new player, loaded after its stream', second, promises)
   for (const [i, element] of used.entries()) await begin(`used before ${i + 1}`, element)
   for (const [name, elements] of Object.entries(ready)) for (const [i, element] of elements.entries()) await begin(`${name} ${i + 1}`, element)
   const meter = idle.createAnalyser()
