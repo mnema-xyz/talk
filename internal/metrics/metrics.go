@@ -204,9 +204,10 @@ var (
 	SFUIngressBytes, SFUIngressPackets Counter
 	// SFUIngressDropped counts publisher packets dropped over the per-track
 	// rate limit (reason "rate"), publishers closed for sustained abuse
-	// (reason "closed") and packets Pion dropped because a track's or a
+	// (reason "closed"), packets Pion dropped because a track's or a
 	// connection's receive buffer was full ("buffer", "mux": the SFU read
-	// slower than the publisher sent); "rtcp_ssrcs" counts media connections closed
+	// slower than the publisher sent), and packets that waited in the SFU for
+	// longer than they are of use ("late"); "rtcp_ssrcs" counts media connections closed
 	// for naming too many SSRCs in RTCP that nothing reads, "senders" media
 	// connections renewed after the SFU made too many senders on them
 	// (internal/sfu).
