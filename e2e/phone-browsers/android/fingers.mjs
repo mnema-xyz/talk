@@ -34,7 +34,8 @@ async function press(label, tries = 8) {
   note(`no button ${label}`)
   return false
 }
-const YES = [/^While using the app$/, /^Allow this time$/, /^Allow while visiting the site$/, /^While visiting the site$/, /^Only this time$/, /^Allow$/, /^Continue$/]
+// REFUSE=yes: a person who wants to listen only.
+const YES = process.env.REFUSE === 'yes' ? [/^Never allow$/, /^Don.t allow$/] : [/^While using the app$/, /^Allow this time$/, /^Allow while visiting the site$/, /^While visiting the site$/, /^Only this time$/, /^Allow$/, /^Continue$/]
 async function answer(seconds, tag) {
   let count = 0
   for (const end = Date.now() + seconds * 1000; Date.now() < end;) {
@@ -56,7 +57,7 @@ const inFront = () => /mCurrentFocus=.*?\s(\S+\/\S+)\}/.exec(shell('dumpsys', 'w
 /** What the phone itself says about whoever records: an app in the background may go on and get silence. */
 function recorders(when) {
   const lines = shell('dumpsys', 'audio').split('\n').filter(line => /source client=.*silenced:/.test(line)).map(line => `${/pack:(\S+)/.exec(line)?.[1]} silenced:${/silenced:(\w+)/.exec(line)?.[1]}`)
-  const services = shell('dumpsys', 'activity', 'services', 'com.android.chrome').split('\n').filter(line => /ServiceRecord|isForeground/.test(line)).map(line => line.trim().replace(/^\* ServiceRecord\{\S+ \S+ /, '').slice(0, 110)).filter(line => /Capture|Media|isForeground=true/.test(line))
+  const services = shell('dumpsys', 'activity', 'services', 'com.android.chrome').split('\n').filter(line => /ServiceRecord\{|isForeground=|[tT]ypes?=|allowWhileInUse|mAllowWhileInUse|allowWiu/.test(line)).map(line => line.trim().replace(/^\* ServiceRecord\{\S+ \S+ com.android.chrome\/\S*\.(\w+).*/, 'SERVICE $1').slice(0, 150)).filter(line => !/Sandboxed|Privileged/.test(line)).slice(0, 14)
   note(`${when}: records ${lines.join(', ') || 'nobody'}; services ${services.join(' | ') || 'none'}`)
 }
 
@@ -156,7 +157,7 @@ async function talk() {
   recorders('in front')
   note('home')
   shell('input', 'keyevent', 'KEYCODE_HOME')
-  await pause(20_000)
+  await pause(process.env.REFUSE === 'yes' ? 45_000 : 20_000)
   recorders('at home')
   shot('home')
   note('back')

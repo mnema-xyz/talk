@@ -17,8 +17,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cases: ['chrome-notify tab-notify']
-    name: android (${{ matrix.cases }})
+        cases: [chrome-notify]
+        image: [android-35, android-36.1, android-37.0]
+    name: android (${{ matrix.cases }}, ${{ matrix.image }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -31,7 +32,7 @@ jobs:
           persist-credentials: false
       - name: The phone
         timeout-minutes: 15
-        run: e2e/phone-browsers/android/emulator.sh "system-images;android-37.0;google_apis_playstore;x86_64" "$PWD/out"
+        run: e2e/phone-browsers/android/emulator.sh "system-images;${{ matrix.image }};google_apis_playstore;x86_64" "$PWD/out"
       - name: The apps
         run: |
           e2e/phone-browsers/android/build.sh
@@ -118,8 +119,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        notify: ['no', 'yes']
-    name: talk-android (notifications ${{ matrix.notify }})
+        refuse: ['no', 'yes']
+    name: talk-android (microphone refused ${{ matrix.refuse }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -157,7 +158,8 @@ jobs:
         env:
           CALL_DATABASE: postgres://mnema:mnema@127.0.0.1:55432/mnema_e2e?sslmode=disable
           CALL_STORE: http://127.0.0.1:58333
-          NOTIFY: ${{ matrix.notify }}
+          NOTIFY: 'yes'
+          REFUSE: ${{ matrix.refuse }}
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           adb reverse tcp:58080 tcp:58080
@@ -170,7 +172,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: talk-android-${{ matrix.notify }}
+          name: talk-android-refuse-${{ matrix.refuse }}
           path: out/
           retention-days: 7
 
