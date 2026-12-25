@@ -877,7 +877,7 @@
     "all": "Alle Nachrichten",
     "mentions": "Nur Erwähnungen",
     "mute": "Stumm",
-    "hintTitle": "Desktop-Benachrichtigungen",
+    "hintTitle": "Benachrichtigungen",
     "hintBody": "Lass dich über neue Nachrichten informieren, wenn Mnema Talk im Hintergrund läuft.",
     "enable": "Aktivieren",
     "notNow": "Nicht jetzt",
@@ -930,7 +930,7 @@
     },
     "notifications": {
       "title": "Immer auf dem Laufenden",
-      "body": "Erhalte eine Desktop-Benachrichtigung bei neuen Nachrichten, während Mnema Talk im Hintergrund läuft. Du kannst das jederzeit pro Kanal ändern."
+      "body": "Erhalte eine Benachrichtigung bei neuen Nachrichten, während Mnema Talk im Hintergrund läuft. Du kannst das jederzeit pro Kanal ändern."
     }
   },
   "skip": {
