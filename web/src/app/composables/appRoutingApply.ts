@@ -255,22 +255,41 @@ function handleRouteRedirect(ctx: RoutingContext, route: Route): boolean {
   return true
 }
 
+/** Keeps what is on screen from being written to the address until the returned function is called and Vue has reacted. */
+function holdAddress(ctx: RoutingContext): () => void {
+  ctx.isSyncingFromRoute = true
+  ctx.routesApplying++
+  // Overlapping routes each hold the flag; the last one out clears it.
+  return () => {
+    void nextTick(() => {
+      if (--ctx.routesApplying === 0) ctx.isSyncingFromRoute = false
+    })
+  }
+}
+
 async function runSyncedDispatch(
   ctx: RoutingContext,
   route: TargetRoute,
   previousVoiceChannel: string | null,
   superseded: Superseded
 ) {
-  ctx.isSyncingFromRoute = true
-  ctx.routesApplying++
+  const release = holdAddress(ctx)
   try {
     await dispatchRoute(ctx, route, previousVoiceChannel, superseded)
   } finally {
-    // Overlapping routes each hold the flag; the last one out clears it.
-    nextTick(() => {
-      if (--ctx.routesApplying === 0) ctx.isSyncingFromRoute = false
-    })
+    release()
   }
+}
+
+/**
+ * Closes the settings for an address that leads elsewhere. The screen still
+ * shows the previous channel then: written to the address, it would replace
+ * the one being opened.
+ */
+function leaveSettings(ctx: RoutingContext) {
+  const release = holdAddress(ctx)
+  ctx.account.close()
+  release()
 }
 
 /**
@@ -285,7 +304,7 @@ export async function applyRoute(ctx: RoutingContext, route: Route): Promise<boo
   const superseded = () => !ctx.alive() || gen !== ctx.routeGen
 
   // Any other address leaves the settings dialog (Back from /settings/audio closes it).
-  if (route.view !== 'settings' && ctx.account.dialogOpen) ctx.account.close()
+  if (route.view !== 'settings' && ctx.account.dialogOpen) leaveSettings(ctx)
   if (!(await admitRoute(ctx, route, superseded))) return false
   if (!ctx.chatStore.allChannels.length) return false
   if (handleRouteRedirect(ctx, route)) return true

@@ -30,6 +30,19 @@ describe('LegalModal', () => {
     wrapper.getComponent(BaseDialog).vm.$emit('close')
     expect(wrapper.emitted('close')).toHaveLength(2)
   })
+  it('names the push services and what this server keeps for them, in both languages and without the server\'s answer', () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new Error('synthetic offline')))
+    for (const [locale, kept, mark] of [
+      ['en', 'stores the push address', 'by a mark, which notifications belong to the same conversation'],
+      ['de', 'Push-Adresse', 'an einer Kennung, welche Benachrichtigungen zum selben Gespräch gehören'],
+    ] as const) {
+      setLocale(locale)
+      wrapper = mount(LegalModal)
+      const text = wrapper.find('[data-testid="legal-push"]').text()
+      for (const word of ['Google', 'Mozilla', 'Apple', 'Microsoft', kept, mark]) expect(text).toContain(word)
+      wrapper.unmount()
+    }
+  })
   it.each(['blank', 'unavailable', 'invalid', 'rejected'] as const)('keeps default policy when the response is %s', async mode => {
     const fetcher = vi.fn<typeof fetch>()
     if (mode === 'rejected') fetcher.mockRejectedValue(new Error('synthetic offline'))

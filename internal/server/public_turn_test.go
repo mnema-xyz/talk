@@ -258,6 +258,9 @@ func TestBuiltinTURNHealth(t *testing.T) {
 
 // The privacy policy names the TURN relays that are actually offered: the
 // built-in one (part of this server) and the external ones, in every mix.
+// The version moves when the notice names a new recipient or a new fact
+// about one: 1.10 names the push services and the mark that groups a
+// conversation's notifications.
 func TestLegalReportsTURNForEveryConfiguration(t *testing.T) {
 	external := []string{"turn:turn.example.test:3478"}
 	cases := []struct {
@@ -282,7 +285,7 @@ func TestLegalReportsTURNForEveryConfiguration(t *testing.T) {
 			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 				t.Fatal(err)
 			}
-			if got.BuiltinTURN != tc.wantBuiltin || !slices.Equal(got.TURNServers, tc.wantExternal) || got.LegalVersion != LegalVersion {
+			if got.BuiltinTURN != tc.wantBuiltin || !slices.Equal(got.TURNServers, tc.wantExternal) || got.LegalVersion != "1.10" {
 				t.Fatalf("legal = %+v", got)
 			}
 		})

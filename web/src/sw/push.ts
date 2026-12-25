@@ -2,8 +2,12 @@
 // opening the app at the message when it is clicked. The server composes the
 // finished text (in the member's language), so nothing here is translated.
 
+import { readDeviceAccount, type DeviceAccount } from '../shared/lib/deviceAccount.ts'
+
 /** What the server sends (see internal/push/payload.go); unknown fields are ignored. */
 export interface PushMessage {
+  /** The account it is for; null from a server that does not say. */
+  userId: string | null
   type: 'message' | 'test' | 'event'
   title: string
   body: string
@@ -48,8 +52,12 @@ export interface PushScope {
   registration: {
     showNotification(title: string, options: Record<string, unknown>): Promise<void>
     getNotifications(filter?: { tag?: string }): Promise<NotificationLike[]>
-    pushManager: { subscribe(options: unknown): Promise<{ toJSON(): { endpoint?: string, keys?: Record<string, string> } }> }
+    pushManager: {
+      getSubscription(): Promise<{ unsubscribe(): Promise<boolean> } | null>
+      subscribe(options: unknown): Promise<{ toJSON(): { endpoint?: string, keys?: Record<string, string> } }>
+    }
   }
+  caches: CacheStorage
   clients: {
     matchAll(options: { type: 'window', includeUncontrolled: boolean }): Promise<ClientLike[]>
     openWindow(url: string): Promise<unknown>
@@ -97,6 +105,7 @@ export function parsePush(raw: unknown): PushMessage | null {
   const body = text(p['body'])
   if (p['v'] !== 1 || (p['type'] !== 'message' && p['type'] !== 'test' && p['type'] !== 'event') || title === null || body === null) return null
   return {
+    userId: id(p['user_id']),
     type: p['type'],
     title,
     body,
@@ -154,23 +163,58 @@ function isWebKit(scope: PushScope): boolean {
   return ua.includes('AppleWebKit') && !/Chrome\/|Chromium|Edg\/|OPR\//.test(ua)
 }
 
+/** Says that there is something, and nothing about it. */
+const NEUTRAL = { title: 'Mnema Talk', options: { body: '', tag: 'mnema', renotify: true, icon: '/pwa-icon-192.png', badge: '/pwa-badge-96.png', data: null } }
+
+/** WebKit insists on a notification for every push: it is shown silently and taken back at once. */
+async function showAndTakeBack(scope: PushScope, title: string, options: Record<string, unknown> & { tag: string }): Promise<void> {
+  await scope.registration.showNotification(title, { ...options, silent: true, renotify: false })
+  try {
+    for (const n of await scope.registration.getNotifications({ tag: options.tag })) n.close()
+  } catch { /* the notification then simply stays */ }
+}
+
+const ASK_LIMIT_MS = 10_000
+
 /**
- * A push arrived. Messages are not shown while the app is on screen (it shows
- * them itself); the test push always is. WebKit insists on a notification for
- * every push, so there it is shown silently and taken back at once.
+ * Who is signed in in this browser: what the page noted. Where it has not yet
+ * (the app was not opened since the update that brought the note), the server
+ * says whose session the browser holds. undefined: nobody can tell.
+ */
+async function signedInHere(scope: PushScope): Promise<DeviceAccount | undefined> {
+  const note = await readDeviceAccount(scope.caches)
+  if (note) return note
+  try {
+    const res = await scope.fetch('/api/auth/me', { credentials: 'same-origin', signal: AbortSignal.timeout(ASK_LIMIT_MS) })
+    if (res.status === 401) return { id: null, push: false }
+    const account = id((await res.json() as { id?: unknown }).id)
+    return account ? { id: account, push: true } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** A push for somebody who is not signed in here: nothing of it is shown. Where no push belongs to who is (or nobody is), the subscription is a leftover and ends. */
+async function dropPush(scope: PushScope, reader: DeviceAccount | undefined): Promise<void> {
+  if (isWebKit(scope)) await showAndTakeBack(scope, NEUTRAL.title, NEUTRAL.options)
+  if (reader && !reader.push) await (await scope.registration.pushManager.getSubscription())?.unsubscribe()
+}
+
+/**
+ * A push arrived. It is shown only to the account it is for (signedInHere);
+ * one that does not name its account says no more than that there is something.
+ * Messages are not shown while the app is on screen (it shows them itself);
+ * the test push always is.
  */
 export async function onPush(scope: PushScope, event: PushEventLike): Promise<void> {
   const message = parsePush(readPayload(event))
-  const quiet = message?.type === 'message' && await appIsOnScreen(scope)
-  if (quiet && !isWebKit(scope)) return
-  const shown = message ?? { type: 'message' as const, title: 'Mnema Talk', body: '', tag: 'mnema', timestamp: Date.now(), channelId: null, channelSlug: null, messageId: null, parentId: null, eventId: null, mention: false }
-  const options = notificationOptions(shown)
-  await scope.registration.showNotification(shown.title, quiet ? { ...options, silent: true, renotify: false } : options)
-  if (quiet) {
-    try {
-      for (const n of await scope.registration.getNotifications({ tag: shown.tag })) n.close()
-    } catch { /* the notification then simply stays */ }
-  }
+  const reader = await signedInHere(scope)
+  if (!reader?.id || (message?.userId && message.userId !== reader.id)) return dropPush(scope, reader)
+  const { title, options } = message?.userId ? { title: message.title, options: { ...notificationOptions(message), tag: message.tag } } : NEUTRAL
+  if (message?.type === 'message' && await appIsOnScreen(scope)) {
+    if (!isWebKit(scope)) return
+    await showAndTakeBack(scope, title, options)
+  } else await scope.registration.showNotification(title, options)
   await updateBadge(scope)
 }
 
@@ -207,9 +251,14 @@ export async function onNotificationClick(scope: PushScope, event: ClickEventLik
   await updateBadge(scope)
 }
 
-/** The browser replaced the subscription: subscribe again the same way and tell the server. */
+/**
+ * The browser replaced the subscription: subscribe again the same way and tell
+ * the server. The server files it under whoever is signed in, so only when that
+ * account has push on here.
+ */
 export async function onSubscriptionChange(scope: PushScope, event: SubscriptionChangeEventLike): Promise<void> {
-  if (!event.oldSubscription) return
+  const note = await readDeviceAccount(scope.caches)
+  if (!event.oldSubscription || !note?.id || !note.push) return
   const fresh = (await scope.registration.pushManager.subscribe(event.oldSubscription.options)).toJSON()
   if (!fresh.endpoint || !fresh.keys?.['p256dh'] || !fresh.keys['auth']) return
   const res = await scope.fetch('/api/push/subscriptions', {

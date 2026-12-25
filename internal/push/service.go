@@ -307,7 +307,7 @@ func (s *Service) stillQualifies(ctx context.Context, h held) bool {
 
 // enqueue builds the push and queues one job per device.
 func (s *Service) enqueue(h held, targets []target) {
-	body, err := build(h.notice, h.locale, h.preview).encode()
+	body, err := build(h.notice, h.locale, h.preview).encode(h.user)
 	if err != nil {
 		slog.Warn("push: encode payload", "err", err)
 		return

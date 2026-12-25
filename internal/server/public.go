@@ -21,7 +21,7 @@ const turnCredentialTTL = 12 * time.Hour
 
 // LegalVersion changes whenever recipients, retention or rights in the
 // privacy policy change.
-const LegalVersion = "1.7"
+const LegalVersion = "1.10"
 
 // Legal is the response of GET /api/legal: the operator details and the facts
 // the privacy policy must state.

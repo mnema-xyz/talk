@@ -9,6 +9,7 @@ import { useFirstRunStore } from '../../stores/firstRun'
 import { useOnboardingStore } from '../../stores/onboarding'
 import { i18nPlugin, setLocale } from '../../i18n'
 import { tooltip } from '../../directives/tooltip'
+import { pushMissing } from '../../shared/lib/pushKeep'
 import { channelInviteFor } from '../lib/channelInvite'
 import { channelFixture, onboardingStateFixture, userFixture } from '../../test-fixtures.fixture'
 
@@ -173,5 +174,23 @@ describe('ChatHeader and the Owner\'s checklist', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="first-run"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="tip-bar"]').exists()).toBe(true)
+  })
+})
+
+describe('ChatHeader on a device that allows notifications but gets no push', () => {
+  afterEach(() => { pushMissing.value = false })
+
+  it('says so in place of a tip, until the member says not now', async () => {
+    useAuthStore().user = userFixture()
+    useOnboardingStore().state = onboardingStateFixture({ welcome_done: true, dismissed_tips: [] })
+    useOnboardingStore().ensureLoaded = vi.fn().mockResolvedValue(undefined)
+    useChatStore().notificationPermission = 'granted'
+    pushMissing.value = true
+    const wrapper = mount(ChatHeader, { global: { plugins: [i18nPlugin], directives: { tooltip } } })
+    const bar = wrapper.find('[role="region"][aria-label="Notifications"]')
+    expect(bar.text()).toMatch(/^Notifications\s+This device doesn’t notify you while Mnema Talk is closed\./)
+    expect(wrapper.find('[data-testid="tip-bar"]').exists()).toBe(false)
+    await bar.find('button[aria-label="Not now"]').trigger('click')
+    expect(wrapper.find('[role="region"][aria-label="Notifications"]').exists()).toBe(false)
   })
 })

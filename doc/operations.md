@@ -576,7 +576,8 @@ two-factor sign-in again: reset them in Admin > Members or with
 
 Mnema Talk is an installable web app (manifest, icons and a service worker at
 `/sw.js`). Members can install it from the browser (*Settings* > *Push & app*) and turn on push notifications per device, so they hear about
-messages while the app is closed. On iPhone and iPad this works for the
+messages while the app is closed. A yes to notifications in the welcome steps
+or in the hint above the messages turns push on for that device too. On iPhone and iPad this works for the
 installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
 
 - **Who is notified.** For each new message, every member with a subscribed
@@ -622,7 +623,14 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   of the message (140 characters) only if the member keeps "Show message text"
   on and `PUSH_PREVIEWS` is `user`. The payload is encrypted for the member's
   browser (RFC 8291, `aes128gcm`), so Google, Mozilla, Apple or Microsoft's push
-  service sees only that something was sent, to which device, and its size.
+  service learns to which device, when and at what size something was sent, and,
+  by a mark, which notifications belong to the same conversation, but not the
+  content.
+  It also names the account it is for: the service worker shows a push only
+  while that account is signed in in the browser. The page notes that in the
+  browser (cache `mnema-device`), so it also holds after a sign-out while the
+  server could not be reached. Where the page has not noted it yet, right after
+  an update, the worker asks `/api/auth/me`; without an answer nothing is shown.
   The page does not show its own notification while push is on and the tab is
   in the background, so nothing is shown twice.
 - **The key.** The server generates a VAPID key pair (P-256) on first start
@@ -632,7 +640,8 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   half. Whoever can read the database can read all messages anyway; the key
   adds nothing to that. If the key row is lost or replaced, all browsers keep
   their subscription but the push services refuse the server (403) and the
-  subscriptions are removed after ten failures; members turn push on again.
+  subscriptions are removed after ten failures; push comes back with the
+  member's next sign-in on that browser, or when they turn it on again.
 - **Outgoing requests.** The server posts only to the address a browser
   registered for itself, and only after checking it twice: at registration it
   must be an `https://` URL on port 443 whose host is not a private, loopback,
@@ -648,12 +657,22 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   pushes at once and is deleted within a minute. A session signed out for
   inactivity, or from "Where you are signed in", loses its devices in the same
   step.
+  The browser remembers, per account, that the member turned push on or off
+  there (local storage, `mnema.push.<account id>`). When the same account signs
+  in again on that browser or changes its password there, or the app opens and
+  the browser has lost its subscription, the web app registers the device again
+  by itself. It never does so for another account, after push was turned off on
+  that device, or without the browser's permission. A device taken off the list
+  from elsewhere stays off until the next sign-in on it. A member whose device
+  allows notifications but has no push sees that above the messages, with a
+  button to turn it on, until they do or say "Not now" on that device.
 - **Housekeeping.** A push service answering 404 or 410 removes the device at
   once; any other refusal (4xx) counts, and ten in a row remove it. A push
   service that is in trouble (429, 5xx or no answer) counts at most once a
   day per device, so an outage of some days costs nobody the subscription. An
   account has at most 10 devices. Deleting a member removes theirs. Signing out
-  in the browser removes that browser's device first; registering the same
+  in the browser ends its subscription there and with the session the server's
+  entry; registering the same
   browser under another account moves it. An endpoint held by another account
   moves only when the request carries that subscription's stored keys;
   otherwise it answers 409 and the old owner keeps it.

@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fakeApi = vi.hoisted(() => ({
-  calls: [] as Array<{ path: string, method: string, json: unknown, quiet: boolean }>,
+  calls: [] as Array<{ path: string, method: string, json: unknown }>,
   devices: [] as Array<Record<string, unknown>>,
   failPath: '',
 }))
 
 vi.mock('./api', () => ({
-  api: vi.fn(async (path: string, options: { method?: string, json?: unknown, decode?: (v: unknown) => unknown, shouldNotifyUnauthorized?: () => boolean } = {}) => {
+  api: vi.fn(async (path: string, options: { method?: string, json?: unknown, decode?: (v: unknown) => unknown } = {}) => {
     const method = options.method ?? 'GET'
-    fakeApi.calls.push({ path, method, json: options.json, quiet: options.shouldNotifyUnauthorized?.() === false })
+    fakeApi.calls.push({ path, method, json: options.json })
     if (path === fakeApi.failPath) throw new Error('server said no')
     let body: unknown = null
     if (path === '/api/push/config') body = { enabled: true, public_key: 'AQID', preview_allowed: true, preview: true, max_devices: 10 }
@@ -28,10 +28,11 @@ vi.mock('./pwa', () => ({
 }))
 
 import {
-  currentSubscription, deviceLabel, enablePush, endpointFingerprint, listenForOpenRequests, loadConfig, parseOpenEvent, parseOpenRequest,
+  closeShownPushes, currentSubscription, deviceLabel, enablePush, endpointFingerprint, listenForOpenRequests, loadConfig, parseOpenEvent, parseOpenRequest,
   pushAvailability, pushOnThisDevice, refreshPushState, releaseThisDevice, removeDevice, sendTestPush, setPreview, thisDevice,
 } from './webPush'
 
+const stillSignedIn = () => true
 const ENDPOINT = 'https://push.example.com/abc'
 const DEV1 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const DEV2 = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
@@ -133,7 +134,7 @@ describe('naming a device', () => {
 describe('turning push on', () => {
   it('asks for permission, subscribes with the server key and registers the device', async () => {
     const config = await loadConfig()
-    expect(await enablePush(config)).toBe('enabled')
+    expect(await enablePush(config, stillSignedIn)).toBe('enabled')
     expect(Notification.requestPermission).toHaveBeenCalled()
     expect(subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: new Uint8Array([1, 2, 3]) })
     const post = fakeApi.calls.find(c => c.method === 'POST')
@@ -143,28 +144,42 @@ describe('turning push on', () => {
 
   it('is not allowed to subscribe when the person says no', async () => {
     stubBrowser('default', 'denied')
-    expect(await enablePush(await loadConfig())).toBe('denied')
+    expect(await enablePush(await loadConfig(), stillSignedIn)).toBe('denied')
     expect(subscribe).not.toHaveBeenCalled()
     expect(pushOnThisDevice.value).toBe(false)
   })
 
   it('reuses a subscription made for this server and replaces one made for another key', async () => {
     current = subscription([1, 2, 3])
-    await enablePush(await loadConfig())
+    await enablePush(await loadConfig(), stillSignedIn)
     expect(subscribe).not.toHaveBeenCalled()
 
     const old = subscription([9, 9, 9])
     current = old
-    await enablePush(await loadConfig())
+    await enablePush(await loadConfig(), stillSignedIn)
     expect(old.unsubscribe).toHaveBeenCalled()
     expect(subscribe).toHaveBeenCalledTimes(1)
   })
 
+  it('gives up on a push service that never answers', async () => {
+    const config = await loadConfig()
+    vi.useFakeTimers()
+    try {
+      subscribe.mockReturnValueOnce(new Promise(() => {}))
+      const outcome = expect(enablePush(config, stillSignedIn)).rejects.toThrow('too long')
+      await vi.advanceTimersByTimeAsync(30_000)
+      await outcome
+      expect(pushOnThisDevice.value).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('does nothing when the operator turned push off, or when no worker is registered', async () => {
-    expect(await enablePush({ ...(await loadConfig()), enabled: false })).toBe('unavailable')
-    expect(await enablePush({ ...(await loadConfig()), public_key: '' })).toBe('unavailable')
+    expect(await enablePush({ ...(await loadConfig()), enabled: false }, stillSignedIn)).toBe('unavailable')
+    expect(await enablePush({ ...(await loadConfig()), public_key: '' }, stillSignedIn)).toBe('unavailable')
     registered = false
-    expect(await enablePush(await loadConfig())).toBe('unavailable')
+    expect(await enablePush(await loadConfig(), stillSignedIn)).toBe('unavailable')
     expect(subscribe).not.toHaveBeenCalled()
   })
 })
@@ -208,6 +223,13 @@ describe('this device in the list', () => {
     expect(current.unsubscribe).not.toHaveBeenCalled()
   })
 
+  it('turning push off here holds when the server cannot be reached', async () => {
+    current = subscription()
+    fakeApi.failPath = `/api/push/subscriptions/${DEV1}`
+    await expect(removeDevice({ ...(await knownDevice()) } as never)).rejects.toThrow('server said no')
+    expect(current.unsubscribe).toHaveBeenCalledTimes(1)
+  })
+
   it('removes another device from the list even when the service worker never becomes active', async () => {
     vi.useFakeTimers()
     try {
@@ -228,22 +250,40 @@ describe('this device in the list', () => {
 })
 
 describe('signing out', () => {
-  it('releases this browser quietly, so the next account here is not sent these messages', async () => {
+  it('ends the subscription in the browser itself, without a word to the server: that may be out of reach', async () => {
     current = subscription()
-    fakeApi.devices = [{ id: DEV1, label: 'x', fingerprint: await endpointFingerprint(ENDPOINT), created_at: '2026-10-22T10:00:00Z', last_success_at: null }]
     pushOnThisDevice.value = true
     await releaseThisDevice()
-    expect(fakeApi.calls.filter(c => c.method !== 'GET' || c.path.includes('subscriptions')).every(c => c.quiet)).toBe(true)
-    expect(fakeApi.calls.some(c => c.method === 'DELETE')).toBe(true)
+    expect(current.unsubscribe).toHaveBeenCalledTimes(1)
+    expect(fakeApi.calls).toEqual([])
     expect(pushOnThisDevice.value).toBe(false)
   })
 
-  it('never fails sign-out and never waits long for a slow server', async () => {
+  it('never fails and never waits long for a browser that does not answer', async () => {
     current = subscription()
-    fakeApi.failPath = '/api/push/subscriptions'
+    current.unsubscribe.mockRejectedValueOnce(new Error('push service'))
     await expect(releaseThisDevice()).resolves.toBeUndefined()
+    current.unsubscribe.mockReturnValueOnce(new Promise(() => {}))
+    vi.useFakeTimers()
+    try {
+      const released = releaseThisDevice()
+      await vi.advanceTimersByTimeAsync(2100)
+      await released
+    } finally { vi.useRealTimers() }
     pwa.allowed = false
     await expect(releaseThisDevice()).resolves.toBeUndefined()
+  })
+
+  it('takes back what is on show, and survives a browser that cannot say', async () => {
+    const shown = [{ close: vi.fn() }, { close: vi.fn() }]
+    const sw = (navigator as unknown as { serviceWorker: { ready: Promise<unknown> } }).serviceWorker
+    sw.ready = Promise.resolve({ getNotifications: async () => shown })
+    await closeShownPushes()
+    for (const n of shown) expect(n.close).toHaveBeenCalledTimes(1)
+    sw.ready = Promise.resolve({ getNotifications: async () => { throw new Error('no') } })
+    await expect(closeShownPushes()).resolves.toBeUndefined()
+    registered = false
+    await expect(closeShownPushes()).resolves.toBeUndefined()
   })
 })
 

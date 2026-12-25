@@ -79,6 +79,8 @@ interface ApiRequest {
   readonly json?: unknown
   readonly form?: FormData
   readonly signal?: AbortSignal
+  /** The request outlives the page; a transport that cannot ignores it. */
+  readonly keepalive?: boolean
   /** Reports how much of a form has been sent; a transport that cannot ignores it. */
   readonly onUploadProgress?: (loaded: number, total: number) => void
 }
@@ -97,6 +99,8 @@ export interface ApiOptions {
   json?: unknown
   form?: FormData
   signal?: AbortSignal
+  /** Send it even when the page is closed or reloaded right after (small bodies only). */
+  keepalive?: boolean
   /** GETs only: join an identical request that is already in flight instead of sending another. For reads whose answer does not depend on when they were asked. */
   dedupe?: boolean
   onUploadProgress?: (loaded: number, total: number) => void
@@ -168,11 +172,12 @@ export interface ApiClient {
 }
 
 function buildApiRequest(options: ApiOptions): ApiRequest {
-  const { method = 'GET', json, form, signal, onUploadProgress } = options
+  const { method = 'GET', json, form, signal, keepalive, onUploadProgress } = options
   return {
     method,
     ...(json !== undefined ? { json } : form ? { form } : {}),
     ...(signal !== undefined ? { signal } : {}),
+    ...(keepalive ? { keepalive } : {}),
     ...(onUploadProgress !== undefined ? { onUploadProgress } : {})
   }
 }
@@ -267,11 +272,12 @@ export function createApiClient(transport: ApiTransport): ApiClient {
   })
 }
 
-const browserTransport: ApiTransport = async (path, { method, json, form, signal, onUploadProgress }) => {
+const browserTransport: ApiTransport = async (path, { method, json, form, signal, keepalive, onUploadProgress }) => {
   if (form && json === undefined && onUploadProgress) return xhrUpload(path, method, form, onUploadProgress, signal)
   const headers: Record<string, string> = {}
   const init: RequestInit = { method, credentials: 'same-origin', headers }
   if (signal !== undefined) init.signal = signal
+  if (keepalive) init.keepalive = true
   if (json !== undefined) {
     headers['Content-Type'] = 'application/json'
     try {

@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import { api, ApiError } from '../../shared/lib/api'
 import { releaseThisDevice } from '../../shared/lib/webPush'
+import { within } from '../../shared/lib/within'
 import { resetNotifyPreview } from '../../shared/lib/notifyPreview'
 import { clearAllDrafts, beginDraftSession } from '../../chat/lib/drafts'
 import { clearStoredOutbox } from '../chat/outboxStorage'
@@ -15,6 +16,33 @@ interface AuthDeps {
   core: SessionCore
   user: Ref<User | null>
   applyAccountLocale: () => void
+}
+
+// Set from the click on "sign out" until the server has heard of it. Only the server can end the session and take its
+// cookie away: without this, a reload after a sign-out it did not hear of would be signed in again, push included.
+const SIGN_OUT_OWED_KEY = 'mnema.signout'
+const SIGN_OUT_FIRST_LIMIT_MS = 5000
+
+function signOutOwed(): boolean {
+  try { return localStorage.getItem(SIGN_OUT_OWED_KEY) !== null } catch { return false }
+}
+
+function oweSignOut(owed: boolean): void {
+  try {
+    if (owed) localStorage.setItem(SIGN_OUT_OWED_KEY, '1')
+    else localStorage.removeItem(SIGN_OUT_OWED_KEY)
+  } catch { /* storage blocked: the sign-out is only tried once */ }
+}
+
+/** Ends the browser's session on the server; a session that is gone already is no error there. Sent at once and past the end of the page. */
+async function tellSignOut(shouldNotifyUnauthorized: () => boolean = () => false): Promise<void> {
+  try {
+    await api('/api/auth/logout', { method: 'POST', keepalive: true, shouldNotifyUnauthorized })
+  } catch (error) {
+    if (isRecord(error) && error['status'] === 401) oweSignOut(false) // no such session any more
+    throw error
+  }
+  oweSignOut(false)
 }
 
 function isUnauthorizedSession(s: SessionCore['s'], session: ReturnType<SessionCore['sessionSnapshot']>): boolean {
@@ -54,6 +82,7 @@ async function checkAuth(deps: AuthDeps) {
   try {
     await core.s.cookieRequests
     if (!core.isCurrentSession(session)) return null
+    if (signOutOwed()) await tellSignOut().catch((error: unknown) => { if (signOutOwed()) throw error })
     const currentUser = await api('/api/auth/me', {
       decode: decodeUser,
       shouldNotifyUnauthorized: () => core.isCurrentSession(session)
@@ -94,6 +123,8 @@ async function establishSession({ core, user, applyAccountLocale }: AuthDeps, pa
   advanceSession()
   const session = sessionSnapshot()
   return queueCookieRequest(async () => {
+    // The session somebody left behind ends first; without the server the sign-in itself says so.
+    if (signOutOwed()) await within(tellSignOut(), SIGN_OUT_FIRST_LIMIT_MS, undefined).catch(() => {})
     try {
       const data = await api(path, {
         method: 'POST',
@@ -102,11 +133,13 @@ async function establishSession({ core, user, applyAccountLocale }: AuthDeps, pa
         json
       })
       if (data.kind === 'challenge') return data
+      oweSignOut(false) // the cookie is this account's now
       s.cookieAccountId = data.user.id
       if (isCurrentSession(session)) {
         advanceSession()
         user.value = data.user
         beginDraftSession(data.user.id)
+        core.newSessions.value++
         applyAccountLocale()
       }
       return data
@@ -133,32 +166,38 @@ async function changePassword({ core }: AuthDeps, currentPassword: string, newPa
       shouldNotifyUnauthorized: () => isCurrentSession(session),
       json: { current_password: currentPassword, new_password: newPassword, ...(code ? { code } : {}) }
     })
-    if (isCurrentSession(session)) advanceSession()
+    if (isCurrentSession(session)) {
+      advanceSession()
+      core.newSessions.value++
+    }
   })
 }
 
-async function logout({ core, user }: AuthDeps) {
-  const { s, advanceSession, sessionSnapshot, isCurrentSession, queueCookieRequest } = core
+async function logout({ core }: AuthDeps) {
+  const { s, advanceSession, dropUser, sessionSnapshot, isCurrentSession, queueCookieRequest } = core
   advanceSession()
-  user.value = null
+  dropUser()
+  oweSignOut(true)
   resetNotifyPreview()
   // Unsent messages stay on this device only while the account is signed in.
   clearAllDrafts()
   clearStoredOutbox()
   const session = sessionSnapshot()
+  // This browser must not keep receiving the account's messages once someone else may sign in here, whatever the server answers.
+  const released = releaseThisDevice()
   await queueCookieRequest(async () => {
-    // This browser must not keep receiving the account's messages once someone else may sign in here.
-    await releaseThisDevice()
-    await api('/api/auth/logout', {
-      method: 'POST', shouldNotifyUnauthorized: () => isCurrentSession(session)
-    })
-    s.cookieAccountId = null
+    try {
+      await tellSignOut(() => isCurrentSession(session))
+      s.cookieAccountId = null
+    } finally {
+      await released // the next sign-in waits for it, so it cannot end the next account's push
+    }
   })
 }
 
 /** Sign-in, sign-out and the session check, bound to the store's session. */
 export function createAuthActions(deps: AuthDeps) {
-  const { core, user } = deps
+  const { core } = deps
   return {
     checkAuth: () => checkAuth(deps),
     login: (username: string, password: string) =>
@@ -174,7 +213,7 @@ export function createAuthActions(deps: AuthDeps) {
     logout: () => logout(deps),
     resetLocalSession() {
       core.advanceSession()
-      user.value = null
+      core.dropUser()
       resetNotifyPreview()
       clearAllDrafts()
       clearStoredOutbox()

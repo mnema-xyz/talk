@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { ref } from 'vue'
-import { statePath, syncSettings } from './useAppRouting'
-import { currentRoute, parseRoute } from '../../shared/lib/router'
+import { effectScope, ref } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { statePath, syncSettings, useAppRouting } from './useAppRouting'
+import { currentRoute, navigate, parseRoute } from '../../shared/lib/router'
 import { settingsTab } from '../../shared/lib/settingsDialog'
+import { useAccountStore } from '../../stores/account'
+import { useAuthStore } from '../../stores/auth'
+import { useChatStore } from '../../stores/chat'
+import { channelFixture, userFixture } from '../../test-fixtures.fixture'
 import type { RoutingContext } from './appRoutingApply'
 
 const POST = '0f3a9c1e-1111-4222-8333-444455556666'
@@ -86,5 +91,39 @@ describe('the address of the settings dialog', () => {
   it('does nothing for a closed dialog away from its address', () => {
     expect(syncSettings(dialog(false))).toBe(false)
     expect(window.location.pathname).toBe('/c/general')
+  })
+})
+
+describe('a message opened from outside while the settings are open (a clicked notification)', () => {
+  const general = channelFixture({ id: 'c1', name: 'general', slug: 'general' })
+  const plans = channelFixture({ id: 'c2', name: 'plans', slug: 'plans' })
+
+  // Every watcher and every step of the route has run.
+  const settled = () => new Promise(resolve => setTimeout(resolve))
+
+  it('closes the settings and stays at the message', async () => {
+    setActivePinia(createPinia())
+    useAuthStore().user = userFixture()
+    const chat = useChatStore()
+    chat.categories = [{ id: 'k1', name: 'Text', position: 0, channels: [general, plans] }] as unknown as typeof chat.categories
+    chat.activeChannel = general
+    vi.spyOn(chat, 'selectChannel').mockImplementation(async channel => { chat.activeChannel = channel })
+    vi.spyOn(chat, 'jumpToMessage').mockResolvedValue(true)
+    window.history.replaceState({ idx: 0 }, '', '/c/general')
+    currentRoute.value = parseRoute('/c/general')
+    const scope = effectScope()
+    scope.run(() => useAppRouting(() => true))
+    const account = useAccountStore()
+    account.open()
+    await settled()
+    expect(window.location.pathname).toMatch(/^\/settings\//)
+
+    navigate('/c/plans/m/m1')
+
+    await settled()
+    expect(account.dialogOpen).toBe(false)
+    expect(chat.activeChannel?.id).toBe('c2')
+    expect(window.location.pathname).toBe('/c/plans/m/m1')
+    scope.stop()
   })
 })

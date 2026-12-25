@@ -6,9 +6,9 @@
 import { ref } from 'vue'
 import { Bell, X } from '@lucide/vue'
 import { useWelcomeFlow } from '../composables/useWelcomeFlow'
-import { useChatStore } from '../../stores/chat'
 import { useOnboardingStore } from '../../stores/onboarding'
 import { useToastStore } from '../../stores/toast'
+import { useNotificationConsent } from '../../shared/composables/useNotificationConsent'
 import { t } from '../../i18n'
 import BaseDialog from '../../shared/components/BaseDialog.vue'
 import MarkdownContent from '../../shared/components/MarkdownContent.vue'
@@ -16,7 +16,8 @@ import WelcomeProfileStep from './WelcomeProfileStep.vue'
 
 const { step, stepNumber, total, open, canClose, accepting, acceptFailed, next, close, accept } = useWelcomeFlow()
 const onboarding = useOnboardingStore()
-const chat = useChatStore()
+const consent = useNotificationConsent()
+const { withPush } = consent
 const toasts = useToastStore()
 
 const enabling = ref(false)
@@ -24,9 +25,7 @@ async function enableNotifications() {
   if (enabling.value) return
   enabling.value = true
   try {
-    const result = await chat.requestNotificationPermission()
-    if (result === 'granted') toasts.success(t('notifications.granted'))
-    else if (result === 'denied') toasts.error(t('notifications.denied'))
+    await consent.ask()
   } catch {
     toasts.error(t('notifications.denied'))
   } finally {
@@ -66,7 +65,7 @@ const quiet = 'btn btn-ghost'
 
         <div v-else-if="step === 'notifications'" class="flex items-start gap-3" data-testid="welcome-notifications">
           <Bell class="mt-0.5 h-5 w-5 shrink-0 text-mnema-accent" />
-          <p>{{ $t('welcome.notifications.body') }}</p>
+          <p>{{ $t(withPush ? 'welcome.notifications.bodyPush' : 'welcome.notifications.body') }}</p>
         </div>
       </div>
 

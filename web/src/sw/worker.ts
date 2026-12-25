@@ -5,7 +5,6 @@ import type { ClickEventLike, PushEventLike, PushScope, SubscriptionChangeEventL
 /** What the worker needs from its global scope; a test passes a stand-in. */
 export interface WorkerScope extends PushScope {
   location: { origin: string }
-  caches: CacheStorage
   clients: PushScope['clients'] & { claim(): Promise<void> }
   skipWaiting(): Promise<void>
   addEventListener(type: 'install' | 'activate', listener: (event: WaitEvent) => void): void

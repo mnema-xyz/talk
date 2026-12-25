@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Page, Worker } from '@playwright/test'
 import { test, expect } from './fixtures'
-import { apiFetch, responseString } from './helpers'
+import { apiFetch, responseString, responseUserId } from './helpers'
 
 // Web Push in a real Chromium against the real binary. Chromium's own push
 // service (FCM) is not reachable from a test, so two things are stood in for:
@@ -194,17 +194,26 @@ test('the service worker shows a delivered push and keeps quiet for a message wh
     // A message for a channel the page is not showing: the page is on screen, so the page shows it itself.
     const channel = '11111111-1111-4111-8111-111111111111'
     const message = '22222222-2222-4222-8222-222222222222'
-    const chat = JSON.stringify({ v: 1, type: 'message', title: 'Alice (#general)', body: 'Hello', tag: channel, ts: Date.now(), channel_id: channel, message_id: message })
+    const me = responseUserId(await apiFetch(page, 'GET', '/api/auth/me'))
+    const chat = JSON.stringify({ v: 1, user_id: me, type: 'message', title: 'Alice (#general)', body: 'Hello', tag: channel, ts: Date.now(), channel_id: channel, message_id: message })
     expect(await pushThroughWorker(worker, chat)).toEqual([])
 
     // The test push is always shown.
-    const ping = JSON.stringify({ v: 1, type: 'test', title: 'Mnema Talk', body: 'Push works on this device.', tag: 'test', ts: Date.now() })
+    const ping = JSON.stringify({ v: 1, user_id: me, type: 'test', title: 'Mnema Talk', body: 'Push works on this device.', tag: 'test', ts: Date.now() })
     expect(await pushThroughWorker(worker, ping)).toEqual([{ title: 'Mnema Talk', body: 'Push works on this device.', tag: 'test' }])
 
     // Anything that is not ours still shows something (the browser requires it) and never throws.
     const plain: Shown = { title: 'Mnema Talk', body: '', tag: 'mnema' }
     expect(await pushThroughWorker(worker, JSON.stringify({ unexpected: true }))).toEqual([plain])
     expect(await pushThroughWorker(worker, 'not json at all')).toEqual([plain])
+
+    // One for another account, and any once nobody is signed in: nothing, even when the server hears nothing of the sign-out.
+    expect(await pushThroughWorker(worker, ping.replace(me, '99999999-9999-4999-8999-999999999999'))).toEqual([])
+    await page.route('**/api/auth/logout', route => route.abort())
+    await page.getByTestId('account-menu-button').click()
+    await page.getByRole('menuitem', { name: 'Abmelden' }).click()
+    await expect(page.getByTestId('login-heading')).toBeVisible()
+    await expect.poll(async () => (await pushThroughWorker(worker, ping)).length).toBe(0)
   } finally {
     await context.close()
   }

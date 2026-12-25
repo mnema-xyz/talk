@@ -20,7 +20,10 @@ import (
 // tag of the page's own notification: the two replace each other instead of
 // showing twice. Reminders, events and the test push use a tag of their own.
 type Payload struct {
-	Version   int        `json:"v"`
+	Version int `json:"v"`
+	// UserID is the account the push is for (set by encode). The service worker
+	// shows it only while that account is signed in in the browser.
+	UserID    uuid.UUID  `json:"user_id"`
 	Type      string     `json:"type"`
 	Title     string     `json:"title"`
 	Body      string     `json:"body"`
@@ -222,8 +225,9 @@ func testPayload(locale, title string, at time.Time) Payload {
 	return Payload{Version: 1, Type: typeTest, Title: title, Body: text(locale, "test"), Tag: "test", Timestamp: at.UnixMilli()}
 }
 
-// encode serialises the payload; it always fits one push record.
-func (p Payload) encode() ([]byte, error) {
+// encode serialises the payload for one member's devices; it always fits one push record.
+func (p Payload) encode(to uuid.UUID) ([]byte, error) {
+	p.UserID = to
 	return json.Marshal(p)
 }
 

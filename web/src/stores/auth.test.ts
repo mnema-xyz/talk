@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
+import * as webPush from '../shared/lib/webPush'
 import { useAuthStore } from './auth'
 import { api } from '../shared/lib/api'
 import { locale, setLocale } from '../i18n'
@@ -116,6 +117,109 @@ describe('authentication and account mutations', () => {
     expect(JSON.parse(String(requests.find(r => r.path === '/api/auth/password')?.init.body))).toEqual({ current_password: 'old-test-password', new_password: 'new-test-password' })
     await auth.logout()
     expect(auth.user).toBeNull()
+  })
+
+  it('counts the sessions this page started, not the ones it found', async () => {
+    const member = userFixture({ locale: 'de' })
+    vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => {
+      if (url === '/api/auth/password' || url === '/api/auth/logout') return respond(null, 204)
+      return respond(url === '/api/auth/me' ? member : { user: member })
+    }))
+    const auth = useAuthStore()
+    await auth.checkAuth()
+    expect(auth.newSessions).toBe(0)
+    await auth.changePassword('old-test-password', 'new-test-password')
+    expect(auth.newSessions).toBe(1)
+    await auth.logout()
+    await auth.login('member', 'test-only-password')
+    expect(auth.newSessions).toBe(2)
+  })
+
+  it('signs out at once, past the end of the page, and ends push here whether or not the server hears of it', async () => {
+    const release = vi.spyOn(webPush, 'releaseThisDevice').mockReturnValue(new Promise(() => {}))
+    const fetch = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) => Promise.reject(new TypeError('offline')))
+    vi.stubGlobal('fetch', fetch)
+    const auth = useAuthStore()
+    auth.user = userFixture({ id: 'me' })
+    void auth.logout().catch(() => {})
+    expect([auth.user, auth.account]).toEqual([null, null])
+    expect(release).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1)) // it does not wait for the browser to let go
+    expect(fetch.mock.calls[0]).toMatchObject(['/api/auth/logout', { method: 'POST', keepalive: true }])
+  })
+
+  it('lets the next account sign in only once the browser has let go of the last one\'s push', async () => {
+    let letGo: () => void = () => {}
+    vi.spyOn(webPush, 'releaseThisDevice').mockReturnValue(new Promise(resolve => { letGo = resolve }))
+    const next = userFixture({ username: 'next', locale: 'de' })
+    const fetch = vi.fn((url: RequestInfo | URL) => url === '/api/auth/logout' ? respond(null, 204) : respond({ user: next }))
+    vi.stubGlobal('fetch', fetch)
+    const auth = useAuthStore()
+    auth.user = userFixture({ id: 'me' })
+    void auth.logout()
+    const login = auth.login('next', 'test-only-password')
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+    await new Promise(resolve => setTimeout(resolve))
+    expect(fetch.mock.calls.map(c => c[0])).toEqual(['/api/auth/logout'])
+    letGo()
+    await login
+    expect(auth.user).toEqual(next)
+  })
+
+  describe('a sign-out the server did not hear of', () => {
+    const member = userFixture({ locale: 'de' })
+    let calls: string[]
+    let online: boolean
+    let cookie: boolean
+    beforeEach(async () => {
+      calls = []
+      online = false
+      cookie = true
+      vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL) => {
+        calls.push(String(url))
+        if (!online) return Promise.reject(new TypeError('offline'))
+        if (url === '/api/auth/logout') { cookie = false; return respond(null, 204) }
+        if (url === '/api/auth/login') { cookie = true; return respond({ user: member }) }
+        return cookie ? respond(member) : respond({ error: 'no session' }, 401)
+      }))
+      const auth = useAuthStore()
+      auth.user = member
+      await expect(auth.logout()).rejects.toThrow()
+      calls = []
+      setActivePinia(createPinia()) // the page is loaded again
+    })
+
+    it('is made up for before anybody is let in again', async () => {
+      const auth = useAuthStore()
+      expect(await auth.checkAuth()).toBeNull() // still out of reach: nobody is shown, and it stays owed
+      online = true
+      expect(await auth.checkAuth()).toBe(false)
+      expect([auth.user, auth.account]).toEqual([null, null])
+      expect(calls).toEqual(['/api/auth/logout', '/api/auth/logout', '/api/auth/me'])
+      calls = []
+      await auth.checkAuth()
+      expect(calls).toEqual(['/api/auth/me']) // once
+    })
+
+    it('is made up for before the next sign-in, which it does not hold up', async () => {
+      online = true
+      const auth = useAuthStore()
+      await auth.login('member', 'test-only-password')
+      expect(calls).toEqual(['/api/auth/logout', '/api/auth/login'])
+      calls = []
+      expect(await auth.checkAuth()).toBe(true) // who has signed in stays signed in
+      expect(calls).toEqual(['/api/auth/me'])
+    })
+  })
+
+  it('does not take a server out of reach for "nobody is signed in"', async () => {
+    const auth = useAuthStore()
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('offline'))))
+    await auth.checkAuth()
+    expect(auth.account).toBeUndefined()
+    vi.stubGlobal('fetch', vi.fn(() => respond({ error: 'expired' }, 401)))
+    await auth.checkAuth()
+    expect(auth.account).toBeNull()
   })
 
   it('logs in an administrator and clears the session on unauthorized responses', async () => {

@@ -1,9 +1,10 @@
 // Connects the app to its service worker's push: a click on a notification
-// opens the message, and the page knows whether this device receives push.
+// opens the message, and a device that had push on keeps it (shared/lib/pushKeep).
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
-import { listenForOpenRequests, refreshPushState } from '../../shared/lib/webPush'
+import { listenForOpenRequests } from '../../shared/lib/webPush'
+import { forgetPushSession, keepPush } from '../../shared/lib/pushKeep'
 import { openEvents } from '../../events/lib/eventsDialog'
 import type { Message } from '../../types/domain'
 
@@ -32,6 +33,13 @@ export function usePushBridge() {
   })
   onBeforeUnmount(() => stop())
 
-  // Whether this device receives push is asked once the account is known.
-  watch(() => auth.user?.id, id => { if (id) void refreshPushState() }, { immediate: true })
+  // Whether this device receives push is asked once the account is known, and with every new session.
+  let seen = auth.newSessions
+  watch([() => auth.account, () => auth.newSessions], ([accountId, session], [previous]) => {
+    const isNew = session !== seen
+    seen = session
+    if (accountId === undefined) return // not known yet, or the server cannot be reached: who is signed in stays as it was
+    if (accountId === null) void forgetPushSession(previous ?? undefined)
+    else void keepPush({ accountId, isNew, isCurrent: () => auth.user?.id === accountId && auth.newSessions === session })
+  }, { immediate: true })
 }
