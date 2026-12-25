@@ -74,6 +74,14 @@ function useServerLoading(info: Ref<PermissionsInfo | null>, roles: Ref<Role[]>)
   return { load, loadRoles, invalidate: () => { ++loadSeq } }
 }
 
+function firstColor(roles: Role[]): string {
+  for (const role of roles) {
+    const css = roleColorCss(role.color)
+    if (css) return css
+  }
+  return ''
+}
+
 // What the signed-in member may do, as the server reports it (GET
 // /api/permissions), plus the roles (GET /api/roles). The server is the
 // authority; this only decides what the interface offers. Before the first
@@ -103,6 +111,11 @@ export const usePermissionsStore = defineStore('permissions', () => {
     return set !== undefined && hasPermission(set, key)
   }
 
+  /** Has the server's answer reached this client for the channel? Without it canIn can only guess. */
+  function knowsChannel(channelId: string): boolean {
+    return isOwner.value || channelPermissions.value.has(channelId)
+  }
+
   const canOpenAdmin = computed(() => isOwner.value || ADMIN_AREA_KEYS.some(key => can(key)))
 
   /** A role the member may edit, delete, assign or move: strictly below their highest. */
@@ -129,11 +142,7 @@ export const usePermissionsStore = defineStore('permissions', () => {
 
   /** The colour of a member's name: their highest role that has one, or ''. */
   function nameColor(userId: string): string {
-    for (const role of rolesOf(userId)) {
-      const css = roleColorCss(role.color)
-      if (css) return css
-    }
-    return ''
+    return firstColor(rolesOf(userId))
   }
 
   function setMemberRoles(members: { id: string; role_ids?: string[] | undefined }[]) {
@@ -155,6 +164,6 @@ export const usePermissionsStore = defineStore('permissions', () => {
 
   return {
     info, roles, memberRoles, maxUploadMb, isOwner, loaded, topPosition, myRoleIds, timeoutUntil, timeoutReason, canOpenAdmin, newMemberWait,
-    can, canIn, outranks, outranksMember, roleById, rolesOf, nameColor, setMemberRoles, load: loader.load, loadRoles: loader.loadRoles, reset
+    can, canIn, knowsChannel, outranks, outranksMember, roleById, rolesOf, nameColor, setMemberRoles, load: loader.load, loadRoles: loader.loadRoles, reset
   }
 })
