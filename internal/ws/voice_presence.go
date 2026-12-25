@@ -9,9 +9,9 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
-// dropVoiceForGrace ends c's media connection when its socket goes away.
-// Presence lingers for the grace period so a quick reconnect resumes the call
-// seamlessly.
+// dropVoiceForGrace holds c's seat when its socket goes away. Presence lingers
+// for the grace period so a quick reconnect resumes the call seamlessly. The
+// media connection goes on for as long: the page may still have its end of it.
 func (h *Hub) dropVoiceForGrace(c *Client) {
 	c.voiceMu.Lock()
 	defer c.voiceMu.Unlock()
@@ -19,13 +19,19 @@ func (h *Hub) dropVoiceForGrace(c *Client) {
 	if ch == nil {
 		return
 	}
-	if h.SFU != nil {
-		h.SFU.RemovePeer(*ch, c.peer())
+	key, l := voiceKey{c.User.ID, *ch}, c.link()
+	_, group, _ := c.groupSeat()
+	kept := h.keepMedia(key, c, l)
+	if !kept {
+		h.endMedia(c, *ch, l)
 	}
 	c.setVoice(nil)
+	h.groups.Lost(*ch, group)
 	// A reconnect may already be back in the room before the old socket
 	// unregisters; then the user never left and no grace timer runs.
-	h.startGrace(voiceKey{c.User.ID, *ch}, c)
+	if !h.startGrace(key, c) && kept {
+		h.endKeptMedia(func(o *Client) bool { return o == c })
+	}
 }
 
 // removePresenceUnlessPresent ends userID's presence in chID unless another
@@ -58,13 +64,16 @@ func (h *Hub) seatedLocked(userID, chID uuid.UUID, except *Client) bool {
 // join. Asked before, it would let that join lose a seat it believes it has.
 func (h *Hub) endPresence(userID, chID uuid.UUID, log *slog.Logger, keep func() bool) {
 	key := voiceKey{userID, chID}
-	var wasIn, hadSince bool
+	var kept, wasIn, hadSince bool
 	var since time.Time
 	var class seatClass
+	var media *mediaLink
 	safego.Locked(&h.mu, func() {
-		if keep() {
+		if kept = keep(); kept {
 			return
 		}
+		media = h.kept[key]
+		delete(h.kept, key)
 		_, wasIn = h.voice[chID][userID]
 		since, hadSince = h.voiceSince[key]
 		class = h.seatClasses[key]
@@ -82,6 +91,13 @@ func (h *Hub) endPresence(userID, chID uuid.UUID, log *slog.Logger, keep func() 
 			}
 		}
 	})
+	if kept {
+		return
+	}
+	if media != nil { // no seat, no media
+		h.endMedia(media.owner.Load(), chID, media)
+	}
+	h.leaveGroup(userID, chID)
 	if !wasIn {
 		return
 	}
@@ -102,21 +118,24 @@ func (h *Hub) endPresence(userID, chID uuid.UUID, log *slog.Logger, keep func() 
 // unless takeGrace claimed the slot first or a connection of theirs is in the
 // room by then. No grace starts while a connection other than except is in
 // the room: the user never left. except is the connection that went away, and
-// the leave the grace ends in is logged under its id.
-func (h *Hub) startGrace(key voiceKey, except *Client, tab ...string) {
+// the leave the grace ends in is logged under its id. It reports whether the
+// grace runs.
+func (h *Hub) startGrace(key voiceKey, except *Client, tab ...string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed || h.seatedLocked(key.user, key.ch, except) {
-		return
+		return false
 	}
 	if old := h.grace[key]; old != nil {
 		old.timer.Stop()
 	}
 	var tabID string
+	grace := h.VoiceGrace
 	if len(tab) > 0 {
 		tabID = tab[0]
 	} else if except != nil {
 		tabID = except.tabID()
+		grace = except.graceLeft(grace)
 	}
 	g := &graceLeave{channelID: key.ch, tab: tabID}
 	log := except.logger() // not the client: the timer outlives its connection
@@ -141,7 +160,7 @@ func (h *Hub) startGrace(key voiceKey, except *Client, tab ...string) {
 			end()
 		}
 	}
-	g.timer = safego.AfterFuncConn(conn, "ws_voice_grace", h.VoiceGrace, onPanic, func() {
+	g.timer = safego.AfterFuncConn(conn, "ws_voice_grace", grace, onPanic, func() {
 		h.mu.Lock()
 		current := h.grace[key] == g
 		if current {
@@ -154,6 +173,7 @@ func (h *Hub) startGrace(key voiceKey, except *Client, tab ...string) {
 		}
 	})
 	h.grace[key] = g
+	return true
 }
 
 func (h *Hub) endGracePresence(key voiceKey, log *slog.Logger) {
@@ -185,7 +205,7 @@ func (h *Hub) leaveLostVoice(userID, chID uuid.UUID, tab string, log *slog.Logge
 	key := voiceKey{userID, chID}
 	h.endPresence(userID, chID, log, func() bool {
 		g := h.grace[key]
-		if g == nil || g.tab == "" || g.tab != tab || h.graceSeatKeptLocked(key) {
+		if g == nil || g.tab != tab || h.graceSeatKeptLocked(key) {
 			return true
 		}
 		g.timer.Stop()
@@ -232,9 +252,7 @@ func (h *Hub) releaseSeat(c *Client) {
 		c.voiceMu.Lock()
 		defer c.voiceMu.Unlock()
 		if ch := c.currentVoice(); ch != nil {
-			if h.SFU != nil {
-				h.SFU.RemovePeer(*ch, c.peer())
-			}
+			h.endMedia(c, *ch, c.link())
 			c.setVoice(nil)
 		}
 	}()

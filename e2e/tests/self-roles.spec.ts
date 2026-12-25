@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures'
 import type { Page } from '@playwright/test'
-import { apiFetch, responseString, suiteMember } from './helpers'
+import { apiFetch, expectSaved, responseString, suiteMember } from './helpers'
 
 // Roles members choose themselves (doc/roles-and-permissions.md): an admin opens
 // a role in the role editor, a member takes it under Settings > Roles and drops
@@ -54,7 +54,7 @@ test('an admin opens a role to everyone; a member takes it and drops it again', 
     await a.getByTestId('role-description').fill('Pings for game nights')
     await a.getByTestId('role-self-assignable').check()
     await a.getByTestId('unsaved-save').click()
-    await expect(a.getByTestId('unsaved-save')).toBeDisabled()
+    await expectSaved(a)
 
     // The member picks it up: the switch is off, then on, and the server agrees.
     await b.reload()

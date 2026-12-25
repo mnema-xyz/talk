@@ -17,7 +17,7 @@ import (
 // desktop client runs a signed bundle of the web app and only connects when
 // the bundle speaks the same number (doc/desktop-trusted-client.md). Raise it
 // together with web/desktop-compat.json when the contract breaks.
-const WebClientAPI = 1
+const WebClientAPI = 2
 
 // Health is the response of GET /api/health.
 type Health struct {

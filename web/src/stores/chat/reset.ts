@@ -108,11 +108,7 @@ export function resetCommunityState(cx: Cx) {
   cs.socket.reconnectDelay = 1000
   cs.reconnectCount.value = 0
   cs.nextRetryAt.value = 0
-  cs.webrtcOfferHandler = null
-  cs.webrtcCandidateHandler = null
-  cs.voiceKickedHandler = null
-  cs.talkMovedHandler = null
-  cs.mediaHandshakeHandler = null
+  cs.webrtc = null
   cs.forumTagsChangedHandler = null
   cs.forumTagsSignal.value = null
   cs.forumPostsSignal.value = null

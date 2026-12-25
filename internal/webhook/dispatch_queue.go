@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/safego"
 )
 
 // persist moves buffered events into the database in batches.
@@ -97,14 +98,16 @@ func (d *Dispatcher) waitWork(ctx context.Context) bool {
 func (d *Dispatcher) paceWork(ctx context.Context, j job, tick <-chan time.Time) bool {
 	select {
 	case <-ctx.Done():
-		// Shutting down: hand the row back instead of holding it for the lease.
-		if err := releaseJob(context.WithoutCancel(ctx), d.DB, j.seq); err != nil {
-			slog.Warn("outgoing webhooks: release", "err", err)
-		}
-		return false
 	case <-tick: // one attempt per tick, shared by the workers
-		return true
+		if ctx.Err() == nil { // select picks either when both are ready
+			return true
+		}
 	}
+	// Shutting down: hand the row back instead of holding it for the lease.
+	if err := releaseJob(context.WithoutCancel(ctx), d.DB, j.seq); err != nil {
+		slog.Warn("outgoing webhooks: release", "err", err)
+	}
+	return false
 }
 
 // work claims due rows one at a time and attempts them, one attempt per tick
@@ -139,16 +142,29 @@ const maxInFlightPerWebhook = 2
 
 // claim takes the oldest due row of a webhook that has a free slot and counts
 // it in flight; the claim runs under the lock so the cap holds exactly.
+//
+// No claim starts once ctx ended, but one on its way is read to its end: the
+// database may commit a statement it was asked to cancel, and the row would
+// stay leased with nobody left to hand it back. claimTimeout therefore runs from
+// the end of ctx: before that, cutting a slow claim off has the same result.
 func (d *Dispatcher) claim(ctx context.Context) (job, bool, error) {
 	d.flightMu.Lock()
 	defer d.flightMu.Unlock()
+	if ctx.Err() != nil {
+		return job{}, false, nil
+	}
 	var busy []uuid.UUID
 	for id, n := range d.flight {
 		if n >= maxInFlightPerWebhook {
 			busy = append(busy, id)
 		}
 	}
-	j, ok, err := claimJob(ctx, d.DB, busy...)
+	claimCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancel()
+	limit := claimTimeout
+	stop := safego.OnDone("webhook_claim", ctx, safego.Crash, func() { safego.AfterFunc("webhook_claim", limit, safego.Crash, cancel) })
+	defer stop()
+	j, ok, err := claimJob(claimCtx, d.DB, busy...)
 	if ok {
 		d.flight[j.webhook]++
 	}

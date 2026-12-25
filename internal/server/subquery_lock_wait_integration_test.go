@@ -14,6 +14,7 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
 	"github.com/mnema-xyz/talk/v3/internal/chat/forum"
 	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // Lane 7 of the defect hunt, follow-up probes of the shape behind H-L7-06 and
@@ -149,23 +150,17 @@ func TestATagUpdateThatWaitedForAnotherAdminKeepsTheirField(t *testing.T) {
 		t.Fatal(err)
 	}
 	name := "renamed"
-	type result struct {
-		err  error
-		took time.Duration
-	}
-	done := make(chan result, 1)
+	done := make(chan error, 1)
 	go func() {
-		began := time.Now()
 		_, _, err := forum.UpdateForumTag(ctx, a.db, forumID, tag, forum.TagPatch{Name: &name})
-		done <- result{err, time.Since(began)}
+		done <- err
 	}()
-	time.Sleep(500 * time.Millisecond)
+	testutil.WaitForLockWaiters(t, a.db, 1)
 	if err := hold.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got := <-done
-	if got.err != nil || got.took < 400*time.Millisecond {
-		t.Fatalf("update: err %v after %v: it did not wait, the interleaving did not happen", got.err, got.took)
+	if err := <-done; err != nil {
+		t.Fatalf("update: %v", err)
 	}
 	var gotName, emoji string
 	if err := a.db.QueryRow(ctx, `SELECT name, COALESCE(emoji, '') FROM forum_tags WHERE id = $1`, tag).Scan(&gotName, &emoji); err != nil {
@@ -201,31 +196,22 @@ func TestAnEditThatWaitedForTheRemovalOfTheLastAttachmentIsAcceptedEmpty(t *test
 	if _, err := hold.Exec(ctx, `DELETE FROM media WHERE message_id = $1`, msg); err != nil {
 		t.Fatal(err)
 	}
-	type result struct {
-		err  error
-		took time.Duration
-	}
-	done := make(chan result, 1)
+	done := make(chan error, 1)
 	go func() {
-		began := time.Now()
-		err := pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
+		done <- pgx.BeginFunc(ctx, a.db, func(tx pgx.Tx) error {
 			_, err := messages.EditMessageTx(ctx, tx, nil, msg, alice.user.ID, "")
 			return err
 		})
-		done <- result{err, time.Since(began)}
 	}()
-	time.Sleep(500 * time.Millisecond)
+	testutil.WaitForLockWaiters(t, a.db, 1)
 	if err := hold.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	got := <-done
-	if got.took < 400*time.Millisecond {
-		t.Fatalf("edit answered after %v: it did not wait, the interleaving did not happen", got.took)
-	}
-	t.Logf("edit to empty text after the attachment went: %v", got.err)
+	t.Logf("edit to empty text after the attachment went: %v", got)
 	// Expected failure until H-L7-10 is fixed (inverse assertion): the edit
 	// is accepted on the attachment count from before the wait.
-	if got.err != nil {
-		t.Errorf("known failure H-L7-10 no longer reproduces (%v): turn this into the plain assertion", got.err)
+	if got != nil {
+		t.Errorf("known failure H-L7-10 no longer reproduces (%v): turn this into the plain assertion", got)
 	}
 }

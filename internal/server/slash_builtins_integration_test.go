@@ -253,7 +253,7 @@ func TestKickSignsTheMemberOutEverywhereWithoutASanction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn.send("voice_join", map[string]any{"channel_id": f.talk})
+	conn.send("voice_join", voiceJoin(f.talk))
 	if _, ok := conn.expect("voice_state_update", 2*time.Second); !ok {
 		t.Fatal("could not join the Talk")
 	}

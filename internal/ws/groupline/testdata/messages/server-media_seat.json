@@ -1,0 +1,14 @@
+{
+  "type": "media_seat",
+  "payload": {
+    "channel_id": "c0607d7c-050b-5de9-8d33-1dc009b4e30d",
+    "n": 2,
+    "body": {
+      "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+      "status": "here",
+      "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4=",
+      "number": 7,
+      "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+    }
+  }
+}

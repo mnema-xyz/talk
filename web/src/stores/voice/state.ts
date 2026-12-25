@@ -9,7 +9,6 @@ import { usePlaybackPrefs, readJson } from '../../shared/lib/voicePlayback'
 import { useVoiceSettings } from '../voiceSettings'
 import { useAuthStore } from '../auth'
 import type { LiveReaction } from './stage'
-import type { Awaited, LostConnection } from './awaited'
 import type { UnreadableHandling } from './unreadable'
 
 // Cameras of others are on by default; what I opted out of is remembered.
@@ -66,10 +65,6 @@ function mediaState() {
     localCameraStream: shallowRef<MediaStream | null>(null),
     userVideoStreams: shallowRef<Record<string, MediaStream>>({}),
     channelUsers: ref<VoiceSnapshot>({}),
-    // Members of my Talk that a restarted server does not list again yet (see awaited.ts).
-    awaited: ref<Awaited>({}),
-    // Counts how often the server gave my seat up while my connection was gone: the call joins its media group anew.
-    seatLost: ref(0),
     // Map of userId -> boolean (true if speaking)
     speakingUsers: ref<Record<string, boolean>>({}),
     // channelId -> ISO time the room got its first member (for the Talk timer).
@@ -139,11 +134,10 @@ export function createVoiceState() {
     offscreenCameras: ref<Record<string, true>>({}),
     // The cameras the server does not forward to me because I asked for more than its limit.
     cappedCameras: ref<Record<string, true>>({}),
-    // What I knew when my connection dropped, until the first list after it is back; and when the next wait of `awaited` ends.
-    lostConnection: null as LostConnection | null,
-    awaitTimer: undefined as ReturnType<typeof setTimeout> | undefined,
     // Set by useWebRTC while in a call: sends a webrtc_subscribe event.
     subscriptionSink: null as ((request: SubscribeRequest) => void) | null,
+    // The sharers I watched whom a restarted server does not list yet, and since when I wait for them (screens.ts).
+    awaitedSharers: {} as Record<string, number>,
     // Only tiles with a camera or a screen share in the Talk view.
     hideNoVideo: ref(readJson(HIDE_NO_VIDEO_KEY).on === true)
   }

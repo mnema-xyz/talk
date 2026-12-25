@@ -112,10 +112,10 @@ func TestJoiningStopsTheRingEverywhereAndHangingUpFirstLeavesAMissedCall(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	aliceConn.send(events.ClientVoiceJoin, map[string]any{"channel_id": talk})
+	aliceConn.send(events.ClientVoiceJoin, voiceJoin(talk))
 	bobTab2 := f.dmFixture.bob.dialLiveWSQuery(f.a.origin(), "?dm=1")
 	bobConn := f.bob
-	bobConn.send(events.ClientVoiceJoin, map[string]any{"channel_id": talk})
+	bobConn.send(events.ClientVoiceJoin, voiceJoin(talk))
 
 	for name, ws := range map[string]*wsConn{"Bob's other tab": bobTab2, "Bob's tab": f.bob, "Alice": f.alice} {
 		raw, ok := ws.expect(events.DMCallEnd, 3*time.Second)
@@ -136,7 +136,7 @@ func TestACallTheCallerCancelsLeavesAMissedCallInTheConversation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	aliceConn.send(events.ClientVoiceJoin, map[string]any{"channel_id": talk})
+	aliceConn.send(events.ClientVoiceJoin, voiceJoin(talk))
 	if _, ok := f.bob.expect(events.DMCallRing, 3*time.Second); !ok {
 		t.Fatal("no ring")
 	}
@@ -208,7 +208,7 @@ func TestWhoCalledWhomIsNotInTheAuditLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn.send(events.ClientVoiceJoin, map[string]any{"channel_id": talk})
+	conn.send(events.ClientVoiceJoin, voiceJoin(talk))
 	if _, ok := f.bob.expect(events.DMCallRing, 3*time.Second); !ok {
 		t.Fatal("no ring")
 	}
@@ -222,7 +222,7 @@ func TestWhoCalledWhomIsNotInTheAuditLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other.send(events.ClientVoiceJoin, map[string]any{"channel_id": open})
+	other.send(events.ClientVoiceJoin, voiceJoin(open))
 	waitForAudit(t, f.admin, "action=voice.join", 1)
 	for _, e := range auditEntries(t, f.admin, "limit=200").Entries {
 		if e.TargetID == talk.String() {

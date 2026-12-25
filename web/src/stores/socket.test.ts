@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { pingAnswered, reconnectWait, useSocketStore, type SocketHost } from './socket'
+import { pingAnswered, reconnectWait, renewSocket, useSocketStore, type SocketHost } from './socket'
 import { useChatStore } from './chat'
 import { useAuthStore } from './auth'
 import { fixtureId, userFixture } from '../test-fixtures.fixture'
@@ -41,7 +41,7 @@ function hostFixture(overrides: Partial<SocketHost> = {}) {
     connected: () => { calls.push('connected') },
     resync: () => { calls.push('resync') },
     message: data => { calls.push(`message:${data}`) },
-    dropped: () => { calls.push('dropped') },
+    dropped: (code) => { calls.push(code === undefined ? 'dropped' : `dropped ${code}`) },
     closing: () => { calls.push('closing') },
     ...overrides
   }
@@ -129,9 +129,8 @@ describe('the socket store', () => {
 
   describe('when the server was last there', () => {
     const lastPing = () => (JSON.parse(last().sent.filter(frame => frame.includes('"ping"')).at(-1) as string) as { payload: { t: number } }).payload.t
-    const heard = () => useSocketStore().transport().lastHeard.wall
 
-    it('is the moment I sent the newest ping it answered, whenever I read the answer or any other frame', () => {
+    it('is the moment I sent the ping it answered, whenever I read the answer', () => {
       const socket = useSocketStore()
       socket.transport().host = hostFixture().host
       const start = Date.now()
@@ -141,34 +140,27 @@ describe('the socket store', () => {
       const first = lastPing()
       vi.advanceTimersByTime(5000)
       const second = lastPing()
+      vi.advanceTimersByTime(5000)
+      const third = lastPing()
       vi.advanceTimersByTime(60)
-      pingAnswered(socket.transport(), first)
-      expect(heard()).toBe(start + 500)
-      last().onmessage?.({ data: 'anything' })
-      expect(heard()).toBe(start + 500)
-      vi.advanceTimersByTime(4000)
-      pingAnswered(socket.transport(), second)
-      expect(heard()).toBe(start + 5500)
-      // Noticing that the connection is gone is no sign of the server, and neither is an answer to nothing I asked.
-      last().onclose?.()
-      pingAnswered(socket.transport(), start + 9999)
-      expect(heard()).toBe(start + 5500)
+      expect(pingAnswered(socket.transport(), second)).toBe(start + 5500)
+      // Older than what is answered already, and one I never sent.
+      expect(pingAnswered(socket.transport(), first)).toBeNull()
+      expect(pingAnswered(socket.transport(), start + 9999)).toBeNull()
+      expect(pingAnswered(socket.transport(), third)).toBe(start + 10_500)
     })
 
     it('does not count an answer to a ping of the connection before', async () => {
       const socket = useSocketStore()
       socket.transport().host = hostFixture().host
-      vi.advanceTimersByTime(10)
       socket.open()
       last().onopen?.()
       const old = lastPing()
       last().onclose?.()
       await vi.advanceTimersByTimeAsync(1000)
       last().onopen?.()
-      const before = heard()
-      expect(before).not.toBe(old)
-      pingAnswered(socket.transport(), old)
-      expect(heard()).toBe(before)
+      expect(lastPing()).not.toBe(old)
+      expect(pingAnswered(socket.transport(), old)).toBeNull()
     })
 
     it.each([[true, 12], [false, 2]])('is asked by a hidden tab as often as by a visible one while in a call (%s), else every 30 s', (inCall, pings) => {
@@ -188,6 +180,47 @@ describe('the socket store', () => {
       visible.mockRestore()
       document.dispatchEvent(new Event('visibilitychange'))
     })
+  })
+
+  it.each([[true, 15], [false, 25]])('gives a connection up that answers no ping, in a call (%s) after %i s', async (inCall, seconds) => {
+    const socket = useSocketStore()
+    const { host, calls } = hostFixture({ inCall: () => inCall })
+    socket.transport().host = host
+    socket.open()
+    last().onopen?.()
+    socket.transport().lastPongAt = Date.now() + 1 // the first ping was answered
+    await vi.advanceTimersByTimeAsync((seconds - 5) * 1000)
+    expect(calls).not.toContain('dropped')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(calls).toContain('dropped')
+  })
+
+  it('ends a connection on which a message is missing, and comes back after the usual short wait', async () => {
+    const socket = useSocketStore()
+    const { host, calls } = hostFixture()
+    socket.transport().host = host
+    renewSocket(socket.transport())
+    socket.open()
+    renewSocket(socket.transport())
+    expect(calls).toEqual(['opening'])
+    const first = last()
+    first.onopen?.()
+    renewSocket(socket.transport())
+    expect(first.closed).toBe(true)
+    expect(calls).toContain('dropped')
+    expect(socket.isConnected).toBe(false)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(FakeSocket.opened).toHaveLength(2)
+  })
+
+  it('tells the host the code with which the server closed', () => {
+    const socket = useSocketStore()
+    const { host, calls } = hostFixture()
+    socket.transport().host = host
+    socket.open()
+    last().onopen?.()
+    last().onclose?.({ code: 4002 })
+    expect(calls).toContain('dropped 4002')
   })
 
   // A restarting server drops every socket at once: the clients must not all come back in the same instant.

@@ -206,12 +206,12 @@ func TestPendingRulesBlockWritesEverywhereButNotTheOwner(t *testing.T) {
 
 	// Talk: the hub refuses the join with the reason.
 	oldWS, ownerWS := mustDial(t, old), mustDial(t, owner)
-	oldWS.send("voice_join", map[string]any{"channel_id": talk})
+	oldWS.send("voice_join", voiceJoin(talk))
 	p, ok := oldWS.expect("voice_kicked", soon)
 	if !ok || !strings.Contains(string(p), "rules_not_accepted") {
 		t.Fatalf("join while pending: %s", p)
 	}
-	ownerWS.send("voice_join", map[string]any{"channel_id": talk})
+	ownerWS.send("voice_join", voiceJoin(talk))
 	if _, ok := ownerWS.expect("voice_state_update", soon); !ok {
 		t.Fatal("the Owner joins a Talk")
 	}
@@ -221,7 +221,7 @@ func TestPendingRulesBlockWritesEverywhereButNotTheOwner(t *testing.T) {
 	acceptRules(t, old)
 	a.send(old, ch, "now I may")
 	wantStatus(t, "react", old.post("/api/messages/"+msg.String()+"/reactions", map[string]any{"emoji": "👍"}), http.StatusOK)
-	oldWS.send("voice_join", map[string]any{"channel_id": talk})
+	oldWS.send("voice_join", voiceJoin(talk))
 	if _, ok := ownerWS.expect("voice_state_update", soon); !ok {
 		t.Fatal("a member who accepted joins a Talk")
 	}

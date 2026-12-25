@@ -53,6 +53,10 @@ export interface RtcState {
   noAudioWarned: boolean
 
   pc: RTCPeerConnection | null
+  /** The socket came back and I asked the server to go on with `pc`; it has not answered yet. */
+  keeping: boolean
+  /** The server ended my media together with the socket: the next join needs a new connection. */
+  mediaEnded: boolean
   /**
    * Senders of the four fixed outgoing lines, created with the connection:
    * mic, screen share, camera and the screen share's sound. Tracks are swapped
@@ -175,7 +179,7 @@ export function createRtcState(): RtcState {
     noAudioStart: 0,
     noAudioDismissed: false,
     noAudioWarned: false,
-    pc: null,
+    pc: null, keeping: false, mediaEnded: false,
     audioSender: null,
     screenSender: null,
     cameraSender: null,

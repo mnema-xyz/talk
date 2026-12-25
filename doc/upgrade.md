@@ -9,6 +9,31 @@ Database migrations are embedded in the binary and run automatically at
 startup, in order, and are **forward-only**: an older version cannot use a
 schema a newer one migrated. Take a backup before every update.
 
+## Talks: reload every open window (3.4.0)
+
+The keys that protect the sound and pictures of a Talk are now put in order by the
+server, which still never has one ([how it works](talk-lead.md)). Members notice that
+everybody hears everybody again within seconds after a reload, a lost connection or a
+restart of the server. Pages from before 3.4 and a server from 3.4 on cannot make a Talk
+together:
+
+- **Reload every open window once** after the update. Until then chat works, but the page
+  cannot join a Talk. It says so when somebody tries, and offers the reload at the top.
+- **Whoever is in a Talk during the update** drops out of it. Reload, then click the
+  Talk again. So update when nobody is in one.
+- **Desktop app:** start it again. It fetches the web app that fits the server by itself;
+  the app needs no update.
+
+There is no migration, no new setting and no change of `docker-compose.yml`. `:3.3` in
+`MNEMA_IMAGE` stays on 3.3; for this release write `:3.4` ([Updating](updating.md#2-choose-how-to-update)).
+A Talk now holds up to 150 members.
+
+**Going back to 3.3** needs only the old image, and nothing that was written is lost
+([Rollback](#rollback)). Reload every window again, and start the desktop app again: it still has the
+last web app for 3.3 it fetched. An app that was not started for a while before, or is newly
+installed, may have none it is still allowed to run. It then says that the server speaks an older
+contract, and works again once the server is back on 3.4.
+
 ## Posting limit, known devices forget a sign-out
 
 A member may post 120 messages a minute (`POST /api/channels/{id}/messages`
@@ -364,7 +389,7 @@ this order when the new version does not become healthy:
 
 ## Version notes
 
-### 3.0.x to 3.3.x
+### 3.0.x to 3.4.x
 
 Each 3.x release after 3.0.0 is an ordinary update (procedure above, backup
 first); none breaks the public API. The notes at the top of this page describe
@@ -406,6 +431,8 @@ at once applies their migrations in order (see the migration table under
 - **3.3.8 and 3.3.9:** migrations 0111 (display names lose invisible format
   characters) and 0112 (a new covering index for the unread counts, built at
   startup; it blocks message writes for about 0.5 s per million messages).
+- **3.4.0:** the media group of a Talk, ordered by the server; no migration. Reload every
+  open window ([details](#talks-reload-every-open-window-340)).
 
 ### Upgrading to 3.0.0
 

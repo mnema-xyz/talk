@@ -1,0 +1,30 @@
+{
+  "type": "media_room",
+  "payload": {
+    "channel_id": "c0607d7c-050b-5de9-8d33-1dc009b4e30d",
+    "n": 1,
+    "body": {
+      "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+      "name": "aFX79+EoYABLBdypTv/DW7Rv3+ZrSDW2jTcLJJXhPtI=",
+      "seats": [
+        {
+          "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+          "status": "here",
+          "proposal": "dXBkYXRlIHByb3Bvc2FsIG9mIGFubmE="
+        },
+        {
+          "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+          "status": "here",
+          "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+        },
+        {
+          "user_id": "abf25847-73d5-5bed-9c97-3222045db9fc",
+          "status": "held",
+          "guest": true
+        }
+      ],
+      "number": 7,
+      "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+    }
+  }
+}

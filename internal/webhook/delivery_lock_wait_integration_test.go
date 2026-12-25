@@ -5,9 +5,9 @@ package webhook
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // Lane 7 of the defect hunt, probe of the shape of H-L7-06: recordDelivery
@@ -31,23 +31,21 @@ func TestADeliveryThatWaitedForAnotherWriterCountsOnTopOfIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	type outcome struct {
-		off  bool
-		err  error
-		took time.Duration
+		off bool
+		err error
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		began := time.Now()
 		off, err := recordDelivery(ctx, f.p, hook.ID, Delivery{EventID: uuid.New(), EventType: EventMessageCreate, Attempt: 1}, true, true)
-		done <- outcome{off, err, time.Since(began)}
+		done <- outcome{off, err}
 	}()
-	time.Sleep(500 * time.Millisecond) // the delivery reaches the row lock and waits
+	testutil.WaitForLockWaiters(t, f.p, 1) // the delivery waits for the row's lock
 	if err := hold.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	got := <-done
-	if got.err != nil || got.took < 400*time.Millisecond {
-		t.Fatalf("delivery: err %v after %v: it did not wait, the interleaving did not happen", got.err, got.took)
+	if got.err != nil {
+		t.Fatalf("delivery: %v", got.err)
 	}
 	var failures int
 	var enabled bool

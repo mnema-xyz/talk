@@ -48,6 +48,7 @@ var (
 	uuidType      = reflect.TypeFor[uuid.UUID]()
 	timeType      = reflect.TypeFor[time.Time]()
 	rawType       = reflect.TypeFor[json.RawMessage]()
+	bytesType     = reflect.TypeFor[[]byte]()
 	marshalerType = reflect.TypeFor[json.Marshaler]()
 	textType      = reflect.TypeFor[encoding.TextMarshaler]()
 )
@@ -108,6 +109,8 @@ func (d describer) node(t reflect.Type, tag reflect.StructTag) Node {
 		n := d.node(t.Elem(), tag)
 		n.Nullable = true
 		return n
+	case t == bytesType:
+		return Node{Kind: "string", Format: "byte"} // base64
 	case t.Implements(marshalerType) || t.Implements(textType):
 		return marshaled(t)
 	}

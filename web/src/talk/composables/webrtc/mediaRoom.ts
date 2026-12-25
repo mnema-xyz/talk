@@ -1,41 +1,9 @@
-// The call's media group (see lib/media) talks to the room through this: its
-// handshake wires go out over the WebSocket, and its two warnings reach the
-// member once per call.
+// What the call (see lib/media) has to tell the member about its protection and its connection.
 import { t } from '../../../i18n'
-import type { MediaNotice } from '../../../lib/media/api'
-import { useChatStore } from '../../../stores/chat'
+import type { StopReason } from '../../../lib/media/ownClock'
 import { useToastStore } from '../../../stores/toast'
-import { useVoiceStore } from '../../../stores/voice'
-
-// The hub relays a handshake only to members of the voice room, and drops one
-// that arrives before voice_join. The call starts while the microphone is still
-// opening, so its first wires wait here until voice_join is sent.
-let roomOpen = false
-const heldWires: { channelId: string, wire: string }[] = []
-
-function sendWire(channelId: string, wire: string) {
-  if (useVoiceStore().currentChannelId !== channelId) return
-  useChatStore().sendWSEvent('media_handshake', { channel_id: channelId, wire })
-}
-
-export function queueMediaWire(channelId: string, wire: string) {
-  if (roomOpen) sendWire(channelId, wire)
-  else heldWires.push({ channelId, wire })
-}
-
-export function openMediaRoom() {
-  roomOpen = true
-  for (const held of heldWires.splice(0)) sendWire(held.channelId, held.wire)
-}
-
-export function closeMediaRoom() {
-  roomOpen = false
-  heldWires.length = 0
-}
 
 let unprotectedAnnounced = false
-let rekeyAnnounced = false
-let outdatedAnnounced = false
 let connectionAnnounced = false
 let releaseUnprotected: () => void = () => {}
 
@@ -52,27 +20,8 @@ export function mediaUnprotected() {
 /** A new call, or the end of one, starts the warnings over. */
 export function resetMediaAnnouncements() {
   unprotectedAnnounced = false
-  rekeyAnnounced = false
-  outdatedAnnounced = false
   connectionAnnounced = false
-}
-
-// The group dropped this member without being asked: whoever relays the call
-// can do that, so say so once per call.
-export function announceMediaRekeyed(notice: MediaNotice) {
-  if (notice === 'outdated') return announceOutdatedClient()
-  if (rekeyAnnounced) return
-  rekeyAnnounced = true
-  // A member dropped after its own browser slept was not removed by anyone hostile.
-  useToastStore().info(t(notice === 'absent' ? 'voice.mediaRefreshed' : 'voice.mediaRekeyed'))
-}
-
-// Someone's client still seals media in the retired frame format: it is
-// dropped, so say once per call why that member is silent.
-function announceOutdatedClient() {
-  if (outdatedAnnounced) return
-  outdatedAnnounced = true
-  useToastStore().error(t('voice.mediaOutdatedClient'))
+  announcePaused(null)
 }
 
 export function announceMediaUnprotected() {
@@ -85,6 +34,27 @@ export function announceMediaUnprotected() {
 // How long the "no media connection" notice stays: it explains something the
 // member cannot fix alone, so it outlives the usual five seconds.
 const CONNECTION_NOTICE_MS = 20_000
+
+// What the member is told when its own clock stopped the sending.
+const PAUSED: Record<StopReason, string> = {
+  apart: 'voice.pausedApart',
+  missing: 'voice.pausedMissing',
+  silent: 'voice.pausedSilent',
+  'own-key': 'voice.pausedOldKeys',
+  'old-key': 'voice.pausedOldKeys',
+}
+let paused: { text: string, toast: number | null } | null = null
+
+/**
+ * Why this member does not send at the moment (OwnClock.stop), or null when it
+ * does. The notice stays until it sends again, or until the member closes it.
+ */
+export function announcePaused(reason: StopReason | null) {
+  const text = reason === null ? null : PAUSED[reason]
+  if (text === (paused?.text ?? null)) return
+  if (paused?.toast != null) useToastStore().dismiss(paused.toast)
+  paused = text === null ? null : { text, toast: useToastStore().error(t(text), { stays: true }) }
+}
 
 /** True once this call has told the member that no media connection came up. */
 export function mediaConnectionAnnounced() {

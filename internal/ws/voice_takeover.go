@@ -6,7 +6,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
 )
 
 // takeoverMarks remembers which pages' stays a takeover ended, so such a page,
@@ -51,16 +50,15 @@ func (m *takeoverMarks) clear(k voiceKey, tab string) {
 }
 
 // has reports whether a takeover ended the stay of the page with this tab id.
-// Pages without an id (older clients) are never refused.
 func (m *takeoverMarks) has(k voiceKey, tab string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	t, ok := m.at[k][tab]
-	return ok && tab != "" && time.Since(t) <= takeoverMarkTTL
+	return ok && time.Since(t) <= takeoverMarkTTL
 }
 
-// seatPeer makes peer, which the SFU just gave c for chID's room, c's media
-// peer and settles which connection of the user holds the seat there. The
+// seatPeer makes l, which c has for chID's room now, c's media connection
+// and settles which connection of the user holds the seat there. The
 // SFU keeps one peer per user and room, and each new one replaces the one
 // before: the seat belongs to the connection whose peer is the latest, the
 // only one that carries media. The seats are ordered by the peers' own
@@ -68,9 +66,9 @@ func (m *takeoverMarks) has(k voiceKey, tab string) bool {
 // end with the seat on a peer the SFU has already replaced. It reports
 // false when c's peer was replaced by a sibling's meanwhile: c is told and
 // gives way, and the seat stays with that sibling.
-func (h *Hub) seatPeer(c *Client, chID uuid.UUID, peer *sfu.Peer, evictReason string) bool {
-	c.setPeer(peer)
-	mine := peer.Order()
+func (h *Hub) seatPeer(c *Client, chID uuid.UUID, l *mediaLink, evictReason string) bool {
+	c.setLink(l)
+	mine := l.peer.Order()
 	c.stampSeat(mine)
 	if h.evictSiblingConnections(c, chID, mine, evictReason) {
 		return true

@@ -148,11 +148,6 @@ func (r *Room) empty() bool {
 	return len(r.peers) == 0
 }
 
-// trackKey scopes a client-chosen track ID to its publisher.
-func trackKey(userID uuid.UUID, trackID string) string {
-	return userID.String() + ":" + trackID
-}
-
 // receiveConn is a PeerConnection with the lines that receive a client's
 // media, built before it belongs to a room.
 type receiveConn struct {

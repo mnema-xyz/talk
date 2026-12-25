@@ -35,7 +35,7 @@ instance supplies data, never code. Browser users are unchanged.
 ## How the first desktop client loaded the app
 
 Before the signed bundle, `desktop_open_instance` in the desktop host validated the address (HTTPS
-origin only), read `GET /api/health` (`status: ok`, `web_client_api: 1`),
+origin only), read `GET /api/health` (`status: ok`, `web_client_api: 2`),
 and opened a window on the instance origin. The page was an ordinary
 browser page: the `__Host-` session cookie, the Origin check
 (`httpx.CSRF`, allow-list from `PUBLIC_URL` / `CORS_ALLOWED_ORIGINS`), the
@@ -64,7 +64,7 @@ Dotfiles, and files below a dotted directory such as `.well-known/`, are rejecte
   "schema": 1,
   "name": "mnema-web",
   "version": "0.8.0",
-  "web_client_api": 1,
+  "web_client_api": 2,
   "min_server_version": "0.7.16",
   "security_floor": "0.0.0",
   "commit": "<source revision>",
@@ -80,7 +80,8 @@ Dotfiles, and files below a dotted directory such as `.well-known/`, are rejecte
   `web/desktop-compat.json` are checked against each other by a test.
 * `min_server_version` is the oldest server release the app still works
   with. It lives in `web/desktop-compat.json` and is bumped by hand when the
-  web app starts to require something new from the server.
+  web app starts to require something new from the server. It decides only among
+  servers of the same `web_client_api`: those with 2 are 3.4.0 or newer.
 * `security_floor` is the oldest bundle version that is still acceptable.
   It lives in `web/desktop-compat.json` and only ever rises. The release
   workflow raises it to the release's own version when the release contains a

@@ -227,14 +227,31 @@ the web app shows a still badge instead of a floating emoji.
 
 ## A member whose sound does not arrive
 
-Media is encrypted in the browser with keys the members agree on (see [architecture](architecture.md)). When a member's frames reach another member but cannot be opened, for example because the two hold different keys after a split of the call, the Talk says so instead of showing a healthy call:
+Media is encrypted in the browser with keys the members of the Talk share ([the media group of a Talk](talk-lead.md)). Everybody follows the same order of keys, which the server gives. When a member's frames reach another member but cannot be opened, for example because one of the two has lost the keys, the Talk says so instead of showing a healthy call:
 
 - After 3 seconds the member's tile shows "Rebuilding the connection" and no speaking ring; after 30 seconds it shows "Sound is not arriving" instead, because nothing promises a repair. An ordinary change of the keys is over within about a second (measured: no gap above 0.8 s in the decoded audio over repeated key changes, joins and leaves), so it never shows this.
-- After 15 seconds a notice under the Talk's header offers to join again, but only to a member who cannot hear more than half of the others who send sound (in a split that is the one who is cut off; leaving and joining again of any one of three members healed 3 of 3 measured splits within about 6 seconds). If only a minority is silent, the fault is most likely theirs: no notice, only their tile. One or two hostile members of five therefore change nothing but their own tiles.
+- After 15 seconds a notice under the Talk's header offers to join again, but only to a member who cannot hear more than half of the others who send sound: joining again gives that member new keys. If only a minority is silent, the fault is most likely theirs: no notice, only their tile. One or two hostile members of five therefore change nothing but their own tiles.
 - The notice can be closed and then stays quiet for those members until they were heard again. If it says a camera or screen share is on, it adds that they have to be started again after joining. After one rejoin that did not help it does not come back with the button; it only says that the sound of the members does not arrive and that they should join again. If joining again does not happen (a declined question, a refusal), a notice says so and offers to join.
 - A screen reader hears one combined sentence for all tiles, and a member changes it at most once in 30 seconds.
 
 The call reports the members as a map of user id to the time (`clock.now()` of `web/src/lib/media/clock.ts`) since when their frames arrive but do not open; the web app copies it every second into `voice.unreadableSince` (`talk/composables/webrtc/unreadablePoll.ts`).
+
+### When the others do not hear you
+
+A page sends only as long as it can be sure who could listen. When it cannot, it stops, and a notice says so and why. The notice stays until the page sends again:
+
+| The notice says | When |
+|---|---|
+| The others cannot hear or see you right now, and you may not hear them either | the page has had no keys for 10 seconds, for example because its connection is gone |
+| ... someone who is no longer in this Talk could still listen | somebody who left still has the keys after 80 seconds |
+| ... someone in this Talk has given no sign of life for a long time | nothing has shown for 45 minutes that a member is still there |
+| ... the keys that protect this Talk have not been renewed for too long | the page's own keys are older than 40 minutes, or somebody else's older than 75 |
+
+Nearly always this ends by itself, and in an ordinary call none of them shows. If it does not, leave the Talk and join again; the notice says when all have to do that. A short drop of the connection (up to about 20 seconds) is not heard at all: sound and pictures have a connection of their own.
+
+### Who can take part
+
+A page and its server have to speak the same protocol for the keys. A page that was open while the server was updated to 3.4 or back is turned away when it joins a Talk, and says that it has to be loaded again (the desktop app: started again). Chat goes on meanwhile. A Talk holds up to 150 members; then it is full, whatever limit it has.
 
 ## Taking a call over from another device
 

@@ -156,6 +156,7 @@ messages() { api "$1" "$BASE/api/channels/$2/messages?limit=100" | jq -r '.. | .
 health_version() { curl -fsS "$BASE/api/health" | jq -r '.version'; }
 
 echo "==> starting the previous release"
+drill_pull_needed_images
 docker compose up -d --no-build --wait --wait-timeout 240
 OLD_VERSION="$(health_version)"
 echo "previous release reports version $OLD_VERSION"

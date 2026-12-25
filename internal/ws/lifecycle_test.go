@@ -212,3 +212,19 @@ func TestSlowClientClosesOnce(t *testing.T) {
 		t.Fatal("slow client not closed")
 	}
 }
+
+// Whoever missed one message gets nothing after it, also when there is room
+// again before the connection is closed: a page counts what it gets.
+func TestNothingIsDeliveredAfterAMessageThatDidNotFit(t *testing.T) {
+	c := newClient(nil, nil, auth.User{}, 0)
+	c.send = make(chan []byte, 1)
+	c.deliver([]byte("first"))
+	c.deliver([]byte("does not fit"))
+	<-c.send
+
+	c.deliver([]byte("later"))
+
+	if len(c.send) != 0 {
+		t.Fatalf("%q was delivered after a gap", <-c.send)
+	}
+}

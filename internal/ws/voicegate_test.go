@@ -1,7 +1,7 @@
 package ws
 
 import (
-	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,34 +46,48 @@ func TestVoiceGateAllowsABurstThenOnePerSecond(t *testing.T) {
 	}
 }
 
-func TestVoiceJoinOverTheAllowanceIsRefusedWithAKick(t *testing.T) {
-	for _, tc := range []struct {
-		name, payload, reason string
-	}{
-		{"an old client gets the plain kick", `{"channel_id":"%s"}`, ""},
-		{"a client that asked is told the server is busy", `{"channel_id":"%s","busy_reason":true}`, "voice_busy"},
+func TestAVoiceJoinOverTheAllowanceIsToldToTryAgain(t *testing.T) {
+	h := NewHub(nil, nil, nil, nil, openPerms())
+	c := testClient(h, auth.User{ID: uuid.New()})
+	ch := uuid.New()
+	for range int(voiceChurnBurst) {
+		h.voiceGate.take(c.User.ID, time.Now())
+	}
+
+	c.handle("voice_join", pageJoin(t, ch, nil))
+
+	got := sentEvents(t, c, "voice_kicked")
+	if len(got) != 1 || got[0]["channel_id"] != ch.String() || got[0]["reason"] != "voice_busy" {
+		t.Fatalf("voice_kicked = %+v", got)
+	}
+	if c.currentVoice() != nil {
+		t.Fatal("refused join seated the user")
+	}
+}
+
+// A page from before the media group ordered by the server gets no seat: it is
+// told a reason whose text asks to reload. It is told so before the Talk is
+// looked up, so it cannot open one from a lobby either.
+func TestAnOldPageIsAskedToReload(t *testing.T) {
+	for name, payload := range map[string]string{
+		"does not say anything": `{"channel_id":"%s"}`,
+		"another protocol":      `{"channel_id":"%s","media":1,"tab":"page"}`,
+		"does not name itself":  `{"channel_id":"%s","media":2,"group":{"package":"cGFja2FnZQ=="}}`,
+		"has too long a name":   `{"channel_id":"%s","media":2,"group":{"package":"cGFja2FnZQ=="},"tab":"` + strings.Repeat("x", 65) + `"}`,
 	} {
-		t.Run(tc.name, func(t *testing.T) {
+		t.Run(name, func(t *testing.T) {
 			h := NewHub(nil, nil, nil, nil, openPerms())
-			c := &Client{hub: h, User: auth.User{ID: uuid.New()}, send: make(chan []byte, 64)}
-			h.register(c)
-			ch := uuid.New()
-			for range int(voiceChurnBurst) {
-				h.voiceGate.take(c.User.ID, time.Now())
-			}
-			for len(c.send) > 0 {
-				<-c.send
-			}
-			c.handle("voice_join", []byte(fmt.Sprintf(tc.payload, ch)))
+			t.Cleanup(h.Close)
+			c, ch := testClient(h, auth.User{ID: uuid.New()}), voiceCh()
+
+			c.handle("voice_join", []byte(strings.Replace(payload, "%s", ch.ID.String(), 1)))
+
 			got := sentEvents(t, c, "voice_kicked")
-			if len(got) != 1 || got[0]["channel_id"] != ch.String() {
+			if len(got) != 1 || got[0]["channel_id"] != ch.ID.String() || got[0]["reason"] != "media_unavailable" {
 				t.Fatalf("voice_kicked = %+v", got)
 			}
-			if reason, _ := got[0]["reason"].(string); reason != tc.reason {
-				t.Fatalf("reason = %q, want %q", reason, tc.reason)
-			}
-			if c.currentVoice() != nil {
-				t.Fatal("refused join seated the user")
+			if inRoom(h, ch.ID, c.User.ID) {
+				t.Fatal("the page has a seat")
 			}
 		})
 	}

@@ -618,42 +618,35 @@ SFU still forwards whatever arrives. Viewers play the screen's sound in its
 own element with a per-sharer volume (0–100 %, default 50 %), independent of
 the person's voice volume.
 
-**Media key lifecycle (0.8).** The browsers of a Talk form an MLS group and
-derive the media keys from it; the server only relays the handshakes and
-stamps the sender. The member with the lowest id commits a fresh key about
-every 30 minutes, every member renews its own leaf key at the same jittered period, members that showed no
-sign of life for 20 minutes are removed and re-admitted when they return, and
-every sealed frame is signed with its sender's leaf key. The connection
-details show a **safety code** for the current epoch so members can compare
-keys out of band. The server relays the handshakes, checks their framing and that the sender is in the Talk, and never sees keys; the members validate who may commit.
-The code is [`web/src/lib/media/`](../web/src/lib/media/). Details and limits:
-[SECURITY.md](../SECURITY.md#security-model-summary).
+**Media key lifecycle.** The browsers of a Talk form an MLS group and
+derive the media keys from it. The server gives the order: it keeps one line of
+states, takes a change of the group (a commit) only if it starts from the
+current one, and says who makes them (the lead). It never has a key and does not
+look into the commits: what one really does only the members check, and they do not
+follow one that does something else than the server was told. Every member renews its leaf key about every 30 minutes,
+members that showed no sign of life for 20 minutes are taken out and let in
+again when they return, and every sealed frame is signed with its sender's leaf
+key. Each page judges its own tree by its own clock and stops sending when it
+cannot be sure who could listen. The connection details show a **safety code**
+for the current state so members can compare keys out of band. The rules, the
+messages and the limits are in [talk-lead.md](talk-lead.md), what this protects
+against in [SECURITY.md](../SECURITY.md#security-model-summary). In the web app
+([`web/src/lib/media/`](../web/src/lib/media/)) `groupLine.ts` follows the
+server's messages, `lineCall.ts` gives it its time and hands its keys to the
+frame worker, and [`joinMessage.ts`](../web/src/talk/composables/webrtc/joinMessage.ts)
+sends the `voice_join`.
 
-**A Talk that splits, and a server that restarts.** Everyone in a Talk belongs in the
-MLS group of the member with the lowest id. When the two lowest reload together, or a
-member's connection was gone while the others went on, there can be two groups for a
-moment. Each member finds out by itself (frames that do not open, a leaf the lowest id
-left behind, a commit of another group), asks that id for a place from inside its own
-group, and moves when the welcome is there. One member asks first, and the answer shows all
-the others whether to follow, so that they move together and a large Talk is not moved in vain
-([`groupSplit.ts`](../web/src/lib/media/groupSplit.ts)). A restarted server lists the
-members of a Talk only as their connections come back. A client that can prove the restart
-from its first list does not take the missing ones out of the group until 30 seconds after
-the server's last sign; one that cannot prove it, or was away for longer, joins the group
-anew ([`awaited.ts`](../web/src/stores/voice/awaited.ts)). A ban ends the wait at once.
-Tabs of a version before this one neither ask nor wait: until they reload, a restart or a
-double reload can leave them apart from the others as before. While some members have
-reloaded into the new version and others have not, two lowest ids that reload together (or
-do it on purpose, and send junk) can take the new tabs along and leave the old ones behind,
-who keep hearing each other; that ends when the old tabs reload. What this does and does not
-protect is in [SECURITY.md](../SECURITY.md).
+**When the connection drops.** Sound and pictures have a connection of their own,
+which does not depend on the WebSocket. When only the WebSocket drops, the server
+holds the seat for 30 seconds and goes on with the media connection, and so does
+the page: it comes back with `keep_media`, and nobody hears a gap. After a restart
+of the server the first member back founds a new group, and everybody builds a new
+media connection. A page of a version before this one is told `media_unavailable`
+when it joins, and asks its member to load it again.
 
-**How many members a Talk can hold.** Whoever comes in gets the keys with a welcome,
-which carries the tree of the whole group and must fit into one handshake message
-(32 KiB). So one commit lets in at most 20 members, and a Talk takes in about 100: it
-ends at 101 members when they come 20 at a time, at 122 when they come one by one. Whoever
-joins after that is listed in the Talk but gets no keys, hears nobody and is not heard.
-The server sets no such limit by itself; the member limit of a Talk can.
+**How many members a Talk can hold.** 150; then "Talk is full", whatever limit the
+Talk has. Whoever comes in gets the keys with a welcome, which carries the tree of
+the whole group. One commit lets in at most 20 members.
 
 ## Status expiry
 
@@ -1147,13 +1140,14 @@ and Administrators) gathers version, update state, database, storage, backup and
   Text and attachments stay readable by the server
   ([SECURITY.md](../SECURITY.md#security-model-summary)).
 - **Media key lifecycle.** A new epoch (and so a new key) comes from every
-  join, leave or kick, and otherwise every 30 minutes (+-2 min jitter) from a
-  path commit by the committer. A member with no heartbeat or handshake for
-  20 minutes is removed and must be let in again. Constants in
-  [`bounds.ts`](../web/src/lib/media/bounds.ts), logic in
-  [`group.ts`](../web/src/lib/media/group.ts), heartbeat format in
+  join, leave or kick, and otherwise from the renewal of a member's key every 30
+  minutes (+-2 min jitter), at most one a minute per member. A member that sent no
+  heartbeat for 20 minutes is taken out and must be let in again. Constants in
+  [`bounds.ts`](../web/src/lib/media/bounds.ts) and
+  [`ownClock.ts`](../web/src/lib/media/ownClock.ts), who does what in
+  [`groupWork.ts`](../web/src/lib/media/groupWork.ts), heartbeat format in
   [`heartbeat.ts`](../web/src/lib/media/heartbeat.ts). The e2e build
-  (`MNEMA_E2E=1`) lets tests shorten them; release builds cannot.
+  (`MNEMA_E2E=1`) lets tests renew sooner; release builds cannot.
 - **Frame format and line binding.** Each sealed unit is `M3 | epoch | stream
   | counter | line | nonce | AES-GCM | Ed25519 signature`; the `line` byte
   (source in the high nibble, screen layer in the low one) is in the AAD and
@@ -1161,19 +1155,15 @@ and Administrators) gathers version, update state, database, storage, backup and
   SFU names for its line, so a unit moved to another line does not open
   ([`frame.ts`](../web/src/lib/media/frame.ts),
   [`mediaFrameWorker.ts`](../web/src/lib/media/mediaFrameWorker.ts)). Version 2
-  (`M2`, no line) was removed in 1.2.0: it is neither sent nor opened, and a
-  unit that carries it is counted and reported to the member as coming from an
-  outdated client. Members still sign a capability message
-  ([`capability.ts`](../web/src/lib/media/capability.ts), `M` `C`, next to the
-  heartbeat) so that older clients, which choose their format by it, switch to
-  version 3 ([SECURITY.md](../SECURITY.md)).
+  (`M2`, no line) was removed in 1.2.0: it is neither sent nor opened
+  ([SECURITY.md](../SECURITY.md)).
 - **A line that carries nothing renews the call.** The frame worker tells the
   page of the first frame it sees on each line. An audio line of a connected
   call that has something to carry (packets arrive, or the microphone picks up
   sound) and of which the worker has seen no frame for six seconds is dead,
-  which neither the browser nor the keys reveal. The client then opens a new
-  socket and resumes the call on a new media connection, as after close code
-  `4002`: at most once a minute and three times in a call
+  which neither the browser nor the keys reveal. The client then gives
+  the media connection up, opens a new socket and resumes the call on a new
+  connection, as after close code `4002`: at most once a minute and three times in a call
   ([`deadLines.ts`](../web/src/talk/composables/webrtc/deadLines.ts)). The
   server log then says `webrtc lines carried nothing, a page renewed its call`
   with the number of lines and which renewal of the call it was, not whose; at

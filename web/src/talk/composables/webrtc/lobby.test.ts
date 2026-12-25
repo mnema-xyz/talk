@@ -49,7 +49,7 @@ describe('Create-a-Talk lobbies in the call layer', () => {
     const { cx, chat, voice } = world()
     const join = vi.fn(async () => {})
     const joined = joinViaLobby(cx, LOBBY, join)
-    expect(chat.sendWSEvent).toHaveBeenCalledWith('voice_join', { channel_id: LOBBY })
+    expect(chat.sendWSEvent).toHaveBeenCalledWith('voice_join', { channel_id: LOBBY, media: 2, tab: expect.any(String) })
     expect(join).not.toHaveBeenCalled()
 
     lobbyMoved(cx, { from_channel_id: LOBBY, channel_id: TALK })

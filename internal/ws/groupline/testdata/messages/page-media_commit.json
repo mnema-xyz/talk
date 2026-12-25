@@ -1,0 +1,29 @@
+{
+  "type": "media_commit",
+  "payload": {
+    "channel_id": "c0607d7c-050b-5de9-8d33-1dc009b4e30d",
+    "body": {
+      "base": {
+        "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+        "number": 6,
+        "proof": "7gW07ykdD7KwBiYyFSaEwmxlqtcyJmtAb0nnemstYRk="
+      },
+      "next": "rcmNcnobogHSDyHDH3BfP8l3Q9CdZWtaNPaPROv/NmY=",
+      "commit": "Y29tbWl0",
+      "welcome": "d2VsY29tZQ==",
+      "adds": [
+        {
+          "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+          "package_id": "WR/c2jO4i3q570XpwXQibf4cFNTkZ3Q34tQQLAxAe2Q="
+        }
+      ],
+      "removes": [
+        "7dff4fba-53cc-558b-9f44-809222c8308f",
+        "abf25847-73d5-5bed-9c97-3222045db9fc"
+      ],
+      "renews": [
+        "411fa55b-a4e8-57db-afa7-a9d0112add43"
+      ]
+    }
+  }
+}

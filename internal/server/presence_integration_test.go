@@ -225,7 +225,7 @@ func TestVoiceTimeAndMessageCounts(t *testing.T) {
 	// Registered sockets: an event published before the hub registers one never reaches it.
 	watcher := admin.dialLiveWS(a.origin())
 	joiner := max.dialLiveWS(a.origin())
-	joiner.send("voice_join", map[string]any{"channel_id": voice})
+	joiner.send("voice_join", voiceJoin(voice))
 	raw, ok := watcher.expect("voice_state_update", 2*time.Second)
 	if !ok {
 		t.Fatal("join not announced")

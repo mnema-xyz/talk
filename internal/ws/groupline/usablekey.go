@@ -1,0 +1,81 @@
+package groupline
+
+import "bytes"
+
+// Which public keys all members can use. Browsers differ in what they do with a
+// key that is not written the way RFC 7748 and RFC 8032 write it, and with the
+// few points of small order (RFC 9180, section 7.1.4). So the form of a key
+// decides, by its bytes alone. The members have the same rule
+// (web/src/lib/media/usableKey.ts), and testdata/keys.json holds both to it.
+
+// packageHeader starts every key package of the pages: an MLS 1.0 message that
+// is a key package, of MLS 1.0 and the suite with X25519 and Ed25519 (RFC 9420).
+const packageHeader = "\x00\x01\x00\x05\x00\x01\x00\x01"
+
+// Behind the header come the init key, the encryption key of the leaf and its
+// signature key, each a length and its bytes (RFC 9420, sections 7.2 and 10).
+const (
+	keyBytes        = 32
+	initKeyAt       = len(packageHeader)
+	encryptionKeyAt = initKeyAt + 1 + keyBytes
+	signatureKeyAt  = encryptionKeyAt + 1 + keyBytes
+)
+
+// A keyNumber is a key as a number. A key has the lowest byte first; here the
+// highest comes first, so that numbers compare like bytes.
+type keyNumber [keyBytes]byte
+
+// field is 2^255 - 19, the field of both curves.
+var field = keyNumber{0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+	0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xed}
+
+// fieldMinusOne stands for a point of small order on both curves, like 0 and 1.
+var fieldMinusOne = keyNumber{0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+	0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xec}
+
+// smallX25519 holds the u, smallEd25519 the y of the points of small order.
+var (
+	smallX25519 = map[keyNumber]bool{
+		{}: true, {31: 1}: true, fieldMinusOne: true,
+		{0x00, 0xb8, 0x49, 0x5f, 0x16, 0x05, 0x62, 0x86, 0xfd, 0xb1, 0x32, 0x9c, 0xeb, 0x8d, 0x09, 0xda,
+			0x6a, 0xc4, 0x9f, 0xf1, 0xfa, 0xe3, 0x56, 0x16, 0xae, 0xb8, 0x41, 0x3b, 0x7c, 0x7a, 0xeb, 0xe0}: true,
+		{0x57, 0x11, 0x9f, 0xd0, 0xdd, 0x4e, 0x22, 0xd8, 0x86, 0x8e, 0x1c, 0x58, 0xc4, 0x5c, 0x44, 0x04,
+			0x5b, 0xef, 0x83, 0x9c, 0x55, 0xb1, 0xd0, 0xb1, 0x24, 0x8c, 0x50, 0xa3, 0xbc, 0x95, 0x9c, 0x5f}: true,
+	}
+	smallEd25519 = map[keyNumber]bool{
+		{}: true, {31: 1}: true, fieldMinusOne: true,
+		{0x05, 0xfc, 0x53, 0x6d, 0x88, 0x02, 0x38, 0xb1, 0x39, 0x33, 0xc6, 0xd3, 0x05, 0xac, 0xdf, 0xd5,
+			0xf0, 0x98, 0xef, 0xf2, 0x89, 0xf4, 0xc3, 0x45, 0xb0, 0x27, 0xb2, 0xc2, 0x8f, 0x95, 0xe8, 0x26}: true,
+		{0x7a, 0x03, 0xac, 0x92, 0x77, 0xfd, 0xc7, 0x4e, 0xc6, 0xcc, 0x39, 0x2c, 0xfa, 0x53, 0x20, 0x2a,
+			0x0f, 0x67, 0x10, 0x0d, 0x76, 0x0b, 0x3c, 0xba, 0x4f, 0xd8, 0x4d, 0x3d, 0x70, 0x6a, 0x17, 0xc7}: true,
+	}
+)
+
+// isUsablePackage reports whether a package has a usual size and all members can
+// use its keys. The rest of it only they can judge.
+func isUsablePackage(pkg []byte) bool {
+	return len(pkg) <= MaxPackage && bytes.HasPrefix(pkg, []byte(packageHeader)) &&
+		isUsableKeyAt(pkg, initKeyAt) && isUsableKeyAt(pkg, encryptionKeyAt) && isUsableSignatureKeyAt(pkg, signatureKeyAt)
+}
+
+func isUsableKeyAt(pkg []byte, at int) bool {
+	u, ok := numberAt(pkg, at)
+	return ok && bytes.Compare(u[:], field[:]) < 0 && !smallX25519[u]
+}
+
+func isUsableSignatureKeyAt(pkg []byte, at int) bool {
+	y, ok := numberAt(pkg, at)
+	y[0] &= 0x7f // the sign of x
+	return ok && bytes.Compare(y[:], field[:]) < 0 && !smallEd25519[y]
+}
+
+// numberAt reads the key that starts at, behind its length.
+func numberAt(pkg []byte, at int) (n keyNumber, ok bool) {
+	if len(pkg) < at+1+keyBytes || pkg[at] != keyBytes {
+		return n, false
+	}
+	for i, b := range pkg[at+1 : at+1+keyBytes] {
+		n[keyBytes-1-i] = b
+	}
+	return n, true
+}

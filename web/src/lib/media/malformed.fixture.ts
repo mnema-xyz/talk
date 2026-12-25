@@ -25,12 +25,3 @@ export function heartbeatLikeWire(random: () => number): Uint8Array {
   wire[1] = 0x48
   return wire
 }
-
-/** Bytes with the capability magic and its exact length, but a random body and signature. */
-export function capabilityLikeWire(random: () => number): Uint8Array {
-  const wire = randomBytes(random, 67)
-  wire[0] = 0x4d
-  wire[1] = 0x43
-  wire[2] = 1
-  return wire
-}

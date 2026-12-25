@@ -5,7 +5,7 @@ import { t } from '../../i18n'
 import { SCREEN_MAX_BITRATE, CAMERA_MAX_BITRATE } from './useWebRTC'
 import { useToastStore } from '../../stores/toast'
 import { streamBitrate, DEFAULT_STREAM_QUALITY } from '../lib/streamQuality'
-import { installHarness, FakeAudioContext, FakePC, audioElements, fakeStream, fakeTrack, grantMic, joined, micRequests, negotiate, remoteStreamFor, setup, stubDisplayMedia } from './useWebRTC.harness.fixture'
+import { installHarness, FakeAudioContext, FakePC, audioElements, fakeStream, fakeTrack, grantMic, joined, micRequests, negotiate, remoteStreamFor, setup, stubDisplayMedia, joinOf, comesBack } from './useWebRTC.harness.fixture'
 import { suppressor, type SuppressorDouble } from './useWebRTC.noiseSuppressor.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
@@ -59,7 +59,7 @@ describe('webcam', () => {
     await rtc.startScreenShare()
     await rtc.startCamera()
 
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const senders = (await negotiate()).senders
     const audio = present(senders[0]), screen = present(senders[1]), camera = present(senders[2])
     await vi.waitFor(() => expect(camera.setParameters).toHaveBeenCalled())
@@ -279,7 +279,7 @@ describe('permission and microphone switching outcomes', () => {
     const { rtc, voice, sent } = setup()
     await rtc.joinVoiceChannel('silent')
     expect(voice.localAudioStream).toBeNull()
-    expect(sent).toContainEqual({ type: 'voice_join', payload: { channel_id: 'silent', tab: expect.any(String), busy_reason: true } })
+    expect(sent).toContainEqual(joinOf('silent'))
     const pc = await negotiate()
     expect(pc.senders.every(sender => sender.track === null)).toBe(true)
   })
@@ -667,7 +667,7 @@ describe('loopback microphone changes and cancellation errors', () => {
   it('reports watched stream diagnostics without the own-share audio guard', async () => {
     const { rtc, voice, sent } = await joined()
     vi.useFakeTimers()
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const pc = present(FakePC.instances.at(-1))
     voice.handleMediaState({ channel_id: 'v1', user_id: 'alice', screen: true })
     voice.watchScreen('alice')

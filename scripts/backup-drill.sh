@@ -159,6 +159,7 @@ post_message() {
 messages() { api "$BASE/api/channels/$CHANNEL/messages?limit=100" | jq -r '.. | .content? // empty'; }
 
 echo "==> starting $START_IMAGE"
+drill_pull_needed_images "$DEPLOY/scripts/backup.sh" "$DEPLOY/scripts/restore.sh"
 docker compose up -d --no-build --wait --wait-timeout 180
 login
 CHANNEL="$(api "$BASE/api/channels" | jq -r '[.categories[].channels[], .uncategorized[]] | map(select(.type == "text")) | first | .id')"

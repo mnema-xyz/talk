@@ -4,7 +4,6 @@ package ws
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/google/uuid"
@@ -12,15 +11,6 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/perm"
 	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
-
-func joinFrame(t *testing.T, ch uuid.UUID, takeover bool) json.RawMessage {
-	t.Helper()
-	raw, err := json.Marshal(map[string]any{"channel_id": ch, "takeover": takeover})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
-}
 
 // The voice_join frame with takeover:true, through the real handler, database
 // and permission checks: the other session's voice ends with the reason, its
@@ -43,19 +33,19 @@ func TestVoiceJoinFrameWithTakeoverMovesVoiceBetweenSessions(t *testing.T) {
 	defer h.unregister(a)
 	defer h.unregister(b)
 
-	a.handle("voice_join", joinFrame(t, oldID, false))
+	a.handle("voice_join", pageJoin(t, oldID, nil))
 	if !seatedIn(a, oldID) {
 		t.Fatal("first session did not join")
 	}
 	// Without the flag the second session sits in its own Talk, as before.
-	b.handle("voice_join", joinFrame(t, newID, false))
+	b.handle("voice_join", pageJoin(t, newID, nil))
 	if !seatedIn(a, oldID) || !seatedIn(b, newID) {
 		t.Fatal("a plain join in another Talk changed the other session")
 	}
 	h.leaveCurrentVoice(b)
 	sentEvents(t, a, "voice_kicked")
 
-	b.handle("voice_join", joinFrame(t, newID, true))
+	b.handle("voice_join", pageJoin(t, newID, map[string]any{"takeover": true}))
 
 	if a.currentVoice() != nil || !seatedIn(b, newID) {
 		t.Fatalf("takeover did not move the voice: a=%v b=%v", a.currentVoice(), b.currentVoice())
@@ -93,12 +83,8 @@ func TestResumeFrameBeforeTheStaleSocketGoesSucceeds(t *testing.T) {
 	defer h.unregister(stale)
 	defer h.unregister(fresh)
 
-	stale.handle("voice_join", joinFrame(t, chID, false))
-	raw, err := json.Marshal(map[string]any{"channel_id": chID, "resume": true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	fresh.handle("voice_join", raw)
+	stale.handle("voice_join", pageJoin(t, chID, nil))
+	fresh.handle("voice_join", pageJoin(t, chID, map[string]any{"resume": true}))
 
 	if !seatedIn(fresh, chID) || stale.currentVoice() != nil {
 		t.Fatal("the resume did not take the seat from the stale socket")

@@ -1,5 +1,7 @@
 import { computed, ref } from 'vue'
 import type { Category, Channel, Member, Message, NotificationSettings, Presence, ReadState, User } from '../../types/domain'
+import type { ServerBodies } from '../../lib/media/lineMessages'
+import type { InTalk } from '../../types/mediaGroupEvents'
 import type { ServerEventPayloads } from '../../types/events'
 import type { ChatDMSettings, ChatDirectMessage } from '../../types/rest'
 import { platform } from '../../shared/lib/platform'
@@ -16,7 +18,22 @@ export function emptyNotificationSettings(): NotificationSettings {
   return { channels: [], categories: [], server: { level: 'all', muted_until: null, suppress_everyone: false } }
 }
 
-type Handler<K extends keyof ServerEventPayloads> = ((payload: ServerEventPayloads[K]) => void | Promise<void>) | null
+type Handler<K extends keyof ServerEventPayloads> = (payload: ServerEventPayloads[K]) => void | Promise<void>
+
+/** What the voice layer wants to hear of the connection. */
+export interface WebRTCHandlers {
+  onOffer: Handler<'webrtc_offer'>
+  onCandidate: Handler<'webrtc_candidate'>
+  /** The server goes on with the media connection I kept over a drop of the socket. */
+  onKept: Handler<'webrtc_kept'>
+  onKicked: Handler<'voice_kicked'>
+  onTalkMoved: Handler<'talk_moved'>
+  onMediaGroup(type: keyof ServerBodies, message: InTalk<unknown>): void
+  /** The server answered what I sent at this time of the media clock. */
+  onAnswered(sentAt: number): void
+  /** The socket closed, with the code the server gave. */
+  onDropped(code?: number): void
+}
 
 /** The channels and the open channel with its windowed history and thread. */
 function channelState() {
@@ -61,8 +78,6 @@ function memberState() {
   return {
     // Community members & real-time presence
     members: ref<Member[]>([]),
-    // The last request for the member list failed: who is still a member is not known.
-    membersUnknown: ref(false),
     // Replies to slash commands that only this member sees; kept in memory, never stored.
     ephemeral: ref<EphemeralNote[]>([]),
     ephemeralSeq: 0,
@@ -157,12 +172,8 @@ function socketState(socket: SocketState) {
     wasConnected: socket.wasConnected,
     reconnectAttempt: socket.reconnectAttempt,
     nextRetryAt: socket.nextRetryAt,
-    webrtcOfferHandler: null as Handler<'webrtc_offer'>,
-    webrtcCandidateHandler: null as Handler<'webrtc_candidate'>,
-    voiceKickedHandler: null as Handler<'voice_kicked'>,
-    talkMovedHandler: null as Handler<'talk_moved'>,
-    mediaHandshakeHandler: null as Handler<'media_handshake'>,
-    forumTagsChangedHandler: null as Handler<'forum_tags_changed'>
+    webrtc: null as WebRTCHandlers | null,
+    forumTagsChangedHandler: null as Handler<'forum_tags_changed'> | null
   }
 }
 

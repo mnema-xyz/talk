@@ -1,8 +1,9 @@
 import { sealMedia, openMedia, videoCodecOf, type FrameKind } from './codec'
-import { openFrame, ReplayWindow, sealFrame, type EpochKeys, type FrameSource, type FrameStream } from './frame'
-import { PREVIOUS_EPOCH_MS, SEND_GRACE_MS, STALE_SEAL_MS } from './bounds'
+import { openFrame, ReplayWindow, sealFrame, type EpochKeys, type FrameSource, type FrameStats, type FrameStream } from './frame'
+import { PREVIOUS_EPOCH_MS, SEND_GRACE_MS } from './bounds'
 import { clock } from './clock'
 import { lineFrom, type Line, type TransformOptions } from './frameWorkerLine'
+import { SendPermit } from './sendPermit'
 import { onLineMessage, type LineActions, type RememberedKey } from './frameWorkerPort'
 
 interface EncodedFrame {
@@ -18,11 +19,10 @@ interface RtpTransformer {
   options: TransformOptions
 }
 
-// Keys of the group in use, and of the group before it. When the call
-// regroups (a lower id arrives, the committer reloads), members join the new
-// group one after another; until they all have, frames under the old keys keep
-// arriving, and this member keeps sealing with them until its new key comes.
-// The previous group's keys only open frames, and only for a while.
+// Keys of the group in use, and of the group before it. After a restart of the
+// server, or when a group was given up, the members come into the new group one
+// after another, and frames sealed in the old one can still be on their way. The
+// previous group's keys only open frames, and only for a while.
 let keys = new Map<number, EpochKeys>()
 let previous = new Map<number, EpochKeys>()
 let regroupedAt = -Infinity
@@ -48,8 +48,7 @@ let retiredAt = new Map<number, number>()
 // After a commit that removed nobody, sealing goes on under the epoch left
 // until this time, so receivers have the commit when the first frame arrives.
 let sendHold: { epoch: number, until: number } | null = null
-// Since when the call has no group (the keys are the last ones it had).
-let staleSince: number | null = null
+const permit = new SendPermit()
 
 function newest(map: ReadonlyMap<number, EpochKeys>): number | null {
   return map.size ? Math.max(...map.keys()) : null
@@ -87,11 +86,6 @@ function retireOlderEpochs(epoch: number, now: number) {
   }
 }
 
-function keepTwoNewest() {
-  const ordered = [...keys.keys()].sort((a, b) => a - b)
-  for (const drop of ordered.slice(0, -2)) keys.delete(drop)
-}
-
 function keepsSealing(soft: boolean, replace: boolean, left: number | null): boolean {
   if (!soft || replace) return false
   if (left === null || sendEpoch === null) return false
@@ -109,18 +103,16 @@ function remember(item: RememberedKey) {
   keys.set(item.epoch, item.key)
   retiredAt.delete(item.epoch)
   retireOlderEpochs(item.epoch, now)
-  keepTwoNewest()
   sendEpoch = newest(keys)
   const sealing = keepsSealing(item.soft, item.replace, left)
   sendHold = sealing && left !== null
     ? { epoch: left, until: now + Math.min(SEND_GRACE_MS, PREVIOUS_EPOCH_MS) }
     : null
   dropExpired()
-  staleSince = null
   retainReplays()
 }
 
-/** The epoch before the newest opens frames only briefly (PREVIOUS_EPOCH_MS); then its key and verifiers are gone. */
+/** An epoch that was left opens frames only briefly (PREVIOUS_EPOCH_MS), also when several follow in that time: a member whose connection dropped still seals under it. Then its key and verifiers are gone. */
 function dropExpired() {
   const now = clock.now()
   let dropped = false
@@ -148,7 +140,6 @@ function previousKeys(): ReadonlyMap<number, EpochKeys> {
 
 function forget() {
   lastSeq = -1
-  staleSince = null
   keys = new Map()
   previous = new Map()
   retiredAt = new Map()
@@ -160,10 +151,6 @@ function forget() {
 
 function packet(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
-}
-
-function sealIsStale(now: number): boolean {
-  return staleSince !== null && now - staleSince > STALE_SEAL_MS
 }
 
 function clearExpiredHold(now: number) {
@@ -191,7 +178,7 @@ interface SealReady {
 function sealReady(line: Line): SealReady | null {
   if (sendEpoch === null) return null
   const now = clock.now()
-  if (sealIsStale(now)) return null
+  if (!permit.valid()) return null
   dropExpired()
   clearExpiredHold(now)
   const epoch = epochToSeal(now)
@@ -228,19 +215,17 @@ async function sealOutgoing(data: Uint8Array, kind: FrameKind, codec: ReturnType
   return sealed ? packet(sealed) : null
 }
 
-/** Opens one frame of a receiving line, and counts what it learns about the publisher's epoch. */
+/** Opens one frame of a receiving line, and counts whether it did. */
 async function openIncoming(data: Uint8Array, kind: FrameKind, codec: ReturnType<typeof videoCodecOf> | null, line: Line, senderId: string): Promise<ArrayBuffer | null> {
   const { channelId } = line
   const replay = replayOf(senderId)
   dropExpired()
-  let unknown = -1
-  let legacy = false
   let unreadable = false
   const before = previousKeys()
   const opened = await openMedia(data, kind, codec, (sealed, clear) => openFrame({
-    keys, previous: before, channelId, senderId, packet: sealed, clear, replay, source: line.source, onLegacy: () => { legacy = true }, onUnknownEpoch: (epoch) => { unknown = Math.max(unknown, epoch) }, onUnreadable: () => { unreadable = true },
+    keys, previous: before, channelId, senderId, packet: sealed, clear, replay, source: line.source, onUnreadable: () => { unreadable = true },
   }))
-  count(senderId, { opened: opened !== null, unknownEpoch: unknown, legacy, unreadable })
+  if (opened || unreadable) count(senderId, opened !== null)
   return opened ? packet(opened) : null
 }
 
@@ -269,33 +254,15 @@ async function protect(frame: EncodedFrame, line: Line): Promise<ArrayBuffer | n
   return direction === 'send' ? sealOutgoing(data, kind, codec, line, senderId) : openIncoming(data, kind, codec, line, senderId)
 }
 
-// What the call needs to judge whether it fell behind: per publisher, how many
-// frames opened and how many came from an epoch newer than any key held. A
-// frame names its own epoch before it can be checked, so one frame proves
-// nothing; the call weighs this against the roster. `unreadable` counts the
-// frames that arrived in the current format and opened under no key, also when
-// their epoch is not newer than the keys held (another group's, an old leaf).
-interface SenderStats { opened: number, newer: number, epoch: number, legacy: number, unreadable: number }
+// Whom this member hears, for the tiles: per publisher, how many frames opened, and how many arrived and opened under
+// no key.
 const STATS_MS = 1000
-const stats = new Map<string, SenderStats>()
+const stats = new Map<string, FrameStats>()
 let lastStats = -Infinity
 
-interface FrameOutcome { opened: boolean, unknownEpoch: number, legacy: boolean, unreadable: boolean }
-
-function count(senderId: string, outcome: FrameOutcome) {
-  const latest = newest(keys) ?? -1
-  const entry = stats.get(senderId) ?? { opened: 0, newer: 0, epoch: -1, legacy: 0, unreadable: 0 }
-  if (outcome.opened) entry.opened++
-  else if (outcome.legacy) entry.legacy++
-  else {
-    const newer = outcome.unknownEpoch > latest
-    if (newer) {
-      entry.newer++
-      entry.epoch = Math.max(entry.epoch, outcome.unknownEpoch)
-    }
-    if (outcome.unreadable) entry.unreadable++
-    if (!newer && !outcome.unreadable) return
-  }
+function count(senderId: string, opened: boolean) {
+  const entry = stats.get(senderId) ?? { opened: 0, unreadable: 0 }
+  entry[opened ? 'opened' : 'unreadable']++
   stats.set(senderId, entry)
   const now = clock.now()
   if (now - lastStats < STATS_MS) return
@@ -308,9 +275,16 @@ const scope = self as typeof self & {
   onrtctransform: ((event: Event & { transformer?: RtpTransformer }) => void) | null
 }
 
+scope.onmessage = ({ data }: MessageEvent<{ type?: unknown, forMs?: unknown } | null>) => {
+  if (data?.type === 'send') permit.grant(data.forMs)
+}
+
 const lineActions: LineActions = {
   drop: forget,
-  stale() { staleSince ??= clock.now() },
+  leave() {
+    parkPreviousGroup()
+    resetGroup()
+  },
   remember,
   noteSeq,
 }

@@ -61,7 +61,7 @@ func newRevocationWorld(t *testing.T, prepare func(*revocationWorld)) *revocatio
 // seat puts the victim into the private Talk and waits until the hub lists it.
 func (w *revocationWorld) seat(t *testing.T) {
 	t.Helper()
-	w.victimWS.send("voice_join", map[string]any{"channel_id": w.talk})
+	w.victimWS.send("voice_join", voiceJoin(w.talk))
 	if _, ok := w.ownerWS.expect("voice_state_update", soon); !ok || !w.seated() {
 		t.Fatal("the victim could not take a seat in the private Talk")
 	}

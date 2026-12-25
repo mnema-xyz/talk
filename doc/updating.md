@@ -34,7 +34,7 @@ Which way is available depends on the tag in `MNEMA_IMAGE` in `.env`:
 
 | `MNEMA_IMAGE` tag | Follows | One-click button | Command line |
 |---|---|---|---|
-| `:X.Y` (for example `:3.3`) | all patch releases of that line | yes, until the next minor line | `docker compose pull && docker compose up -d`; a new minor line is a deliberate tag change |
+| `:X.Y` (for example `:3.4`) | all patch releases of that line | yes, until the next minor line | `docker compose pull && docker compose up -d`; a new minor line is a deliberate tag change |
 | `:latest` | every release, breaking ones included | always | `docker compose pull && docker compose up -d` |
 | `:X.Y.Z` or `@sha256:…` | nothing (pinned) | no; the System tab shows the steps | [pinned procedure](#pinned-or-new-minor-line) |
 | `mnema-talk:local` (built on the server) | your checkout | no | `git fetch --tags && git checkout vX.Y.Z && docker compose up -d --build` |
@@ -42,7 +42,8 @@ Which way is available depends on the tag in `MNEMA_IMAGE` in `.env`:
 The setup assistant writes a tag for the version it came with. Pinned tags are
 the most predictable: you choose each version and can go back by setting the
 old one. `:X.Y` is the practical middle ground: a `fix:` release bumps the patch
-and a `feat:` release the minor, so `:X.Y` receives only fixes. GHCR has no
+and a `feat:` release the minor, so `:X.Y` receives only fixes, and none any more once the next line is out: then
+change the tag ([supported versions](../SECURITY.md#supported-versions)). GHCR has no
 `:X` tag: releases publish `X.Y.Z`, `X.Y` and `latest` there (the Docker Hub
 mirror also carries `:X`).
 

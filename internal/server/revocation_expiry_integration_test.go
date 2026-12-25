@@ -51,7 +51,7 @@ func TestASocketClosesWhenItsSessionTokenRunsOut(t *testing.T) {
 			}
 		}
 	}()
-	if err := conn.WriteJSON(map[string]any{"type": "voice_join", "payload": map[string]any{"channel_id": talk}}); err != nil {
+	if err := conn.WriteJSON(map[string]any{"type": "voice_join", "payload": voiceJoin(talk)}); err != nil {
 		t.Fatal(err)
 	}
 	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline) && !joined; time.Sleep(10 * time.Millisecond) {

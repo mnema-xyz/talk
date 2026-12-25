@@ -3,7 +3,7 @@ import { present } from '../../media-test.fixture'
 import { nextTick } from 'vue'
 import * as voiceSession from '../lib/voiceSession'
 import { useToastStore } from '../../stores/toast'
-import { installHarness, FakeAudioContext, FakePC, SFU_OFFER, audioElements, fakeStream, fakeTrack, grantMic, joined, negotiate, remoteStreamFor, setup, stubDisplayMedia } from './useWebRTC.harness.fixture'
+import { installHarness, FakeAudioContext, FakePC, SFU_OFFER, audioElements, fakeStream, fakeTrack, grantMic, joined, negotiate, remoteStreamFor, setup, stubDisplayMedia, comesBack } from './useWebRTC.harness.fixture'
 import { suppressor } from './useWebRTC.noiseSuppressor.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
@@ -31,7 +31,7 @@ describe('connection diagnostics and polling', () => {
       present(pc.oniceconnectionstatechange)()
       expect(sent.at(-1)).toMatchObject({ type: 'webrtc_diag', payload: { event: 'ice', ice: state } })
     }
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const count = sent.length
     present(pc.onicecandidateerror)({ errorCode: 1 })
     present(pc.onicegatheringstatechange)()
@@ -49,7 +49,7 @@ describe('connection diagnostics and polling', () => {
     await rtc.startScreenShare()
     vi.useFakeTimers()
     // The polling timer predates fake timers, so reconnect creates one controlled here.
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const active = present(FakePC.instances.at(-1))
     active.getStats = pc.getStats
     await vi.advanceTimersByTimeAsync(10_000)
@@ -66,7 +66,7 @@ describe('connection diagnostics and polling', () => {
   it('retries getStats failures and does not log empty or inactive video', async () => {
     const { rtc, voice, sent } = await joined()
     vi.useFakeTimers()
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const pc = present(FakePC.instances.at(-1))
     pc.getStats = vi.fn().mockRejectedValueOnce(new Error('closing')).mockResolvedValue(new Map())
     await vi.advanceTimersByTimeAsync(10_000)
@@ -417,14 +417,14 @@ describe('late peer statistics after teardown', () => {
   it.each(['leave', 'reconnect'] as const)('does not publish a retired peer report after %s', async action => {
     const { rtc, voice, sent } = await joined()
     vi.useFakeTimers()
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const retired = present(FakePC.instances.at(-1))
     let finish: ((report: Map<string, import('../lib/mediaStats').MediaStat>) => void) | undefined
     retired.getStats = vi.fn(() => new Promise<Map<string, import('../lib/mediaStats').MediaStat>>(resolve => { finish = resolve }))
     await vi.advanceTimersByTimeAsync(2000)
     expect(retired.getStats).toHaveBeenCalledTimes(1)
     if (action === 'leave') rtc.leaveVoiceChannel()
-    else rtc.rejoinAfterReconnect()
+    else await comesBack(rtc)
     const diagnostics = sent.filter(event => event.type === 'webrtc_diag').length
     present(finish)(new Map([['old', { id: 'old', type: 'outbound-rtp', kind: 'video', bytesSent: 1_000_000, timestamp: 1_000 }]]))
     await Promise.resolve()

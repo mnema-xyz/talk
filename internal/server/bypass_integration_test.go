@@ -131,7 +131,7 @@ func TestKickIsScopedToTheTalk(t *testing.T) {
 	conn := max.dialLiveWS(a.origin())
 	kick := "/api/admin/users/" + max.user.ID.String() + "/kick"
 	for _, ch := range []uuid.UUID{quiet, hidden} {
-		conn.send("voice_join", map[string]any{"channel_id": ch})
+		conn.send("voice_join", voiceJoin(ch))
 		expectVoiceJoin(t, watcher, ch)
 		res := mod.post(kick, nil)
 		if res.status != http.StatusBadRequest {
@@ -141,7 +141,7 @@ func TestKickIsScopedToTheTalk(t *testing.T) {
 			t.Fatal("the member was removed despite the missing permission")
 		}
 	}
-	conn.send("voice_join", map[string]any{"channel_id": open})
+	conn.send("voice_join", voiceJoin(open))
 	expectVoiceJoin(t, watcher, open)
 	wantStatus(t, "kick in Open", mod.post(kick, nil), http.StatusNoContent)
 	if _, ok := conn.expect("voice_kicked", soon); !ok {

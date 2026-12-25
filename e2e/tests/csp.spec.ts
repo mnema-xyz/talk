@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect, provokeCspViolation } from './fixtures'
-import { apiFetch, responseString } from './helpers'
+import { apiFetch, responseString, readyEmojiPicker } from './helpers'
 
 // The shared fixtures fail every spec on a Content-Security-Policy violation.
 // This spec makes sure the places that used to need `style-src 'unsafe-inline'`,
@@ -113,8 +113,9 @@ test('emoji picker, Markdown, admin panels and API reference run under the polic
     expect(box?.height ?? 0).toBeGreaterThan(200)
 
     // Searching renders emoji buttons; picking one lands in the composer.
-    await picker.locator('emoji-picker').locator('input[type="search"]').fill('smile')
-    const first = picker.locator('emoji-picker').getByRole('option').first()
+    const search = await readyEmojiPicker(page)
+    await search.locator('input[type="search"]').fill('smile')
+    const first = search.getByRole('option').first()
     await expect(first).toBeVisible()
     await first.click()
     await expect(page.getByRole('textbox', { name: `Nachricht an #${CHANNEL}` })).not.toHaveValue('')

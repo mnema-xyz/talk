@@ -1,14 +1,16 @@
 package ws
 
 import (
-	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/auth"
 	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v3/internal/ws/groupline/grouplinetest"
 )
 
 func TestBudgetCountsDropsAndAcceptedEvents(t *testing.T) {
@@ -37,12 +39,12 @@ func TestBudgetCountsDropsAndAcceptedEvents(t *testing.T) {
 		t.Fatalf("received = %d, want %d", got, maxEventsPerSec)
 	}
 
-	b = eventBudget{}
-	for range maxHandshakesPerSec + 1 {
-		b.allowEvent(handshakeEvent, 10, now)
+	c := testClient(NewHub(nil, nil, nil, nil, openPerms()), auth.User{ID: uuid.New()})
+	for range maxGroupPerSec + 1 {
+		c.userAllowsEvent(groupline.KindBeat, 10, now)
 	}
 	if got := metrics.MLSHandshakes.With("rate_limited").Load() - limited; got != 1 {
-		t.Fatalf("rate_limited handshakes = %d, want 1", got)
+		t.Fatalf("rate_limited = %d, want 1", got)
 	}
 }
 
@@ -58,30 +60,49 @@ func TestDeliverCountsSentAndSlowClients(t *testing.T) {
 	}
 }
 
-func TestMediaHandshakeCounters(t *testing.T) {
+func TestMessagesForTheMediaGroupAreCounted(t *testing.T) {
 	h := NewHub(nil, nil, nil, nil, openPerms())
-	sender := newClient(h, nil, auth.User{ID: uuid.New()}, 0)
-	room := uuid.New()
-	sender.setVoice(&room)
+	t.Cleanup(h.Close)
+	sender, talk := testClient(h, auth.User{ID: uuid.New()}), voiceCh()
+	h.joinVoice(sender, talk)
 	relayed := metrics.MLSHandshakes.With("relayed").Load()
 	rejected := metrics.MLSHandshakes.With("rejected").Load()
 	bytes := metrics.MLSHandshakeBytes.Load()
 
-	frame := mlsWire(mlsWelcome, 1)
-	wire := base64.StdEncoding.EncodeToString(frame)
-	good, _ := json.Marshal(map[string]any{"channel_id": room, "wire": wire})
-	other, _ := json.Marshal(map[string]any{"channel_id": uuid.New(), "wire": wire})
-	badBase64, _ := json.Marshal(map[string]any{"channel_id": room, "wire": "!!!"})
-	for _, p := range []string{string(good), string(other), string(badBase64), "{"} {
-		sender.handleMediaHandshake(json.RawMessage(p))
+	beat := json.RawMessage(`{"heartbeat":"AAAA"}`)
+	send := func(ch uuid.UUID, body json.RawMessage) {
+		sender.handle(groupline.KindBeat, encodePayload(t, groupline.FromPage{ChannelID: ch, Body: body}))
 	}
+	send(talk.ID, beat)
+	send(uuid.New(), beat)                        // another Talk
+	send(talk.ID, json.RawMessage(`{"other":1}`)) // no heartbeat in it
+	h.leaveCurrentVoice(sender)
+	send(talk.ID, beat) // no seat any more
+
 	if got := metrics.MLSHandshakes.With("relayed").Load() - relayed; got != 1 {
 		t.Fatalf("relayed = %d, want 1", got)
 	}
 	if got := metrics.MLSHandshakes.With("rejected").Load() - rejected; got != 3 {
 		t.Fatalf("rejected = %d, want 3", got)
 	}
-	if got := metrics.MLSHandshakeBytes.Load() - bytes; got != uint64(len(frame)) {
-		t.Fatalf("handshake bytes = %d, want %d", got, len(frame))
+	if got := metrics.MLSHandshakeBytes.Load() - bytes; got != uint64(len(beat)) {
+		t.Fatalf("bytes = %d, want %d", got, len(beat))
 	}
+}
+
+func encodePayload(t *testing.T, payload any) json.RawMessage {
+	t.Helper()
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// pageJoin is the voice_join of a page: more, and its part for the media group.
+func pageJoin(t *testing.T, ch uuid.UUID, more map[string]any) json.RawMessage {
+	t.Helper()
+	payload := map[string]any{"channel_id": ch, "media": mediaProtocol, "tab": "page", "group": groupline.Enter{Package: grouplinetest.KeyPackage("page")}}
+	maps.Copy(payload, more)
+	return encodePayload(t, payload)
 }

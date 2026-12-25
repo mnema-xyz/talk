@@ -184,11 +184,20 @@ var (
 	// slow_client, flood_frame, flood_event, voice_churn, audit_presence.
 	WSDropped = newVec("mnema_ws_dropped_total", "Realtime events dropped or connections cut, by reason", "reason")
 
-	// MLSHandshakes counts relayed or refused media_handshake messages, by
-	// result: relayed, rejected, rate_limited.
+	// MLSHandshakes counts what pages send for the media groups, by result:
+	// relayed (taken in), rejected (invalid, or for a Talk the page is not in),
+	// rate_limited.
 	MLSHandshakes = newVec("mnema_mls_handshakes_total", "MLS handshake messages for voice rooms, by result", "result")
 	// MLSHandshakeBytes is the size of relayed handshakes.
 	MLSHandshakeBytes Counter
+	// TalkKeyChanges counts the commits to the media groups of the Talks: taken,
+	// or the reason why one was refused (doc/talk-lead.md).
+	TalkKeyChanges = newVec("mnema_talk_key_changes_total", "Changes of the keys of Talks that members sent, by result", "result")
+	// TalkKeyTroubles counts what keeps a member without a key: complaint (it
+	// could not follow a change), package_unused (nobody could let it in with its
+	// package for 10 seconds), asked_too_often, given_up (a group nobody could be
+	// let into was replaced by a new one).
+	TalkKeyTroubles = newVec("mnema_talk_key_troubles_total", "What kept a member of a Talk without a key, by kind", "kind")
 
 	// SFUIngressBytes/Packets are RTP received from publishers; the Egress
 	// pair is RTP written to subscribers (one packet counts once per viewer).
@@ -315,6 +324,8 @@ func WriteInstruments(w io.Writer) {
 	WSDropped.write(w)
 	MLSHandshakes.write(w)
 	writeCounter(w, "mnema_mls_handshake_bytes_total", "Bytes of relayed MLS handshakes", MLSHandshakeBytes.Load())
+	TalkKeyChanges.write(w)
+	TalkKeyTroubles.write(w)
 	writeCounter(w, "mnema_sfu_ingress_bytes_total", "RTP bytes received from publishers", SFUIngressBytes.Load())
 	writeCounter(w, "mnema_sfu_ingress_packets_total", "RTP packets received from publishers", SFUIngressPackets.Load())
 	writeCounter(w, "mnema_sfu_egress_bytes_total", "RTP bytes written to subscribers", SFUEgressBytes.Load())

@@ -56,7 +56,7 @@ func TestTimeoutBlocksEverySurfaceAndEndsByItself(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn.send("voice_join", map[string]any{"channel_id": f.talk})
+	conn.send("voice_join", voiceJoin(f.talk))
 	if _, ok := conn.expect("voice_state_update", 2*time.Second); !ok {
 		t.Fatal("could not join before the timeout")
 	}
@@ -82,7 +82,7 @@ func TestTimeoutBlocksEverySurfaceAndEndsByItself(t *testing.T) {
 	if k := string(got["voice_kicked"]); !strings.Contains(k, "missing_permission") {
 		t.Fatalf("not removed from the Talk: %v", got)
 	}
-	conn.send("voice_join", map[string]any{"channel_id": f.talk})
+	conn.send("voice_join", voiceJoin(f.talk))
 	if raw, ok := conn.expect("voice_kicked", 2*time.Second); !ok {
 		t.Fatalf("Talk join not refused: %s", raw)
 	}
@@ -150,7 +150,7 @@ func TestTimeoutBlocksEverySurfaceAndEndsByItself(t *testing.T) {
 	if res := f.target.post(post, map[string]any{"content": "back"}); res.status != http.StatusCreated {
 		t.Fatalf("after the timeout: %d %s", res.status, res.body)
 	}
-	conn.send("voice_join", map[string]any{"channel_id": f.talk})
+	conn.send("voice_join", voiceJoin(f.talk))
 	if _, ok := conn.expect("voice_state_update", 2*time.Second); !ok {
 		t.Error("cannot join a Talk after the timeout")
 	}

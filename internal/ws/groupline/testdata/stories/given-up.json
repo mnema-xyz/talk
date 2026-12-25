@@ -1,0 +1,598 @@
+{
+  "about": "Nobody can follow a commit of Anna. The group ends, and Ben founds the next one.",
+  "users": {
+    "anna": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+    "ben": "7dff4fba-53cc-558b-9f44-809222c8308f",
+    "cleo": "abf25847-73d5-5bed-9c97-3222045db9fc",
+    "dora": "411fa55b-a4e8-57db-afa7-a9d0112add43"
+  },
+  "steps": [
+    {
+      "at_ms": 0,
+      "what": "enter",
+      "page": "anna",
+      "body": {
+        "state": null,
+        "package": "AAEABQABAAEgaX+SFOxgKeRoMMo+bMhZiuBQYLPhgH8dySFjesDlOSogI0ngOU2g5zHgx3QGFmBWxJorYJh6YIuM4K6SyHFjxDsgs0dhZg8jxX1mRmKu+QbNomr0GZWwS47eoWrt5Sd1Oy9rZXkgcGFja2FnZSBvZiBhbm5h"
+      },
+      "out": [
+        {
+          "to": [
+            "anna"
+          ],
+          "type": "media_room",
+          "body": {
+            "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+            "seats": [
+              {
+                "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+                "status": "here",
+                "package": "AAEABQABAAEgaX+SFOxgKeRoMMo+bMhZiuBQYLPhgH8dySFjesDlOSogI0ngOU2g5zHgx3QGFmBWxJorYJh6YIuM4K6SyHFjxDsgs0dhZg8jxX1mRmKu+QbNomr0GZWwS47eoWrt5Sd1Oy9rZXkgcGFja2FnZSBvZiBhbm5h"
+              }
+            ],
+            "number": 0,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "anna",
+      "type": "media_commit",
+      "body": {
+        "base": null,
+        "next": "ZEym75KwwgmWv4/Kjkrvvj11Y32ZUPLDqwSXptJXBrc="
+      },
+      "out": [
+        {
+          "to": [
+            "anna"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+            "base": 0,
+            "name": "UEOTAxNkAMvPpC4wmJcpIpEfHKJCsPMH8n/L0IcdvHQ=",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "enter",
+      "page": "ben",
+      "body": {
+        "state": null,
+        "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+      },
+      "out": [
+        {
+          "to": [
+            "ben"
+          ],
+          "type": "media_room",
+          "body": {
+            "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+            "name": "UEOTAxNkAMvPpC4wmJcpIpEfHKJCsPMH8n/L0IcdvHQ=",
+            "seats": [
+              {
+                "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+                "status": "here"
+              },
+              {
+                "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+                "status": "here",
+                "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+              }
+            ],
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        },
+        {
+          "to": [
+            "anna"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "status": "here",
+            "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4=",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "enter",
+      "page": "cleo",
+      "body": {
+        "state": null,
+        "package": "AAEABQABAAEgTauh29epMhm3RkhVNgJD0itlhOsg4OAD6FLc1RCbZj0gCdmlofVeIivIu4pG7ZzpubbOCz+jaAlKjY18fEnITwQgs4Wx3JwbakmCrTA0NG/foDRiQ+vQ6xdwIIpvbNASTBZrZXkgcGFja2FnZSBvZiBjbGVv"
+      },
+      "out": [
+        {
+          "to": [
+            "cleo"
+          ],
+          "type": "media_room",
+          "body": {
+            "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+            "name": "UEOTAxNkAMvPpC4wmJcpIpEfHKJCsPMH8n/L0IcdvHQ=",
+            "seats": [
+              {
+                "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+                "status": "here"
+              },
+              {
+                "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+                "status": "here",
+                "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+              },
+              {
+                "user_id": "abf25847-73d5-5bed-9c97-3222045db9fc",
+                "status": "here",
+                "package": "AAEABQABAAEgTauh29epMhm3RkhVNgJD0itlhOsg4OAD6FLc1RCbZj0gCdmlofVeIivIu4pG7ZzpubbOCz+jaAlKjY18fEnITwQgs4Wx3JwbakmCrTA0NG/foDRiQ+vQ6xdwIIpvbNASTBZrZXkgcGFja2FnZSBvZiBjbGVv"
+              }
+            ],
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        },
+        {
+          "to": [
+            "anna",
+            "ben"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "abf25847-73d5-5bed-9c97-3222045db9fc",
+            "status": "here",
+            "package": "AAEABQABAAEgTauh29epMhm3RkhVNgJD0itlhOsg4OAD6FLc1RCbZj0gCdmlofVeIivIu4pG7ZzpubbOCz+jaAlKjY18fEnITwQgs4Wx3JwbakmCrTA0NG/foDRiQ+vQ6xdwIIpvbNASTBZrZXkgcGFja2FnZSBvZiBjbGVv",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "enter",
+      "page": "dora",
+      "body": {
+        "state": null,
+        "package": "AAEABQABAAEgFiNVp73fYLUCGh2Tdl4h9DHgLfxq3aIYf2OwhbNx0TMg5xP7399DPFTr6zgO5atvCLjkmhgrMUU48p5XT3frbj4gD9YnfRHdK6z/vaiM55GVngknm4Jy4do+SSofkNRHWiRrZXkgcGFja2FnZSBvZiBkb3Jh"
+      },
+      "out": [
+        {
+          "to": [
+            "dora"
+          ],
+          "type": "media_room",
+          "body": {
+            "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+            "name": "UEOTAxNkAMvPpC4wmJcpIpEfHKJCsPMH8n/L0IcdvHQ=",
+            "seats": [
+              {
+                "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+                "status": "here"
+              },
+              {
+                "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+                "status": "here",
+                "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+              },
+              {
+                "user_id": "abf25847-73d5-5bed-9c97-3222045db9fc",
+                "status": "here",
+                "package": "AAEABQABAAEgTauh29epMhm3RkhVNgJD0itlhOsg4OAD6FLc1RCbZj0gCdmlofVeIivIu4pG7ZzpubbOCz+jaAlKjY18fEnITwQgs4Wx3JwbakmCrTA0NG/foDRiQ+vQ6xdwIIpvbNASTBZrZXkgcGFja2FnZSBvZiBjbGVv"
+              },
+              {
+                "user_id": "411fa55b-a4e8-57db-afa7-a9d0112add43",
+                "status": "here",
+                "package": "AAEABQABAAEgFiNVp73fYLUCGh2Tdl4h9DHgLfxq3aIYf2OwhbNx0TMg5xP7399DPFTr6zgO5atvCLjkmhgrMUU48p5XT3frbj4gD9YnfRHdK6z/vaiM55GVngknm4Jy4do+SSofkNRHWiRrZXkgcGFja2FnZSBvZiBkb3Jh"
+              }
+            ],
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        },
+        {
+          "to": [
+            "anna",
+            "ben",
+            "cleo"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "411fa55b-a4e8-57db-afa7-a9d0112add43",
+            "status": "here",
+            "package": "AAEABQABAAEgFiNVp73fYLUCGh2Tdl4h9DHgLfxq3aIYf2OwhbNx0TMg5xP7399DPFTr6zgO5atvCLjkmhgrMUU48p5XT3frbj4gD9YnfRHdK6z/vaiM55GVngknm4Jy4do+SSofkNRHWiRrZXkgcGFja2FnZSBvZiBkb3Jh",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "anna",
+      "type": "media_commit",
+      "body": {
+        "base": {
+          "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+          "number": 1,
+          "proof": "ZEym75KwwgmWv4/Kjkrvvj11Y32ZUPLDqwSXptJXBrc="
+        },
+        "next": "cuM7+A7EobwZ9KKaoR1SFMhArecSqOIE0l6Lp9o+D5I=",
+        "commit": "Y29tbWl0",
+        "welcome": "d2VsY29tZQ==",
+        "adds": [
+          {
+            "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "package_id": "WR/c2jO4i3q570XpwXQibf4cFNTkZ3Q34tQQLAxAe2Q="
+          },
+          {
+            "user_id": "abf25847-73d5-5bed-9c97-3222045db9fc",
+            "package_id": "ZkaCdCI4ZUN2ZS4rQtOoVEUQCNeCtsvseIwfJezOYmY="
+          },
+          {
+            "user_id": "411fa55b-a4e8-57db-afa7-a9d0112add43",
+            "package_id": "WusvXql8nk+PyTwUIojhEkWSPPPWj0OkXjEWSaOlHkI="
+          }
+        ]
+      },
+      "out": [
+        {
+          "to": [
+            "anna"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+            "base": 1,
+            "name": "b1auPlPDhIPvs94dG2BwWUskN92umariDEbWjDTbBVg=",
+            "adds": [
+              {
+                "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+                "package_id": "WR/c2jO4i3q570XpwXQibf4cFNTkZ3Q34tQQLAxAe2Q="
+              },
+              {
+                "user_id": "abf25847-73d5-5bed-9c97-3222045db9fc",
+                "package_id": "ZkaCdCI4ZUN2ZS4rQtOoVEUQCNeCtsvseIwfJezOYmY="
+              },
+              {
+                "user_id": "411fa55b-a4e8-57db-afa7-a9d0112add43",
+                "package_id": "WusvXql8nk+PyTwUIojhEkWSPPPWj0OkXjEWSaOlHkI="
+              }
+            ],
+            "number": 2,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        },
+        {
+          "to": [
+            "ben",
+            "cleo",
+            "dora"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+            "base": 1,
+            "name": "b1auPlPDhIPvs94dG2BwWUskN92umariDEbWjDTbBVg=",
+            "welcome": "d2VsY29tZQ==",
+            "adds": [
+              {
+                "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+                "package_id": "WR/c2jO4i3q570XpwXQibf4cFNTkZ3Q34tQQLAxAe2Q="
+              },
+              {
+                "user_id": "abf25847-73d5-5bed-9c97-3222045db9fc",
+                "package_id": "ZkaCdCI4ZUN2ZS4rQtOoVEUQCNeCtsvseIwfJezOYmY="
+              },
+              {
+                "user_id": "411fa55b-a4e8-57db-afa7-a9d0112add43",
+                "package_id": "WusvXql8nk+PyTwUIojhEkWSPPPWj0OkXjEWSaOlHkI="
+              }
+            ],
+            "number": 2,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "ben",
+      "type": "media_proof",
+      "body": {
+        "state": {
+          "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+          "number": 2,
+          "proof": "cuM7+A7EobwZ9KKaoR1SFMhArecSqOIE0l6Lp9o+D5I="
+        }
+      },
+      "out": []
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "cleo",
+      "type": "media_proof",
+      "body": {
+        "state": {
+          "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+          "number": 2,
+          "proof": "cuM7+A7EobwZ9KKaoR1SFMhArecSqOIE0l6Lp9o+D5I="
+        }
+      },
+      "out": []
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "dora",
+      "type": "media_proof",
+      "body": {
+        "state": {
+          "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+          "number": 2,
+          "proof": "cuM7+A7EobwZ9KKaoR1SFMhArecSqOIE0l6Lp9o+D5I="
+        }
+      },
+      "out": []
+    },
+    {
+      "at_ms": 0,
+      "what": "gone",
+      "page": "cleo",
+      "out": [
+        {
+          "to": [
+            "anna",
+            "ben",
+            "dora"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "abf25847-73d5-5bed-9c97-3222045db9fc",
+            "status": "gone",
+            "number": 2,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "anna",
+      "type": "media_commit",
+      "body": {
+        "base": {
+          "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+          "number": 2,
+          "proof": "cuM7+A7EobwZ9KKaoR1SFMhArecSqOIE0l6Lp9o+D5I="
+        },
+        "next": "d6nxcarJOcAE3fMNcPKuZJPdkjPRMFayFPBxYbeimSk=",
+        "commit": "Y29tbWl0",
+        "removes": [
+          "abf25847-73d5-5bed-9c97-3222045db9fc"
+        ]
+      },
+      "out": [
+        {
+          "to": [
+            "anna"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+            "base": 2,
+            "name": "8b0/Uqn6IBG0IuzbnauBqG3NE8uO4LeLKPQII8Sfm18=",
+            "removes": [
+              "abf25847-73d5-5bed-9c97-3222045db9fc"
+            ],
+            "number": 3,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        },
+        {
+          "to": [
+            "ben",
+            "dora"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+            "base": 2,
+            "name": "8b0/Uqn6IBG0IuzbnauBqG3NE8uO4LeLKPQII8Sfm18=",
+            "commit": "Y29tbWl0",
+            "removes": [
+              "abf25847-73d5-5bed-9c97-3222045db9fc"
+            ],
+            "number": 3,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "ben",
+      "type": "media_complain",
+      "body": {
+        "number": 3
+      },
+      "out": [
+        {
+          "to": [
+            "dora",
+            "anna",
+            "ben"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "status": "here",
+            "old_key": true,
+            "number": 3,
+            "lead": "411fa55b-a4e8-57db-afa7-a9d0112add43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "dora",
+      "type": "media_complain",
+      "body": {
+        "number": 3
+      },
+      "out": [
+        {
+          "to": [
+            "ben",
+            "dora",
+            "anna"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "411fa55b-a4e8-57db-afa7-a9d0112add43",
+            "status": "here",
+            "number": 0,
+            "lead": "7dff4fba-53cc-558b-9f44-809222c8308f"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "anna",
+      "type": "media_offer",
+      "body": {
+        "package": "AAEABQABAAEgaX+SFOxgKeRoMMo+bMhZiuBQYLPhgH8dySFjesDlOSogI0ngOU2g5zHgx3QGFmBWxJorYJh6YIuM4K6SyHFjxDsgs0dhZg8jxX1mRmKu+QbNomr0GZWwS47eoWrt5Sd1Oy9rZXkgcGFja2FnZSBvZiBhbm5h"
+      },
+      "out": [
+        {
+          "to": [
+            "ben",
+            "dora",
+            "anna"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+            "status": "here",
+            "package": "AAEABQABAAEgaX+SFOxgKeRoMMo+bMhZiuBQYLPhgH8dySFjesDlOSogI0ngOU2g5zHgx3QGFmBWxJorYJh6YIuM4K6SyHFjxDsgs0dhZg8jxX1mRmKu+QbNomr0GZWwS47eoWrt5Sd1Oy9rZXkgcGFja2FnZSBvZiBhbm5h",
+            "number": 0,
+            "lead": "7dff4fba-53cc-558b-9f44-809222c8308f"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "ben",
+      "type": "media_commit",
+      "body": {
+        "base": null,
+        "next": "8xplDSCxPKGiIf/+1EX5c+lDust1r1wtbvXxkruyc3c=",
+        "welcome": "d2VsY29tZQ==",
+        "adds": [
+          {
+            "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+            "package_id": "fSJtl3V7bWd71HDujxdUUtFazcbqRu1Lpe7fl1Ye+RQ="
+          }
+        ]
+      },
+      "out": [
+        {
+          "to": [
+            "ben"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "base": 0,
+            "name": "jeYCxlat1bEBhYA8+qjHSoPo8EkJUlsZQtyqyFzOtOI=",
+            "adds": [
+              {
+                "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+                "package_id": "fSJtl3V7bWd71HDujxdUUtFazcbqRu1Lpe7fl1Ye+RQ="
+              }
+            ],
+            "number": 4,
+            "lead": "7dff4fba-53cc-558b-9f44-809222c8308f"
+          }
+        },
+        {
+          "to": [
+            "anna"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "base": 0,
+            "name": "jeYCxlat1bEBhYA8+qjHSoPo8EkJUlsZQtyqyFzOtOI=",
+            "welcome": "d2VsY29tZQ==",
+            "adds": [
+              {
+                "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+                "package_id": "fSJtl3V7bWd71HDujxdUUtFazcbqRu1Lpe7fl1Ye+RQ="
+              }
+            ],
+            "number": 4,
+            "lead": "7dff4fba-53cc-558b-9f44-809222c8308f"
+          }
+        },
+        {
+          "to": [
+            "dora"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "base": 0,
+            "name": "jeYCxlat1bEBhYA8+qjHSoPo8EkJUlsZQtyqyFzOtOI=",
+            "adds": [
+              {
+                "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+                "package_id": "fSJtl3V7bWd71HDujxdUUtFazcbqRu1Lpe7fl1Ye+RQ="
+              }
+            ],
+            "number": 4,
+            "lead": "7dff4fba-53cc-558b-9f44-809222c8308f"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "anna",
+      "type": "media_proof",
+      "body": {
+        "state": {
+          "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+          "number": 4,
+          "proof": "8xplDSCxPKGiIf/+1EX5c+lDust1r1wtbvXxkruyc3c="
+        }
+      },
+      "out": []
+    }
+  ]
+}

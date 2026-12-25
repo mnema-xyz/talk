@@ -18,7 +18,7 @@ x-logging: &default-logging
 
 services:
   app:
-    image: ${MNEMA_IMAGE:-ghcr.io/mnema-xyz/mnema-talk:3.3}
+    image: ${MNEMA_IMAGE:-ghcr.io/mnema-xyz/mnema-talk:3.4}
     container_name: mnema-talk
     restart: unless-stopped
     ports:

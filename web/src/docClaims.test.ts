@@ -5,20 +5,19 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { MAINTENANCE_MS, PREVIOUS_EPOCH_MS, ROTATE_JITTER_MS, ROTATE_MS } from './lib/media/bounds'
+import { ABSENT_MS, HEARTBEAT_MS, MAINTENANCE_MS, PREVIOUS_EPOCH_MS, ROTATE_JITTER_MS, ROTATE_MS, SEND_GRACE_MS } from './lib/media/bounds'
 import { FRAME_OVERHEAD_BYTES } from './lib/media/frame'
+import { HEARTBEAT_BYTES } from './lib/media/heartbeat'
+import { AWAY_MS, MISSING_MS, OTHER_KEY_MS, OWN_KEY_MS, SILENT_MS, WORD_MS } from './lib/media/ownClock'
+import { LEASE_MS } from './lib/media/sendPermit'
 
 const root = join(import.meta.dirname, '..', '..')
 const doc = (path: string) => readFileSync(join(root, path), 'utf8').replace(/\s+/g, ' ')
 
 describe('numbers in the documents against the code', () => {
-  it('SECURITY.md: receivers hold the previous epoch key for PREVIOUS_EPOCH_MS', () => {
-    expect(doc('SECURITY.md')).toContain(`previous epoch's key for ${PREVIOUS_EPOCH_MS / 1000} seconds`)
-  })
-
-  it('SECURITY.md states one retention for the previous epoch key', () => {
-    expect(doc('SECURITY.md')).not.toContain("The previous epoch's key is kept until the next rotation")
-    expect(doc('SECURITY.md')).toContain(`previous epoch's key is kept for ${PREVIOUS_EPOCH_MS / 1000} seconds after a switch`)
+  it('SECURITY.md: how long a state that was left still opens frames', () => {
+    expect(doc('SECURITY.md')).toContain(`A state that was left still opens frames for ${PREVIOUS_EPOCH_MS / 1000} seconds`)
+    expect(doc('SECURITY.md')).toContain(`goes on under the old one for ${SEND_GRACE_MS / 1000} seconds`)
   })
 
   it('doc/architecture.md: the export holds participation in an anonymous poll, never the choice', () => {
@@ -40,11 +39,25 @@ describe('numbers in the documents against the code', () => {
     expect(doc('deploy/monitoring/mnema-alerts.yml')).toContain(`above ${mb} MB (about ${share}% of the default 1g`)
   })
 
-  // The latest an awake committer advances an epoch: the rotation, its jitter and the maintenance tick that notices the old epoch.
-  it('SECURITY.md: the stated key lifetime is the longest one the code allows', () => {
-    const m = /advances the epoch at most (\d+(?:\.\d+)?) minutes after it began and receivers then keep the old key for (\d+) more seconds/.exec(doc('SECURITY.md'))
-    expect(m).not.toBeNull()
-    expect(Number(m?.[1]) * 60_000).toBe(ROTATE_MS + ROTATE_JITTER_MS + MAINTENANCE_MS)
-    expect(Number(m?.[2]) * 1000).toBe(PREVIOUS_EPOCH_MS)
+  // The latest an awake lead renews its key: the period, its jitter and the look at the clock that notices it.
+  it('SECURITY.md: how long a key is in use', () => {
+    const minutes = (ms: number) => ms / 60_000
+    expect(doc('SECURITY.md')).toContain(`renews its own key ${minutes(ROTATE_MS)} minutes after the last time, plus or minus a random two minutes`)
+    expect(ROTATE_JITTER_MS).toBe(2 * 60_000)
+    expect(doc('SECURITY.md')).toContain(`a key is in use for at most ${minutes(ROTATE_MS + ROTATE_JITTER_MS + MAINTENANCE_MS)} minutes`)
+    expect(doc('SECURITY.md')).toContain(`under the same key for more than ${minutes(OWN_KEY_MS)} minutes`)
+  })
+
+  it('SECURITY.md: when a page stops sending, and when it comes back with a new leaf', () => {
+    expect(doc('SECURITY.md')).toContain(`was not connected for ${MISSING_MS / 1000} seconds in total, when no heartbeat proves that a member was there in the last ${SILENT_MS / 60_000} minutes, `
+      + `when its own key is older than ${OWN_KEY_MS / 60_000} minutes or another's older than ${OTHER_KEY_MS / 60_000}, or when it has heard nothing from the server for ${WORD_MS / 1000} seconds`)
+    expect(doc('SECURITY.md')).toContain(`gets leave for at most ${LEASE_MS / 1000} seconds at a time`)
+    expect(doc('SECURITY.md')).toContain(`away for more than ${AWAY_MS / 1000} seconds in total comes back with a new leaf`)
+  })
+
+  it('SECURITY.md: heartbeats and silence', () => {
+    expect(doc('SECURITY.md')).toContain(`signs a ${HEARTBEAT_BYTES}-byte heartbeat (group, id, epoch, increasing time) with its leaf key about every ${HEARTBEAT_MS / 60_000} minutes`)
+    expect(doc('SECURITY.md')).toContain(`was not heard for ${ABSENT_MS / 60_000} minutes is taken out`)
+    expect(doc('SECURITY.md')).toContain(`gave a sign of life in the last ${(ABSENT_MS - MAINTENANCE_MS) / 60_000} minutes`)
   })
 })

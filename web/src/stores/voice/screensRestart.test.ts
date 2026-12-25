@@ -3,7 +3,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { fixtureId, userFixture, voiceUserFixture } from '../../test-fixtures.fixture'
-import { momentNow } from '../../shared/lib/moment'
 import type { SubscribeRequest } from '../../types/events'
 import { useAuthStore } from '../auth'
 import { useVoiceStore } from '../voice'
@@ -21,7 +20,7 @@ const comesIn = (id: string) => { voice().handleVoiceStateUpdate({ action: 'join
 const leaves = (id: string) => { voice().handleVoiceStateUpdate({ action: 'leave', channel_id: TALK, user_id: id }) }
 const publishes = (id: string, screen: boolean, camera = false) => { voice().handleMediaState({ channel_id: TALK, user_id: id, screen, camera }) }
 const watched = () => Object.keys(voice().watchedScreens)
-/** My connection is back and the call goes on over a new one (resumeCall). */
+/** My connection is back and the call goes on over a new one. */
 const resume = () => { voice().resetRemoteMedia(); voice().settleWatches() }
 /** What the server is told about whom I watch, from now on. */
 const requests = () => {
@@ -39,9 +38,7 @@ beforeEach(() => {
   voice().setChannel(TALK)
   publishes(anna, true)
   voice().watchScreen(anna)
-  pass(60_000)
-  voice().connectionLost(momentNow())
-  pass(4000)
+  pass(64_000)
 })
 afterEach(() => { vi.useRealTimers() })
 
@@ -83,11 +80,26 @@ describe('after a restart of the server', () => {
     resume()
     comesIn(me)
     pass(1000)
-    voice().connectionLost(momentNow())
-    pass(1000)
+      pass(1000)
     list(ben)
     resume()
     comesIn(anna)
+    publishes(anna, true)
+    pass(60_000)
+    expect(watched()).toEqual([anna])
+  })
+
+  it('nor does one after which the server lists me and not the sharer yet', () => {
+    list(ben)
+    resume()
+    comesIn(me)
+    pass(3000)
+    // The stays the restarted server told before: this list alone does not look like a restart.
+    voice().setVoiceSnapshot({ [TALK]: { ...voice().channelUsers[TALK] } })
+    resume()
+    pass(9000)
+    comesIn(anna)
+    pass(2000)
     publishes(anna, true)
     pass(60_000)
     expect(watched()).toEqual([anna])

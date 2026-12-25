@@ -6,7 +6,7 @@ import { useAuthStore } from './auth'
 import { useVoiceStore } from './voice'
 import { useAppVersionStore } from './appVersion'
 import { useToastStore } from './toast'
-import { categoryFixture, channelFixture, messageFixture, userFixture, readStateFixture, fixtureId, FIXTURE_TIMESTAMP } from '../test-fixtures.fixture'
+import { categoryFixture, channelFixture, messageFixture, userFixture, readStateFixture, fixtureId, FIXTURE_TIMESTAMP, webRTCHandlers } from '../test-fixtures.fixture'
 import { required } from '../store-test-support.fixture'
 import type { ApiOptions } from '../shared/lib/api'
 import type { Message } from '../types/domain'
@@ -538,10 +538,10 @@ describe('browser notifications', () => {
 describe('event routing and socket boundary', () => {
   it('forwards RTC/voice events and invokes kick handler or local disconnect', () => {
     const chat = setup(), voice = useVoiceStore()
-    const offer = vi.fn(), candidate = vi.fn(), kicked = vi.fn(), handshake = vi.fn()
+    const handlers = webRTCHandlers()
     const snapshot = vi.spyOn(voice, 'setVoiceSnapshot'), state = vi.spyOn(voice, 'handleVoiceStateUpdate'), rooms = vi.spyOn(voice, 'setVoiceRooms')
     const media = vi.spyOn(voice, 'handleMediaState'), viewers = vi.spyOn(voice, 'handleScreenViewers'), speaking = vi.spyOn(voice, 'handleSpeakingEvent'), mute = vi.spyOn(voice, 'handleMuteState'), disconnect = vi.spyOn(voice, 'disconnect')
-    chat.setWebRTCHandlers({ onOffer: offer, onCandidate: candidate, onKicked: kicked, onMedia: handshake })
+    chat.setWebRTCHandlers(handlers)
     chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: 'synthetic' } })
     chat.handleWSEvent({ type: 'webrtc_candidate', payload: { candidate: '' } })
     chat.handleWSEvent({ type: 'voice_snapshot', payload: {} })
@@ -552,11 +552,14 @@ describe('event routing and socket boundary', () => {
     chat.handleWSEvent({ type: 'voice_speaking', payload: { channel_id: ch.id, user_id: other.id, active: false } })
     chat.handleWSEvent({ type: 'voice_mute_state', payload: { channel_id: ch.id, user_id: other.id, muted: true, deafened: false } })
     chat.handleWSEvent({ type: 'voice_kicked', payload: { channel_id: ch.id } })
-    chat.handleWSEvent({ type: 'media_handshake', payload: { channel_id: ch.id, user_id: other.id, wire: 'a' } })
-    for (const spy of [offer, candidate, kicked, handshake, snapshot, state, rooms, media, viewers, speaking, mute]) expect(spy).toHaveBeenCalledOnce()
-    chat.setWebRTCHandlers({ onOffer: offer, onCandidate: candidate })
-    chat.handleWSEvent({ type: 'media_handshake', payload: { channel_id: ch.id, user_id: other.id, wire: 'a' } })
-    expect(handshake).toHaveBeenCalledOnce()
+    const kept = { channel_id: ch.id }, place = { number: 1, lead: null }
+    chat.handleWSEvent({ type: 'webrtc_kept', payload: kept })
+    chat.handleWSEvent({ type: 'talk_moved', payload: { from_channel_id: ch.id, channel_id: ch.id } })
+    chat.handleWSEvent({ type: 'media_lead', payload: { ...kept, n: 1, body: place } })
+    expect(handlers.onKept).toHaveBeenCalledWith(kept)
+    expect(handlers.onMediaGroup).toHaveBeenCalledWith('media_lead', { ...kept, n: 1, body: place })
+    for (const spy of [handlers.onOffer, handlers.onCandidate, handlers.onKicked, handlers.onTalkMoved, snapshot, state, rooms, media, viewers, speaking, mute]) expect(spy).toHaveBeenCalledOnce()
+    chat.resetCommunityState()
     chat.handleWSEvent({ type: 'voice_kicked', payload: { channel_id: ch.id } })
     expect(disconnect).not.toHaveBeenCalled()
     voice.currentChannelId = ch.id

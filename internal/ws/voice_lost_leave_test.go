@@ -237,22 +237,6 @@ func TestVoiceLeaveWithEmptyTabOrZeroChannelIsNoop(t *testing.T) {
 		t.Fatal("oversized tab was accepted")
 	}
 
-	// When connection joined without a tab (grace tab is empty), leave with empty tab must not end it.
-	take = h.takeGrace(voiceKey{user.ID, ch.ID})
-	if take != nil {
-		take.timer.Stop()
-	}
-	connEmpty := testClient(h, user)
-	h.joinVoice(connEmpty, ch)
-	h.unregister(connEmpty)
-	if graceCount(h) != 1 {
-		t.Fatal("grace did not start for connection without tab")
-	}
-	conn2.handle(events.ClientVoiceLeave, []byte(fmt.Sprintf(`{"channel_id":"%s","tab":""}`, ch.ID)))
-	if graceCount(h) != 1 || !inRoom(h, ch.ID, user.ID) {
-		t.Fatal("grace ended for empty tab on grace without tab")
-	}
-
 	if len(sentEvents(t, observer, "voice_state_update")) != 0 {
 		t.Fatal("unexpected leave announcement on invalid payload")
 	}
@@ -418,36 +402,6 @@ func TestRestoredGraceCarriesTab(t *testing.T) {
 	leaves := sentEvents(t, observer, "voice_state_update")
 	if len(leaves) != 1 || leaves[0]["action"] != "leave" || leaves[0]["user_id"] != user.ID.String() {
 		t.Fatalf("want 1 leave announcement, got %+v", leaves)
-	}
-}
-
-func TestGraceWithEmptyTabNeverMatches(t *testing.T) {
-	h := NewHub(nil, nil, nil, nil, openPerms())
-	h.VoiceGrace = 5 * time.Second
-	t.Cleanup(h.Close)
-	ch := voiceCh()
-	user := auth.User{ID: uuid.New(), Username: "alice"}
-
-	h.mu.Lock()
-	h.initVoiceRoomLocked(ch.ID, time.Now())
-	h.voice[ch.ID][user.ID] = user
-	h.mu.Unlock()
-	h.startGrace(voiceKey{user.ID, ch.ID}, nil)
-	if graceCount(h) != 1 {
-		t.Fatal("grace did not start")
-	}
-
-	conn := testClient(h, user)
-	payload := []byte(fmt.Sprintf(`{"channel_id":"%s","tab":"given-tab"}`, ch.ID))
-	conn.handle(events.ClientVoiceLeave, payload)
-
-	if graceCount(h) != 1 || !inRoom(h, ch.ID, user.ID) {
-		t.Fatal("grace with empty tab ended by given tab")
-	}
-
-	h.leaveLostVoice(user.ID, ch.ID, "", conn.logger())
-	if graceCount(h) != 1 || !inRoom(h, ch.ID, user.ID) {
-		t.Fatal("grace with empty tab ended by empty tab in leaveLostVoice")
 	}
 }
 

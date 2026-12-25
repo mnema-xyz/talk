@@ -4,9 +4,9 @@ import { t } from '../i18n'
 
 type ToastType = 'info' | 'success' | 'error'
 export interface ToastAction { label: string; onClick: () => void | Promise<void> }
-export interface ToastOptions { detail?: string; action?: ToastAction | null; secondary?: ToastAction | null; duration?: number }
+export interface ToastOptions { detail?: string; action?: ToastAction | null; secondary?: ToastAction | null; duration?: number; stays?: boolean }
 export interface ToastInput extends ToastOptions { type?: ToastType; text?: string }
-export interface Toast { id: number; type: ToastType; text: string; detail: string; action: ToastAction | null; secondary: ToastAction | null }
+export interface Toast { id: number; type: ToastType; text: string; detail: string; action: ToastAction | null; secondary: ToastAction | null; stays?: boolean }
 
 const AUTO_DISMISS_MS = 5000
 // A notice with a button needs time to be acted on, but must not stay forever.
@@ -64,7 +64,7 @@ export const useToastStore = defineStore('toast', () => {
   }
 
   /** push({ type, text, detail, action: { label, onClick }, duration }) → id */
-  function push({ type = 'info', text, detail = '', action = null, secondary = null, duration }: ToastInput = {}) {
+  function push({ type = 'info', text, detail = '', action = null, secondary = null, duration, stays = false }: ToastInput = {}) {
     if (!text) return null
     const isNetwork = type === 'error' && text === t('errors.network')
     if (isNetwork && connectionDown.value) return null
@@ -73,7 +73,10 @@ export const useToastStore = defineStore('toast', () => {
     if (same) return same.id
     const id = ++seq
     if (isNetwork) networkIds.add(id)
-    toasts.value = [...toasts.value, { id, type, text, detail, action, secondary }].slice(-MAX_VISIBLE)
+    const next = [...toasts.value, { id, type, text, detail, action, secondary, stays }]
+    // The oldest one gives way, except one that must stay until it is closed.
+    if (next.length > MAX_VISIBLE) next.splice(next.findIndex(t => !t.stays), 1)
+    toasts.value = next
     const ms = duration ?? (type === 'error' ? 0 : action ? ACTION_DISMISS_MS : AUTO_DISMISS_MS)
     if (ms > 0) arm(id, ms)
     // Drop timers of toasts that fell off the stack.

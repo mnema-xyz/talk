@@ -62,6 +62,8 @@ export function watchDeadLines({ chat, st }: Cx) {
     if (st.renewals.count > 0 && now - st.renewals.at < RENEWAL_GAP_MS) return
     st.renewals = { count: st.renewals.count + 1, at: now }
     chat.sendWSEvent('webrtc_diag', { event: 'dead_lines', lines, renewal: st.renewals.count })
+    // A resume goes on with a media connection that stands: this one must not be kept.
+    st.mediaEnded = true
     chat.renewConnection()
   }
 }

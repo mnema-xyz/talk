@@ -52,7 +52,7 @@ func TestAuditScopesChannelEntriesAndHidesSignIns(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, talk := range []uuid.UUID{openTalk, secretTalk} {
-		conn.send("voice_join", map[string]any{"channel_id": talk})
+		conn.send("voice_join", voiceJoin(talk))
 		conn.send("voice_leave", nil)
 	}
 	waitForAudit(t, admin, "action=voice", 4)

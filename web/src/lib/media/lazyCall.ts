@@ -3,28 +3,28 @@
 // that only members who join a Talk use, so it stays out of the first load:
 // canSeal(), which every join awaits first, fetches it, and the app fetches it
 // once the page is idle so that a join does not wait for the download.
-import type { MediaCall } from './api'
+import type { CallListener, MediaCall } from './api'
 
 /** How many calls may wait for an engine that has not loaded. */
 export const MAX_QUEUED = 256
 /** How long a join waits for the engine to load before it is refused. */
 export const ENGINE_WAIT_MS = 15_000
 
-type Engine = Pick<typeof import('./browserCall'), 'browserMediaCall'>
+type Engine = Pick<typeof import('./lineCall'), 'lineMediaCall'>
 
-export function lazyBrowserMediaCall(load: () => Promise<Engine> = () => import('./browserCall')): MediaCall {
+export function lazyBrowserMediaCall(load: () => Promise<Engine> = () => import('./lineCall')): MediaCall {
   let real: MediaCall | null = null
   let loading: Promise<MediaCall> | undefined
   // What the engine was told before it arrived, in the order it was told.
   let queue: Array<(call: MediaCall) => void> = []
-  const listeners: Array<(call: MediaCall) => void> = []
+  let listener: CallListener | null = null
 
   const ready = (): Promise<MediaCall> => {
-    loading ??= load().then(({ browserMediaCall }) => {
+    loading ??= load().then(({ lineMediaCall }) => {
       // A slower earlier attempt that arrives after a newer one built the engine adds nothing.
       if (real) return real
-      const call = browserMediaCall()
-      listeners.forEach(attach => attach(call))
+      const call = lineMediaCall()
+      if (listener) call.listen(listener)
       real = call
       const waiting = queue
       queue = []
@@ -47,24 +47,22 @@ export function lazyBrowserMediaCall(load: () => Promise<Engine> = () => import(
     queue.push(run)
     ready().catch((error: unknown) => console.error('call media: could not load', error))
   }
-  const listen = (attach: (call: MediaCall) => void) => {
-    listeners.push(attach)
-    if (real) attach(real)
-  }
 
   return {
     start: (channelId, userId) => forward(call => call.start(channelId, userId)),
-    roster: (ids, awaited) => forward(call => call.roster(ids, awaited)),
-    receive: (from, wire) => forward(call => call.receive(from, wire)),
-    resume: () => forward(call => call.resume()),
+    // The start may still wait for the engine: this one comes after it.
+    enter: () => ready().then(call => call.enter()),
+    lost: () => forward(call => call.lost()),
+    receive: (type, n, body) => forward(call => call.receive(type, n, body)),
+    answered: sentAt => real?.answered(sentAt),
     stop() {
       if (real) real.stop()
       else queue = []
     },
-    onKey: (listener: Parameters<MediaCall['onKey']>[0]) => listen(call => call.onKey(listener)),
-    onWire: (listener: Parameters<MediaCall['onWire']>[0]) => listen(call => call.onWire(listener)),
-    onNotice: (listener: Parameters<MediaCall['onNotice']>[0]) => listen(call => call.onNotice(listener)),
-    onVerification: (listener: Parameters<MediaCall['onVerification']>[0]) => listen(call => call.onVerification(listener)),
+    listen(next) {
+      listener = next
+      real?.listen(next)
+    },
     // Lines are armed after the join, which awaited canSeal: a call that is not here yet arms nothing.
     protectSender: (sender, source, layer, dtx) => real?.protectSender(sender, source, layer, dtx) ?? false,
     prepareIncoming: receiver => real?.prepareIncoming(receiver) ?? false,
@@ -95,7 +93,7 @@ function withinLimit<T>(promise: Promise<T>): Promise<T> {
 
 /** Fetches the engine once the page is idle, so a later join does not wait for the download. */
 export function preloadCallMedia(): void {
-  const fetchEngine = () => { void import('./browserCall').catch(() => undefined) }
+  const fetchEngine = () => { void import('./lineCall').catch(() => undefined) }
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fetchEngine, { timeout: 10_000 })
   else setTimeout(fetchEngine, 3000)
 }

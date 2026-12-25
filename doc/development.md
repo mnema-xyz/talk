@@ -97,7 +97,7 @@ there, see [Browsers](product-status.md#browsers); the call specs run in four sh
 `ci-macos-calls.yml`, so a timeout there never holds back a release), which start PostgreSQL and
 SeaweedFS as local processes with `E2E_NO_DOCKER=1` and are killed from inside by a watchdog after 13 minutes if wedged; neither is a required
 check; the macOS jobs leave out the two specs that encode a 1080p or three-layer simulcast screen share (`screen-layers.spec.ts` and the stream-quality spec of `talk-extras.spec.ts`): the two-core hosted runner wedges on them, and Chromium and Linux WebKit cover those paths; the Playwright version is pinned exactly in `e2e/package.json`; the WebKit 27.2 it ships since 1.64 reports a `style-src-attr` violation for every `<select>`, which the e2e fixtures ignore in WebKit only, see [product status](product-status.md)); **Firefox** runs a smoke subset
-(sign-in, chat, search, mentions, sealed Talk, key rotation, screen share) as
+(sign-in, chat, search, mentions, sealed Talk, key rotation, screen share, camera and screen video) as
 `e2e (firefox)`. Neither is a required check yet. Engine differences the specs
 account for: Firefox has no context-level camera/microphone grants (its fake
 devices are set by preferences in `playwright.config.ts`); every WebKit context
@@ -255,27 +255,14 @@ branch) was waived when it landed there and is not reported again.
    one. Never delete a red scheduled run, never re-run a red night until it
    is green, never edit `scripts/nightly-gate.py`, its lists or this gate in
    `release.yml` to let a release through, and never add an entry to a
-   sweep's known-failure list (for example `groupSim.known.fixture.ts`,
-   `groupSweep.known.fixture.ts`, `web/src/stores/storeTrace.known.ts`,
+   sweep's known-failure list (for example `web/src/stores/storeTrace.known.ts`,
    `canaryKnownLeaks`) to turn a night green; those lists only shrink, or
    grow with a recorded finding. The gate detects a deleted run and a re-run
    cheaply, but not every edit: no commit trailer, variable or label skips
    it, and the script and the workflow are code-owned paths.
-
-   **Before a change to the timing of the media group.** Whoever changes when
-   the group in `web/src/lib/media` sends or waits, or updates `ts-mls`, runs
-   all eight shards of its simulator before the merge, not one of them. The
-   seeds are fixed, so a night does not turn red by chance; but any change of
-   timing sends them on other paths and moves the share of time without keys
-   by about half a point, and with an honest relay there is little room: 6.87 %
-   of 7.10 % (with a hostile one 13.17 % of 13.82 %). In `web/`, with an empty
-   directory of your own as `POOL`:
-
-   ```bash
-   for i in 0 1 2 3 4 5 6 7; do SIM_SWEEP=1 SIM_SHARD=$i/8 SIM_POOL_OUT="$POOL" npx vitest run src/lib/media/groupSim.sweep.test.ts; done
-   SIM_POOL_DIR="$POOL" npx vitest run src/lib/media/groupAvailability.pool.test.ts
-   ```
-3. The same workflow then builds the image and pushes it to GHCR:
+3. The same workflow then signs the web app for the desktop client and attaches it to
+   the release. Only after that it builds the image, so that no server is ahead of the
+   desktop apps, and pushes it to GHCR:
    `ghcr.io/mnema-xyz/mnema-talk:X.Y.Z`, `:X.Y` and `:latest` (linux/amd64 and
    linux/arm64), with OCI labels,
    provenance and SBOM, and signs every tag keylessly with cosign (verify with

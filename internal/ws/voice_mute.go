@@ -11,13 +11,6 @@ import (
 
 // sendToVoiceRoom sends an event to the connections currently in chID's room.
 func (h *Hub) sendToVoiceRoom(chID uuid.UUID, ev events.Event) {
-	h.sendToVoiceRoomExcept(nil, chID, ev)
-}
-
-// sendToVoiceRoomExcept sends to every connection in chID's room except skip.
-// A nil skip delivers to the whole room. The sender's other connections stay
-// included: a second tab is another member of the same room.
-func (h *Hub) sendToVoiceRoomExcept(skip *Client, chID uuid.UUID, ev events.Event) {
 	data := encode(ev)
 	if data == nil {
 		return
@@ -25,9 +18,7 @@ func (h *Hub) sendToVoiceRoomExcept(skip *Client, chID uuid.UUID, ev events.Even
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for c := range h.rooms[chID] {
-		if c != skip {
-			c.deliver(data)
-		}
+		c.deliver(data)
 	}
 }
 

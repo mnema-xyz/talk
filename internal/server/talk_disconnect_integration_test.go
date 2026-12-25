@@ -19,7 +19,7 @@ func disconnectURL(ch uuid.UUID, user *client) string {
 func joinTalk(t *testing.T, a *app, watcher *wsConn, member *client, ch uuid.UUID) *wsConn {
 	t.Helper()
 	conn := member.dialLiveWS(a.origin())
-	conn.send("voice_join", map[string]any{"channel_id": ch})
+	conn.send("voice_join", voiceJoin(ch))
 	expectVoiceJoin(t, watcher, ch)
 	return conn
 }

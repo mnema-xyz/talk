@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures'
 import type { Page } from '@playwright/test'
+import { expectSaved } from './helpers'
 
 const ADMIN_USER = process.env.E2E_ADMIN_USER || 'cool_guy'
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? ''
@@ -45,8 +46,8 @@ test('vanity invite link: Owner activates it for sign-ups and switches it off to
     await activeSwitch.click()
     await expect(activeSwitch).toHaveAttribute('aria-checked', 'false')
     await admin.getByTestId('vanity-save').click()
-    // Reset goes once the change is stored; Save is disabled already while it is on its way.
-    await expect(admin.getByTestId('vanity-link').getByTestId('unsaved-reset')).toHaveCount(0)
+    // The reload below must see the stored state.
+    await expectSaved(admin.getByTestId('vanity-link'))
 
     // The same visitor reloads and sees "Dieser Link ist nicht aktiv".
     await visitor.reload()
@@ -56,7 +57,7 @@ test('vanity invite link: Owner activates it for sign-ups and switches it off to
     // Leave no link behind, so a second run against the same database starts clean.
     await admin.getByTestId('vanity-slug').fill('')
     await admin.getByTestId('vanity-save').click()
-    await expect(admin.getByTestId('vanity-link').getByTestId('unsaved-reset')).toHaveCount(0)
+    await expectSaved(admin.getByTestId('vanity-link'))
     await adminCtx.close()
     await visitorCtx.close()
   }

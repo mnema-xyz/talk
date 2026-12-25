@@ -1395,9 +1395,10 @@
     "mediaUnsupported": "This browser cannot protect the media of a Talk, so it cannot join. Use Chrome or Edge 137+, Safari 17+ or Firefox 129+.",
     "mediaLoadFailed": "Could not load the part of the app that protects Talk media. Check your connection, reload the page and join again.",
     "mediaUnprotected": "This browser cannot protect the Talk. Microphone, camera and screen stay off.",
-    "mediaRekeyed": "The media keys of this Talk were reset by someone in it or by the server. The Talk sets up new keys by itself.",
-    "mediaOutdatedClient": "Someone in this Talk uses an outdated Mnema client that can no longer take part in Talks securely, so you cannot hear or see them. Ask them to update or reload the app.",
-    "mediaRefreshed": "The Talk was refreshed after a period of inactivity. Its media keys were renewed.",
+    "pausedApart": "The others cannot hear or see you right now, and you may not hear them either. This usually ends by itself. If it does not, leave the Talk and join again.",
+    "pausedMissing": "The others cannot hear or see you right now: someone who is no longer in this Talk could still listen. If this does not end by itself, all of you leave the Talk and join again.",
+    "pausedSilent": "The others cannot hear or see you right now: someone in this Talk has given no sign of life for a long time. If this does not end by itself, all of you leave the Talk and join again.",
+    "pausedOldKeys": "The others cannot hear or see you right now: the keys that protect this Talk have not been renewed for too long. If this does not end by itself, all of you leave the Talk and join again.",
     "noPermission": "You don’t have permission to join or speak in this Talk."
   },
   "audio": {

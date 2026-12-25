@@ -350,6 +350,12 @@ func (p *Peer) Healthy() bool {
 	return true
 }
 
+// MayRecover reports whether the peer's connection is up, or only fell silent:
+// it goes on by itself when the member's network is back.
+func (p *Peer) MayRecover() bool {
+	return p.Healthy() || p != nil && p.PC != nil && p.PC.ConnectionState() == webrtc.PeerConnectionStateDisconnected
+}
+
 // OnLost registers fn, called once, on its own goroutine, when the SFU gives
 // up on the peer's media connection (it failed, or the client never answered
 // an offer) and has removed the peer from its room. The owner is still seated

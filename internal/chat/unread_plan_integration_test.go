@@ -44,19 +44,17 @@ func seedUnreadWorld(t *testing.T) (me uuid.UUID) {
 			}
 		}
 		// Messages alternate between the two members; every third one replies
-		// to the message 3 positions before it.
+		// to the message 3 positions before it. The replies are written with the
+		// messages, not linked by an UPDATE that joins the table with itself
+		// before it has statistics: this seed ran into the statement limit in CI
+		// (57014), and that UPDATE did in the history plan test's seed.
 		if _, err := p.Exec(ctx, `
-			INSERT INTO messages (id, channel_id, user_id, content, created_at)
-			SELECT gen_random_uuid(), $1, CASE WHEN g % 2 = 0 THEN $2::uuid ELSE $3::uuid END, 'm' || g,
-			       NOW() - ((4000 - g) || ' minutes')::interval
-			FROM generate_series(1, 4000) g`, ch, me, other); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := p.Exec(ctx, `
-			UPDATE messages m SET reply_to_id = cur.prev_id
-			FROM (SELECT id, lag(id, 3) OVER (ORDER BY created_at) AS prev_id, row_number() OVER (ORDER BY created_at) AS n
-			      FROM messages WHERE channel_id = $1) cur
-			WHERE m.id = cur.id AND cur.prev_id IS NOT NULL AND cur.n % 3 = 0`, ch); err != nil {
+			WITH m AS MATERIALIZED (SELECT g, gen_random_uuid() AS id FROM generate_series(1, 4000) g)
+			INSERT INTO messages (id, channel_id, user_id, content, created_at, reply_to_id)
+			SELECT id, $1, CASE WHEN g % 2 = 0 THEN $2::uuid ELSE $3::uuid END, 'm' || g,
+			       NOW() - ((4000 - g) || ' minutes')::interval,
+			       CASE WHEN g % 3 = 0 THEN lag(id, 3) OVER (ORDER BY g) END
+			FROM m ORDER BY g`, ch, me, other); err != nil {
 			t.Fatal(err)
 		}
 	}

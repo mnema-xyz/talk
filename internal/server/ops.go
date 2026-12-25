@@ -32,14 +32,16 @@ type opsSource struct {
 
 // opsReading is one point-in-time read of the process and its dependencies.
 type opsReading struct {
-	at       time.Time
-	proc     metrics.ProcessStats
-	mem      runtime.MemStats
-	ws       ws.Stats
-	sfu      sfu.Stats
-	pool     db.PoolStats
-	hasPool  bool
-	storageU bool // object storage reachable
+	at   time.Time
+	proc metrics.ProcessStats
+	mem  runtime.MemStats
+	ws   ws.Stats
+	// withoutKey are the members of Talks who hear nobody (Hub.TalkMembersWithoutKey).
+	withoutKey int
+	sfu        sfu.Stats
+	pool       db.PoolStats
+	hasPool    bool
+	storageU   bool // object storage reachable
 }
 
 func (s *opsSource) read() opsReading {
@@ -50,6 +52,7 @@ func (s *opsSource) read() opsReading {
 	}
 	if s.hub != nil {
 		rd.ws = s.hub.Stats()
+		rd.withoutKey = s.hub.TalkMembersWithoutKey()
 	}
 	if s.sfu != nil {
 		rd.sfu = s.sfu.Stats()

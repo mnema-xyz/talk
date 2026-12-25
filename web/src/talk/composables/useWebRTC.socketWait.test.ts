@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { present } from '../../media-test.fixture'
-import { FakePC, grantMic, installHarness, setup } from './useWebRTC.harness.fixture'
+import { FakePC, grantMic, installHarness, setup, joinOf, comesBack } from './useWebRTC.harness.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
 vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
@@ -20,7 +20,7 @@ describe('a Talk join before the realtime socket is up', () => {
     expect(sent.some(e => e.type === 'voice_join')).toBe(false)
     chat.isConnected = true
     await join
-    expect(sent).toContainEqual({ type: 'voice_join', payload: { channel_id: 'early', tab: expect.any(String), busy_reason: true } })
+    expect(sent).toContainEqual(joinOf('early'))
   })
 
   it('sends no resume beside a held join when the socket comes back', async () => {
@@ -29,10 +29,10 @@ describe('a Talk join before the realtime socket is up', () => {
     const join = rtc.joinVoiceChannel('back')
     await grantMic()
     await flushPromises()
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     chat.isConnected = true
     await join
-    expect(sent.filter(e => e.type === 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'back', tab: expect.any(String), busy_reason: true } }])
+    expect(sent.filter(e => e.type === 'voice_join')).toEqual([joinOf('back')])
   })
 
   it('drops a held join when the member left meanwhile', async () => {
@@ -73,7 +73,7 @@ describe('a Talk join before the realtime socket is up', () => {
     await expect(join).rejects.toThrow('bad ICE server')
     vi.stubGlobal('RTCPeerConnection', FakePC)
     expect(voice.currentChannelId).toBe('broken')
-    rtc.rejoinAfterReconnect()
-    expect(sent).toContainEqual({ type: 'voice_join', payload: { channel_id: 'broken', resume: true, tab: expect.any(String) } })
+    await comesBack(rtc)
+    expect(sent).toContainEqual(joinOf('broken', { resume: true }))
   })
 })

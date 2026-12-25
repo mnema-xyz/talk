@@ -9,14 +9,13 @@ import { type ReplayWindow } from './replay'
 // AAD and of the signed bytes, and a receiver checks it against the line the
 // unit arrived on, so a server that moves a unit to another line makes it
 // unopenable. Version 2 ('M' '2', no line byte) is gone: it is neither sealed
-// nor opened, and a unit that carries it is reported (`onLegacy`) and dropped.
+// nor opened.
 // The stream is random per sending transform and the counter counts its
 // units, so a receiver can refuse a unit it has already opened. The signature
 // is made with the sender's MLS leaf key: other members hold the AES key too,
 // but only the sender can sign for its own id.
 const MAGIC_0 = 0x4d
 const MAGIC_1 = 0x33
-const LEGACY_MAGIC_1 = 0x32
 const EPOCH_OFFSET = 2
 const STREAM_OFFSET = 6
 const COUNTER_OFFSET = 10
@@ -94,19 +93,18 @@ export interface FrameOpen {
    * (and, for a screen, a layer its stream carries); without one nothing opens.
    */
   source?: FrameSource | null | undefined
-  /** Called for a unit in the retired version 2 format, which is never opened. */
-  onLegacy?: () => void
-  /** Called with the epoch of a frame whose key is not held. */
-  onUnknownEpoch?: (epoch: number) => void
   /**
    * Called for a unit of the current format that cannot be opened for want of a
    * key that fits: no key for its epoch (newer or not), no verifier of this
    * sender in it, or a signature or tag that does not match. Not for a repeat or
    * a unit older than the replay window, which the sender's own group produces,
-   * nor for a unit that names another line, nor for a unit in the retired format.
+   * nor for a unit that names another line.
    */
   onUnreadable?: () => void
 }
+
+/** What one publisher's frames did at this member in the last second: how many opened, and how many arrived and opened under no key. */
+export interface FrameStats { opened: number, unreadable: number }
 
 interface FrameAadParams {
   channelId: string
@@ -275,7 +273,6 @@ function lineAgrees(line: number, expected: FrameOpen['source']): boolean {
 function keyCandidates(frame: FrameOpen, epoch: number): EpochKeys[] {
   const candidates = [frame.keys.get(epoch), frame.previous?.get(epoch)]
     .filter((keys): keys is EpochKeys => keys !== undefined && keys.verifiers.has(frame.senderId))
-  if (!candidates.length && !frame.keys.has(epoch) && !frame.previous?.has(epoch)) frame.onUnknownEpoch?.(epoch)
   if (!candidates.length) frame.onUnreadable?.()
   return candidates
 }
@@ -310,11 +307,6 @@ async function openWithKeys(frame: FrameOpen, candidates: EpochKeys[], unit: Fra
   return null
 }
 
-/** The retired version 2 format: the right magic, the old version byte. */
-function isLegacyFrame(packet: Uint8Array): boolean {
-  return packet.byteLength >= 2 && packet[0] === MAGIC_0 && packet[1] === LEGACY_MAGIC_1
-}
-
 function isFrameShaped(packet: Uint8Array): boolean {
   return packet.byteLength >= FRAME_OVERHEAD_BYTES && packet[0] === MAGIC_0 && packet[1] === MAGIC_1
 }
@@ -335,10 +327,7 @@ function invalidLineOrLayer(line: number, source: FrameOpen['source'], stream: n
  */
 export async function openFrame(frame: FrameOpen): Promise<Uint8Array | null> {
   const packet = frame.packet
-  if (!isFrameShaped(packet)) {
-    if (isLegacyFrame(packet)) frame.onLegacy?.()
-    return null
-  }
+  if (!isFrameShaped(packet)) return null
   const line = packet[LINE_OFFSET] as number
   const view = new DataView(packet.buffer, packet.byteOffset, packet.byteLength)
   const epoch = view.getUint32(EPOCH_OFFSET)

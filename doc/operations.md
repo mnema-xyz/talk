@@ -1643,6 +1643,8 @@ the `MnemaMemoryHigh` threshold to your deployment. The rules:
 | `MnemaServerErrors` | More than one 5xx every 10 seconds for 10 minutes. |
 | `MnemaSlowRequests` | The 95th percentile API latency (uploads and media excluded) is above one second for 15 minutes. |
 | `MnemaIceFailures` | More than 20% of voice connections fail ICE over 30 minutes. |
+| `MnemaTalkMembersWithoutKey` | A connected member of a Talk has had no key for more than 2 minutes and hears nobody (see [A member of a Talk hears nobody](#a-member-of-a-talk-hears-nobody)). |
+| `MnemaTalkKeyChangesInvalid` | More than 5 key changes in 30 minutes that no page of Mnema Talk sends: a changed page or a bug. |
 | `MnemaStorageErrors` | More than 5 object storage errors in 15 minutes. |
 | `MnemaGoroutinePanic` | The server recovered from a panic in the last 15 minutes (`mnema_goroutine_panics_total`). |
 | `MnemaBackupTooOld` | No successful backup for 36 hours (see Backup age). |
@@ -1657,6 +1659,27 @@ scripts/backup.sh && cat > /var/lib/node_exporter/mnema_backup.prom <<EOF
 mnema_backup_last_success_timestamp_seconds $(date +%s)
 EOF
 ```
+
+### A member of a Talk hears nobody
+
+The members of a Talk make its keys among themselves, and the server only orders
+the changes (see [the media group of a Talk](talk-lead.md)). It never has a key, so it
+cannot repair one, but it knows who has shown that they hold the current one. No metric
+names a member or a Talk; the log lines `voice join` and `voice leave` do.
+
+1. Ask the member to leave the Talk and join again, or to reload the page. That gives a
+   new key and helps against everything that went wrong in that page.
+2. If several stay out, look at `rate(mnema_talk_key_troubles_total[5m])`. Many of
+   `complaint` or `package_unused` in a steady rhythm mean that one page sends or asks
+   for something the others cannot use. Let a moderator remove the member who came in
+   just before it began; the others come together within seconds.
+3. If you cannot tell who it is, let everybody leave that Talk for a moment. The first
+   one back starts a new group.
+4. If nobody hears anybody although `mnema_talk_members_without_key` is 0, the keys are
+   fine and the connection is not: see [below](#nobody-can-join-voice-or-it-connects-and-drops-after-a-few-seconds).
+
+A restart of the server does the same as step 3 for all Talks: the pages come back by
+themselves, and it takes some seconds. It is rarely worth it.
 
 ### What each metric means
 
@@ -1679,7 +1702,10 @@ Counters only go up (use `rate()` or `increase()`); gauges are current values.
 | `mnema_ws_connections_total` | counter | Accepted realtime connections (reconnect churn). |
 | `mnema_ws_events_sent_total`, `mnema_ws_events_received_total` | counter | Event throughput to and from clients. |
 | `mnema_ws_dropped_total{reason}` | counter | `slow_client` (connection cut because its buffer was full), `flood_frame`, `flood_event` (per-connection budget exceeded), `voice_churn` (voice join or leave refused by the rate limit), `audit_presence` (a Talk join or leave that the audit log did not record because its queue was full). |
-| `mnema_mls_handshakes_total{result}` | counter | Voice-room encryption handshakes: `relayed`, `rejected` (malformed or wrong room), `rate_limited`. `mnema_mls_handshake_bytes_total` is the relayed size. |
+| `mnema_mls_handshakes_total{result}` | counter | What pages send for the media groups of the Talks: `relayed` (taken in), `rejected` (malformed, or for a Talk the page is not in), `rate_limited` (the connection is closed). `mnema_mls_handshake_bytes_total` is the size of what was taken in. |
+| `mnema_talk_members_without_key` | gauge | Connected members of Talks who have had no key for more than 30 seconds: they hear nobody, and nobody hears them. 0 is normal. |
+| `mnema_talk_key_changes_total{result}` | counter | Changes of the keys of a Talk that members sent (somebody comes, leaves or renews a key): `taken`, or why the server refused one: `not_current`, `not_lead`, `package_gone`, `still_here` and `nothing_to_do` happen now and then when two things cross; `malformed` and `too_large` do not come from an unchanged page. |
+| `mnema_talk_key_troubles_total{kind}` | counter | What kept a member without a key: `complaint` (its page could not follow a change), `package_unused` (nobody could let it in for 10 seconds), `asked_too_often`, `given_up` (a group nobody could be let into was replaced by a new one, also when everybody who had the key was gone). Single ones are normal after dropped connections. |
 | `mnema_voice_rooms`, `mnema_voice_participants` | gauge | Calls as members see them (including the reconnect grace period). |
 | `mnema_sfu_rooms`, `mnema_sfu_peers` | gauge | Rooms with media and media connections. |
 | `mnema_sfu_tracks{kind}` | gauge | Published tracks, `audio` and `video`. |

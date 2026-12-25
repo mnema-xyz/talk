@@ -421,7 +421,7 @@ func desktopFixtureVoiceObserver(t *testing.T, account *client, origin string, c
 			}
 		}
 	}()
-	if !send("voice_join", map[string]any{"channel_id": channel}) {
+	if !send("voice_join", voiceJoin(channel)) {
 		t.Fatal("fixture observer voice join failed")
 	}
 	return probe

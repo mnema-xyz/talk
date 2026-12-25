@@ -29,7 +29,9 @@
 /internal/auth/             @msch128
 /internal/ws/perms.go       @msch128
 /internal/ws/event_scope.go @msch128
-/internal/ws/mediaframe/    @msch128
+/internal/ws/groupline/     @msch128
+/internal/ws/grouproom/     @msch128
+/internal/ws/media.go       @msch128
 /internal/ssrf/             @msch128
 /internal/httpx/            @msch128
 /internal/imageverify/      @msch128

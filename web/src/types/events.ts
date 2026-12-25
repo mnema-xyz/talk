@@ -8,6 +8,8 @@ import { isAuthUser, isChatMessage, isChatPoll, isChatReactionSummary, isCommuni
 import type { StageHand, StageTalkPower, TalkReaction } from './stageEvents'
 import { STAGE_EVENT_CHECKS } from './stageEvents'
 import { NOTICE_EVENT_CHECKS } from './noticeEvents'
+import type { Add, Claim, Enter, ServerBodies } from '../lib/media/lineMessages'
+import { MEDIA_GROUP_EVENT_CHECKS, type InTalk } from './mediaGroupEvents'
 import type { DirectMessageMember, DirectMessageRef, DmCallEnd, DmCallRing } from './dmEvents'
 import { DM_EVENT_CHECKS } from './dmEvents'
 import type { InteractionDeferred, InteractionModal, InteractionResponse } from './botEvents'
@@ -111,6 +113,7 @@ export interface ServerEventPayloads {
   kicked: { reason: string }
   webrtc_offer: { type: 'offer'; sdp: string }
   webrtc_candidate: RTCIceCandidateInit
+  webrtc_kept: { channel_id: string }
   voice_snapshot: VoiceSnapshot
   voice_state_update: VoiceStateUpdate
   voice_rooms: VoiceRooms
@@ -128,7 +131,14 @@ export interface ServerEventPayloads {
   talk_leader: { channel_id: string; leader_id: string | null }
   /** Joining a Create-a-Talk lobby opened this Talk: join it like any other. */
   talk_moved: { from_channel_id: string; channel_id: string }
-  media_handshake: { channel_id: string; user_id: string; wire: string }
+  media_room: InTalk<ServerBodies['media_room']>
+  media_refused: InTalk<ServerBodies['media_refused']>
+  media_seat: InTalk<ServerBodies['media_seat']>
+  media_lead: InTalk<ServerBodies['media_lead']>
+  media_commit: InTalk<ServerBodies['media_commit']>
+  media_proposal: InTalk<ServerBodies['media_proposal']>
+  media_beat: InTalk<ServerBodies['media_beat']>
+  media_later: InTalk<ServerBodies['media_later']>
   stage_hand: StageHand
   stage_talk_power: StageTalkPower
   talk_reaction: TalkReaction
@@ -161,7 +171,7 @@ export type SubscribeRequest =
 export interface ClientEventPayloads {
   ping: { t: number }
   presence_idle: { idle: boolean }
-  voice_join: { channel_id: string; takeover?: true; resume?: true; tab?: string; busy_reason?: true }
+  voice_join: { channel_id: string; takeover?: true; resume?: true; tab: string; media: 2; group?: Enter; keep_media?: true }
   voice_leave: { channel_id?: string; tab?: string }
   typing: { channel_id: string }
   voice_speaking: { active: boolean }
@@ -175,7 +185,12 @@ export interface ClientEventPayloads {
   webrtc_screenshare_start: Record<string, never>
   webrtc_screenshare_stop: Record<string, never>
   webrtc_camera_stop: Record<string, never>
-  media_handshake: { channel_id: string; wire: string }
+  media_proof: { channel_id: string; body: { state: Claim } }
+  media_offer: { channel_id: string; body: { package: string } }
+  media_propose: { channel_id: string; body: { number: number; proposal: string } }
+  media_commit: { channel_id: string; body: { base: Claim | null; next: string; commit?: string; welcome?: string; adds?: Add[]; removes?: string[]; renews?: string[] } }
+  media_complain: { channel_id: string; body: { number: number } }
+  media_beat: { channel_id: string; body: { heartbeat: string } }
   stage_hand: { raised: boolean; user_id?: string }
   stage_talk_power: { user_id: string; granted: boolean }
   talk_reaction: { emoji: string }
@@ -302,12 +317,12 @@ const OBJECT_CHECKS = new Map<string, RecordCheck>([
     // A reason this version does not know (a newer server) is still a refusal and is shown as one, never dropped.
     && (!hasOwn(payload, 'reason') || (isString(payload['reason'], 64) && payload['reason'] !== ''))],
   ['talk_leader', payload => isIdentifier(payload['channel_id']) && (payload['leader_id'] === null || isIdentifier(payload['leader_id']))],
+  ['webrtc_kept', payload => isIdentifier(payload['channel_id'])],
   ['talk_moved', payload => isIdentifier(payload['from_channel_id']) && isIdentifier(payload['channel_id'])],
   ...STAGE_EVENT_CHECKS,
   ...DM_EVENT_CHECKS,
   ...BOT_EVENT_CHECKS,
-  ['media_handshake', payload => isIdentifier(payload['channel_id']) && isIdentifier(payload['user_id'])
-    && isString(payload['wire'], 48_000) && payload['wire'] !== ''],
+  ...MEDIA_GROUP_EVENT_CHECKS,
   ...NOTICE_EVENT_CHECKS
 ])
 
@@ -331,9 +346,9 @@ export function isServerEvent(value: unknown): value is ServerEvent {
 const SERVER_EVENT_TYPES = new Set<string>([
   'pong', 'server_info', 'system_update', 'presence_snapshot', 'presence_update', 'member_joined',
   'channels_changed', 'permissions_changed', 'roles_changed', 'emoji_changed', 'block_updated', 'saved_updated', 'reminder_update', 'scheduled_message_update', 'thread_follow_updated', 'dm_created', 'dm_member_added', 'dm_member_removed', 'dm_prefs_updated', 'dm_call_ring', 'dm_call_end', 'typing', 'read_state', 'message_create', 'message_update', 'message_delete',
-  'message_reaction', 'poll_update', 'pins_changed', 'interaction_response', 'interaction_modal', 'interaction_deferred', 'user_update', 'member_timeout', 'member_roles_changed', 'moderation_notice', 'kicked', 'webrtc_offer', 'webrtc_candidate', 'voice_snapshot',
+  'message_reaction', 'poll_update', 'pins_changed', 'interaction_response', 'interaction_modal', 'interaction_deferred', 'user_update', 'member_timeout', 'member_roles_changed', 'moderation_notice', 'kicked', 'webrtc_offer', 'webrtc_candidate', 'webrtc_kept', 'voice_snapshot',
   'voice_state_update', 'voice_rooms', 'user_stats', 'webrtc_media_state', 'screen_viewers',
-  'screen_layers', 'screen_quality', 'screen_layers_wanted', 'cameras_capped', 'voice_speaking', 'voice_mute_state', 'voice_kicked', 'talk_leader', 'talk_moved', 'stage_hand', 'stage_talk_power', 'talk_reaction', 'media_handshake', 'forum_tags_changed', 'event_update', 'event_delete', 'event_reminder', 'event_signup_notice', 'event_comment', 'event_comment_notice', 'community_updated', 'reports_open'
+  'screen_layers', 'screen_quality', 'screen_layers_wanted', 'cameras_capped', 'voice_speaking', 'voice_mute_state', 'voice_kicked', 'talk_leader', 'talk_moved', 'stage_hand', 'stage_talk_power', 'talk_reaction', 'media_room', 'media_refused', 'media_seat', 'media_lead', 'media_commit', 'media_proposal', 'media_beat', 'media_later', 'forum_tags_changed', 'event_update', 'event_delete', 'event_reminder', 'event_signup_notice', 'event_comment', 'event_comment_notice', 'community_updated', 'reports_open'
 ])
 
 /** Unknown event names stay ignorable for forward compatibility; malformed

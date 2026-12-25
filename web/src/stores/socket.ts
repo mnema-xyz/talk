@@ -7,17 +7,20 @@ import { ref, shallowRef } from 'vue'
 import { platform, type PlatformSocket } from '../shared/lib/platform'
 import { visibleInterval } from '../shared/lib/pageVisibility'
 import type { ClientEventPayloads } from '../types/events'
-import { momentNow, type Moment } from '../shared/lib/moment'
+import { clock } from '../lib/media/clock'
 
 type Timer = ReturnType<typeof setTimeout>
 
 const PING_INTERVAL_MS = 5000
 // A hidden tab only needs to learn that the socket died before the next push is missed; the server pings every 30 s itself.
-// In a call it pings as often as a visible one: how long ago the server gave its last sign decides whether the call's
-// keys are still good after a reconnect (stores/voice/awaited.ts).
+// In a call it pings as often as a visible one: how long ago the server gave its last sign decides for how long the call
+// goes on sending (lib/media/ownClock.ts).
 const PING_HIDDEN_INTERVAL_MS = 30000
 // A socket that answered no ping for this long is dead, even if the browser still reports it open.
 const PONG_TIMEOUT_MS = 15000
+// In a call sooner, with the second ping that gets no answer: 20 seconds after the last answered one the member sends
+// nothing any more (WORD_MS in lib/media/ownClock.ts), so it has to be back by then.
+const CALL_PONG_TIMEOUT_MS = 9000
 // A connect that has not opened by now is stuck (half-open TCP after a network change); the browser's own give-up takes minutes.
 const CONNECT_TIMEOUT_MS = 10000
 
@@ -38,7 +41,7 @@ export interface SocketHost {
   /** One frame of the current connection. */
   message(data: string): void
   /** The connection was lost. */
-  dropped(): void
+  dropped(code?: number): void
   /** The member is in a call. */
   inCall?(): boolean
   /** The socket is closed on purpose (sign-out, community reset). */
@@ -65,10 +68,8 @@ export function createSocketState() {
     reconnectCheckSeq: 0,
     stopPing: undefined as (() => void) | undefined,
     lastPongAt: 0,
-    // When the server was last known to be there: the moment I sent the newest ping it has answered.
-    lastHeard: momentNow(),
-    // The pings of this connection that it has not answered yet, oldest first.
-    pings: [] as Moment[],
+    // The pings of this connection that the server has not answered yet, oldest first: what they say, and when I sent them.
+    pings: [] as { t: number, at: number }[],
     lastPingAt: 0,
     reconnectTimer: undefined as Timer | undefined,
     connectTimer: undefined as Timer | undefined,
@@ -95,22 +96,22 @@ function detachSocket(socket: PlatformSocket) {
 
 /** Asks the server whether it is there, and keeps when that was. */
 function ping(s: SocketState) {
-  const at = momentNow()
-  s.pings.push(at)
-  sendSocketEvent(s, 'ping', { t: at.wall })
+  const t = Date.now()
+  s.pings.push({ t, at: clock.now() })
+  sendSocketEvent(s, 'ping', { t })
 }
 
 /**
  * The server answered the ping that said `t`: it was there when I sent that one.
  * When I read the answer, or any other frame, says nothing about it. A device that
  * slept reads at the wake what came before, and only then that the connection is
- * gone.
+ * gone. Returns that moment on the clock of the call's keys.
  */
-export function pingAnswered(s: SocketState, t: number) {
-  const sent = s.pings.findIndex(at => at.wall === t)
-  if (sent < 0) return
-  s.lastHeard = s.pings[sent] as Moment
-  s.pings = s.pings.slice(sent + 1)
+export function pingAnswered(s: SocketState, t: number): number | null {
+  const sent = s.pings.findIndex(ping => ping.t === t)
+  if (sent < 0) return null
+  const [answered] = s.pings.splice(0, sent + 1).slice(-1)
+  return answered?.at ?? null
 }
 
 function startPingHeartbeat(s: SocketState, session: SocketSession) {
@@ -119,7 +120,7 @@ function startPingHeartbeat(s: SocketState, session: SocketSession) {
   s.lastPingAt = 0
   s.stopPing = visibleInterval(() => {
     // Judge the last ping actually sent: throttled timers (hidden tab, sleep) stretch the gap between ticks.
-    if (s.lastPingAt > s.lastPongAt && Date.now() - s.lastPingAt > PONG_TIMEOUT_MS) {
+    if (s.lastPingAt > s.lastPongAt && Date.now() - s.lastPingAt > (s.host?.inCall?.() ? CALL_PONG_TIMEOUT_MS : PONG_TIMEOUT_MS)) {
       // Close handshakes never finish on a half-open connection: drop the socket and reconnect now.
       detachSocket(session.socket)
       handleSocketClose(s, session)
@@ -171,21 +172,18 @@ function scheduleReconnect(s: SocketState) {
   s.reconnectDelay = Math.min(s.reconnectDelay * 2, RECONNECT_MAX_MS)
 }
 
+/** Ends a connection on which something went wrong. The next one comes after the usual short wait, and the server keeps the seat meanwhile. */
+export function renewSocket(s: SocketState) {
+  const accountId = s.host?.accountId()
+  if (!s.ws.value || !s.isConnected.value || !accountId) return
+  const session: SocketSession = { socket: s.ws.value, generation: s.socketGeneration, accountId }
+  detachSocket(session.socket)
+  handleSocketClose(s, session)
+}
+
 /** The member asked for it: skip the wait and reconnect immediately. */
 export function retrySocketNow(s: SocketState) {
   reconnectNow(s, true)
-}
-
-/**
- * Gives up a connection that works for a new one, for a call that needs a new media connection: the server keeps the
- * seat and sets the call up again when the member resumes it, the same way as after its own close code 4002.
- */
-export function renewSocket(s: SocketState) {
-  const socket = s.ws.value
-  const accountId = s.host?.accountId()
-  if (!socket || !accountId || !s.isConnected.value) return
-  detachSocket(socket)
-  handleSocketClose(s, { socket, generation: s.socketGeneration, accountId })
 }
 
 /**
@@ -231,7 +229,7 @@ function handleSocketOpen(s: SocketState, session: SocketSession) {
 
 function handleSocketClose(s: SocketState, session: SocketSession, event?: { code?: number }) {
   if (s.ws.value !== session.socket || s.socketGeneration !== session.generation) return
-  s.host?.dropped()
+  s.host?.dropped(event?.code)
   s.isConnected.value = false
   clearTimeout(s.connectTimer)
   stopPingHeartbeat(s)

@@ -101,43 +101,14 @@ func (c *Client) mediaDenied(snap *perm.Snapshot, ch uuid.UUID) sfu.SourceSet {
 // after joining and whenever permissions change.
 //
 // Two callers can run at once for one member (a talk-power change and the
-// permission sweep). Each computes and stores under c.policyMu from a snapshot
+// permission sweep). Each computes and stores under policyMu from a snapshot
 // read inside the lock, so the last writer always holds the newest state and
 // an older snapshot cannot widen the set again. When the permissions cannot be
 // loaded, snap is used but the set only narrows, and the member is queued for
 // another pass.
 func (h *Hub) applyMediaPolicy(c *Client, snap *perm.Snapshot) {
-	cur := c.currentVoice()
-	if cur == nil {
-		return
-	}
-	peer := c.peer()
-	if peer == nil {
-		return
-	}
-	c.policyMu.Lock()
-	defer c.policyMu.Unlock()
-	fresh, ok := h.permSnapshot(*cur)
-	if ok {
-		snap = fresh
-	}
-	denied := c.mediaDenied(snap, *cur)
-	if !ok {
-		// The newest state is unknown: never widen what is denied, and enforce
-		// again once permissions load.
-		denied |= peer.DeniedSources()
-		h.permRetry.add([]uuid.UUID{c.User.ID}, h.enforcePendingPermissions)
-	}
-	peer.SetDeniedSources(denied)
-	if h.SFU == nil {
-		return
-	}
-	if room := h.SFU.Room(*cur); room != nil {
-		for _, src := range []sfu.Source{sfu.SourceAudio, sfu.SourceScreen, sfu.SourceCamera} {
-			if denied.Has(src) {
-				room.RevokeUserSource(c.User.ID, src)
-			}
-		}
+	if cur, l := c.currentVoice(), c.link(); cur != nil && l != nil {
+		h.applyLinkPolicy(l, *cur, snap)
 	}
 }
 
@@ -336,6 +307,7 @@ func (h *Hub) enforceVoiceAccess(snap *perm.Snapshot, want map[uuid.UUID]bool) {
 	for _, c := range h.clientsMatching(want) {
 		h.applyMediaPolicy(c, snap)
 	}
+	h.applyKeptPolicy(want, snap)
 }
 
 // clientsMatching lists the connections of the wanted users (nil: all).

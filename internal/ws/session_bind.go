@@ -53,6 +53,7 @@ func (h *Hub) DisconnectSession(jti string) {
 	for _, c := range clients {
 		c.close()
 	}
+	h.endKeptMedia(func(c *Client) bool { return c.sessionID == jti })
 }
 
 // sessionState reads what revalidation needs in one query: the user's token

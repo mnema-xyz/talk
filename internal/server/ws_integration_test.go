@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/mnema-xyz/talk/v3/internal/ws/groupline/grouplinetest"
 )
 
 type wsEvent struct {
@@ -81,6 +82,11 @@ func (c *client) dialLiveWSQuery(origin, query string) *wsConn {
 	return w
 }
 
+// voiceJoin is the voice_join of a page without a media group (doc/talk-lead.md).
+func voiceJoin(talk any) map[string]any {
+	return map[string]any{"channel_id": talk, "media": 2, "tab": "page", "group": map[string]any{"package": grouplinetest.KeyPackage("page")}}
+}
+
 func (w *wsConn) send(eventType string, payload any) {
 	w.t.Helper()
 	if err := w.conn.WriteJSON(map[string]any{"type": eventType, "payload": payload}); err != nil {
@@ -134,13 +140,13 @@ func TestVoiceJoinOnlyForVoiceChannels(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	joiner.send("voice_join", map[string]any{"channel_id": text})
-	joiner.send("voice_join", map[string]any{"channel_id": uuid.New()})
+	joiner.send("voice_join", voiceJoin(text))
+	joiner.send("voice_join", voiceJoin(uuid.New()))
 	if _, got := watcher.expect("voice_state_update", 500*time.Millisecond); got {
 		t.Fatal("joining a text or unknown channel must not create voice presence")
 	}
 
-	joiner.send("voice_join", map[string]any{"channel_id": voice})
+	joiner.send("voice_join", voiceJoin(voice))
 	payload, got := watcher.expect("voice_state_update", 2*time.Second)
 	if !got || !strings.Contains(string(payload), voice.String()) || !strings.Contains(string(payload), `"join"`) {
 		t.Fatalf("voice join not announced: %s", payload)
@@ -167,7 +173,7 @@ func TestVoiceSurvivesReconnectWithinGrace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first.send("voice_join", map[string]any{"channel_id": voice})
+	first.send("voice_join", voiceJoin(voice))
 	if _, ok := watcher.expect("voice_state_update", 2*time.Second); !ok {
 		t.Fatal("initial join not announced")
 	}
@@ -183,7 +189,7 @@ func TestVoiceSurvivesReconnectWithinGrace(t *testing.T) {
 	if !ok || !strings.Contains(string(snapshot), max.user.ID.String()) {
 		t.Fatalf("reconnecting client must still see itself in the room: %s", snapshot)
 	}
-	second.send("voice_join", map[string]any{"channel_id": voice})
+	second.send("voice_join", voiceJoin(voice))
 	if payload, flicker := watcher.expect("voice_state_update", 700*time.Millisecond); flicker {
 		t.Fatalf("others saw a leave/join flicker on reload: %s", payload)
 	}
@@ -211,7 +217,7 @@ func TestVoiceSurvivesLateUnregisterOfOldSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old.send("voice_join", map[string]any{"channel_id": voice})
+	old.send("voice_join", voiceJoin(voice))
 	if _, ok := watcher.expect("voice_state_update", 2*time.Second); !ok {
 		t.Fatal("initial join not announced")
 	}
@@ -220,7 +226,7 @@ func TestVoiceSurvivesLateUnregisterOfOldSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fresh.send("voice_join", map[string]any{"channel_id": voice})
+	fresh.send("voice_join", voiceJoin(voice))
 	time.Sleep(200 * time.Millisecond)
 	old.conn.Close()
 

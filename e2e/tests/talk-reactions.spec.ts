@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import { apiFetch, awaitApiBudget, responseString, suiteMember, expectTalkLive, leaveTalks, leaveAndClose } from './helpers'
+import { apiFetch, awaitApiBudget, responseString, suiteMember, expectTalkLive, leaveTalks, leaveAndClose, readyEmojiPicker } from './helpers'
 import { test, expect } from './fixtures'
 
 // A failed attempt must not leave its members in the Talk: the retry signs in as the same members and its join would meet the "take over the Talk here?" dialog.
@@ -87,10 +87,14 @@ test('every quick reaction and the picker reach the other member of a Talk', asy
     await expect(floating(to, emoji).first(), `quick reaction ${emoji}`).toBeVisible()
   }
 
+  const openPicker = async () => {
+    await b.getByTestId('talk-react').click()
+    await b.getByTestId('reaction-more').click()
+    return readyEmojiPicker(b)
+  }
+
   // The full picker (German data, as the UI): search, then a standard emoji.
-  await b.getByTestId('talk-react').click()
-  await b.getByTestId('reaction-more').click()
-  const picker = b.getByTestId('emoji-picker').locator('emoji-picker')
+  const picker = await openPicker()
   await picker.locator('input[type="search"]').fill('Partygesicht')
   await expect(picker.getByRole('option').first()).toBeVisible()
   // The footer names the emoji under the pointer; Enter in the search picks the first result.
@@ -100,9 +104,7 @@ test('every quick reaction and the picker reach the other member of a Talk', asy
   await expect(floating(a, '🥳').first()).toBeVisible()
 
   // The same picker lists the community's custom emoji; one is found by name and shown as its picture.
-  await b.getByTestId('talk-react').click()
-  await b.getByTestId('reaction-more').click()
-  const custom = b.getByTestId('emoji-picker').locator('emoji-picker')
+  const custom = await openPicker()
   await custom.locator('input[type="search"]').fill(EMOJI)
   await expect(custom.getByRole('option').first()).toBeVisible()
   await custom.getByRole('option').first().hover()
@@ -112,9 +114,7 @@ test('every quick reaction and the picker reach the other member of a Talk', asy
   await expect(b.getByTestId('talk-reaction').locator('img').first()).toBeVisible()
 
   // Escape clears the search first and closes the picker second.
-  await b.getByTestId('talk-react').click()
-  await b.getByTestId('reaction-more').click()
-  const last = b.getByTestId('emoji-picker').locator('emoji-picker').locator('input[type="search"]')
+  const last = (await openPicker()).locator('input[type="search"]')
   await last.fill('tada')
   await b.keyboard.press('Escape')
   await expect(last).toHaveValue('')

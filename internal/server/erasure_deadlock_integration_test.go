@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // H-L10-06. The erasure locks the member's users row first and their messages,
@@ -26,7 +27,8 @@ import (
 // check runs while the cycle exists: when the write has waited longer than
 // deadlock_timeout (1 s) by then, that is the erasure. The test holds the
 // erasure right before the statement that closes the cycle, starts the write
-// during the hold, and lets the erasure go on after holdFor.
+// during the hold, and lets the erasure go on once the write has waited at its
+// lock for as long as the test asks, by the database's own clock.
 
 // stepHold runs fn on the erasure's connection before a statement whose
 // text contains mark: once, or as often as times says (once per attempt).
@@ -59,7 +61,7 @@ const (
 	messagesStepMark  = "UPDATE messages SET content = '', title = NULL"
 	dmCreatedByMark   = "UPDATE channels SET dm_created_by = NULL"
 	talkLeaderMark    = "UPDATE channels SET leader_id = NULL"
-	longerThanTimeout = 2500 * time.Millisecond // the write waits past deadlock_timeout
+	longerThanTimeout = 2500 * time.Millisecond // the write has waited past deadlock_timeout: its own check is over
 )
 
 // stepHeldApp is newApp whose pool carries the hold.
@@ -85,24 +87,39 @@ func stepHeldApp(t *testing.T, hold *stepHold) *app {
 }
 
 // eraseDuring erases member's account while write runs: write starts each
-// time the erasure reaches the held statement, and the erasure goes on after
-// holdFor. wrote is the last write's answer.
-func eraseDuring(a *app, hold *stepHold, member *client, holdFor time.Duration, write func() response) (erasure, wrote response) {
+// time the erasure reaches the held statement, and the erasure goes on when
+// write has waited at a lock for the given time. wrote is the last write's
+// answer. A write that answers without waiting fails the test: the cycle it is
+// about did not form.
+func eraseDuring(t *testing.T, a *app, hold *stepHold, member *client, waited time.Duration, write func() response) (erasure, wrote response) {
+	t.Helper()
 	var wg sync.WaitGroup
 	var mu sync.Mutex
+	var missed error
 	hold.fn = func() {
+		inFlight, answered := context.WithCancel(context.Background())
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			defer answered()
 			res := write()
 			mu.Lock()
 			wrote = res
 			mu.Unlock()
 		}()
-		time.Sleep(holdFor)
+		if err := testutil.AwaitLockWaiters(inFlight, a.db, 1, waited); err != nil {
+			mu.Lock()
+			missed = err
+			mu.Unlock()
+		}
 	}
 	erasure = a.deleteAccount(member, memberPassword, "")
 	wg.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if missed != nil {
+		t.Fatalf("the write never waited for the erasure (%v); it answered %d %s", missed, wrote.status, wrote.body)
+	}
 	return erasure, wrote
 }
 
@@ -123,20 +140,24 @@ func wantErased(t *testing.T, a *app, member *client, erasure response) {
 }
 
 func TestErasureSurvivesADeadlockWithTheMembersOwnEdit(t *testing.T) {
-	for _, holdFor := range []time.Duration{300 * time.Millisecond, longerThanTimeout} {
-		t.Run(holdFor.String(), func(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		waited time.Duration
+	}{{"the edit loses", 0}, {"the erasure loses", longerThanTimeout}} {
+		t.Run(tc.name, func(t *testing.T) {
 			hold := &stepHold{mark: messagesStepMark}
 			a := stepHeldApp(t, hold)
 			admin := a.seedAdmin()
 			alice := a.register(admin, "alice")
 			ch := a.createChannel(admin, "general", "text")
 			msg := a.send(alice, ch, "to be edited")
-			erasure, edit := eraseDuring(a, hold, alice, holdFor, func() response {
+			erasure, edit := eraseDuring(t, a, hold, alice, tc.waited, func() response {
 				return alice.put("/api/channels/"+ch.String()+"/messages/"+msg.String(), map[string]any{"content": "edited from a second device"})
 			})
-			t.Logf("held %v: erasure %d %s; edit %d", holdFor, erasure.status, erasure.body, edit.status)
-			// Held 300 ms, the edit's own deadlock check runs first and the edit
-			// is the victim; held 2.5 s, the erasure's check runs first.
+			t.Logf("held until the edit had waited %v: erasure %d %s; edit %d", tc.waited, erasure.status, erasure.body, edit.status)
+			// Going on as soon as the edit waits, the edit's own deadlock check
+			// runs first and the edit is the victim; after 2.5 s that check is
+			// over and the erasure's runs first.
 			wantErased(t, a, alice, erasure)
 		})
 	}
@@ -154,7 +175,7 @@ func TestErasureThatKeepsLosingDeadlocksAsksToTryAgain(t *testing.T) {
 	ch := a.createChannel(admin, "general", "text")
 	msg := a.send(alice, ch, "to be edited")
 	var n atomic.Int64
-	erasure, _ := eraseDuring(a, hold, alice, longerThanTimeout, func() response {
+	erasure, _ := eraseDuring(t, a, hold, alice, longerThanTimeout, func() response {
 		return alice.put("/api/channels/"+ch.String()+"/messages/"+msg.String(), map[string]any{"content": fmt.Sprintf("edited again %d", n.Add(1))})
 	})
 	if erasure.status != http.StatusServiceUnavailable {
@@ -189,7 +210,7 @@ func TestErasureSurvivesADeadlockWithTheMembersOwnLeave(t *testing.T) {
 	group := groupOf(t, alice, bob, admin)
 	// The leave locks the conversation, then waits for alice's membership row,
 	// which the erasure deleted; the erasure then wants the conversation.
-	erasure, leave := eraseDuring(a, hold, alice, longerThanTimeout, func() response {
+	erasure, leave := eraseDuring(t, a, hold, alice, longerThanTimeout, func() response {
 		return alice.delete("/api/dms/" + group.String() + "/members/@me")
 	})
 	t.Logf("erasure %d %s; leave %d %s", erasure.status, erasure.body, leave.status, leave.body)
@@ -215,7 +236,7 @@ func TestErasureSurvivesADeadlockWithAPinInATalkTheMemberLeads(t *testing.T) {
 	if err := a.db.QueryRow(ctx, `INSERT INTO messages (channel_id, user_id, content) VALUES ($1, $2, 'in the talk') RETURNING id`, talk, alice.user.ID).Scan(&msg); err != nil {
 		t.Fatal(err)
 	}
-	erasure, pin := eraseDuring(a, hold, alice, longerThanTimeout, func() response {
+	erasure, pin := eraseDuring(t, a, hold, alice, longerThanTimeout, func() response {
 		return admin.put("/api/channels/"+talk.String()+"/messages/"+msg.String()+"/pin", nil)
 	})
 	t.Logf("erasure %d %s; pin %d %s", erasure.status, erasure.body, pin.status, pin.body)

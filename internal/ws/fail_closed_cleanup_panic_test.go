@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -139,37 +140,44 @@ func TestAMemberWhoseCleanUpSeatRemovalPanicsLosesTheConnectionButStaysListed(t 
 // internal/ws/perms.go:197-245). The seat ends within the outage plus one
 // retry wait, and never before the outage is over.
 func TestASeatOutlivesAnOutageByAtMostOneRetryWait(t *testing.T) {
+	const base = 20 * time.Millisecond
 	for _, outage := range []time.Duration{50 * time.Millisecond, 300 * time.Millisecond, 700 * time.Millisecond} {
-		f := permtest.NewFixture()
-		var down atomic.Bool
-		svc := perm.NewServiceFrom(func(context.Context, time.Time) (*perm.Snapshot, error) {
-			if down.Load() {
-				return nil, context.DeadlineExceeded
-			}
-			return f.Snapshot(), nil
-		})
-		h := NewHub(nil, nil, nil, nil, svc)
-		h.permRetry.base = 20 * time.Millisecond
-		talk := &core.ChannelInfo{ID: f.Channel(uuid.Nil), Type: core.ChannelTypeVoice}
-		m := testClient(h, auth.User{ID: uuid.New()})
-		h.joinVoice(m, talk)
+		// On the bubble's own clock only the waits take time: a busy machine
+		// cannot push the retries apart.
+		synctest.Test(t, func(t *testing.T) {
+			f := permtest.NewFixture()
+			var down atomic.Bool
+			svc := perm.NewServiceFrom(func(context.Context, time.Time) (*perm.Snapshot, error) {
+				if down.Load() {
+					return nil, context.DeadlineExceeded
+				}
+				return f.Snapshot(), nil
+			})
+			h := NewHub(nil, nil, nil, nil, svc)
+			defer h.Close()
+			h.permRetry.base = base
+			talk := &core.ChannelInfo{ID: f.Channel(uuid.Nil), Type: core.ChannelTypeVoice}
+			m := testClient(h, auth.User{ID: uuid.New()})
+			h.joinVoice(m, talk)
 
-		f.RoleOverwrite(true, talk.ID, f.EveryoneID(), 0, perm.Connect)
-		svc.Invalidate()
-		down.Store(true)
-		start := time.Now()
-		h.PermissionsChanged([]uuid.UUID{m.User.ID})
-		time.AfterFunc(outage, func() { down.Store(false) })
-		for inRoom(h, talk.ID, m.User.ID) && time.Since(start) < 5*time.Second {
-			time.Sleep(time.Millisecond)
-		}
-		took := time.Since(start)
-		// The waits are 20, 40, 80, ... ms: the first retry after the outage
-		// comes at most one wait (under twice the outage, plus base) later.
-		if took < outage || took > 2*outage+100*time.Millisecond {
-			t.Errorf("outage %v: the seat ended after %v", outage, took)
-		}
-		t.Logf("outage %v: seat held %v", outage, took.Round(time.Millisecond))
-		h.Close()
+			f.RoleOverwrite(true, talk.ID, f.EveryoneID(), 0, perm.Connect)
+			svc.Invalidate()
+			down.Store(true)
+			start := time.Now()
+			h.PermissionsChanged([]uuid.UUID{m.User.ID})
+			time.AfterFunc(outage, func() { down.Store(false) })
+			for inRoom(h, talk.ID, m.User.ID) && time.Since(start) < 5*time.Second {
+				time.Sleep(time.Millisecond)
+			}
+			took := time.Since(start)
+			// The waits are 20, 40, 80, ... ms: a retry that failed at x is
+			// followed by one at 2x plus base, so the first one after the outage
+			// comes at twice the outage plus base at the latest (and is seen
+			// within the millisecond this loop looks again).
+			if took < outage || took > 2*outage+base+time.Millisecond {
+				t.Errorf("outage %v: the seat ended after %v", outage, took)
+			}
+			t.Logf("outage %v: seat held %v", outage, took)
+		})
 	}
 }

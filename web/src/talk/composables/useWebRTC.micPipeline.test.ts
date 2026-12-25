@@ -4,7 +4,7 @@ import { toRaw, nextTick } from 'vue'
 import { t } from '../../i18n'
 import { setGamingPttLease } from './useWebRTC'
 import { useToastStore } from '../../stores/toast'
-import { installHarness, FakeAudioContext, type FakeGain, audioElements, fakeStream, fakeTrack, grantMic, joined, negotiate, remoteStreamFor, setup } from './useWebRTC.harness.fixture'
+import { installHarness, FakeAudioContext, type FakeGain, audioElements, fakeStream, fakeTrack, grantMic, joined, negotiate, remoteStreamFor, setup, joinOf } from './useWebRTC.harness.fixture'
 import { suppressor, type SuppressorDouble } from './useWebRTC.noiseSuppressor.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
@@ -396,7 +396,7 @@ describe('native microphone graph rejection handling', () => {
     await join
     await Promise.resolve()
     expect(voice.currentChannelId).toBe('suspended-call')
-    expect(sent).toContainEqual({ type: 'voice_join', payload: { channel_id: 'suspended-call', tab: expect.any(String), busy_reason: true } })
+    expect(sent).toContainEqual(joinOf('suspended-call'))
   })
 
   it('retains microphone transmission when corrupt persisted volume is rejected by the native gain parameter', async () => {
@@ -457,7 +457,7 @@ describe('capture delivery microtasks and microphone source removal', () => {
     await rtc.joinVoiceChannel('device-removed')
     const pc = await negotiate()
     expect(present(pc.senders[0]).track).toBeNull()
-    expect(sent).toContainEqual({ type: 'voice_join', payload: { channel_id: 'device-removed', tab: expect.any(String), busy_reason: true } })
+    expect(sent).toContainEqual(joinOf('device-removed'))
     await rtc.applyAudioSettings()
     expect(present(pc.senders[0]).track).toBeNull()
   })

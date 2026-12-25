@@ -11,7 +11,7 @@ entire communication path.
 | Beta | Usable and maintained, but outstanding acceptance (for example platform signing) keeps it out of Supported. Expect rough edges. |
 | Planned | Requirements exist, but no qualified usable product path is available. |
 
-## Status at 3.3
+## Status at 3.4
 
 Mnema Talk 1.0 was the first release under the
 [API stability contract](api-stability.md): its public surfaces change
@@ -21,14 +21,12 @@ entries, see below); 2.0.0 was a major version for the built-in TURN relay and
 changed no API. 3.0.0 is a major release and contains the changes listed in
 [api-stability.md](api-stability.md#300-changes). What the label does and does not say:
 
-**Supported versions.** Security fixes go to the latest minor release and,
-once a newer minor exists, to the previous minor for 90 days
-([SECURITY.md](../SECURITY.md#supported-versions)). At 3.3.x that means 3.3.x
-and, for 90 days after 3.3.0 (released 2026-11-15), 3.2.x. CI upgrades from 0.8.16,
+**Supported versions.** Only the newest release gets security fixes; older lines
+get none ([SECURITY.md](../SECURITY.md#supported-versions)). CI upgrades from 0.8.16,
 0.9.0, 1.0.0, 1.1.0, 2.0.0, 2.9.12, 2.9.19, 3.0.13, 3.2.1 and 3.3.5 to prove the upgrade path; that is a test, not a
 support promise. Per-version notes: [upgrade.md](upgrade.md).
 
-| Area | Category at 3.3 |
+| Area | Category at 3.4 |
 | --- | --- |
 | Server (Docker, linux/amd64 and arm64), browser app, text chat, roles and permissions, webhooks and bots, notifications, search and onboarding, voice, cameras and screen share in Chromium-based browsers | Supported |
 | Direct messages (two to ten members), blocking and reports, saved messages, forwarding, thread follow, search filters v2, built-in slash commands, reading a Talk's chat without joining | Supported (surfaces introduced in 1.1) |
@@ -124,7 +122,7 @@ devices; run `make e2e` or see [development](development.md#browser-tests-e2e)):
 | Microphone and camera, sealed on every line, with key rotation, late join and reload | Supported | Passes on macOS WebKit; in CI only in `e2e (webkit-macos-calls)` (Playwright's Linux WebKit has no `RTCRtpScriptTransform`, so the app refuses the join there, see below) | Supported |
 | Screen share with viewer-chosen layers (simulcast) | Supported | Passes on macOS WebKit; in CI only in `e2e (webkit-macos-calls)` | Supported (VP8) |
 | Screen share frames advance for the viewer | Supported | Passes on macOS WebKit; in CI only in `e2e (webkit-macos-calls)` | Supported |
-| Required CI check | Yes | No (`e2e (webkit 1/2)` and `e2e (webkit 2/2)`: every spec that does not join a call, plus the refusal spec) | No (`e2e (firefox)`, smoke and sealed-call subset) |
+| Required CI check | Yes | No (`e2e (webkit 1/2)` and `e2e (webkit 2/2)`: every spec that does not join a call, plus the refusal spec) | No (`e2e (firefox)`, a subset: smoke, sealed calls, camera and screen video) |
 | Not covered by the suite | | Real Safari and iOS hardware; calls on Linux WebKit (no frame transform in that build, they pass on macOS WebKit) | Real screen capture |
 
 A real-device call (real camera and microphone, real Google Chrome on macOS,

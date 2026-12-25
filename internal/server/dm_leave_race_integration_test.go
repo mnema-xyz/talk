@@ -6,9 +6,9 @@ import (
 	"context"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // Lane 7 of the defect hunt. An add that waits for the lock of a member's
@@ -24,8 +24,7 @@ func TestAMemberWhoLeftCannotAddAnybodyWithAnAddThatWaitedForTheLeave(t *testing
 		go func() {
 			added <- f.alice.post("/api/dms/"+group.ID.String()+"/members", map[string]any{"user_id": f.dave.user.ID}).status
 		}()
-		// Long enough for the add to reach the lock and wait there.
-		time.Sleep(500 * time.Millisecond)
+		testutil.WaitForLockWaiters(t, f.a.db, 1) // the add waits for the conversation's lock
 	}}
 	if _, _, err := dm.LeaveDM(context.Background(), hookedPool(t, f.a.db, hook), group.ID, f.alice.user.ID); err != nil {
 		t.Fatal(err)

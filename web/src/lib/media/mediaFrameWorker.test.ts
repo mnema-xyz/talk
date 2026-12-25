@@ -3,7 +3,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { requireValue } from '../../test-fixtures.fixture'
 import { openFrame, ReplayWindow, sealFrame, type EpochKeys, type FrameSeal } from './frame'
 import { testAesKey, testEpochKeys, testMember, type TestMember } from './keys.fixture'
-import { PREVIOUS_EPOCH_MS, SEND_GRACE_MS, STALE_SEAL_MS } from './bounds'
+import { PREVIOUS_EPOCH_MS, SEND_GRACE_MS } from './bounds'
+import { LEASE_MS } from './sendPermit'
 
 const previous = globalThis.crypto
 let alice: TestMember
@@ -31,8 +32,12 @@ function open(keys: ReadonlyMap<number, EpochKeys>, packet: Uint8Array) {
 
 interface WorkerScope {
   onrtctransform: ((event: { transformer?: unknown }) => void) | null
+  onmessage?: (event: { data: unknown }) => void
   postMessage?: (data: unknown) => void
 }
+
+/** The page lets the call send. */
+const permit = (scope = globalThis.self as unknown as WorkerScope) => { scope.onmessage?.({ data: { type: 'send', forMs: LEASE_MS } }) }
 
 function asBuffer(data: ArrayBufferLike): ArrayBuffer {
   const view = new Uint8Array(data)
@@ -41,9 +46,9 @@ function asBuffer(data: ArrayBufferLike): ArrayBuffer {
   return copy.buffer
 }
 
-async function frames(direction: 'send' | 'recv', packets: ArrayBufferLike[], commands: unknown[], { named = true, type, mime = 'video/H264', afterCommands, layer, source = 0, posted, dtx }: { posted?: unknown[], named?: boolean, type?: string, mime?: string, afterCommands?: () => void, layer?: unknown, source?: unknown, dtx?: boolean } = {}) {
+async function frames(direction: 'send' | 'recv', packets: ArrayBufferLike[], commands: unknown[], { named = true, type, mime = 'video/H264', afterCommands, layer, source = 0, dtx, permitted = true }: { permitted?: boolean, named?: boolean, type?: string, mime?: string, afterCommands?: (tell: (command: unknown) => void) => void, layer?: unknown, source?: unknown, dtx?: boolean } = {}) {
   vi.resetModules()
-  const scope: WorkerScope = { onrtctransform: null, postMessage(data) { posted?.push(data) } }
+  const scope: WorkerScope = { onrtctransform: null, postMessage() {} }
   vi.stubGlobal('self', scope)
   vi.stubGlobal('crypto', webcrypto)
   await import('./mediaFrameWorker')
@@ -68,8 +73,9 @@ async function frames(direction: 'send' | 'recv', packets: ArrayBufferLike[], co
   })
   scope.onrtctransform?.({})
   scope.onrtctransform?.({ transformer: { readable, writable, options: { port, direction, channelId: 'channel', ...(source === undefined ? {} : { source }), ...(named ? { senderId: 'alice' } : {}), ...(layer === undefined ? {} : { layer }), ...(dtx ? { dtx } : {}) } } })
+  if (permitted) permit(scope)
   for (const command of commands) port.postMessage(command)
-  afterCommands?.()
+  afterCommands?.(command => { port.postMessage(command) })
   for (const data of packets) enqueueFrame({ data: asBuffer(data), ...(type ? { type, getMetadata: () => ({ mimeType: mime }) } : {}) })
   closeStream()
   await done
@@ -167,18 +173,6 @@ describe('media frame worker', () => {
     scope.onrtctransform?.({ transformer: { readable: new ReadableStream(), writable: new WritableStream(), options: { port: { onmessage: null }, direction: 'sideways', channelId: 'channel', senderId: 'alice' } } })
   })
 
-  it('keeps only the two newest epoch keys', async () => {
-    const keys = [await epochKeys(1), await epochKeys(2), await epochKeys(3)]
-    const sealedAt = async (epoch: number) => (await seal({ keys: keys[epoch - 1] as EpochKeys, epoch, channelId: 'channel', senderId: 'alice', plaintext: new Uint8Array([epoch]) }))?.buffer as ArrayBuffer
-    const opened = await frames('recv', [await sealedAt(1), await sealedAt(2), await sealedAt(3)], [
-      { type: 'key', epoch: 1, key: keys[0] },
-      { type: 'key', epoch: 2, key: keys[1] },
-      { type: 'key', epoch: 3, key: keys[2] },
-    ])
-    const plain = opened.map(frame => [...new Uint8Array((frame as { data: ArrayBuffer }).data)])
-    expect(plain).toEqual([[2], [3]])
-  })
-
   it('keeps a video frame parseable and opens it again', async () => {
     const key = await epochKeys(2)
     const nal = [0x61, 0xe0, 0x00, 0x7e, ...Array.from({ length: 64 }, (_, i) => i + 1)]
@@ -190,7 +184,7 @@ describe('media frame worker', () => {
     expect(new Uint8Array((opened[0] as { data: ArrayBuffer }).data)).toEqual(frame)
   })
 
-  it('counts, per publisher, frames it opened, frames from an epoch newer than any key and frames that opened under no key', async () => {
+  it('counts, per publisher, frames it opened and frames that opened under no key, and says so once a second', async () => {
     // The worker reads the monotonic clock.
     let at = 5000
     vi.spyOn(performance, 'now').mockImplementation(() => at)
@@ -214,9 +208,9 @@ describe('media frame worker', () => {
     const finished = new Promise<void>((resolve) => { done = resolve })
     scope.onrtctransform?.({ transformer: { readable, writable: new WritableStream({ close() { done() } }), options: { port, direction: 'recv', channelId: 'channel', senderId: 'alice', source: 0 } } })
     port.onmessage?.({ data: { type: 'key', epoch: 2, key } })
-    // Frames that open under no key are counted whatever their epoch (an old one too); a newer one also says so; once a second.
+    // Whatever their epoch, older or newer than the keys.
     enqueue({ data: asBuffer(await sealedAt(1)) })
-    await vi.waitFor(() => expect(posted).toEqual([{ type: 'stats', senders: { alice: { opened: 0, newer: 0, epoch: -1, legacy: 0, unreadable: 1 } } }]))
+    await vi.waitFor(() => expect(posted).toEqual([{ type: 'stats', senders: { alice: { opened: 0, unreadable: 1 } } }]))
     enqueue({ data: asBuffer(await sealedAt(3)) })
     enqueue({ data: asBuffer(await sealedAt(2)) })
     enqueue({ data: asBuffer(await sealedAt(5)) })
@@ -225,7 +219,7 @@ describe('media frame worker', () => {
     at += 1500
     enqueue({ data: asBuffer(await sealedAt(2)) })
     await vi.waitFor(() => expect(posted).toHaveLength(2))
-    expect(posted[1]).toEqual({ type: 'stats', senders: { alice: { opened: 2, newer: 2, epoch: 5, legacy: 0, unreadable: 2 } } })
+    expect(posted[1]).toEqual({ type: 'stats', senders: { alice: { opened: 2, unreadable: 2 } } })
     close()
     await finished
     vi.mocked(performance.now).mockRestore()
@@ -343,8 +337,10 @@ describe('media frame worker', () => {
     const readable = new ReadableStream({ start(controller) { controller.enqueue({ data: new Uint8Array([1]).buffer }); controller.close() } })
     scope.onrtctransform?.({ transformer: { readable, writable: new WritableStream({ write(chunk) { written.push(chunk) }, close() { done() } }), options: { port, direction: 'send', channelId: 'channel', senderId: 'alice', source: 0 } } })
     port.onmessage?.({ data: { type: 'key', epoch: 1, key } })
+    permit(scope)
     await finished
     expect(written).toEqual([])
+    expect(spent).toHaveBeenCalled()
     spent.mockRestore()
   })
 
@@ -395,17 +391,20 @@ describe('media frame worker', () => {
       now.mockRestore()
     })
 
-    it('does not extend the deadline of an older epoch when yet another one arrives', async () => {
-      const keys = [await epochKeys(33), await epochKeys(34), await epochKeys(35)]
+    it('opens every epoch for as long since it was left, however many follow meanwhile', async () => {
+      const keys = [await epochKeys(33), await epochKeys(34), await epochKeys(35)] as const
       const now = vi.spyOn(performance, 'now')
-      now.mockReturnValue(4_000_000)
-      const opened = await frames('recv', [await sealedAt(keys[1] as EpochKeys, 2, 2), await sealedAt(keys[0] as EpochKeys, 1, 1), await sealedAt(keys[2] as EpochKeys, 3, 3)], [
-        { type: 'key', epoch: 1, key: keys[0], seq: 1 },
-        { type: 'key', epoch: 2, key: keys[1], seq: 2 },
-        { type: 'key', epoch: 3, key: keys[2], seq: 3 },
-      ])
-      // Only the epoch right before the newest is held at all.
-      expect(bytes(opened)).toEqual([[2], [3]])
+      let clock = 4_000_000
+      now.mockImplementation(() => clock)
+      const heard = async (sinceLast: number) => {
+        const commands = [1, 2].map(epoch => ({ type: 'key', epoch, key: keys[epoch - 1], seq: epoch }))
+        const packets = [await sealedAt(keys[1], 2, 2), await sealedAt(keys[0], 1, 1), await sealedAt(keys[2], 3, 3)]
+        // The third key comes 10 s after the second.
+        return bytes(await frames('recv', packets, commands, { afterCommands: (tell) => { clock += 10_000; tell({ type: 'key', epoch: 3, key: keys[2], seq: 3 }); clock += sinceLast } }))
+      }
+      expect(await heard(PREVIOUS_EPOCH_MS - 10_001)).toEqual([[2], [1], [3]])
+      expect(await heard(PREVIOUS_EPOCH_MS - 10_000)).toEqual([[2], [3]])
+      expect(await heard(PREVIOUS_EPOCH_MS)).toEqual([[3]])
       now.mockRestore()
     })
 
@@ -478,18 +477,84 @@ describe('media frame worker', () => {
       expect(opened.map(frame => [...new Uint8Array((frame as { data: ArrayBuffer }).data)])).toEqual([[6]])
     })
 
-    it('seals with the last keys only a little while after the group is gone, until a new key comes', async () => {
-      const old = await epochKeys(27)
+    it('seals nothing any more with keys the call gave up, and opens with them for as long as with those of a group before', async () => {
+      const old = await epochKeys(29)
       const now = vi.spyOn(performance, 'now')
       let clock = 2_000_000
       now.mockImplementation(() => clock)
-      const keyed = [{ type: 'key', epoch: 3, key: old, seq: 1 }, { type: 'stale' }]
-      expect(await frames('send', [new Uint8Array([1]).buffer], keyed)).toHaveLength(1)
-      expect(await frames('send', [new Uint8Array([1]).buffer], keyed, { afterCommands: () => { clock += STALE_SEAL_MS + 1 } })).toEqual([])
-      const fresh = await epochKeys(28)
-      expect(await frames('send', [new Uint8Array([1]).buffer], [...keyed, { type: 'key', epoch: 0, key: fresh, replace: true, seq: 2 }], { afterCommands: () => { clock += STALE_SEAL_MS + 1 } })).toHaveLength(1)
+      const left = [{ type: 'key', epoch: 3, key: old, seq: 1 }, { type: 'leave', seq: 2 }]
+      expect(await frames('send', [new Uint8Array([1]).buffer], left)).toEqual([])
+      const packet = await sealedAt(old, 3, 1)
+      expect(await frames('recv', [packet], left)).toHaveLength(1)
+      expect(await frames('recv', [packet], left, { afterCommands: () => { clock += PREVIOUS_EPOCH_MS + 1 } })).toEqual([])
       now.mockRestore()
     })
+
+    it('keeps the new key when another line delivers late that the ones before were given up', async () => {
+      const [old, fresh] = [await epochKeys(30), await epochKeys(31)]
+      const leave = { type: 'leave', seq: 2 }
+      const keyed = [{ type: 'key', epoch: 3, key: old, seq: 1 }, leave, { type: 'key', epoch: 1, key: fresh, replace: true, seq: 3 }, leave]
+      expect(await frames('send', [new Uint8Array([1]).buffer], keyed)).toHaveLength(1)
+    })
+  })
+})
+
+describe('media frame worker, the permission to send', () => {
+  const at = { now: 3_000_000, wall: 9_000_000 }
+  const frame = new Uint8Array([1]).buffer
+  const wait = (ms: number) => { at.now += ms; at.wall += ms }
+  const say = (data: unknown) => (globalThis.self as unknown as { onmessage: (event: { data: unknown }) => void }).onmessage({ data })
+  const send = (forMs: unknown) => say({ type: 'send', forMs })
+
+  beforeEach(() => {
+    vi.spyOn(performance, 'now').mockImplementation(() => at.now)
+    vi.spyOn(Date, 'now').mockImplementation(() => at.wall)
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  /** What still goes out one frame after the page has done `then`. */
+  async function sealed(then: () => void): Promise<number> {
+    const key = { type: 'key', epoch: 3, key: await epochKeys(50), seq: 1 }
+    return (await frames('send', [frame], [key], { afterCommands: then })).length
+  }
+
+  it('runs out by itself when the page says nothing more', async () => {
+    expect(await sealed(() => { send(4000); wait(3999) })).toBe(1)
+    expect(await sealed(() => { send(4000); wait(4000) })).toBe(0)
+  })
+
+  it('goes on when the page renews it in time, and comes back when it renews it late', async () => {
+    expect(await sealed(() => { send(4000); wait(3000); send(4000); wait(3000) })).toBe(1)
+    expect(await sealed(() => { send(4000); wait(60_000); send(4000) })).toBe(1)
+  })
+
+  it('ends at once when the page says so', async () => {
+    expect(await sealed(() => { send(4000); send(0) })).toBe(0)
+  })
+
+  it('is never longer than ten seconds, and nothing that is no positive number gives one', async () => {
+    expect(await sealed(() => { send(3_600_000); wait(LEASE_MS - 1) })).toBe(1)
+    expect(await sealed(() => { send(3_600_000); wait(LEASE_MS) })).toBe(0)
+    for (const forMs of [undefined, null, '4000', Number.NaN, -1]) expect(await sealed(() => { send(forMs) })).toBe(0)
+  })
+
+  it('runs out during a sleep in which the monotonic clock stood still', async () => {
+    expect(await sealed(() => { send(4000); at.wall += 5000 })).toBe(0)
+  })
+
+  it('is not lengthened by a wall clock that is set back', async () => {
+    expect(await sealed(() => { send(4000); at.wall -= 3_600_000; wait(4000) })).toBe(0)
+  })
+
+  it('is not there before the page gives it', async () => {
+    const key = { type: 'key', epoch: 3, key: await epochKeys(50), seq: 1 }
+    expect(await frames('send', [frame], [key], { permitted: false, afterCommands: () => { say(null); say({ type: 'other' }) } })).toEqual([])
+  })
+
+  it('says nothing about what the member hears', async () => {
+    const key = await epochKeys(51)
+    const packet = requireValue(await seal({ keys: key, epoch: 3, channelId: 'channel', senderId: 'alice', plaintext: new Uint8Array([4]) }))
+    expect(await frames('recv', [packet.buffer], [{ type: 'key', epoch: 3, key }], { afterCommands: () => { send(0) } })).toHaveLength(1)
   })
 })
 
@@ -584,13 +649,10 @@ describe('media frame worker, lines and the retired frame version', () => {
   }
   const V3 = [0x4d, 0x33]
 
-  it('always seals version 3, whatever the key message says about its members', async () => {
+  it('always seals version 3', async () => {
     const key = await epochKeys(51)
     const next = await epochKeys(53)
     expect(await magic([{ type: 'key', epoch: 1, key, seq: 1 }])).toEqual([V3])
-    // Capability fields of an older key message, and capability messages themselves, change nothing.
-    expect(await magic([{ type: 'key', epoch: 1, key, seq: 1, caps: { members: ['alice'], complete: false } }])).toEqual([V3])
-    expect(await magic([{ type: 'key', epoch: 1, key, seq: 1 }, { type: 'caps', epoch: 1, caps: { members: ['alice'], complete: false }, seq: 2 }])).toEqual([V3])
     expect(await magic([{ type: 'key', epoch: 1, key, seq: 1 }, { type: 'key', epoch: 2, key: next, seq: 2 }])).toEqual([V3])
     expect(await magic([{ type: 'key', epoch: 1, key, seq: 1 }, { type: 'key', epoch: 1, key: next, seq: 2, replace: true }])).toEqual([V3])
   })
@@ -641,7 +703,7 @@ describe('media frame worker, lines and the retired frame version', () => {
     expect((await frames('recv', [screen], [...keyed, { type: 'sender', senderId: 'alice' }], { named: false, source: null })).length).toBe(0)
   })
 
-  it('drops version 2 units, reports them per publisher and goes on with version 3', async () => {
+  it('drops version 2 units and goes on with version 3', async () => {
     const key = await epochKeys(56)
     const keyed = [{ type: 'key', epoch: 1, key, seq: 1 }]
     const v3 = asBuffer((await seal({ keys: key, epoch: 1, channelId: 'channel', senderId: 'alice', plaintext: new Uint8Array([3]) }) as Uint8Array).buffer)
@@ -650,10 +712,7 @@ describe('media frame worker, lines and the retired frame version', () => {
     old.set(new Uint8Array(v3, 0, 14))
     old.set(new Uint8Array(v3, 15), 14)
     old[1] = 0x32
-    const posted: unknown[] = []
-    const out = await frames('recv', [old.buffer, old.buffer, v3], keyed, { posted })
+    const out = await frames('recv', [old.buffer, old.buffer, v3], keyed)
     expect(out.map(frame => [...new Uint8Array((frame as { data: ArrayBuffer }).data)])).toEqual([[3]])
-    const stats = posted.find((message): message is { type: 'stats', senders: Record<string, { legacy: number }> } => (message as { type?: string }).type === 'stats')
-    expect(stats?.senders.alice?.legacy).toBeGreaterThan(0)
   })
 })

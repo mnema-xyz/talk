@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 	"time"
@@ -142,5 +143,27 @@ func TestSnapshotOfFreshConnection(t *testing.T) {
 func TestBlockedUDPWritesCountsNothingInAHealthyProcess(t *testing.T) {
 	if n := blockedUDPWrites(); n != 0 {
 		t.Fatalf("blocked writes = %d", n)
+	}
+}
+
+// The server gives a seat only to a page that names its tab and hands in a
+// package of the usual form (internal/ws/groupline/usablekey.go).
+func TestEachMemberAsksForASeatAsAPageDoes(t *testing.T) {
+	first, second := voiceJoin("talk"), voiceJoin("talk")
+	if first["channel_id"] != "talk" || first["media"] != 2 {
+		t.Errorf("%v", first)
+	}
+	if tab, _ := first["tab"].(string); tab == "" || len(tab) > 64 || tab == second["tab"] {
+		t.Errorf("tabs %q and %q", first["tab"], second["tab"])
+	}
+	pkg, _ := first["group"].(map[string]any)["package"].([]byte)
+	other, _ := second["group"].(map[string]any)["package"].([]byte)
+	if len(pkg) != 8+3*33 || bytes.Equal(pkg, other) {
+		t.Fatalf("a package of %d bytes, or twice the same", len(pkg))
+	}
+	for i := range 3 {
+		if key := pkg[8+33*i:][:33]; key[0] != 32 || key[32]&0xc0 != 0 {
+			t.Errorf("key %d: % x", i, key)
+		}
 	}
 }

@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import { apiFetch, responseString, responseUserId, leaveTalks, leaveAndClose } from './helpers'
+import { apiFetch, expectNewFrames, responseString, responseUserId, leaveTalks, leaveAndClose } from './helpers'
 import { randomBytes } from 'node:crypto'
 import { test, expect } from './fixtures'
 
@@ -48,11 +48,11 @@ async function signIn(page: Page, username: string, password: string) {
   await expect(dialog).toBeHidden()
 }
 
-// What the viewer's stage plays: the stream and track it is built on, and how many frames it has presented.
+// What the viewer's stage plays: the stream and track it is built on.
 const playing = (page: Page) => page.getByTestId('stage').locator('video').evaluate(v => {
   if (!(v instanceof HTMLVideoElement)) throw new Error('Expected video')
   const stream = v.srcObject instanceof MediaStream ? v.srcObject : null
-  return { streamId: stream?.id ?? '', trackId: stream?.getVideoTracks()[0]?.id ?? '', frames: v.getVideoPlaybackQuality().totalVideoFrames }
+  return { streamId: stream?.id ?? '', trackId: stream?.getVideoTracks()[0]?.id ?? '' }
 })
 
 // What the sharer sends: the screen line's track and its frame-rate cap.
@@ -88,7 +88,7 @@ test('changing frame rate in a running stream keeps the stream, the capture and 
   await expect(card).toBeVisible()
   await card.getByRole('button', { name: 'Ansehen' }).click()
   await expect(viewer.getByTestId('stage')).toHaveAttribute('data-stage-source', sharerId)
-  await expect.poll(async () => (await playing(viewer)).frames, { timeout: 20_000 }).toBeGreaterThan(5)
+  await expectNewFrames(viewer.getByTestId('stage').locator('video'), 20_000)
   const before = { viewer: await playing(viewer), sender: await sending(sharer) }
   expect(before.sender.maxFramerate).toBe(30)
 
@@ -99,8 +99,7 @@ test('changing frame rate in a running stream keeps the stream, the capture and 
   await expect.poll(async () => (await sending(sharer)).maxFramerate).toBe(15)
 
   // The viewer keeps getting new frames, on the same stream and track.
-  const frames = (await playing(viewer)).frames
-  await expect.poll(async () => (await playing(viewer)).frames, { timeout: 15_000 }).toBeGreaterThan(frames + 5)
+  await expectNewFrames(viewer.getByTestId('stage').locator('video'))
   const after = { viewer: await playing(viewer), sender: await sending(sharer) }
   expect(after.viewer.streamId).toBe(before.viewer.streamId)
   expect(after.viewer.trackId).toBe(before.viewer.trackId)

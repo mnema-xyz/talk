@@ -11,13 +11,10 @@ const suffix = Date.now().toString(36)
 let run = 0
 let channel = ''
 
-// What a member sees of a Talk they cannot hear. The split is forced, not waited for: the handshakes
-// that carry the keys are held back from one member while the others change the keys, so that
-// member keeps receiving frames of a newer epoch that it cannot open. The e2e build lets a page
-// shorten the key lifetimes (web/src/lib/media/lifetime.ts); a release build ignores this value.
-const rotateOften = () => {
-  (window as unknown as { __MNEMA_MEDIA_TIMING__: unknown }).__MNEMA_MEDIA_TIMING__ = { rotateMs: 4000, rotateJitterMs: 500, absentMs: 3_600_000, heartbeatMs: 1000, maintenanceMs: 250 }
-}
+// What a member sees of a Talk they cannot hear. The split is forced, not waited for: the commits that
+// carry the keys are held back from one member while another one reloads, which changes the keys. So that
+// member keeps receiving frames that it cannot open. A server that skips a message does it openly, by the
+// number the message had; here the numbers are closed up, or the page would connect again at once.
 
 interface Member { page: Page, id: string, name: string }
 const opened: BrowserContext[] = []
@@ -35,7 +32,6 @@ async function signIn(page: Page, username: string, password: string) {
 async function newMember(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ permissions: ['microphone', 'camera'] })
   opened.push(context)
-  await context.addInitScript(rotateOften)
   return context.newPage()
 }
 
@@ -68,19 +64,23 @@ async function threeMembers(browser: Browser): Promise<Member[]> {
 const row = (page: Page) => page.locator('[data-channel-type="voice"]', { hasText: channel })
 const tileOf = (page: Page, id: string) => page.locator(`[data-participant-tile][data-user-id="${id}"]`)
 
-interface Hold { first: Member, second: Member, victim: Member, hold: (on: boolean) => void }
+interface Hold { first: Member, second: Member, victim: Member, hold: (on: boolean) => Promise<void> }
 
-/** Three members in a Talk; the one with the highest id can have the key handshakes held back. */
+/** Three members in a Talk; the one with the highest id can have the keys held back. */
 async function heldBack(browser: Browser): Promise<Hold> {
-  // The member with the highest id never commits, so the others change the keys without them.
   const [first, second, victim] = await threeMembers(browser) as [Member, Member, Member]
   let holdKeys = false
   await victim.page.routeWebSocket(/\/api\/ws/, (ws) => {
     const server = ws.connectToServer()
+    let heldBefore = 0
     ws.onMessage(message => server.send(message))
     server.onMessage((message) => {
-      if (holdKeys && typeof message === 'string' && (JSON.parse(message) as { type?: string }).type === 'media_handshake') return
-      ws.send(message)
+      const event = JSON.parse(String(message)) as { type?: string, payload?: { n?: number } }
+      const n = event.payload?.n
+      if (!event.type?.startsWith('media_') || n === undefined) return ws.send(message)
+      if (n === 1) heldBefore = 0
+      if (holdKeys && event.type === 'media_commit') heldBefore++
+      else ws.send(JSON.stringify({ ...event, payload: { ...event.payload, n: n - heldBefore } }))
     })
   })
   for (const member of [first, second, victim]) await member.page.reload()
@@ -95,21 +95,26 @@ async function heldBack(browser: Browser): Promise<Hold> {
   }
   await expect(victim.page.getByTestId('tile-unreadable')).toHaveCount(0)
   await expect(victim.page.getByTestId('talk-unreadable-notice')).toHaveCount(0)
-  return { first, second, victim, hold: (on) => { holdKeys = on } }
+  const hold = async (on: boolean) => {
+    holdKeys = on
+    if (on) await second.page.reload()
+  }
+  return { first, second, victim, hold }
 }
 
 test('a member who cannot hear the others is told on their tiles, then offered to join again', async ({ browser }) => {
   test.setTimeout(240_000)
   const { first, second, victim, hold } = await heldBack(browser)
-  hold(true)
+  await hold(true)
   // After a few seconds the tiles of the members they cannot hear say so, without a speaking ring.
   for (const member of [first, second]) {
     const tile = tileOf(victim.page, member.id)
     await expect(tile.getByTestId('tile-unreadable')).toHaveText('Verbindung wird neu aufgebaut', { timeout: 45_000 })
     await expect(tile.locator('[data-tile-frame]')).not.toHaveClass(/ring-mnema-accent/)
   }
-  // The others hold the keys but cannot open that member's frames either: their tile for that member says the same, only theirs.
-  await expect(tileOf(first.page, victim.id).getByTestId('tile-unreadable')).toBeVisible({ timeout: 20_000 })
+  // It goes on sending under the old keys for a moment only, and is told so. The others hold those for half a minute, so
+  // whether its tile there says anything is a matter of seconds; the tiles of those who hear each other never do.
+  await expect(victim.page.getByText('Die anderen hören und sehen dich gerade nicht')).toBeVisible({ timeout: 45_000 })
   await expect(tileOf(first.page, second.id).getByTestId('tile-unreadable')).toHaveCount(0)
   // After 15 s the cut-off member is offered to join again; the others, who miss only one of two, are not.
   const notice = victim.page.getByTestId('talk-unreadable-notice')
@@ -118,7 +123,7 @@ test('a member who cannot hear the others is told on their tiles, then offered t
   await expect(first.page.getByTestId('talk-unreadable-notice')).toHaveCount(0)
 
   // Joining again, with the keys reaching them, ends both.
-  hold(false)
+  await hold(false)
   await victim.page.getByTestId('talk-unreadable-rejoin').click()
   await expectTalkLive(victim.page)
   await expect(notice).toHaveCount(0, { timeout: 45_000 })
@@ -131,7 +136,7 @@ test('a member who cannot hear the others is told on their tiles, then offered t
 test('after a rejoin that did not help the notice only says who does not arrive, and it can be closed', async ({ browser }) => {
   test.setTimeout(300_000)
   const { first, victim, hold } = await heldBack(browser)
-  hold(true)
+  await hold(true)
   const notice = victim.page.getByTestId('talk-unreadable-notice')
   await expect(victim.page.getByTestId('talk-unreadable-rejoin')).toBeVisible({ timeout: 60_000 })
   // The keys are still held back: joining again does not help.
@@ -146,7 +151,7 @@ test('after a rejoin that did not help the notice only says who does not arrive,
   await observeFor(victim.page, 20_000)
   await expect(notice).toHaveCount(0)
   // Heard again: everything goes.
-  hold(false)
+  await hold(false)
   await victim.page.getByRole('button', { name: 'Verlassen' }).first().click()
   await row(victim.page).click()
   await expectTalkLive(victim.page)

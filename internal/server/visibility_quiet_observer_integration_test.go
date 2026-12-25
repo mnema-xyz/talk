@@ -200,7 +200,7 @@ func (w *canaryWorld) busyInStaff(t *testing.T, insiderWS *wsConn) int {
 	ok("new private channel", w.owner.post("/api/admin/channels", map[string]any{"name": "quiet-new", "type": "text", "category_id": w.staffCat}))
 	ok("talk chat", w.insider.post("/api/channels/"+w.staffTalk.String()+"/messages", map[string]any{"content": "in the talk @outsider"}))
 	insiderWS.send("typing", map[string]any{"channel_id": w.staffText})
-	insiderWS.send("voice_join", map[string]any{"channel_id": w.staffTalk})
+	insiderWS.send("voice_join", voiceJoin(w.staffTalk))
 	deadline := time.Now().Add(3 * time.Second)
 	for !slices.Contains(w.a.router.Hub.VoiceMembers(w.staffTalk), w.insider.user.ID) && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
@@ -228,7 +228,7 @@ func (w *canaryWorld) tempTalk(t *testing.T, insiderWS *wsConn) int {
 	lobby := idOf(t, res)
 	w.private(t, "channels", lobby)
 	wantStatus(t, "make lobby", w.owner.patch("/api/admin/channels/"+lobby.String(), map[string]any{"is_lobby": true}), http.StatusOK)
-	insiderWS.send("voice_join", map[string]any{"channel_id": lobby})
+	insiderWS.send("voice_join", voiceJoin(lobby))
 	raw, ok := insiderWS.expect("talk_moved", 3*time.Second)
 	if !ok {
 		t.Fatal("joining the Staff lobby opened no Talk")
@@ -239,7 +239,7 @@ func (w *canaryWorld) tempTalk(t *testing.T, insiderWS *wsConn) int {
 	if err := json.Unmarshal(raw, &moved); err != nil || moved.ChannelID == "" {
 		t.Fatalf("talk_moved: %s", raw)
 	}
-	insiderWS.send("voice_join", map[string]any{"channel_id": moved.ChannelID})
+	insiderWS.send("voice_join", voiceJoin(moved.ChannelID))
 	time.Sleep(300 * time.Millisecond)
 	wantStatus(t, "rename temp", w.insider.patch("/api/talks/"+moved.ChannelID, map[string]any{"name": "quiet-temp"}), http.StatusOK)
 	return 3

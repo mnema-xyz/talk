@@ -1,3 +1,5 @@
+import { vi } from 'vitest'
+import type { WebRTCHandlers } from './stores/chat/state'
 import type { OnboardingState } from './types/rest'
 import type { Channel, ForumTag, Message, User, VoiceUser, Category, ReadState, MediaAttachment } from './types/domain'
 
@@ -110,4 +112,9 @@ export function onboardingStateFixture(overrides: Partial<OnboardingState> = {})
     community_name: '', welcome_text: '', rules_text: '', rules_version: 0, rules_accepted_version: 0,
     rules_pending: false, start_channel_id: null, dismissed_tips: [], welcome_done: true, ...overrides,
   }
+}
+
+/** The voice layer's ears on the connection, all of them recording. */
+export function webRTCHandlers() {
+  return { onOffer: vi.fn(), onCandidate: vi.fn(), onKept: vi.fn(), onKicked: vi.fn(), onTalkMoved: vi.fn(), onMediaGroup: vi.fn(), onAnswered: vi.fn(), onDropped: vi.fn() } satisfies WebRTCHandlers
 }

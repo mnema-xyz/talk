@@ -8,12 +8,11 @@ import { myUserId } from './state'
 import type { VoiceState } from './state'
 import { removeUserVideoStream } from './cameras'
 import { resetCameraFit } from './cameraFit'
-import { handleMediaState } from './screens'
-import { awaitedNoMore, memberDeparted, readFirstList, stopAwaiting } from './awaited'
+import { awaitSharers, handleMediaState } from './screens'
 
 export function setVoiceSnapshot(cs: VoiceState, snapshot: VoiceSnapshot | null) {
   const rooms = snapshot || {}
-  readFirstList(cs, currentUserId() ?? null, rooms)
+  awaitSharers(cs, rooms)
   cs.channelUsers.value = rooms
 }
 
@@ -52,7 +51,7 @@ type JoinUpdate = Extract<VoiceStateUpdate, { action: 'join' }>
 function onUserJoined(cs: VoiceState, update: JoinUpdate, myId: string | null | undefined) {
   const { channel_id, user } = update
   roomOf(cs, channel_id)[user.id] = user
-  awaitedNoMore(cs, user.id)
+  delete cs.awaitedSharers[user.id]
   if (update.started_at) cs.roomStartedAt.value = { ...cs.roomStartedAt.value, [channel_id]: update.started_at }
   if (cs.currentChannelId.value === channel_id && myId && user.id !== myId) {
     playSoundEffect('user_join')
@@ -82,13 +81,13 @@ function maybePlayLeaveSound(leavesCurrentRoom: boolean, user_id: string, myId: 
 function onUserLeft(cs: VoiceState, channel_id: string, user_id: string, myId: string | null | undefined) {
   const room = roomOf(cs, channel_id)
   delete room[user_id]
+  delete cs.awaitedSharers[user_id]
   pruneRoomStarted(cs, channel_id, room)
 
   // A delayed departure from another room must not clear this room's
   // receiver streams or speaking state for a participant who moved here.
   const leavesCurrentRoom = cs.currentChannelId.value === channel_id
   const inActiveRoom = leavesCurrentRoom || !cs.currentChannelId.value
-  memberDeparted(cs, channel_id, user_id, myId ?? null)
   if (inActiveRoom) {
     delete cs.speakingUsers.value[user_id]
     if (hiddenSpeaking.has(cs)) delete hiddenSpeaking.get(cs)?.[user_id]
@@ -194,7 +193,6 @@ export function setChannel(cs: VoiceState, channelId: string | null) {
   cs.isConnected.value = !!channelId
   // Viewers belong to one room.
   if (prev !== channelId) {
-    stopAwaiting(cs)
     cs.screenViewers.value = {}
     cs.screenLayers.value = {}
     cs.receivedLayer.value = {}
@@ -217,7 +215,6 @@ export function disconnect(cs: VoiceState) {
     playSoundEffect('leave')
   }
   cs.isMicTesting.value = false
-  stopAwaiting(cs)
   cs.currentChannelId.value = null
   cs.isConnected.value = false
   cs.isScreenSharing.value = false

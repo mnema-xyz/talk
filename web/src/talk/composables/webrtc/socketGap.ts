@@ -13,9 +13,9 @@
 //  - Stage hand and talk power are explicit clicks whose result comes from the
 //    server's room state, and a reaction lives for seconds: dropping those
 //    leaves nothing that disagrees, and the connection banner is showing.
-//  - A screen share or camera started or stopped during the gap needs nothing:
-//    the server drops the media connection of the lost socket with all its
-//    tracks, and the resume negotiates a new one that announces what is sent.
+//  - A screen share or camera started or stopped during the gap: when the media
+//    connection goes on, the page says again what is on and what is off
+//    (goOnWithConnection in joinMessage.ts). A new one announces what is sent.
 import { watch } from 'vue'
 import type { Cx } from './state'
 

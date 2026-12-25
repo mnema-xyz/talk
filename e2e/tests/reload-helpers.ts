@@ -5,7 +5,7 @@ import { apiFetch, observeFor, responseString } from './helpers'
 import { expect } from './fixtures'
 
 // Shared by reload-split.spec.ts and talk-together.spec.ts: members that are registered once per instance and found
-// again by name, who hears whom, the media handshakes as a browser sees them, and a way to run one member on another
+// again by name, who hears whom, the messages of the media group as a browser sees them, and a way to run one member on another
 // build of the web app than the server's own (the mixed versions of an update day).
 
 const ADMIN_USER = process.env.E2E_ADMIN_USER || 'cool_guy'
@@ -21,23 +21,15 @@ export interface TraceLine { at: number, member: string, dir: 'sent' | 'recv', f
 // Accounts of a throwaway server (its port is unique per run); the password is no secret of anybody and not derived from one.
 const passwordOf = (name: string) => `pw-${PORT}-${name}-reload-accounts`
 
-/** The kind of a media_handshake wire (base64): heartbeat, capability, or the MLS message type in bytes 2 and 3. */
-export function wireKind(wire: string): string {
-  const bytes = Buffer.from(wire, 'base64')
-  if (bytes[0] === 0x4d && bytes[1] === 0x48) return 'heartbeat'
-  if (bytes[0] === 0x4d && bytes[1] === 0x43) return 'capability'
-  const format = ((bytes[2] ?? 0) << 8) | (bytes[3] ?? 0)
-  return ({ 1: 'commit', 3: 'welcome', 5: 'key-package' } as Record<number, string>)[format] ?? `mls-${format}`
-}
-
-/** Keeps every media_handshake the page's sockets send or receive (attach before the first navigation). */
-export function traceHandshakes(page: Page, member: string, sink: TraceLine[], t0: () => number) {
+/** Keeps every message about the media group that the page's sockets send or receive (attach before the first navigation). */
+export function traceGroup(page: Page, member: string, sink: TraceLine[], t0: () => number) {
   page.on('websocket', (socket) => {
     const note = (dir: 'sent' | 'recv') => (frame: { payload: string | Buffer }) => {
       try {
-        const message = JSON.parse(String(frame.payload)) as { type?: string, payload?: { wire?: string, user_id?: string } }
-        if (message.type !== 'media_handshake' || !message.payload?.wire) return
-        sink.push({ at: Date.now() - t0(), member, dir, ...(message.payload.user_id ? { from: message.payload.user_id.slice(0, 8) } : {}), kind: wireKind(message.payload.wire) })
+        const { type = '', payload } = JSON.parse(String(frame.payload)) as { type?: string, payload?: { body?: { by?: string, user_id?: string } } }
+        if (!type.startsWith('media_')) return
+        const from = payload?.body?.by ?? payload?.body?.user_id
+        sink.push({ at: Date.now() - t0(), member, dir, ...(from ? { from: from.slice(0, 8) } : {}), kind: type })
       } catch { /* not JSON */ }
     }
     socket.on('framesent', note('sent'))
@@ -91,7 +83,7 @@ export async function openPeople(browser: import('@playwright/test').Browser, co
     }
     const page = await context.newPage()
     const trace: TraceLine[] = []
-    traceHandshakes(page, name, trace, t0)
+    traceGroup(page, name, trace, t0)
     await page.goto('/')
     if (name === ADMIN_USER) {
       await signIn(page, name, ADMIN_PASSWORD)
@@ -145,7 +137,7 @@ export async function waitUntilHeard(people: Person[], lines: number, limitS: nu
   return { seconds: null, heard }
 }
 
-/** One JSON line per run in RELOAD_OUT, and for a run that did not heal the handshakes of every member in RELOAD_TRACE_DIR. */
+/** One JSON line per run in RELOAD_OUT, and for a run that did not heal the group's messages of every member in RELOAD_TRACE_DIR. */
 /** `quick` is false for a run that did not heal or took over 20 s: those keep their trace. */
 export function record(row: Record<string, unknown>, people: Person[], quick: boolean) {
   const out = process.env.RELOAD_OUT
@@ -154,6 +146,6 @@ export function record(row: Record<string, unknown>, people: Person[], quick: bo
   if (dir && !quick) {
     mkdirSync(dir, { recursive: true })
     const lines = people.flatMap(p => p.trace).sort((a, b) => a.at - b.at)
-    writeFileSync(join(dir, `${row['scenario'] ?? 'run'}-${Date.now()}.json`), JSON.stringify({ row, ids: Object.fromEntries(people.map(p => [p.id.slice(0, 8), p.name])), handshakes: lines }, null, 1))
+    writeFileSync(join(dir, `${row['scenario'] ?? 'run'}-${Date.now()}.json`), JSON.stringify({ row, ids: Object.fromEntries(people.map(p => [p.id.slice(0, 8), p.name])), messages: lines }, null, 1))
   }
 }

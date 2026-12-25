@@ -44,6 +44,11 @@ var capsTimeout = 5 * time.Second
 // for tests.
 var shutdownGrace = 5 * time.Second
 
+// claimTimeout is how long a claim on its way may still take once shutdown
+// began, so a hanging database cannot hold the shutdown up with one. A variable
+// for tests.
+var claimTimeout = 5 * time.Second
+
 // step is part of the transaction that records an attempt.
 type step func(context.Context, pgx.Tx) error
 

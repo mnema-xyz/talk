@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { decodeServerEvent, isIceCandidate, isPresence, isServerEvent, isVoiceUser } from './events'
 import type { ServerEventType } from './events'
@@ -8,6 +10,8 @@ const id = fixtureId(1)
 const room = { channel_id: fixtureId(2), user_id: id }
 const voiceUser = { ...userFixture(), joined_at: FIXTURE_TIMESTAMP, muted: false, deafened: true }
 const reaction = { emoji: '👍', count: 1, users: [id] }
+/** What the Go tests wrote down for a message of the media group. */
+const talkExample = (type: string): unknown => (JSON.parse(readFileSync(join(import.meta.dirname, `../../../internal/ws/groupline/testdata/messages/server-${type}.json`), 'utf8')) as { payload: unknown }).payload
 const examples: Record<ServerEventType, unknown[]> = {
   pong: [{ t: 0 }, { t: 0.5 }],
   server_info: [{ version: '0.4.4' }, { version: '0.8.0', screen_layers: 3 }, { version: '0.8.0', screen_layers: 0 }, { version: '2.2.0', screen_layers: 3, camera_layers: 3 }],
@@ -95,11 +99,14 @@ const examples: Record<ServerEventType, unknown[]> = {
   voice_mute_state: [{ ...room, muted: true, deafened: false }],
   voice_kicked: [{ channel_id: id }, { channel_id: id, reason: 'room_full' }, { channel_id: id, reason: 'missing_permission' }, { channel_id: id, reason: 'talk_rate_limited' }, { channel_id: id, reason: 'talk_unavailable' }, { channel_id: id, reason: 'connection_lost' }, { channel_id: id, reason: 'media_unavailable' }, { channel_id: id, reason: 'joined_elsewhere' }, { channel_id: id, reason: 'voice_taken_over' }, { channel_id: id, reason: 'voice_busy' }],
   talk_leader: [{ channel_id: id, leader_id: id }, { channel_id: id, leader_id: null }],
+  webrtc_kept: [{ channel_id: id }],
   talk_moved: [{ from_channel_id: id, channel_id: fixtureId(2) }],
   stage_hand: [{ ...room, raised: true, at: FIXTURE_TIMESTAMP }, { ...room, raised: false }],
   stage_talk_power: [{ ...room, granted: true }, { ...room, granted: false }],
   talk_reaction: [{ ...room, emoji: '🎉' }, { ...room, emoji: `<:party:${fixtureId(3)}>` }],
-  media_handshake: [{ channel_id: id, user_id: id, wire: 'a' }],
+  media_room: [talkExample('media_room')], media_refused: [talkExample('media_refused')], media_seat: [talkExample('media_seat')],
+  media_lead: [talkExample('media_lead')], media_commit: [talkExample('media_commit')], media_proposal: [talkExample('media_proposal')],
+  media_beat: [talkExample('media_beat')], media_later: [talkExample('media_later')],
   forum_tags_changed: [{ channel_id: id }],
   event_update: [
     {
@@ -166,6 +173,13 @@ function expectCorruptedFieldsRejected(type: string, valid: unknown) {
 }
 
 describe('WebSocket runtime event contracts', () => {
+  it('knows every message of the media group that has an example', () => {
+    for (const type of ['room', 'refused', 'seat', 'lead', 'commit', 'proposal', 'beat', 'later'].map(name => `media_${name}`)) {
+      expect(decodeServerEvent({ type, payload: talkExample(type) }), type).not.toBeNull()
+      expect(() => decodeServerEvent({ type, payload: { ...talkExample(type) as object, n: 'first' } }), type).toThrow(ContractError)
+    }
+  })
+
   it('preserves capacity rejection reasons while rejecting malformed reason values and keeping future ones', () => {
     const event = decodeServerEvent({ type: 'voice_kicked', payload: { channel_id: id, reason: 'room_full' } })
     expect(event?.type).toBe('voice_kicked')

@@ -68,6 +68,24 @@ groups:
         labels: {severity: warn}
         annotations: {summary: "Many voice connections fail: check UDP port range, WEBRTC_ANNOUNCE_IP and TURN"}
 
+      - alert: MnemaTalkMembersWithoutKey
+        # honest members have a key again within seconds, on the slowest links
+        # within half a minute; the metric counts from 30 seconds on
+        expr: mnema_talk_members_without_key > 0
+        for: 2m
+        labels: {severity: warn}
+        annotations:
+          summary: "{{ $value }} member(s) of a Talk have been hearing nobody for more than 2 minutes"
+          description: "Ask them to leave the Talk and join again. If they stay out, let everybody leave that Talk for a moment, or remove the member who came in just before it began. See 'A member of a Talk hears nobody' in doc/operations.md."
+
+      - alert: MnemaTalkKeyChangesInvalid
+        # no page of ours sends these; one member can cause them alone
+        expr: sum(increase(mnema_talk_key_changes_total{result=~"malformed|too_large"}[30m])) > 5
+        labels: {severity: warn}
+        annotations:
+          summary: "Pages send key changes for a Talk that the server cannot accept"
+          description: "A page that was changed, or a bug. Nobody else is harmed as long as MnemaTalkMembersWithoutKey is quiet. See 'A member of a Talk hears nobody' in doc/operations.md."
+
       - alert: MnemaStorageErrors
         expr: sum(increase(mnema_s3_operations_total{result="error"}[15m])) > 5
         labels: {severity: warn}

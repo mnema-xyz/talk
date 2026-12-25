@@ -194,6 +194,7 @@ func (h *Hub) refreshStageSeat(snap *perm.Snapshot, key voiceKey) {
 	for _, c := range h.clientsOf(key.user) {
 		h.applyMediaPolicy(c, snap)
 	}
+	h.applyKeptPolicy(map[uuid.UUID]bool{key.user: true}, snap)
 }
 
 func (h *Hub) lowerHand(key voiceKey) {

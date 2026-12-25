@@ -131,9 +131,7 @@ func (h *Hub) leaveCurrentVoice(c *Client) {
 // another connection of the same user is still in the room. Callers hold
 // c.voiceMu.
 func (h *Hub) leaveVoiceLocked(c *Client, chID uuid.UUID) {
-	if h.SFU != nil {
-		h.SFU.RemovePeer(chID, c.peer())
-	}
+	h.endMedia(c, chID, c.link())
 	h.takeGrace(voiceKey{c.User.ID, chID})
 	c.setVoice(nil)
 	h.removePresenceUnlessPresent(c.User.ID, chID, c)

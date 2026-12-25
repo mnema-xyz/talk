@@ -9,14 +9,15 @@
 // Members: far above what a Talk holds (the SFU forwards every sender to every
 // viewer, so a Talk of 100 senders is already out of reach of one server link).
 //
-// How long one key lives: the committer advances the epoch once it is
-// rotateMs +- jitter old. If the committer is silent (a hung tab) nobody
-// rotates until the others take it for absent and a new committer commits, so
-// the age bound is rotate + jitter + the absence limit + the patience.
+// How long one key lives: every member renews its own key after half an hour, and
+// each renewal is a new key for everybody. A member that does not get that done
+// stops sending when its own key is OWN_KEY_MS old (ownClock.ts), and the
+// key of the group is never older than that.
 import { describe, expect, it } from 'vitest'
 import { planCameraLayers } from '../../talk/lib/cameraLayers'
 import { planScreenLayers } from '../../talk/lib/screenLayers'
-import { ABSENT_MS, DEFAULT_TIMING, MAINTENANCE_MS, ROTATE_JITTER_MS, ROTATE_MS } from './bounds'
+import { DEFAULT_TIMING, MAINTENANCE_MS, ROTATE_JITTER_MS, ROTATE_MS } from './bounds'
+import { OWN_KEY_MS } from './ownClock'
 
 const NIST_LIMIT = 2 ** 32
 // Opus packets of 20 ms: 50 a second, for the microphone and for the sound of a screen share.
@@ -28,14 +29,11 @@ const SCREEN_FPS = sum(planScreenLayers({ fps: 60 }, { width: 3840, height: 2160
 const FRAMES_PER_SECOND_PER_MEMBER = AUDIO_FPS + CAMERA_FPS + SCREEN_FPS
 const MEMBERS = 100
 
-/** The longest a key can live: rotated late by its jitter, with a silent committer that is noticed after the absence limit and the patience. */
-function longestKeyLifeSeconds(): number {
-  return (ROTATE_MS + ROTATE_JITTER_MS + ABSENT_MS + 2 * MAINTENANCE_MS + MAINTENANCE_MS) / 1000
-}
+const longestKeyLifeSeconds = () => OWN_KEY_MS / 1000
 
 describe('the nonce bound of one epoch key', () => {
   it('uses the timing the product ships', () => {
-    expect(DEFAULT_TIMING).toMatchObject({ rotateMs: ROTATE_MS, rotateJitterMs: ROTATE_JITTER_MS, absentMs: ABSENT_MS, maintenanceMs: MAINTENANCE_MS })
+    expect(DEFAULT_TIMING).toMatchObject({ rotateMs: ROTATE_MS, rotateJitterMs: ROTATE_JITTER_MS, maintenanceMs: MAINTENANCE_MS })
   })
 
   it('takes its frame rates from the layers the code plans', () => {

@@ -6,10 +6,10 @@ import (
 	"context"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // Lane 7 of the defect hunt. "The Owner's words (the message or a reply of
@@ -39,16 +39,12 @@ func TestAModeratorsDeleteThatWaitedForTheOwnersReplyKeepsIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	deleted := make(chan int, 1)
-	began := time.Now()
 	go func() { deleted <- mod.delete("/api/channels/" + ch.String() + "/messages/" + root.String()).status }()
-	time.Sleep(500 * time.Millisecond) // the delete reaches the root's lock and waits
+	testutil.WaitForLockWaiters(t, a.db, 1) // the delete waits for the root's lock
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	status := <-deleted
-	if took := time.Since(began); took < 400*time.Millisecond {
-		t.Fatalf("the delete answered after %v: it did not wait for the reply, the interleaving did not happen", took)
-	}
 	kept := a.count(`SELECT COUNT(*) FROM messages WHERE id = $1`, reply) == 1
 	t.Logf("the moderator's delete answered %d; the Owner's reply kept: %v", status, kept)
 	// H-L7-07: the Owner check reads the thread after the root's lock, so it
@@ -83,18 +79,14 @@ func bulkDeleteWhileTheOwnerReplies(t *testing.T, a *app, owner, alice, mod *cli
 		t.Fatal(err)
 	}
 	done := make(chan response, 1)
-	began := time.Now()
 	go func() {
 		done <- mod.post("/api/channels/"+ch.String()+"/messages/bulk-delete", map[string]any{"user_id": alice.user.ID, "count": 1})
 	}()
-	time.Sleep(500 * time.Millisecond)
+	testutil.WaitForLockWaiters(t, a.db, 1) // the bulk delete waits for the root's lock
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	res := <-done
-	if took := time.Since(began); took < 400*time.Millisecond {
-		t.Fatalf("the bulk delete answered after %v: it did not wait for the reply", took)
-	}
 	kept := a.count(`SELECT COUNT(*) FROM messages WHERE id = $1`, reply) == 1
 	rootKept := a.count(`SELECT COUNT(*) FROM messages WHERE id = $1`, root) == 1
 	t.Logf("bulk delete during the Owner's reply answered %d %s; root kept %v, reply kept %v", res.status, res.body, rootKept, kept)

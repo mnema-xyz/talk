@@ -21,7 +21,7 @@ func TestSeatOfAConnectionStillJoiningSurvivesTheCleanUpOfAnother(t *testing.T) 
 	joining := testClient(h, user)
 	ch := voiceCh()
 
-	if _, ok := h.takeSeat(joining, ch); !ok {
+	if _, ok := h.takeSeat(joining, ch, false); !ok {
 		t.Fatal("no seat")
 	}
 	broken.abandon()
@@ -57,7 +57,7 @@ func TestSeatGivenUpDuringAResumeIsTakenAsANewJoin(t *testing.T) {
 	if inRoom(h, ch.ID, user.ID) {
 		t.Fatal("the seat nobody stood for stayed listed")
 	}
-	seat, ok := h.takeSeat(resuming, ch)
+	seat, ok := h.takeSeat(resuming, ch, false)
 
 	if !ok || seat.rejoin {
 		t.Fatalf("seat taken=%t, silent rejoin=%t; want a seat that is announced", ok, seat.rejoin)
@@ -189,7 +189,7 @@ func TestOfTwoTabsJoiningAtOnceTheOneWithTheLivePeerHoldsTheSeat(t *testing.T) {
 	defer h.unregister(replaced)
 	defer h.unregister(live)
 	join := func(c *Client) *sfu.Peer {
-		if _, ok := h.takeSeat(c, ch); !ok {
+		if _, ok := h.takeSeat(c, ch, false); !ok {
 			t.Fatal("no seat")
 		}
 		_, peer, err := media.Join(ch.ID, user.ID, "", func(webrtc.SessionDescription) {}, nil)
@@ -201,10 +201,10 @@ func TestOfTwoTabsJoiningAtOnceTheOneWithTheLivePeerHoldsTheSeat(t *testing.T) {
 	replacedPeer := join(replaced)
 	livePeer := join(live) // replaces the first peer in the SFU
 
-	if !h.seatPeer(live, ch.ID, livePeer, kickJoinedElsewhere) {
+	if !h.seatPeer(live, ch.ID, newMediaLink(live, livePeer), kickJoinedElsewhere) {
 		t.Fatal("the tab with the live peer gave way")
 	}
-	if h.seatPeer(replaced, ch.ID, replacedPeer, kickJoinedElsewhere) {
+	if h.seatPeer(replaced, ch.ID, newMediaLink(replaced, replacedPeer), kickJoinedElsewhere) {
 		t.Fatal("the tab whose peer was replaced took the seat")
 	}
 
