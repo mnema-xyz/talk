@@ -167,7 +167,7 @@ async function talk() {
   await pause(15_000)
   shot('unlocked')
   note('load again')
-  shell('input', 'swipe', '540', '700', '540', '1900', '400')
+  shell('input', 'keyevent', 'KEYCODE_F5')
   await answer(12, 'reload')
   await pause(10_000)
   shot('reloaded')

@@ -142,7 +142,11 @@ jobs:
           chmod +x servers/*
       - name: The phone
         timeout-minutes: 15
-        run: e2e/phone-browsers/android/emulator.sh "system-images;android-37.0;google_apis_playstore;x86_64" "$PWD/out"
+        env:
+          MOUTH: ${{ runner.temp }}/voice.wav
+        run: |
+          node --input-type=module -e "const { writeVoice } = await import('$PWD/e2e/phone-browsers/talk/voice.ts'); writeVoice(process.env.MOUTH, 5)"
+          e2e/phone-browsers/android/emulator.sh "system-images;android-37.0;google_apis_playstore;x86_64" "$PWD/out"
       - name: The Talk
         timeout-minutes: 15
         env:

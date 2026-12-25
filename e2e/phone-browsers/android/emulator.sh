@@ -13,7 +13,8 @@ pactl load-module module-null-sink sink_name=mouth >/dev/null
 pactl load-module module-null-sink sink_name=ear >/dev/null
 pactl set-default-source mouth.monitor
 pactl set-default-sink ear
-sox -n -r 48000 -c 2 -b 16 "$RUNNER_TEMP/tone.wav" synth 30 sine 1000 vol 0.3
+# What the microphone hears: a file of the caller (a voice), or a tone.
+if [ -n "${MOUTH:-}" ]; then cp "$MOUTH" "$RUNNER_TEMP/tone.wav"; else sox -n -r 48000 -c 2 -b 16 "$RUNNER_TEMP/tone.wav" synth 30 sine 1000 vol 0.3; fi
 (while :; do paplay --device=mouth "$RUNNER_TEMP/tone.wav" || sleep 1; done) >/dev/null 2>&1 &
 parec --device=ear.monitor --rate=16000 --channels=1 --format=s16le > "$out/ear.raw" 2>/dev/null &
 date +%s%3N > "$out/ear.start"
