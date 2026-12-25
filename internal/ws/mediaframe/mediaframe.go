@@ -7,7 +7,8 @@ import "encoding/binary"
 // The handshake channel carries three kinds of messages (web/src/lib/media):
 // MLS messages (RFC 9420 MLSMessage: a u16 protocol version, then a u16 wire
 // format) and two fixed-size signed messages beginning with a two-byte magic.
-// The server reads only these few header bytes, never the content: it cannot
+// The server reads only these few header bytes, and the size and the public
+// keys of a key package (keypackage.go), never the content: it cannot
 // tell a genuine message from a forged one (members vet that, end to end), but
 // it can refuse what is not shaped like any of them, so an arbitrary blob
 // cannot be fanned out to the room for every member to decode and verify.
@@ -39,8 +40,10 @@ func WellFormedHandshake(raw []byte) bool {
 		return false
 	}
 	switch binary.BigEndian.Uint16(raw[2:]) {
-	case mlsPublicMessage, mlsWelcome, mlsKeyPackage:
+	case mlsPublicMessage, mlsWelcome:
 		return true
+	case mlsKeyPackage:
+		return usableKeyPackage(raw)
 	}
 	return false
 }
