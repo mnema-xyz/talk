@@ -17,18 +17,13 @@ var ErrNotRecording = errors.New("not a voice recording")
 const (
 	// Five minutes at 48 kHz, plus five seconds so a recording that stops
 	// at 5:00 still fits with the encoder pre-skip and a final frame.
+	// The shortest frame is 2.5 ms, which Safari 18.4 records, so the length
+	// refuses another packet before a count of them could. Firefox records
+	// 20 ms and Chromium 60 ms, which is fewer packets.
 	maxSamples = 48000 * 305
 
 	// The largest Opus packet copied into the file.
 	maxPacket = 1500
-
-	// Safari 18.4 records a 2.5 ms frame, the shortest Opus frame.
-	// Firefox records 20 ms and Chromium 60 ms packets, which is fewer.
-	// This is how many 2.5 ms frames fit into maxSamples.
-	maxPackets = maxSamples / 120
-
-	// The MP4 is the packets plus a few bytes of table per packet.
-	maxOutput = 8 << 20
 )
 
 // Repack reads a WebM/Opus recording and returns a plain MP4. in is not

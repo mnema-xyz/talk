@@ -61,6 +61,13 @@ func TestRefusesOneWrongThing(t *testing.T) {
 		"empty second track":              webm(trackList(oneTrack(ident(1, 0), 1), el([]byte{0xAE}, nil)), clusterOf(simple(1, 0x80, frame))),
 		"no track entry":                  webm(trackList(kind, codec, private), clusterOf(simple(1, 0x80, frame))),
 		"fixed-size lacing":               webm(trackList(oneTrack(ident(1, 0), 1)), clusterOf(simple(1, 0x04, frame))),
+		"no file header":                  recordingOf(0, 1, frame)[len(ebml()):],
+		"cut after an element id":         append(recordingOf(0, 1, frame), 0xEC),
+		"block shorter than its header":   append(recordingOf(0, 1, frame), el([]byte{0xA3}, []byte{0x81, 0, 0})...),
+		"block of unknown size":           append(recordingOf(0, 1, frame), append([]byte{0xA3, 0xFF, 0x81, 0, 0, 0x80, 0x08}, make([]byte, 122)...)...),
+		"track number zero":               webm(trackList(oneTrack(ident(1, 0), 1)), clusterOf(simple(0, 0x80, frame))),
+		"two track types":                 entry(kind, kind, codec, private),
+		"two codecs":                      entry(kind, codec, codec, private),
 		"packet of no frames": webm(trackList(oneTrack(ident(1, 0), 1)),
 			clusterOf(append(simple(1, 0x80, frame), simple(1, 0x80, []byte{0x0B, 0})...))),
 	} {

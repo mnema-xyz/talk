@@ -20,9 +20,6 @@ func (r *recording) mp4() ([]byte, error) {
 	off := uint32(len(file) + len(movie(entry, runs, sizes, nRuns, n, dur, uint32(skip), 0)) + 8)
 	file = append(file, movie(entry, runs, sizes, nRuns, n, dur, uint32(skip), off)...)
 	file = append(file, box("mdat", packetBytes(r.packets))...)
-	if len(file) > maxOutput {
-		return nil, ErrNotRecording
-	}
 	return file, nil
 }
 

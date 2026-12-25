@@ -23,7 +23,9 @@ func TestFourMegabytesStayBounded(t *testing.T) {
 		}
 	})
 	t.Logf("nest %s alloc %d B; full %d B in %s alloc %d B", nestTime, nestAlloc, len(full), fullTime, fullAlloc)
-	if nestTime > 5*time.Second || fullTime > 5*time.Second {
+	// CI runs this with the race detector and coverage, about 100 times slower
+	// than the server. A reader that is not linear would need hours.
+	if nestTime > time.Minute || fullTime > time.Minute {
 		t.Fatalf("nest %s full %s", nestTime, fullTime)
 	}
 	if nestAlloc > 32<<20 || fullAlloc > 32<<20 {

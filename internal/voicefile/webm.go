@@ -166,7 +166,7 @@ func (r *recording) block(b []byte) error {
 	}
 	p := b[n+3:]
 	samples := opusSamples(p)
-	if len(p) > maxPacket || samples == 0 || len(r.packets) >= maxPackets || r.total+uint64(samples) > maxSamples {
+	if len(p) > maxPacket || samples == 0 || r.total+uint64(samples) > maxSamples {
 		return ErrNotRecording
 	}
 	r.total += uint64(samples)

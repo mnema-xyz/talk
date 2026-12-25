@@ -115,6 +115,15 @@ func TestStereoAndBlockGroup(t *testing.T) {
 	}
 }
 
+// maxPackets is how many shortest frames fit into the length. The reader
+// does not count packets: one more frame is over the length first.
+// maxOutput is more than the writer can emit. A packet takes at least six
+// bytes of a four-megabyte input and at most twelve in the tables.
+const (
+	maxPackets = maxSamples / 120
+	maxOutput  = 8 << 20
+)
+
 func TestShortestFramesFillFiveMinutes(t *testing.T) {
 	out, err := Repack(recordingOf(0, maxPackets, []byte{0x80}))
 	if err != nil {
