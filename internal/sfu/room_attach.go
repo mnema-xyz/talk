@@ -111,7 +111,7 @@ func logICEState(peer *Peer, state webrtc.ICEConnectionState, seen *iceObserver)
 		pair, err := selectedPair(peer.PC)
 		if err == nil && pair != nil {
 			attrs = append(attrs, "local", pair.Local.Address, "remote", pair.Remote.Address, "remote_type", pair.Remote.Typ.String())
-			seen.connected(pair)
+			seen.connected(peer.ID, pair)
 		}
 		peer.logger().Info("sfu ice connected", attrs...)
 		metrics.SFUICE.With("connected").Inc()

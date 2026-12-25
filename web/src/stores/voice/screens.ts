@@ -1,5 +1,6 @@
 import { layersShape } from '../../talk/lib/screenLayers'
 import type { MediaState, ScreenLayers, ScreenLayersWanted, ScreenReception, ScreenViewers } from '../../types/events'
+import { serverOffset } from '../../shared/lib/clock'
 import type { VoiceState } from './state'
 import { emitSubscription, screenRequest } from './cameras'
 
@@ -194,21 +195,43 @@ function cleanupEndedScreen(cs: VoiceState, userId: string) {
   }
 }
 
+// I stop waiting for a share that is not live. The server knows my opt-in from
+// the rejoin and forgets it only when a share ends: told nothing, it would send
+// the next one unasked, and choosing to watch that one would change nothing.
+function giveUpWatch(cs: VoiceState, userId: string) {
+  if (cs.watchedScreens.value[userId]) emitSubscription(cs, { kind: 'screen', user_id: userId, on: false })
+  cleanupEndedScreen(cs, userId)
+}
+
 export function handleMediaState(cs: VoiceState, update: Pick<MediaState, 'user_id'> & Partial<Omit<MediaState, 'user_id'>>) {
   if (!update?.user_id) return
+  const wasLive = !!cs.mediaState.value[update.user_id]?.screen
   updateMediaStateEntry(cs, update.user_id, update)
-  if (!update.screen) {
-    cleanupEndedScreen(cs, update.user_id)
-  }
+  if (update.screen) return
+  if (wasLive) cleanupEndedScreen(cs, update.user_id)
+  // Of a sharer who is on the way back the camera can be there before the share.
+  else if (!mayShareAgain(cs, update.user_id)) giveUpWatch(cs, update.user_id)
+}
+
+/** How long a sharer who came back to the Talk gets until the share is live again. */
+const SHARE_RETURN_MS = 10_000
+
+// Whether userId may still bring the share back that I watched: the server
+// restarted and does not list them yet, or they came in a moment ago.
+function mayShareAgain(cs: VoiceState, userId: string): boolean {
+  if (cs.awaited.value[userId]) return true
+  const joined = Date.parse(cs.channelUsers.value[cs.currentChannelId.value ?? '']?.[userId]?.joined_at ?? '')
+  return Date.now() + serverOffset.value - joined < SHARE_RETURN_MS
 }
 
 // The media connection restarted (reconnect): streams are gone and the server
-// announces what is published again. Opt-ins for shares that were live are
-// kept for now; dropEndedWatches retires those the server did not announce.
+// announces what is published again. Opt-ins for shares that were live, or may
+// be again, are kept for now; settleWatches retires those the server did not
+// announce.
 export function resetRemoteMedia(cs: VoiceState) {
   const keep: Record<string, boolean> = {}
   for (const id of Object.keys(cs.watchedScreens.value)) {
-    if (cs.mediaState.value[id]?.screen) keep[id] = true
+    if (cs.mediaState.value[id]?.screen || mayShareAgain(cs, id)) keep[id] = true
   }
   cs.watchedScreens.value = keep
   cs.remoteScreenStreams.value = {}
@@ -224,11 +247,20 @@ export function resetRemoteMedia(cs: VoiceState) {
   syncScreenFocus(cs, null)
 }
 
+/** How long the room state after a rejoin gets to arrive. */
+const ROOM_STATE_GRACE_MS = 5000
 
 // Once the server has announced what is published after a reconnect: a share
-// that ended during the gap is never announced, so retire its opt-in.
-export function dropEndedWatches(cs: VoiceState) {
-  for (const id of Object.keys(cs.watchedScreens.value)) {
-    if (!cs.mediaState.value[id]?.screen) cleanupEndedScreen(cs, id)
-  }
+// that ended during the gap is never announced, so retire its opt-in. After a
+// restart of the server the sharer can come back later than I do: looked at
+// again until each share I watched is live or has had its time.
+export function settleWatches(cs: VoiceState) {
+  const channelId = cs.currentChannelId.value
+  setTimeout(() => {
+    if (cs.currentChannelId.value !== channelId) return
+    const missing = Object.keys(cs.watchedScreens.value).filter(id => !cs.mediaState.value[id]?.screen)
+    const waiting = missing.filter(id => mayShareAgain(cs, id))
+    for (const id of missing) if (!waiting.includes(id)) giveUpWatch(cs, id)
+    if (waiting.length) settleWatches(cs)
+  }, ROOM_STATE_GRACE_MS)
 }
