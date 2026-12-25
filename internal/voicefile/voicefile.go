@@ -23,7 +23,7 @@ const (
 	maxPacket = 1500
 
 	// Safari 18.4 records a 2.5 ms frame, the shortest Opus frame.
-	// Chromium and Firefox record 20 ms frames, which is fewer packets.
+	// Firefox records 20 ms and Chromium 60 ms packets, which is fewer.
 	// This is how many 2.5 ms frames fit into maxSamples.
 	maxPackets = maxSamples / 120
 
