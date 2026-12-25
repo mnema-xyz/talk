@@ -53,6 +53,12 @@ async function answer(seconds, tag) {
 }
 const inFront = () => /mCurrentFocus=.*?\s(\S+\/\S+)\}/.exec(shell('dumpsys', 'window'))?.[1] ?? /topResumedActivity.*?\s(\S+\/\S+)/.exec(shell('dumpsys', 'activity', 'activities'))?.[1] ?? '?'
 
+/** What the phone itself says about whoever records: an app in the background may go on and get silence. */
+function recorders(when) {
+  const lines = shell('dumpsys', 'audio').split('\n').filter(line => /silenced|session:\d+ -- source client/.test(line)).map(line => line.trim().slice(0, 260))
+  note(`${when}: records ${lines.length ? lines.slice(0, 4).join(' || ') : 'nobody'}`)
+}
+
 async function walk(ways) {
   let there = false
   for (const end = Date.now() + 60_000; Date.now() < end && !there;) {
@@ -70,9 +76,11 @@ async function walk(ways) {
   await answer(9, 'first')
   await pause(4000)
   shot('running')
+  recorders('in front')
   note('home')
   shell('input', 'keyevent', 'KEYCODE_HOME')
   await pause(12_000)
+  recorders('at home')
   shot('home')
   note('back')
   await back()
@@ -82,6 +90,7 @@ async function walk(ways) {
   note('lock')
   shell('input', 'keyevent', 'KEYCODE_SLEEP')
   await pause(12_000)
+  recorders('locked')
   note('unlock')
   shell('input', 'keyevent', 'KEYCODE_WAKEUP')
   shell('wm', 'dismiss-keyguard')
@@ -142,6 +151,7 @@ async function talk() {
   note('home')
   shell('input', 'keyevent', 'KEYCODE_HOME')
   await pause(20_000)
+  recorders('at home')
   shot('home')
   note('back')
   await recent()
@@ -150,6 +160,7 @@ async function talk() {
   note('lock')
   shell('input', 'keyevent', 'KEYCODE_SLEEP')
   await pause(40_000)
+  recorders('locked')
   note('unlock')
   shell('input', 'keyevent', 'KEYCODE_WAKEUP')
   shell('wm', 'dismiss-keyguard')
