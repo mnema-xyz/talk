@@ -46,6 +46,18 @@ regexes = [
 ]
 
 [[rules.allowlists]]
+description = "Example values of the media group's rules, held in common by the Go and the web tests: public keys and a hash, no secret"
+condition = "AND"
+regexTarget = "match"
+paths = [
+  '''^internal/ws/groupline/testdata/(?:keys|names)\.json$'''
+]
+regexes = [
+  '''^\s*"?key"\s*:\s*"[0-9a-f]{64}"?\s*,?\s*$''',
+  '''^\s*"?epoch_authenticator"\s*:\s*"[0-9A-Za-z+/]{43}="?\s*,?\s*$'''
+]
+
+[[rules.allowlists]]
 description = "Cargo dependency names, not a credential"
 condition = "AND"
 regexTarget = "match"
