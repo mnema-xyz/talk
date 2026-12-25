@@ -14,6 +14,14 @@ export function withAudioSettings(field: SettingsField, rest: Pick<ToastOptions,
   return { action: audioSettingsAction(field), ...rest }
 }
 
+/** The microphone cannot be opened. Said anew it takes the place of what still stands there: a call that comes back tries again. */
+export function tellMicFailed(key: string) {
+  const toasts = useToastStore()
+  const text = t(key)
+  for (const old of toasts.toasts.filter(toast => toast.text === text)) toasts.dismiss(old.id)
+  toasts.error(text, withAudioSettings('input-device'))
+}
+
 /** Tells the user once per page load, so a browser that cannot do something does not say so on every join. */
 export function noticeOnce(key: string, field?: SettingsField) {
   if (shown.has(key)) return
