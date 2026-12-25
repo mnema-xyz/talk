@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.0](https://github.com/mnema-xyz/talk/compare/v3.3.41...v3.4.0) (2026-12-25)
+
+
+### Features
+
+* **talk:** Talks that hold: after a reload, a lost connection or an update everybody hears everybody again within seconds (please reload every open window once) ([#1074](https://github.com/mnema-xyz/talk/issues/1074)) ([254e430](https://github.com/mnema-xyz/talk/commit/254e430298300b322b647901998d05dac69e9a2a))
+
 ## [3.3.41](https://github.com/mnema-xyz/talk/compare/v3.3.40...v3.3.41) (2026-12-25)
 
 
