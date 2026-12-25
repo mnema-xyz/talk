@@ -877,7 +877,7 @@
     "all": "All messages",
     "mentions": "Mentions only",
     "mute": "Mute",
-    "hintTitle": "Desktop notifications",
+    "hintTitle": "Notifications",
     "hintBody": "Get told about new messages while Mnema Talk runs in the background.",
     "enable": "Enable",
     "notNow": "Not now",
@@ -930,7 +930,7 @@
     },
     "notifications": {
       "title": "Stay in the loop",
-      "body": "Get a desktop notification for new messages while Mnema Talk runs in the background. You can change this per channel at any time."
+      "body": "Get a notification for new messages while Mnema Talk runs in the background. You can change this per channel at any time."
     }
   },
   "skip": {
