@@ -94,6 +94,24 @@
     "fileRemoved": "File removed",
     "fileRemovedNamed": "File removed: {name}"
   },
+  "voiceMessage": {
+    "label": "Voice message, {length}",
+    "play": "Play voice message",
+    "pause": "Pause voice message",
+    "position": "Position in the voice message",
+    "positionText": "{current} of {total}",
+    "seconds": {
+      "one": "{count} second",
+      "other": "{count} seconds"
+    },
+    "minutes": {
+      "one": "{count} minute",
+      "other": "{count} minutes"
+    },
+    "speed": "Speed {rate}×",
+    "failed": "Couldn’t load the voice message.",
+    "gone": "This voice message was deleted."
+  },
   "menu": {
     "adminConsole": "Admin console",
     "legal": "Legal & privacy",

@@ -94,6 +94,24 @@
     "fileRemoved": "Datei entfernt",
     "fileRemovedNamed": "Datei entfernt: {name}"
   },
+  "voiceMessage": {
+    "label": "Sprachnachricht, {length}",
+    "play": "Sprachnachricht abspielen",
+    "pause": "Sprachnachricht anhalten",
+    "position": "Stelle in der Sprachnachricht",
+    "positionText": "{current} von {total}",
+    "seconds": {
+      "one": "{count} Sekunde",
+      "other": "{count} Sekunden"
+    },
+    "minutes": {
+      "one": "{count} Minute",
+      "other": "{count} Minuten"
+    },
+    "speed": "Tempo {rate}×",
+    "failed": "Die Sprachnachricht konnte nicht geladen werden.",
+    "gone": "Diese Sprachnachricht wurde gelöscht."
+  },
   "menu": {
     "adminConsole": "Admin-Konsole",
     "legal": "Rechtliches & Datenschutz",
