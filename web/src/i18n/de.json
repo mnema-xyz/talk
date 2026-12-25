@@ -1377,6 +1377,7 @@
     "memberMuted": "Stummgeschaltet",
     "memberDeafened": "Taub geschaltet",
     "kicked": "Du wurdest aus dem Talk entfernt.",
+    "talkEnded": "Dieser Talk ist beendet.",
     "roomFull": "Dieser Talk ist voll. Versuche es erneut, sobald jemand den Talk verlässt.",
     "connectionLost": "Die Medienverbindung zum Talk ist abgebrochen. Tritt erneut bei, um fortzufahren.",
     "noMediaConnection": "Keine Medienverbindung. Dein Netzwerk blockiert vermutlich UDP zum Server, oder er ist von außen nicht erreichbar. Probiere ein anderes Netzwerk oder frage die Betreiberin oder den Betreiber des Servers.",

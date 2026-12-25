@@ -337,10 +337,11 @@ const KICK_NOTICE: Record<string, string> = {
   media_unavailable: 'voice.mediaUnavailable',
   joined_elsewhere: 'voice.joinedElsewhere',
   voice_busy: 'voice.busy',
+  talk_unavailable: 'voice.talkEnded',
 }
 
 // Reasons this version knows and that are told by the general text of a removal.
-const GENERAL_KICK = new Set(['rules_not_accepted', 'talk_rate_limited', 'talk_unavailable'])
+const GENERAL_KICK = new Set(['rules_not_accepted', 'talk_rate_limited'])
 
 // An admin removed me, or the server refused a full room. The server has
 // already ended or rejected membership, so no voice_leave goes out.

@@ -286,8 +286,8 @@ func TestCloseVoiceChannelEvictsEveryone(t *testing.T) {
 	if member.currentVoice() != nil {
 		t.Fatal("member still in the deleted room")
 	}
-	if n := count(drainTypes(t, member), "voice_kicked"); n != 1 {
-		t.Fatalf("member got %d voice_kicked, want 1", n)
+	if kicked := sentEvents(t, member, "voice_kicked"); len(kicked) != 1 || kicked[0]["reason"] != "talk_unavailable" {
+		t.Fatalf("member got %+v, want one voice_kicked talk_unavailable", kicked)
 	}
 	if inRoom(h, ch.ID, member.User.ID) || inRoom(h, ch.ID, dropped.User.ID) {
 		t.Fatal("presence left in the deleted room")
