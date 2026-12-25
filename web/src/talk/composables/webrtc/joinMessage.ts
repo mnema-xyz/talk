@@ -6,6 +6,7 @@ import { declareCameraLayers } from './cameraLayers'
 import { syncCameraLayers } from './cameraLayerSync'
 import { syncLayers } from './layers'
 import { setupPeerConnection } from './peer'
+import { waitBegan, type Heard } from './returnCall'
 import { socketUp } from './socketGap'
 import type { Cx } from './state'
 
@@ -28,10 +29,19 @@ export function tabId(): string {
  * before it is up, it would be dropped, and the call would wait for an answer forever (a Talk picked right after the
  * page loaded). Null when the join was superseded, or when this page cannot take part.
  */
-export async function enterMediaGroup(cx: Cx, superseded: () => boolean): Promise<Enter | null> {
+export async function enterMediaGroup(
+  cx: Cx,
+  superseded: () => boolean,
+  onWaited?: (began: Heard) => boolean,
+): Promise<Enter | null> {
   const { chat } = cx
+  let began: Heard | null = null
   for (;;) {
-    if (!chat.isConnected) await socketUp(cx)
+    if (!chat.isConnected) {
+      began = waitBegan(began)
+      await socketUp(cx)
+      if (onWaited && !onWaited(began)) return null
+    }
     if (superseded()) return null
     const connection = chat.reconnectCount
     const group = await within(mediaCall().enter(), ENTER_WAIT_MS, null).catch(() => null)

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { channelFixture } from '../../test-fixtures.fixture'
+import { clock } from '../../lib/media/clock'
+import { useSocketStore } from '../../stores/socket'
 import { grantMic, installHarness, joined, setup, joinOf, comesBack } from './useWebRTC.harness.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
@@ -9,6 +11,11 @@ vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
 installHarness()
 
 const of = (sent: { type: string, payload?: unknown }[], type: string) => sent.filter(e => e.type === type)
+
+// These tests jump the wall clock to age the TURN credential. The server itself was just here.
+function serverJustHeard() {
+  useSocketStore().transport().lastHeard = { mono: clock.now(), wall: clock.wall() }
+}
 
 // What a dropped realtime socket costs a call (webrtc/socketGap.ts).
 describe('a lobby join before the realtime socket is up', () => {
@@ -63,6 +70,7 @@ describe('a resume after the TURN credential may have run out', () => {
     const fetchMock = vi.mocked(fetch)
     fetchMock.mockClear()
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60 * 60 * 1000 })
+    serverJustHeard()
     try {
       rtc.rejoinAfterReconnect()
       await flushPromises()
@@ -81,6 +89,7 @@ describe('a resume whose ICE config request stalls', () => {
     const ctx = await joined()
     vi.mocked(fetch).mockClear()
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: Date.now() + 2 * 60 * 60 * 1000 })
+    serverJustHeard()
     return ctx
   }
 

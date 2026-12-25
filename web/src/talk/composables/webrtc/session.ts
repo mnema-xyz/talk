@@ -25,6 +25,7 @@ import { sealingRefusal } from './sealing'
 import { cleanupPeerConnection, handleRemoteCandidate, handleRemoteOffer, setupPeerConnection } from './peer'
 import { stopScreenShare } from './screen'
 import { enterMediaGroup, goOnWithConnection, sendJoin, sendResume, tabId } from './joinMessage'
+import { allowReturn, serverHeard, type Heard } from './returnCall'
 import { cleanupVoiceAudio, startSpeakingDetection } from './voiceAudio'
 
 // The server closed the socket because the media connection has to be a new one (4002), or for a newer tab (4001).
@@ -166,7 +167,7 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   if (ready === 'late') void attachLateMicrophone(cx, capture)
   const sendStream = ready === 'late' ? null : ready
 
-  const group = await enterMediaGroup(cx, superseded)
+  const group = await enterMediaGroup(cx, superseded, began => settledReturn(cx, channelId, began, true))
   if (superseded()) {
     // A capture that was not routed through the pipeline is stopped by nobody else.
     stopStreams(sendStream)
@@ -218,16 +219,30 @@ async function resumeCall(cx: Cx, channelId: string) {
   const gen = st.joinGeneration, connection = chat.reconnectCount
   // The next reconnect resumes by itself.
   const superseded = () => gen !== st.joinGeneration || voice.currentChannelId !== channelId || !chat.isConnected || chat.reconnectCount !== connection
+  // The last sign of the server, not the moment this socket opened: two gaps with no answer between them add up.
+  if (!settledReturn(cx, channelId, serverHeard(), micLive(cx))) return
   // The TURN credential minted at the join may have expired by now (a call can outlive it): a stale config is refetched
   // before a new connection uses it. A stalled request must not keep the call from resuming: after the limit it goes on
   // with the config it has, and a late answer only updates the cache.
   if (iceServersExpired()) await loadIceServersWithin()
-  const group = superseded() ? null : await enterMediaGroup(cx, superseded)
+  const group = superseded() ? null : await enterMediaGroup(cx, superseded, () => settledReturn(cx, channelId, serverHeard(), micLive(cx)))
   if (superseded()) return
   if (!group) return cannotTakePart(cx)
   sendResume(cx, channelId, group)
   // The room state arrives right after the join; a share missing by then ended.
   voice.settleWatches()
+}
+
+/** A microphone that is open, or still on its way: it would open by itself when it arrives. */
+function micLive(cx: Cx): boolean {
+  return !!cx.st.localAudioStream.value || cx.st.micNotice !== null
+}
+
+/** False when the gap is too long: the call has been ended and a notice with Join stays. Camera and screen share only survive a short gap. */
+function settledReturn(cx: Cx, channelId: string, since: Heard, micOn: boolean): boolean {
+  if (allowReturn(cx, since, micOn, () => { void joinVoiceChannel(cx, channelId) })) return true
+  endCall(cx, { notifyServer: cx.st.joinSent && cx.chat.isConnected })
+  return false
 }
 
 /** Without a place in the media group there is no call: the keys could not be made, or the server is another version. */
