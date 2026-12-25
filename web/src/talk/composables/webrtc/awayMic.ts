@@ -16,6 +16,8 @@ export type RawSound = 'sound' | 'silence' | 'hardware' | null
 const SILENT_MS = 3000
 /** A microphone that is silent for longer than this in front (a gate of its own) says nothing by its silence. */
 const PAUSE_MS = 1000
+/** A microphone that was just opened or given back stutters at first: for this long after its first sound pauses mean nothing. */
+const SETTLE_MS = 5000
 /** The sound may be back an instant before the page knows that it is in front. */
 const JUST_NOW_MS = 1000
 
@@ -25,27 +27,28 @@ export interface AwayMic {
   /** The capture gave sound in front, without silent pauses: its silence means something. */
   gives: boolean
   pauses: boolean
-  /** No sound yet since the capture started or the page came back: it is still on its way. */
-  settling: boolean
+  /** The first sound since the capture started or the page came back; 0 while it is still on its way. */
+  soundFrom: number
   silentSince: number
   liftedAt: number
 }
 
-export const createAwayMic = (): AwayMic => ({ marked: ref(false), gives: false, pauses: false, settling: true, silentSince: 0, liftedAt: 0 })
+export const createAwayMic = (): AwayMic => ({ marked: ref(false), gives: false, pauses: false, soundFrom: 0, silentSince: 0, liftedAt: 0 })
 
 /** Another capture: what the one before was like says nothing about it. */
 export function resetAwayWatch(away: AwayMic) {
-  Object.assign(away, { gives: false, pauses: false, settling: true, silentSince: 0 })
+  Object.assign(away, { gives: false, pauses: false, soundFrom: 0, silentSince: 0 })
 }
 
 function lookInFront(away: AwayMic, sound: RawSound, now: number) {
   if (sound === 'sound') {
-    away.settling = false
+    away.soundFrom ||= now
     away.gives = !away.pauses
   }
   if (sound !== 'silence') away.silentSince = 0
-  if (sound === 'hardware' && !away.settling) away.gives = false
-  if (sound !== 'silence' || away.settling) return
+  if (!away.soundFrom || now - away.soundFrom < SETTLE_MS) return
+  if (sound === 'hardware') away.gives = false
+  if (sound !== 'silence') return
   away.silentSince ||= now
   if (now - away.silentSince <= PAUSE_MS) return
   away.pauses = true
@@ -73,7 +76,7 @@ function backInFront(away: AwayMic, now: number) {
   away.liftedAt = 0
   away.silentSince = 0
   // Some phones take seconds to give the microphone back.
-  away.settling = true
+  away.soundFrom = 0
   away.gives = true
   useToastStore().info(t('voice.unheardAway'))
 }

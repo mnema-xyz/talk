@@ -147,6 +147,24 @@ describe('a member whose page is not in front', () => {
     expect(marks()).toEqual([true, false, true])
   })
 
+  it('counts as muted again although the microphone stuttered as it was given back', async () => {
+    const { marks } = await speaking()
+    show('hidden')
+    nothing()
+    await seconds(10)
+    show('visible')
+    room()
+    await seconds(1)
+    nothing()
+    await seconds(1.5)
+    room()
+    await seconds(10)
+    show('hidden')
+    nothing()
+    await seconds(10)
+    expect(marks()).toEqual([true, false, true])
+  })
+
   it('takes no mark and no notice into the next Talk', async () => {
     const { rtc, sent } = await speaking()
     show('hidden')
