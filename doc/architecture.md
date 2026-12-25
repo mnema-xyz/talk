@@ -428,8 +428,9 @@ back), so it needs no public relay ports and cannot reach anything else.
    decoding, no transcoding, no recording. Viewers' keyframe requests (PLI/FIR)
    go to the publisher, rate-limited per track (300 ms), so a burst of
    viewers costs the publisher one keyframe. This rate limit and the SFU's
-   other stored times (the 500 ms in which late packets of a stopped track do
-   not publish it again, a layer's last packet, resends, bitrate measurements)
+   other stored times (the 500 ms in which late packets of a track that was
+   stopped and started at once do not publish it again, a layer's last packet,
+   resends, bitrate measurements)
    follow the monotonic clock, so a step of the host's wall clock moves none
    of them.
 4. **Subscriptions (opt-in).** What each viewer receives is decided per
@@ -454,6 +455,9 @@ back), so it needs no public relay ports and cannot reach anything else.
    cameras on screen, not with everyone who has one on.
 5. **Stop.** `webrtc_screenshare_stop` / `webrtc_camera_stop` unpublish that
    source; the screen opt-ins belong to one share and are dropped with it.
+   Packets that still arrive do not bring it back, however late: the source is
+   published again only after the client said that it is on
+   (`webrtc_screenshare_start`, `webrtc_request_keyframe` with its `source`).
    Leaving, a failed connection or an admin kick removes the peer.
 
 **Codec pinning.** The SFU pins the codec order of the first offer on each

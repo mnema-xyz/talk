@@ -105,25 +105,6 @@ func (r *Room) DispatchKeyframe(viewerID uuid.UUID) {
 	}
 }
 
-// RequestSourceKeyframe asks publisherID for a keyframe of their own video
-// of the given source, e.g. when their screen share (re)starts, so everyone
-// watching gets a decodable picture right away. A track whose first packets
-// have not arrived yet is not published; its viewers get a keyframe when
-// they are added to it.
-func (r *Room) RequestSourceKeyframe(publisherID uuid.UUID, source Source) {
-	r.mu.RLock()
-	var tracks []*TrackInfo
-	for _, info := range r.trackLocals {
-		if info.SenderID == publisherID && info.Source == source && info.Kind == webrtc.RTPCodecTypeVideo {
-			tracks = append(tracks, info)
-		}
-	}
-	r.mu.RUnlock()
-	for _, info := range tracks {
-		info.requestKeyframe()
-	}
-}
-
 func (r *Room) isTrackStaleLocked(info *TrackInfo) bool {
 	return r.peers[info.SenderID] != info.publisher || info.isSuperseded()
 }
@@ -142,10 +123,10 @@ func (r *Room) supersedePreviousCaptureLocked(info *TrackInfo, sourceKey string)
 }
 
 func (r *Room) addTrack(key string, info *TrackInfo) {
-	stale := false
+	published := false
 	safego.Locked(&r.mu, func() {
 		// The publisher may have been replaced while its track was arriving.
-		if stale = r.isTrackStaleLocked(info); stale {
+		if r.isTrackStaleLocked(info) {
 			return
 		}
 		if r.latestSources == nil {
@@ -154,9 +135,15 @@ func (r *Room) addTrack(key string, info *TrackInfo) {
 		sourceKey := trackKey(info.SenderID, string(info.Source))
 		r.supersedePreviousCaptureLocked(info, sourceKey)
 		r.latestSources[sourceKey] = info
+		if info.publisher.sourceStopped(info.Source) {
+			// Its first packets were still on their way when the source was stopped.
+			info.resumeAt.Store(steadyNanos(layerNow()))
+			return
+		}
 		r.trackLocals[key] = info
+		published = true
 	})
-	if stale {
+	if !published {
 		return
 	}
 	if info.group != nil {
@@ -230,17 +217,22 @@ func (t *TrackInfo) supersede() {
 
 // RemoveUserSource unpublishes the user's screen share (with its sound) or
 // camera (the client announces that it stopped sending it) and signals the
-// other peers. The track is published again when its packets resume.
+// other peers. It stays unpublished, whatever packets still arrive, until the
+// client announces that it sends the source again (SourceStarted).
 func (r *Room) RemoveUserSource(userID uuid.UUID, source Source) {
 	if source != SourceScreen && source != SourceCamera {
 		return
+	}
+	if peer := r.peerOf(userID); peer != nil {
+		peer.setSourceStopped(source, true)
 	}
 	r.unpublish(userID, source)
 }
 
 // RevokeUserSource unpublishes a source because the user may no longer send
 // it (their Speak or Video permission was taken away). Unlike the client's
-// own stop it also covers the voice.
+// own stop it also covers the voice, and packets that arrive once the
+// permission is back publish it again.
 func (r *Room) RevokeUserSource(userID uuid.UUID, source Source) {
 	if source != SourceScreen && source != SourceCamera && source != SourceAudio {
 		return

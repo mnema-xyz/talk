@@ -74,6 +74,9 @@ type Options struct {
 	Port int
 	// BindAddr is the address to listen on; empty means every interface.
 	BindAddr string
+	// SessionSecret is the secret that signs the sign-in sessions; the key of
+	// the relay's credentials is derived from it. Required.
+	SessionSecret string
 	// Target reports where the SFU's media sockets are; it is read again
 	// while running, so announced addresses may change.
 	Target func() Target

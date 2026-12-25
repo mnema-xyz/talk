@@ -268,8 +268,9 @@ func TestStoppedLayeredShareResumesForItsViewers(t *testing.T) {
 	if r.sourceCount(pub.id, SourceScreen) != 0 {
 		t.Fatal("a stopped share is still published")
 	}
-	// The publisher's encoders keep running: the share is published again
-	// and its viewer has to opt in again.
+	// The publisher shares again on the same lines: the share is published
+	// again and its viewer has to opt in again.
+	r.SourceStarted(pub.id, SourceScreen)
 	waitSources(t, r, pub.id, SourceScreen, 3)
 	if r.Receives(viewer.id, pub.id, SourceScreen) {
 		t.Fatal("the opt-in survived the stop")

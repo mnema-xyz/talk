@@ -25,7 +25,7 @@ func FuzzParseUsername(f *testing.F) {
 	} {
 		f.Add(s)
 	}
-	a, err := newAuthority()
+	a, err := newAuthority(testSecret)
 	if err != nil {
 		f.Fatal(err)
 	}

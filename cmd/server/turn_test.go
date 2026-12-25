@@ -75,7 +75,7 @@ func TestStartTURNRunsInAutoWithoutExternalTURN(t *testing.T) {
 		}
 		port := probe.LocalAddr().(*net.UDPAddr).Port
 		_ = probe.Close()
-		cfg := &config.Config{WebRTCBuiltinTURN: config.BuiltinTURNAuto, WebRTCBuiltinTURNPort: uint16(port), PublicURL: "http://127.0.0.1:8080"}
+		cfg := &config.Config{WebRTCBuiltinTURN: config.BuiltinTURNAuto, WebRTCBuiltinTURNPort: uint16(port), PublicURL: "http://127.0.0.1:8080", JWTSecret: "session-secret-of-this-test"}
 		var closeRelay func()
 		relay, closeRelay = startTURN(cfg, voice)
 		defer closeRelay()
@@ -109,7 +109,7 @@ func TestStartTURNKeepsRunningWhenThePortIsTaken(t *testing.T) {
 
 	opwarn.Default.Clear(opwarn.TURNUnavailable)
 	t.Cleanup(func() { opwarn.Default.Clear(opwarn.TURNUnavailable) })
-	cfg := &config.Config{WebRTCBuiltinTURN: config.BuiltinTURNOn, WebRTCBuiltinTURNPort: uint16(port), PublicURL: "http://127.0.0.1:8080"}
+	cfg := &config.Config{WebRTCBuiltinTURN: config.BuiltinTURNOn, WebRTCBuiltinTURNPort: uint16(port), PublicURL: "http://127.0.0.1:8080", JWTSecret: "session-secret-of-this-test"}
 	relay, closeRelay := startTURN(cfg, testVoice(t))
 	closeRelay()
 	if relay != nil {

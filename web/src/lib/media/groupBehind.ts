@@ -1,7 +1,9 @@
 import type { ClientState, KeyPackage, PublicMessage } from 'ts-mls'
+import { clock } from './clock'
 import { OFFER_WAIT_MS, type MediaStep } from './groupParams'
 import { treeMembers } from './groupTree'
 import { GroupSplit } from './groupSplit'
+import { unusableLeaves } from './groupUsable'
 
 /**
  * The commit is the committer's, it verified against my tree, and the rules
@@ -31,6 +33,25 @@ export abstract class GroupBehind extends GroupSplit {
     const seen = super.wasRelayed(id, keyPackage)
     if (!seen) this.unseenAdd = true
     return seen
+  }
+
+  /** The signs of life that count when `state` changes: a member whose leaf cannot be used is taken out in spite of them. */
+  protected aliveIn(state: ClientState): ReadonlyMap<string, number> {
+    const members = treeMembers(state)
+    const unusable = unusableLeaves(state)
+    return new Map([...this.alive].filter(([id]) => !unusable.has(members.get(id) as number)))
+  }
+
+  /** `from` renewed its leaf with one that cannot be used, and I am the committer. */
+  protected mustReplace(renewed: ClientState, from: string): boolean {
+    return this.canCommit(this.room) && unusableLeaves(renewed).has(treeMembers(renewed).get(from) as number)
+  }
+
+  /** The others took that renewal. A commit of mine for the same epoch takes its place with all of them (see conflictNow in group.ts). `states` lead nowhere. */
+  protected async replaceUpdate(from: string, ...states: ClientState[]): Promise<MediaStep> {
+    this.updates.set(from, clock.now())
+    for (const state of states) this.wipeRejected(state)
+    return this.step(await this.commit([]))
   }
 
   /** A commit is about to be vetted: what the last one left says nothing about it. */

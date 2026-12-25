@@ -43,7 +43,8 @@ const (
 	maxOfferBuildFailures = 5
 )
 
-// resumeHoldoff keeps late packets of a stopped video from re-publishing it.
+// resumeHoldoff keeps late packets of a stopped video from re-publishing it
+// when its publisher starts it again at once, or may send it again.
 // Every resume makes a new sender on each viewer's connection, so a source
 // resumes at once only resumeBurst times, then once per resumeRefill (see
 // resumeBudget): a publisher that keeps stopping and sending cannot push its
@@ -67,8 +68,9 @@ type TrackInfo struct {
 	publisher *Peer
 	ssrc      uint32
 	lastPLI   atomic.Int64 // steadyNanos of the last keyframe request
-	// resumeAt (steadyNanos, 0 = live) is set when the publisher announced the
-	// stop; packets arriving after it publish the track again.
+	// resumeAt (steadyNanos, 0 = live) is set when the source was stopped;
+	// packets arriving after it publish the track again once the publisher
+	// started the source again (see Peer.stopped).
 	resumeAt atomic.Int64
 	// A replaced capture must never resume or forward alongside its successor.
 	superseded atomic.Bool
@@ -104,7 +106,10 @@ func (t *TrackInfo) sameCapture(o *TrackInfo) bool {
 
 type Peer struct {
 	// denied is the SourceSet the user may not publish.
-	denied    atomic.Uint32
+	denied atomic.Uint32
+	// stopped is the SourceSet the client said it stopped and has not started
+	// again since (see RemoveUserSource and SourceStarted).
+	stopped   atomic.Uint32
 	ID        uuid.UUID
 	PC        *webrtc.PeerConnection
 	SendOffer func(offer webrtc.SessionDescription)

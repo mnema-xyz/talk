@@ -307,3 +307,20 @@ func requireAnswerType(answer webrtc.SessionDescription) error {
 	}
 	return nil
 }
+
+// remoteState is the remote description of a connection, taken before an
+// answer to tell whether a refused answer was applied nonetheless. Pion
+// replaces the description whenever it applies an answer. The signaling state
+// is deliberately not part of it: the server's next offer changes that state
+// on its own, at any time.
+type remoteState struct {
+	current *webrtc.SessionDescription
+}
+
+func remoteStateOf(pc *webrtc.PeerConnection) remoteState {
+	return remoteState{pc.CurrentRemoteDescription()}
+}
+
+func (s remoteState) unchanged(pc *webrtc.PeerConnection) bool {
+	return pc.CurrentRemoteDescription() == s.current
+}

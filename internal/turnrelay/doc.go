@@ -15,8 +15,8 @@
 //
 // The guard layers, outermost first:
 //
-//   - credentials: short-lived, signed with a secret generated at start-up,
-//     naming one member (creds.go); allocating and refreshing re-checks that
+//   - credentials: short-lived, signed with a key derived from the session
+//     secret, naming one member (creds.go); allocating and refreshing re-checks that
 //     the member may still join voice;
 //   - rate limits per source address, quotas per member and in total, a byte
 //     rate and an idle timeout per allocation (limit.go, guard.go);

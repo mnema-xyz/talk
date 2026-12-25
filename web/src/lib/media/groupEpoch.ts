@@ -1,6 +1,7 @@
 import {
   createCommit,
   defaultProposalTypes,
+  isDefaultProposal,
   mlsExporter,
   zeroOutUint8Array,
   type ClientState,
@@ -16,6 +17,7 @@ import { CONFLICT_MS, type MediaStep } from './groupParams'
 import { sameBytes, wipeConsumed, treeMembers, leafIdentities, frameVerifiers, mlsContext } from './groupTree'
 import { GroupBase } from './groupBase'
 import { addedIds } from './groupEntry'
+import { unusableLeaves } from './groupUsable'
 import { commitMessage, dropAbsent, retainedPrevious, type CommitResult, type SealedCommit } from './groupEpochCommit'
 
 type EpochMaterial = {
@@ -305,11 +307,19 @@ export abstract class GroupEpoch extends GroupBase {
     const previous = this.state
     this.added = addedIds(extraProposals)
     try {
-      return await this.createCommitWires(previous, extraProposals, renewal)
+      return await this.createCommitWires(previous, renewal ? extraProposals : [...extraProposals, ...this.unusableRemovals(previous, extraProposals)], renewal)
     } finally {
       // Read when the epoch starts: a commit that did not start one leaves nothing behind.
       this.added = new Set()
     }
+  }
+
+  /** Takes out the leaves that cannot be used (groupUsable.ts), except those `proposals` remove already. */
+  private unusableRemovals(state: ClientState, proposals: readonly Proposal[]): Proposal[] {
+    const leaves = unusableLeaves(state)
+    leaves.delete(state.privatePath.leafIndex)
+    for (const proposal of proposals) if (isDefaultProposal(proposal) && proposal.proposalType === defaultProposalTypes.remove) leaves.delete(proposal.remove.removed)
+    return [...leaves].map(removed => ({ proposalType: defaultProposalTypes.remove, remove: { removed } }))
   }
 
   private async createCommitWires(previous: ClientState, extraProposals: Proposal[], renewal: boolean): Promise<Uint8Array[]> {

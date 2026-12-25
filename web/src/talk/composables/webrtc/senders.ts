@@ -82,6 +82,8 @@ export function applyScreenQuality(cx: Cx) {
     if ('contentHint' in track) track.contentHint = streamTuning(quality).contentHint
     if (st.screenSender && track === st.localScreenStream.value?.getVideoTracks()[0]) {
       await tuneSender(st.screenSender, screenSenderParams(cx))
+      // Stopped meanwhile: the server must not hear of a share after its stop.
+      if (track !== st.localScreenStream.value?.getVideoTracks()[0]) return
       // Viewers get a fresh picture at the new size instead of waiting for the next key frame. The server
       // asks for the sharer's own screen on screenshare_start; webrtc_request_keyframe is for videos the sender watches.
       cx.chat.sendWSEvent('webrtc_screenshare_start', {})

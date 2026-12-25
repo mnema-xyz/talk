@@ -9,7 +9,7 @@ import (
 )
 
 func TestAuthorityMintAndCheck(t *testing.T) {
-	a, err := newAuthority()
+	a, err := newAuthority(testSecret)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,9 +34,15 @@ func TestAuthorityMintAndCheck(t *testing.T) {
 			t.Errorf("check(%q) = %v, want malformed", bad, err)
 		}
 	}
-	other, _ := newAuthority()
+	other, err := newAuthority("another-session-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if other.password(user) == pass {
-		t.Fatal("two authorities derive the same password")
+		t.Fatal("two session secrets derive the same password")
+	}
+	if _, err := newAuthority(""); err == nil {
+		t.Fatal("credentials would be signed with a key anyone can derive")
 	}
 }
 

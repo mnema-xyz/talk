@@ -12,9 +12,8 @@ import (
 
 // The wire constants of the handshake framing (see package mediaframe).
 const (
-	mlsVersion10  = 1
-	mlsWelcome    = 3
-	mlsKeyPackage = 5
+	mlsVersion10 = 1
+	mlsWelcome   = 3
 )
 
 // mlsWire is a handshake with the framing of an MLSMessage of the given wire
@@ -49,7 +48,7 @@ func TestMediaHandshakeRelayRefusesUnframedBlobs(t *testing.T) {
 	if got := mediaEvents(t, bob); len(got) != 0 {
 		t.Fatalf("unframed blobs were relayed: %+v", got)
 	}
-	good := mlsWire(mlsKeyPackage, 300)
+	good := mlsWire(mlsWelcome, 300)
 	send(good)
 	got := mediaEvents(t, bob)
 	if len(got) != 1 || got[0]["wire"] != base64.StdEncoding.EncodeToString(good) {

@@ -79,10 +79,10 @@ func (c *Client) handle(eventType string, payload json.RawMessage) {
 	case events.ClientWebrtcLayers:
 		c.handleLayers(payload)
 	case events.ClientWebrtcScreenshareStart:
-		// The sharer's own screen needs a fresh keyframe for its viewers
-		// (DispatchKeyframe would ask for the videos the sharer watches).
+		// The sharer's own screen is on (again) and needs a fresh keyframe for
+		// its viewers (DispatchKeyframe would ask for the videos the sharer watches).
 		if room := c.currentRoom(); room != nil {
-			room.RequestSourceKeyframe(c.User.ID, sfu.SourceScreen)
+			room.SourceStarted(c.User.ID, sfu.SourceScreen)
 		}
 	case events.ClientWebrtcScreenshareStop:
 		c.removeOwnSource(sfu.SourceScreen)
@@ -94,9 +94,9 @@ func (c *Client) handle(eventType string, payload json.RawMessage) {
 }
 
 // ownKeyframeSource reads the optional {source} of webrtc_request_keyframe:
-// "screen" or "camera" asks for a keyframe of the sender's own video of that
-// source (after it changed size or device); without it the request is for the
-// videos the sender watches.
+// "screen" or "camera" says that the sender's own video of that source is on
+// (it started, or changed size or device) and asks for a keyframe of it;
+// without it the request is for the videos the sender watches.
 func ownKeyframeSource(payload json.RawMessage) (sfu.Source, bool) {
 	var req struct {
 		Source string `json:"source"`
@@ -119,7 +119,7 @@ func (c *Client) handleRequestKeyframe(payload json.RawMessage) {
 		return
 	}
 	if source, own := ownKeyframeSource(payload); own {
-		room.RequestSourceKeyframe(c.User.ID, source)
+		room.SourceStarted(c.User.ID, source)
 		return
 	}
 	room.DispatchKeyframe(c.User.ID)

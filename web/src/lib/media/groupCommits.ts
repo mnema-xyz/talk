@@ -22,7 +22,9 @@ export abstract class GroupCommits extends GroupEpoch {
     const usable = vetted ? vetted.usable : proposals
     if (!usable.length) return []
     const wires = await this.commit(usable)
-    if (wires.length || usable.length === 1) this.dropPackages(usable)
+    // Good alone but not together (two that name the same key, say): each on its own, and none is kept to fail again.
+    if (!wires.length && usable.length > 1) for (const proposal of usable) wires.push(...await this.commit([proposal]))
+    this.dropPackages(usable)
     return wires.length && waiting.length > proposals.length ? [...wires, ...await this.commitAdds(others)] : wires
   }
 

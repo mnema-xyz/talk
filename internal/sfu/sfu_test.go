@@ -462,8 +462,9 @@ func TestCameraAndScreenAreForwardedAsSeparateSources(t *testing.T) {
 		t.Fatal("stopping the camera must leave the screen share published")
 	}
 
-	// The publisher keeps sending on the same transceiver (stop and start
-	// again): the camera is published again without a new OnTrack.
+	// The publisher starts it again on the same transceiver: the camera is
+	// published again without a new OnTrack.
+	r.SourceStarted(pub.id, SourceCamera)
 	waitSources(t, r, pub.id, SourceCamera, 1)
 }
 
