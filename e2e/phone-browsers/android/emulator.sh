@@ -5,6 +5,7 @@ set -euo pipefail
 image="$1"; out="$2"
 mkdir -p "$out"
 sudo chmod 666 /dev/kvm
+sudo apt-get update -qq || true
 sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils sox >/dev/null
 pulseaudio --start --exit-idle-time=-1
 pactl load-module module-null-sink sink_name=mouth >/dev/null
