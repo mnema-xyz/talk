@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.3.41](https://github.com/mnema-xyz/talk/compare/v3.3.40...v3.3.41) (2026-12-25)
+
+
+### Bug Fixes
+
+* **talk:** end a call that a server restart ended, and say so ([#1072](https://github.com/mnema-xyz/talk/issues/1072)) ([9e0d9e1](https://github.com/mnema-xyz/talk/commit/9e0d9e1c19b0f8a43ee4bc3cc8b2091c5385ec66))
+* **talk:** keep every voice after a reconnect, and notice a line that carries nothing ([#1071](https://github.com/mnema-xyz/talk/issues/1071)) ([626f57c](https://github.com/mnema-xyz/talk/commit/626f57c312c921bb095b73ff21449384a4b8e75f))
+* **talk:** serve members on every network of the server ([#1070](https://github.com/mnema-xyz/talk/issues/1070)) ([1f53793](https://github.com/mnema-xyz/talk/commit/1f5379326c097b602455a500e7be125c5284dfd9))
+
 ## [3.3.40](https://github.com/mnema-xyz/talk/compare/v3.3.39...v3.3.40) (2026-12-25)
 
 
