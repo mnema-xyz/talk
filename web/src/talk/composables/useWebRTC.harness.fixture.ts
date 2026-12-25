@@ -370,8 +370,15 @@ export function installHarness() {
       el.play = vi.fn(async () => {})
       el.pause = vi.fn()
       // The DOM would only accept a real MediaStream here.
-      Object.defineProperty(el, 'srcObject', { value: null, writable: true })
-      audioElements.push(el)
+      let stream: unknown = null
+      Object.defineProperty(el, 'srcObject', {
+        get: () => stream,
+        set(next: unknown) {
+          // A player kept ready is none of the call's before it gets its first voice.
+          if (next && !audioElements.includes(el)) audioElements.push(el)
+          stream = next
+        }
+      })
       return el
     })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ ice_servers: [] }) }))
