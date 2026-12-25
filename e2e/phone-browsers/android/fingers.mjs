@@ -1,7 +1,7 @@
 // The fingers on the Android emulator: opens the page in each kind of window, presses its buttons, answers the questions,
 // goes home, locks the phone. node fingers.mjs <out> [case ...]
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const [out = 'out', ...only] = process.argv.slice(2)
@@ -116,6 +116,47 @@ const cases = {
   'web-refused': { before: () => { shell('pm', 'revoke', 'test.phone', 'android.permission.RECORD_AUDIO'); shell('pm', 'set-permission-flags', 'test.phone', 'android.permission.RECORD_AUDIO', 'user-fixed') }, open: start('test.phone', 'web-grant'), ways: [1] },
   'web-nokey': { open: start('test.phone.nokey', 'web-grant'), ways: [1] },
 }
+/** The Talk itself, as a member with the phone uses it (talk/call.ts gives the address). */
+async function talk() {
+  name = 'talk'
+  shell('am', 'start', '-a', 'android.intent.action.VIEW', '-p', 'com.android.chrome', '-d', `'${readFileSync(join(out, 'enter.txt'), 'utf8')}'`)
+  const row = () => screen().find(node => node.text.includes('Safari call') && node.high > 10 && node.x > 0)
+  for (let i = 0; i < 20 && !row(); i++) {
+    if (screen().some(node => node.text === 'Open channel list')) { note('the app is there'); shot('app'); await press('Open channel list', 1) }
+    await pause(1500)
+  }
+  shot('drawer')
+  const found = row()
+  if (!found) return note('no row for the Talk')
+  tap(found)
+  note('pressed the Talk')
+  await answer(9, 'join')
+  await pause(12_000)
+  shot('in-talk')
+  note('home')
+  shell('input', 'keyevent', 'KEYCODE_HOME')
+  await pause(20_000)
+  shot('home')
+  note('back')
+  await recent()
+  await pause(10_000)
+  shot('back')
+  note('lock')
+  shell('input', 'keyevent', 'KEYCODE_SLEEP')
+  await pause(40_000)
+  note('unlock')
+  shell('input', 'keyevent', 'KEYCODE_WAKEUP')
+  shell('wm', 'dismiss-keyguard')
+  await pause(15_000)
+  shot('unlocked')
+  note('load again')
+  shell('input', 'swipe', '540', '700', '540', '1900', '400')
+  await answer(12, 'reload')
+  await pause(10_000)
+  shot('reloaded')
+  note('end')
+}
+if (only.includes('talk')) await talk()
 for (const [each, how] of Object.entries(cases)) {
   if (only.length && !only.includes(each)) continue
   name = each

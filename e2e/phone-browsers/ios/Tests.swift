@@ -115,6 +115,51 @@ final class PhoneTests: XCTestCase {
         walk("safari", web: safari, front: { self.safari.activate() }, ways: 4...7)
     }
 
+    /// The Talk itself, as a member with the phone uses it (talk/call.ts gives the address).
+    func testTalk() {
+        name_ = "talk"
+        guard let address = try? String(contentsOfFile: "\(out)/enter.txt", encoding: .utf8), let url = URL(string: address) else { return note("no address") }
+        XCUIDevice.shared.system.open(url)
+        _ = safari.wait(for: .runningForeground, timeout: 30)
+        let menu = safari.webViews.buttons["Open channel list"].firstMatch
+        note("the app \(menu.waitForExistence(timeout: 60) ? "is there" : "is NOT there")")
+        sleep(3)
+        shot("app")
+        let row = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Safari call'")).firstMatch
+        for _ in 0..<4 where !row.isHittable { if menu.exists { menu.tap() }; sleep(2) }
+        shot("drawer")
+        guard row.exists else { return note("no row for the Talk") }
+        row.tap()
+        note("pressed the Talk")
+        answer([safari], seconds: 9, tag: "join")
+        sleep(12)
+        shot("in-talk")
+        note("home")
+        XCUIDevice.shared.press(.home)
+        sleep(20)
+        note("back")
+        safari.activate()
+        sleep(10)
+        shot("back")
+        note("lock")
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(40)
+        note("unlock")
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        safari.activate()
+        sleep(15)
+        shot("unlocked")
+        note("load again")
+        safari.buttons["ReloadButton"].firstMatch.exists ? safari.buttons["ReloadButton"].firstMatch.tap() : safari.swipeDown(velocity: .fast)
+        answer([safari], seconds: 12, tag: "reload")
+        sleep(10)
+        shot("reloaded")
+        note("end")
+    }
+
     func inApp(_ mode: String, as name: String, app: XCUIApplication = XCUIApplication(), ways: ClosedRange<Int> = 1...7) {
         name_ = name
         app.launchArguments = ["-mode", mode, "-url", url(name)]

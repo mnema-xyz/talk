@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   android:
-    if: ${{ !contains(github.event.head_commit.message, '[ios]') }}
+    if: ${{ contains(github.event.head_commit.message, '[android]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -52,7 +52,7 @@ jobs:
           retention-days: 14
 
   iphone:
-    if: ${{ !contains(github.event.head_commit.message, '[android]') }}
+    if: ${{ contains(github.event.head_commit.message, '[ios]') }}
     runs-on: macos-15-intel
     timeout-minutes: 75
     concurrency:
@@ -81,3 +81,139 @@ jobs:
           name: iphone
           path: out/
           retention-days: 14
+
+  # The Talk itself on a phone (talk/call.ts): the released version, with one other member on the machine.
+  server:
+    if: ${{ contains(github.event.head_commit.message, '[talk') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: v3.3.39
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Build
+        run: |
+          (cd web && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
+          mkdir servers
+          flags="-X github.com/mnema-xyz/talk/v3/internal/version.Version=3.3.39"
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "$flags" -o servers/darwin ./cmd/server
+          CGO_ENABLED=0 go build -trimpath -ldflags "$flags" -o servers/linux ./cmd/server
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: servers
+          path: servers/
+          retention-days: 2
+
+  talk-android:
+    needs: server
+    if: ${{ !contains(github.event.head_commit.message, '[talk-ios]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Not while a release needs the machines
+        run: |
+          now="$(date -u +%d%H%M)"
+          if [ "$now" -ge 250515 ] && [ "$now" -lt 250750 ]; then echo "::error::the machines belong to the release now"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: servers
+          path: servers
+      - name: Database, storage, browser
+        run: |
+          docker compose -f e2e/docker-compose.yml up -d --wait
+          e2e/ci-install-deps.sh chromium
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && npx playwright install chromium)
+          # The emulator reaches this machine under this address; the other member shall, too.
+          sudo ip addr add 10.0.2.2/32 dev lo
+          chmod +x servers/*
+      - name: The phone
+        timeout-minutes: 15
+        run: e2e/phone-browsers/android/emulator.sh "system-images;android-36;google_apis_playstore;x86_64" "$PWD/out"
+      - name: The Talk
+        timeout-minutes: 15
+        env:
+          CALL_DATABASE: postgres://mnema:mnema@127.0.0.1:55432/mnema_e2e?sslmode=disable
+          CALL_STORE: http://127.0.0.1:58333
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb reverse tcp:58080 tcp:58080
+          node e2e/phone-browsers/talk/call.ts out servers/linux 10.0.2.2 & call=$!
+          for _ in $(seq 120); do [ -f out/enter.txt ] && break; sleep 1; done
+          node e2e/phone-browsers/android/fingers.mjs out talk || true
+          kill "$call"; wait "$call" || true
+          rm -f out/enter.txt out/*.wav
+          pkill parec || true; sox -t raw -r 16000 -c 1 -e signed -b 16 out/ear.raw out/ear.flac && rm out/ear.raw
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: talk-android
+          path: out/
+          retention-days: 7
+
+  talk-iphone:
+    needs: server
+    if: ${{ !contains(github.event.head_commit.message, '[talk-android]') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    concurrency:
+      group: phone-browsers-machine
+    steps:
+      - name: Not while a release needs the machines
+        run: |
+          now="$(date -u +%d%H%M)"
+          if [ "$now" -ge 250430 ] && [ "$now" -lt 250750 ]; then echo "::error::the machines belong to the release now"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: servers
+          path: servers
+      - name: Database, storage, browser
+        timeout-minutes: 10
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          fetch() { curl -fsSL --retry 3 -o "$1" "$2" && echo "$3  $1" | shasum -a 256 -c - && tar -xzf "$1"; }
+          fetch weed.tar.gz https://github.com/seaweedfs/seaweedfs/releases/download/4.58/darwin_amd64.tar.gz 26a095630f61bf16ea7585cb4ff4eef737a60a10d641a98345e21d4094ff203f
+          fetch postgres.tar.gz https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-x86_64-apple-darwin.tar.gz 9cd649259d6bf4af60a235e772c83853df215b63f4c1967c2eed7f9376aefb89
+          export PATH="$PWD:$(dirname "$(find "$PWD" -name initdb -type f | head -1)"):$PATH"
+          cd "$GITHUB_WORKSPACE"
+          e2e/phone-browsers/talk/setup-mac.sh
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && npx playwright install chromium)
+          chmod +x servers/*
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          ruby -e 'require "xcodeproj"' || sudo gem install xcodeproj --no-document
+      - name: The Talk
+        timeout-minutes: 30
+        env:
+          CALL_DATABASE: postgres://mnema@127.0.0.1:55432/mnema_phone?sslmode=disable
+          CALL_STORE: http://127.0.0.1:38333
+        run: |
+          node e2e/phone-browsers/talk/call.ts "$PWD/out" servers/darwin 127.0.0.1 & call=$!
+          for _ in $(seq 120); do [ -f out/enter.txt ] && break; sleep 1; done
+          e2e/phone-browsers/ios/run.sh "$PWD/out" Talk || true
+          kill "$call"; wait "$call" || true
+          rm -f out/enter.txt out/*.wav
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: talk-iphone
+          path: out/
+          retention-days: 7
