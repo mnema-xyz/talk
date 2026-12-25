@@ -89,6 +89,7 @@ event_comments.json  your comments on community events (the event, your text and
 event_comment_mutes.json  the events whose comment notices you switched off
 wiki_revisions.json  the wiki pages you saved (address, title and text you wrote); the pages stay in the wiki
 system_notices.json  what the system told you (for example that the Owner looked at the activity totals you hide)
+rounds.json     the "Who's in?" rounds you asked or said yes to (ids and times; not who else said yes)
 truncated.json  only present when a list was cut: the files that hold more rows than the archive keeps
 
 The files are meant for machines: file names and keys are in English whatever

@@ -114,6 +114,8 @@ var eraseStatementsAfter = []string{
 	`UPDATE users SET taken_in_by = NULL WHERE taken_in_by = $1`,
 	`DELETE FROM talk_notices WHERE user_id = $1`,
 	`DELETE FROM talk_notice_prefs WHERE user_id = $1`,
+	`DELETE FROM round_answers WHERE user_id = $1`,
+	`DELETE FROM rounds WHERE created_by = $1`,
 	`SELECT set_config('mnema.audit_scrub', 'on', true)`,
 	`UPDATE audit_log SET
 	actor_name  = CASE WHEN actor_id = $1 THEN '' ELSE actor_name END,
@@ -184,6 +186,7 @@ func TestArchiveFilesStayInTheOriginalOrder(t *testing.T) {
 		"wiki_revisions.json",
 		"system_notices.json",
 		"talk_notices.json",
+		"rounds.json",
 		"messages.json",
 	}
 	if len(names) != len(want) {

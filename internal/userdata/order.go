@@ -83,6 +83,8 @@ const (
 	OrderTakenInBy
 	OrderTalkBells
 	OrderTalkNoticePrefs
+	OrderRoundAnswers
+	OrderRounds
 	OrderAuditFlag
 	OrderScrubAudit
 	OrderVoiceTexts
@@ -117,5 +119,6 @@ const (
 	FileWikiRevisions  = 235
 	FileSystemNotices  = 237
 	FileTalkNotices    = 238
+	FileRounds         = 239
 	FileMessages       = 240
 )

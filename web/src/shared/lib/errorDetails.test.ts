@@ -36,6 +36,16 @@ describe('server reasons reach the user in their language', () => {
     expect(errorMessage(code, message)).toMatch(expected)
   })
 
+  it('says who is in, in German', () => {
+    expect(formatDetailMessage('this round is over')).toBe('Dieses „Wer ist dabei?“ ist vorbei.')
+    expect(formatDetailMessage('only members can ask or answer a round')).toBe('Nur Mitglieder können fragen, wer dabei ist, oder selbst dabei sein.')
+    expect(formatDetailMessage('you asked 3 rounds within 10 minutes: try again later')).toBe('Du hast in 10 Minuten schon 3 Mal gefragt. Versuche es später noch einmal.')
+    expect(formatDetailMessage('you have 3 open rounds already')).toBe('Du hast schon 3 offene „Wer ist dabei?“.')
+    expect(formatDetailMessage('this channel has 10 open rounds already')).toBe('In diesem Kanal gibt es schon 10 offene „Wer ist dabei?“.')
+    expect(formatDetailMessage('text is required')).toBe('Text ist erforderlich.')
+    expect(formatDetailMessage('text must be at most 300 characters')).toBe('Text: höchstens 300 Zeichen.')
+  })
+
   it('does not double the full stop after a ban reason that ends with one', () => {
     expect(errorMessage('FORBIDDEN', 'this account is banned: Spam.')).toMatch(/gesperrt: Spam\.$/)
     expect(errorMessage('FORBIDDEN', 'this account is banned until 5 Nov: Spam.')).not.toContain('..')

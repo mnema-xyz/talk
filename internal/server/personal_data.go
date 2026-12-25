@@ -8,6 +8,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/emoji"
 	"github.com/mnema-xyz/talk/v4/internal/later"
 	"github.com/mnema-xyz/talk/v4/internal/push"
+	"github.com/mnema-xyz/talk/v4/internal/round"
 	"github.com/mnema-xyz/talk/v4/internal/sysnotice"
 	"github.com/mnema-xyz/talk/v4/internal/talknotice"
 	"github.com/mnema-xyz/talk/v4/internal/userdata"
@@ -30,5 +31,6 @@ func (c *components) wirePersonalData() {
 	webhook.RegisterAccountData(r)
 	sysnotice.RegisterAccountData(r)
 	talknotice.RegisterAccountData(r)
+	round.RegisterAccountData(r)
 	c.account.SetPersonalData(r)
 }
