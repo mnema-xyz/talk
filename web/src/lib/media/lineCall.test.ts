@@ -28,7 +28,8 @@ function recordingListener() {
 /** Real cryptography does not run on fake timers: turns of the event loop until `done`. */
 async function until(done: () => boolean) {
   const { setImmediate: turn } = await vi.importActual<typeof import('node:timers')>('node:timers')
-  for (let i = 0; i < 5000 && !done(); i++) await new Promise<void>(resolve => { turn(() => resolve()) })
+  // By the real clock (performance is not faked): a slow machine needs more turns, not another result.
+  for (const end = performance.now() + 4000; !done() && performance.now() < end;) await new Promise<void>(resolve => { turn(() => resolve()) })
   expect(done()).toBe(true)
 }
 
