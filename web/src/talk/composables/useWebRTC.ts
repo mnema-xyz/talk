@@ -37,7 +37,9 @@ export function useWebRTC() {
     st: rtc,
     hooks: {
       filterFailed: (audio, model, test) => recoverFilter(cx, audio, model, test),
-      contextStalled: audio => recoverContext(cx, audio)
+      contextStalled: audio => recoverContext(cx, audio),
+      reconnectCall: () => rejoinAfterReconnect(cx),
+      joinAgain: channelId => { void joinVoiceChannel(cx, channelId, { auto: true }) }
     }
   }
   // Leaving the page (reload, navigation) takes the workers and worklets down in

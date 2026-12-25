@@ -12,6 +12,7 @@ import type { SubscribeRequest, ServerEventPayloads } from '../../../types/event
 import { iceServersExpired, loadIceServersWithin } from './iceServers'
 import { withAudioSettings } from './audioNotice'
 import { attachLateMicrophone } from './audioSettings'
+import { callLostAway } from './awayCall'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
 import { closeMediaRoom, mediaConnectionAnnounced, openMediaRoom, resetMediaAnnouncements } from './mediaRoom'
@@ -351,9 +352,11 @@ function handleKicked(cx: Cx, payload: ServerEventPayloads['voice_kicked']) {
   if (payload.channel_id !== voice.currentChannelId) return
   // The browser already explained a failed media connection; the server's
   // notice for the same loss would only repeat it.
-  const explained = payload.reason === 'connection_lost' && mediaConnectionAnnounced()
+  const lost = payload.reason === 'connection_lost'
+  const explained = lost && mediaConnectionAnnounced()
+  if (lost) forgetOwnSeat(cx)
   endCall(cx, { notifyServer: false })
-  if (explained) return
+  if ((lost && callLostAway(cx, payload.channel_id)) || explained) return
   if (payload.reason === 'voice_taken_over') {
     announceTakenOver(payload.channel_id, id => { void joinVoiceChannel(cx, id, { takeover: true }) })
     return

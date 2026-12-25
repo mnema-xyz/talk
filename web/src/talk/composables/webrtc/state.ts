@@ -3,6 +3,7 @@ import type { useVoiceStore } from '../../../stores/voice'
 import type { useChatStore } from '../../../stores/chat'
 import type { FilterNode } from '../../lib/dfn/dfnNode'
 import type { NoiseModel } from '../../lib/dfn/dfnTypes'
+import { createAwayCall, type AwayCall } from './awayCall'
 import { createAwayMic, type AwayMic } from './awayMic'
 import { createPushToTalk } from './pushToTalk'
 import { createStatsPolling } from './statsPolling'
@@ -54,6 +55,8 @@ export interface RtcState {
   noAudioWarned: boolean
   /** Whether the microphone gives nothing because the page is not in front (awayMic.ts). */
   awayMic: AwayMic
+  /** A call that was lost while the page was not in front (awayCall.ts). */
+  awayCall: AwayCall
 
   pc: RTCPeerConnection | null
   /**
@@ -143,6 +146,10 @@ interface Hooks {
   filterFailed(audio: AudioContext, model: NoiseModel, test?: boolean): void
   /** The audio context did not start rendering; the microphone is sent around it. */
   contextStalled(audio: AudioContext): void
+  /** A new media connection for the call I am in. */
+  reconnectCall(): void
+  /** Back into a Talk that I did not leave. */
+  joinAgain(channelId: string): void
 }
 
 /** The context every function of the call modules receives. */
@@ -173,10 +180,9 @@ export function createRtcState(): RtcState {
     loopbackCtx: null,
     callBiquad: null,
     rawAnalyser: null,
-    noAudioStart: 0,
-    noAudioDismissed: false,
-    noAudioWarned: false,
+    noAudioStart: 0, noAudioDismissed: false, noAudioWarned: false,
     awayMic: createAwayMic(),
+    awayCall: createAwayCall(),
     pc: null,
     audioSender: null,
     screenSender: null,

@@ -88,6 +88,13 @@ is in front again or the sound is back, and reads then that the others could not
 touched. Where the browser goes on recording (Safari, a desktop), nothing changes. A microphone that is silent between
 words by itself (a gate in the device) is never judged by its silence.
 
+A phone also takes the network from a browser that is not in front and does not record, so a member who only listens loses
+the media connection. The call is brought back when the page is in front: over a new media connection while the server
+still holds the place, otherwise by joining again, muted or deafened as before. First the page waits for an answer of the
+server, up to 30 seconds, so that it knows what happened meanwhile. It does not go back when somebody removed the member,
+when the member left, joined another Talk or went on on another device, or when the Talk is gone. Notices do not run out
+while nobody sees the page.
+
 ## Start a Talk from a direct message
 
 A conversation has no call of its own. In the header of a direct message
