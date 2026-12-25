@@ -236,7 +236,7 @@ func (t *room) send(talk uuid.UUID, out []groupline.Out) {
 		for _, id := range o.To {
 			m := t.members[id]
 			m.n++
-			m.conn.Deliver(fmt.Appendf(make([]byte, 0, len(head)+len(body)+32), `%s%d,"body":%s}}`, head, m.n, body))
+			m.conn.Deliver(fmt.Appendf(nil, `%s%d,"body":%s}}`, head, m.n, body))
 		}
 	}
 }
