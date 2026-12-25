@@ -51,7 +51,13 @@ async function inTheTalk() {
     answers()
     await later(500)
   }
-  return { ...call, answers, kicked, joins, front }
+  /** Long enough for a join that waits for the microphone to go out without it. */
+  const staysOut = async () => {
+    await later(10_000)
+    expect(joins()).toEqual([])
+    expect(voice.currentChannelId).toBeNull()
+  }
+  return { ...call, answers, kicked, joins, front, staysOut }
 }
 const lostNotices = () => useToastStore().toasts.filter(toast => toast.text === t('voice.connectionLost')).length
 
@@ -98,16 +104,39 @@ describe('a Talk that is lost while the page is not in front', () => {
     expect(lostNotices()).toBe(0)
   })
 
+  it('says once that the microphone is refused, however often it is taken up', async () => {
+    const { kicked, front, voice } = await inTheTalk()
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValue(new DOMException('no', 'NotAllowedError'))
+    for (let i = 0; i < 2; i++) {
+      show('hidden')
+      kicked('connection_lost')
+      await front()
+      await later(10)
+      expect(voice.currentChannelId).toBe('ch-1')
+    }
+    expect(useToastStore().toasts.map(toast => toast.text)).toEqual([t('voice.micDenied')])
+  })
+
+  it('is taken up also when the list still shows the old seat', async () => {
+    const { chat, joins, front } = await inTheTalk()
+    show('hidden')
+    chat.handleWSEvent({ type: 'voice_kicked', payload: { channel_id: 'ch-1', reason: 'connection_lost' } })
+    await front()
+    await grantMic()
+    await later(10)
+    expect(joins()).toHaveLength(1)
+  })
+
   it.each([undefined, 'missing_permission', 'joined_elsewhere', 'voice_taken_over'])('stays lost when the reason is %s', async (reason) => {
-    const { kicked, joins, front } = await inTheTalk()
+    const { kicked, front, staysOut } = await inTheTalk()
     show('hidden')
     kicked(reason)
     await front()
-    expect(joins()).toEqual([])
+    await staysOut()
   })
 
   it('stays where the member went on, on another device, which the phone learns only now', async () => {
-    const { kicked, joins, front, voice, chat } = await inTheTalk()
+    const { kicked, joins, front, voice, chat, staysOut } = await inTheTalk()
     show('hidden')
     kicked('connection_lost')
     await later(60_000)
@@ -117,19 +146,19 @@ describe('a Talk that is lost while the page is not in front', () => {
     voice.channelUsers = { 'ch-2': { me: voiceUserFixture({ id: 'me' }) } }
     chat.uncategorized = [...chat.uncategorized, channelFixture({ id: 'ch-2', type: 'voice' })]
     await front()
-    expect(joins()).toEqual([])
+    await staysOut()
     expect(lostNotices()).toBe(0)
   })
 
   it('is told, not taken up, when the server does not answer', async () => {
-    const { kicked, joins } = await inTheTalk()
+    const { kicked, staysOut } = await inTheTalk()
     show('hidden')
     await later(5000)
     kicked('connection_lost')
     show('visible')
     await later(ANSWER_MS + 1000)
-    expect(joins()).toEqual([])
     expect(lostNotices()).toBe(1)
+    await staysOut()
   })
 
   it('is taken up also after hours', async () => {
@@ -144,22 +173,22 @@ describe('a Talk that is lost while the page is not in front', () => {
   })
 
   it('is told, not taken up, when the Talk is gone', async () => {
-    const { kicked, joins, front, chat } = await inTheTalk()
+    const { kicked, front, chat, staysOut } = await inTheTalk()
     show('hidden')
     kicked('connection_lost')
     chat.uncategorized = []
     await front()
-    expect(joins()).toEqual([])
     expect(lostNotices()).toBe(1)
+    await staysOut()
   })
 
   it('is left alone for another account', async () => {
-    const { kicked, joins, front } = await inTheTalk()
+    const { kicked, front, staysOut } = await inTheTalk()
     show('hidden')
     kicked('connection_lost')
     useAuthStore().user = userFixture({ id: 'someone-else' })
     await front()
-    expect(joins()).toEqual([])
+    await staysOut()
   })
 
   it('gives way to a Talk the member picks first', async () => {

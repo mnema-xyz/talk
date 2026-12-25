@@ -10,7 +10,7 @@ import { t } from '../../../i18n'
 import { within } from '../../../shared/lib/within'
 import type { SubscribeRequest, ServerEventPayloads } from '../../../types/events'
 import { iceServersExpired, loadIceServersWithin } from './iceServers'
-import { withAudioSettings } from './audioNotice'
+import { tellMicFailed } from './audioNotice'
 import { attachLateMicrophone } from './audioSettings'
 import { callLostAway } from './awayCall'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
@@ -71,7 +71,7 @@ async function captureMicrophone(cx: Cx): Promise<MediaStream | null> {
   } catch (err) {
     console.warn('Microphone access denied or unavailable:', err)
     // The join goes on listen-only; say why instead of leaving the user mute.
-    useToastStore().error(t(micErrorKey(err)), withAudioSettings('input-device'))
+    tellMicFailed(micErrorKey(err))
     return null
   } finally {
     // Only the settings and the device menus show the list, so no join waits for it: Firefox answers enumerateDevices only
