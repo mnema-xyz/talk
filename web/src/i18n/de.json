@@ -1794,7 +1794,8 @@
         "crates": "Rust-Bibliotheken im DeepFilterNet-WASM, u. a. tract, ndarray, rustfft.",
         "image": "Basis der Docker-Images von App und Datenbank.",
         "turn": "Optional, als TURN-Server für Verbindungen hinter strikten Firewalls.",
-        "updater": "Optional, aktualisiert auf Wunsch des Admins den App-Container."
+        "updater": "Optional, aktualisiert auf Wunsch des Admins den App-Container.",
+        "transcriber": "Optional, macht auf diesem Server aus Sprachnachrichten Text."
       },
       "sourceBefore": "Den vollständigen Quellcode dieser Software finden Sie unter ",
       "sourceAfter": " (© das Mnema-Projekt, GNU AGPL-3.0).",

@@ -1794,7 +1794,8 @@
         "crates": "Rust libraries inside the DeepFilterNet wasm, including tract, ndarray and rustfft.",
         "image": "Base of the app and database Docker images.",
         "turn": "Optional, as a TURN server for connections behind strict firewalls.",
-        "updater": "Optional, updates the app container when the admin asks for it."
+        "updater": "Optional, updates the app container when the admin asks for it.",
+        "transcriber": "Optional, turns voice messages into text on this server."
       },
       "sourceBefore": "The complete source code of this software is at ",
       "sourceAfter": " (© the Mnema project, GNU AGPL-3.0).",

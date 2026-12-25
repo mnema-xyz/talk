@@ -164,7 +164,11 @@ func (r *recording) block(b []byte) error {
 	} else if r.track != track {
 		return ErrNotRecording
 	}
-	p := b[n+3:]
+	return r.add(b[n+3:])
+}
+
+// add takes the next packet of the track.
+func (r *recording) add(p []byte) error {
 	samples := opusSamples(p)
 	if len(p) > maxPacket || samples == 0 || r.total+uint64(samples) > maxSamples {
 		return ErrNotRecording

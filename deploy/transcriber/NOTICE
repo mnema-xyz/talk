@@ -1,0 +1,29 @@
+Mnema Talk transcriber: text for voice messages
+https://github.com/mnema-xyz/talk (AGPL-3.0)
+
+This image contains work of others:
+
+Parakeet TDT 0.6B v3, (c) NVIDIA Corporation
+  The speech recognition model in /model.
+  Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+  https://creativecommons.org/licenses/by/4.0/legalcode
+  Source: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+  Changes: the sherpa-onnx project converted it to ONNX and reduced it to
+  8-bit numbers (int8). It is used here as published in
+  https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
+  NVIDIA does not endorse Mnema Talk or this conversion.
+
+sherpa-onnx 2.0.4, (c) Xiaomi Corporation and the sherpa-onnx authors
+  Apache License 2.0, see sherpa-onnx.txt
+  https://github.com/k2-fsa/sherpa-onnx
+
+ONNX Runtime 1.28.2, (c) Microsoft Corporation
+  MIT License, see onnxruntime.txt and onnxruntime-third-party.txt
+  https://github.com/microsoft/onnxruntime
+
+Pion Opus 0.2.0, (c) The Pion community
+  MIT License, parts from libopus under the BSD 3-Clause License
+  https://github.com/pion/opus
+
+The Go standard library (BSD-3-Clause, https://go.dev) and the C and C++
+runtime libraries of Debian 13, whose licenses are in /usr/share/doc.

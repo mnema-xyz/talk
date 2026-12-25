@@ -67,6 +67,10 @@ export const THIRD_PARTY = [
       { name: 'SeaweedFS', license: 'Apache-2.0', url: 'https://github.com/seaweedfs/seaweedfs' },
       { name: 'coturn', license: 'BSD-3-Clause', url: 'https://github.com/coturn/coturn', note: 'turn' },
       { name: 'Watchtower', license: 'Apache-2.0', url: 'https://github.com/nicholas-fedor/watchtower', note: 'updater' },
+      { name: 'Parakeet TDT 0.6B v3 by NVIDIA (speech recognition model, converted by sherpa-onnx)', license: 'CC-BY-4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3', note: 'transcriber' },
+      { name: 'sherpa-onnx', license: 'Apache-2.0', url: 'https://github.com/k2-fsa/sherpa-onnx', note: 'transcriber' },
+      { name: 'ONNX Runtime', license: 'MIT', url: 'https://github.com/microsoft/onnxruntime', note: 'transcriber' },
+      { name: 'Pion Opus', license: 'MIT AND BSD-3-Clause', url: 'https://github.com/pion/opus', note: 'transcriber' },
       { name: 'Alpine Linux', license: 'GPL-2.0 and others', url: 'https://alpinelinux.org', note: 'image' } // i18n-ignore: license names
     ]
   }

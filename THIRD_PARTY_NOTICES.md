@@ -210,6 +210,24 @@ into it; `go list -deps -f '{{with .Module}}{{.Path}} {{.Version}}{{end}}'
 | `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause |
 | `k8s.io/klog/v2` | v2.140.0 | Apache-2.0 |
 
+## Transcriber image (optional)
+
+Text for voice messages (`docker-compose.transcribe.yml`) is a program in an
+image of its own, `deploy/transcriber/Dockerfile`. The image carries the
+attribution in `/licenses`, from `deploy/transcriber/NOTICE`. Besides the Go
+standard library this module is compiled into `mnema-transcriber`:
+
+| Module | Version | License |
+|---|---|---|
+| `github.com/pion/opus` | v0.2.0 | MIT AND BSD-3-Clause |
+
+| Component | Version | License |
+|---|---|---|
+| [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), © NVIDIA Corporation: the speech recognition model, [converted to ONNX and to 8-bit numbers](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8) by the sherpa-onnx project. NVIDIA endorses neither the conversion nor Mnema Talk | 0.6B v3, int8 export `1b9656b` | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | 2.0.4 | Apache-2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime), © Microsoft Corporation | 1.28.2 | MIT |
+| [Distroless](https://github.com/GoogleContainerTools/distroless) base image with the C and C++ runtime of Debian 13 | cc-debian13 | Apache-2.0; glibc LGPL-2.1-or-later, libgcc and libstdc++ GPL-3.0 with the GCC Runtime Library Exception |
+
 ## Bundled services (docker-compose.yml)
 
 These run as separate containers next to the app; they are not part of the

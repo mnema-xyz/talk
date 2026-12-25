@@ -58,6 +58,7 @@ mnema-talk/
 ├── cmd/server/              # Main entrypoint (main.go)
 ├── cmd/webbundle/           # Signs and verifies the web bundle for the trusted desktop client
 ├── cmd/updater/             # Self-update sidecar: verifies a new image's signature and provenance first
+├── cmd/transcriber/         # Text for voice messages: the optional program beside the server (image in deploy/transcriber)
 ├── internal/
 │   ├── activity/            # Who may see a member's activity totals (time in Talks, number of messages): the one rule every answer and event asks
 │   ├── config/              # Environment configuration loading + validation
@@ -100,6 +101,7 @@ mnema-talk/
 │   ├── sfu/                 # Pion WebRTC SFU (audio/video/screenshare forwarding); one cohesive package on purpose, not split by file count
 │   ├── update/              # GitHub release check + client for the optional updater sidecar
 │   ├── updaterd/            # The updater sidecar (cmd/updater): verify, pull by digest, tag, restart
+│   ├── transcribe/          # That program: takes one voice message at a time over HTTP, decodes and cuts it, runs the speech model in a process of its own
 │   ├── imageverify/         # cosign signature + SLSA provenance check of a release image
 │   ├── version/             # Build version/revision (ldflags), shared with the web build
 │   ├── tools/openapifix/    # Post-processes the generated OpenAPI document (`make openapi`)
@@ -148,6 +150,8 @@ mnema-talk/
 ├── Dockerfile               # Multi-stage build, non-root runtime
 ├── docker-compose.yml       # app + postgres + seaweedfs (production); optional coturn, updater
 ├── docker-compose.dev.yml   # Dev override: publishes postgres/seaweedfs on 127.0.0.1
+├── docker-compose.transcribe.yml # Optional text for voice messages (profile transcribe), a file of its own so that other servers never change theirs
+├── deploy/transcriber/      # Its image: Dockerfile, the model's checksums, the C program around sherpa-onnx, NOTICE; checked by scripts/transcriber-check.sh (`make transcriber-check`)
 ├── Makefile                 # `make help` lists all targets
 ├── .env.example             # Every config variable, placeholder values only
 ├── .gitleaks.toml           # Secret-scan allowlist (placeholders, test-only values)
