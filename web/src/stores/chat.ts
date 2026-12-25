@@ -14,7 +14,7 @@ import { createPoll, endPoll, fetchPoll, votePoll } from './chat/polls'
 import { deleteMessage, editMessage, sendMessage, setPinned, toggleReaction, uploadMedia } from './chat/messageActions'
 import { fetchFollowedThreads, setThreadFollow } from './chat/threadFollow'
 import { closeThread, openThread, sendThreadReply, uploadThreadMedia } from './chat/threads'
-import { closeWebSocket, initWebSocket, installVisibilityRetry, retryNow, sendWSEvent, setWebRTCHandlers } from './chat/socket'
+import { closeWebSocket, initWebSocket, installVisibilityRetry, renewConnection, retryNow, sendWSEvent, setWebRTCHandlers } from './chat/socket'
 import { handleWSEvent } from './chat/events'
 import { installExpiry } from './chat/expiry'
 import { fetchReadState, markActiveChannelReadIfReading, markChannelRead, markChannelUnread, setReturnToTabHandler, setVoiceChatReading } from './chat/readState'
@@ -96,6 +96,7 @@ function exposedActions(cx: Cx) {
     ...dmActions(cx),
     resetCommunityState: bind(resetCommunityState),
     retryNow: bind(retryNow),
+    renewConnection: bind(renewConnection),
     dismissEphemeral: bind(dismissEphemeral),
     dismissPinNotice: bind(dismissPinNotice),
     fetchPins: bind(fetchPins),

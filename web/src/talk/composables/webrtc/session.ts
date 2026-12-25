@@ -163,6 +163,7 @@ export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOpti
 
   const gen = ++st.joinGeneration
   st.dtx = null
+  st.renewals = { count: 0, at: 0 }
   // Until the join is sent, a reconnect must not resume this call: the join
   // that follows would be a second one (see socketGap.ts).
   st.joinPendingGen = gen

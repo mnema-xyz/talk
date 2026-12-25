@@ -11,6 +11,7 @@ import mediaFrameWorkerUrl from './mediaFrameWorker.ts?worker&url'
 export interface FrameStats { opened: number, newer: number, epoch: number, legacy: number, unreadable: number }
 
 interface KeyedPort {
+  onmessage: ((event: MessageEvent<unknown>) => void) | null
   postMessage(data: unknown): void
   close(): void
 }
@@ -27,6 +28,11 @@ export interface MediaGuard {
    * With soft, the epoch was reached by a commit that removed nobody: sealing may stay one moment on the epoch left.
    */
   setKey(epoch: number, key: EpochKeys, replace?: boolean, soft?: boolean): void
+  /**
+   * False for an armed line of which no frame has reached the worker yet, whether it could be opened or not. A line this
+   * guard does not know counts as working: WebKit does not always report the same object for it.
+   */
+  carried(line: RTCRtpSender | RTCRtpReceiver): boolean
   /** The call lost its group: the last keys may seal only a little longer. */
   staleKeys(): void
   /** Per publisher: frames opened, frames from an epoch newer than any key held, and units in the retired version 2 format. */
@@ -46,6 +52,10 @@ function isStatsMessage(data: unknown): data is { type: 'stats', senders: unknow
   if (!data || typeof data !== 'object') return false
   if (!('type' in data) || data.type !== 'stats') return false
   return 'senders' in data
+}
+
+function isCarriedMessage(data: unknown): boolean {
+  return !!data && typeof data === 'object' && 'type' in data && data.type === 'carried'
 }
 
 type StatsEntry = { opened: unknown, newer: unknown, epoch: unknown, legacy: unknown, unreadable?: unknown }
@@ -112,6 +122,29 @@ function transformOptions(port: MessagePort, direction: 'send' | 'recv', channel
     ...(source === undefined ? {} : { source }),
     ...(layer === undefined ? {} : { layer }),
     ...(dtx ? { dtx: true } : {}),
+  }
+}
+
+/** Sets a line's transform. Without one the line stays unprotected, which every caller refuses; the rest of the negotiation (and the other lines) must not be lost to it. */
+function setTransform(target: TransformTarget, worker: Worker, options: ReturnType<typeof transformOptions>): boolean {
+  try {
+    target.transform = new RTCRtpScriptTransform(worker, options, [options.port])
+    return true
+  } catch (error) {
+    console.warn('[media] Could not arm a line:', error)
+    return false
+  }
+}
+
+/** The lines of which the worker has seen a frame: it reports the first one of each. */
+function firstFrames() {
+  const working = new WeakSet<KeyedPort>()
+  return {
+    listen(port: KeyedPort) {
+      port.onmessage = (event) => { if (isCarriedMessage(event.data)) working.add(port) }
+    },
+    /** A line nobody armed here is not called broken. */
+    seen: (port: KeyedPort | undefined) => port === undefined || working.has(port),
   }
 }
 
@@ -189,6 +222,7 @@ export function createMediaGuard(): MediaGuard {
   // again (renegotiation, a replaced track) releases the port it replaces.
   let armed = new WeakMap<TransformTarget, KeyedPort>()
   let lines = new Map<object, KeyedPort>()
+  const reports = firstFrames()
   // The last key message, given to a line armed later; seq lets the shared
   // worker apply a message once however many lines deliver it.
   let current: KeyMessage | null = null
@@ -206,18 +240,14 @@ export function createMediaGuard(): MediaGuard {
     const currentWorker = sharedWorker()
     if (!currentWorker) return false
     const channel = new MessageChannel()
-    try {
-      target.transform = new RTCRtpScriptTransform(currentWorker, transformOptions(channel.port2, direction, channelId, senderId, source, layer, dtx), [channel.port2])
-    } catch (error) {
-      // The line stays unprotected, which every caller already refuses; the
-      // rest of the negotiation (and the other lines) must not be lost to it.
-      console.warn('[media] Could not arm a line:', error)
+    if (!setTransform(target, currentWorker, transformOptions(channel.port2, direction, channelId, senderId, source, layer, dtx))) {
       closeQuietly(channel.port1)
       return false
     }
     const replaced = armed.get(target)
     if (replaced) releasePort(ports, lines, replaced)
     ports.add(channel.port1)
+    reports.listen(channel.port1)
     armed.set(target, channel.port1)
     if (direction === 'recv' && target.transform) lines.set(target.transform, channel.port1)
     // A browser that cannot clone the key message (it holds CryptoKeys) leaves
@@ -247,6 +277,9 @@ export function createMediaGuard(): MediaGuard {
       const message = keyMessage({ epoch, key, seq, replace, soft })
       current = message
       for (const port of ports) postOrWarn(port, message)
+    },
+    carried(line) {
+      return reports.seen((line.transform ? lines.get(line.transform) : undefined) ?? armed.get(line))
     },
     staleKeys() {
       for (const port of ports) port.postMessage({ type: 'stale' })

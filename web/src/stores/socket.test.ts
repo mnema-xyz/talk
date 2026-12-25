@@ -269,6 +269,31 @@ describe('the socket store', () => {
     expect(socket.reconnectCount).toBe(1)
   })
 
+  it('gives up a working connection for a new one when the call needs one, and never without one', async () => {
+    const chat = useChatStore()
+    const socket = useSocketStore()
+    chat.renewConnection()
+    expect(FakeSocket.opened).toHaveLength(0)
+    const { host, calls } = hostFixture()
+    socket.transport().host = host
+    socket.open()
+    const first = last()
+    // Still connecting: there is nothing to renew.
+    chat.renewConnection()
+    expect(first.closed).toBe(false)
+    first.onopen?.()
+    chat.renewConnection()
+    chat.renewConnection()
+    expect(first.closed).toBe(true)
+    expect(calls.filter(call => call === 'dropped')).toHaveLength(1)
+    expect(socket.isConnected).toBe(false)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(FakeSocket.opened).toHaveLength(2)
+    last().onopen?.()
+    // The call resumes on this count (App.vue).
+    expect(socket.reconnectCount).toBe(1)
+  })
+
   it('drops a socket that answers no ping', async () => {
     const socket = useSocketStore()
     socket.transport().host = hostFixture().host

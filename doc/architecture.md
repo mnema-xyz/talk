@@ -1167,6 +1167,17 @@ and Administrators) gathers version, update state, database, storage, backup and
   ([`capability.ts`](../web/src/lib/media/capability.ts), `M` `C`, next to the
   heartbeat) so that older clients, which choose their format by it, switch to
   version 3 ([SECURITY.md](../SECURITY.md)).
+- **A line that carries nothing renews the call.** The frame worker tells the
+  page of the first frame it sees on each line. An audio line of a connected
+  call that has something to carry (packets arrive, or the microphone picks up
+  sound) and of which the worker has seen no frame for six seconds is dead,
+  which neither the browser nor the keys reveal. The client then opens a new
+  socket and resumes the call on a new media connection, as after close code
+  `4002`: at most once a minute and three times in a call
+  ([`deadLines.ts`](../web/src/talk/composables/webrtc/deadLines.ts)). The
+  server log then says `webrtc lines carried nothing, a page renewed its call`
+  with the number of lines and which renewal of the call it was, not whose; at
+  debug the `webrtc client diag` with `"event":"dead_lines"` says that too.
 - **Screen shares are opt-in per viewer** so an idle viewer costs no
   bandwidth ([`subscriptions.go`](../internal/sfu/subscriptions.go)).
 - **Invite-only, one Owner.** No public registration; the Owner is seeded

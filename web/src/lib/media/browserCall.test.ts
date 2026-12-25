@@ -28,6 +28,7 @@ function recordingGuard(): MediaGuard & { keys: { epoch: number, key: EpochKeys,
   return {
     stats: senders => statsListener(senders),
     onStats(listener) { statsListener = listener },
+    carried: () => true,
     keys,
     stale,
     sends,
