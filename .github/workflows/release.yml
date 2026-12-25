@@ -189,7 +189,7 @@ jobs:
             echo "override_note=$(cat "$work/override-note.txt")" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         if: steps.tip.outputs.current == 'true'
         with:
@@ -302,7 +302,7 @@ jobs:
           exit 1
 
       # ... and publish it (tag + GitHub Release) in the same run.
-      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: publish
         if: steps.merge.outputs.merged == 'true'
         with:
