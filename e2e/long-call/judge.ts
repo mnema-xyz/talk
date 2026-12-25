@@ -161,7 +161,8 @@ export function judge(run: Run): { pairs: Pair[], gaps: Gap[], forbidden: { view
       // WebKit's test microphone beeps once a second or less and the gate closes in between.
       take('sound', viewer, source, heard, both(together, not(mutedLonger)), source.browser === 'webkit' ? 6 : SILENT_SLOTS, soundWhy(viewer, source.id))
       // Who is muted must not be heard: also the proof that the reading can tell sound from silence.
-      const leaked = heard.filter((slot, i) => slot === 1 && muted[i] && muted.slice(Math.max(0, i - 4), i).every(Boolean) && i > 4).length / 2
+      // Two seconds at the start and one slot at the end belong to the click: a reading that ends just after it lands in the slot before.
+      const leaked = heard.filter((slot, i) => slot === 1 && muted[i] && muted[i + 1] && muted.slice(Math.max(0, i - 4), i).every(Boolean) && i > 4).length / 2
       if (leaked) forbidden.push({ viewer: viewer.name, source: source.name, seconds: leaked })
 
       const camera = want(source.name, /^camera on$/, /^camera off$/, 'done')

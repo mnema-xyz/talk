@@ -83,3 +83,8 @@ test('a call of two that a restart ended counts as told only when the page left 
   const stuck = callsThatEnded(call(pageThat(false, []), 60, restart))
   assert.deepEqual([stuck.told, stuck.of], [0, 1])
 })
+test('the first sound after the unmute is not held against the mute, a sound in the middle of it is', () => {
+  const mute = [happening(3, 'm2', 'mute', 20), happening(4, 'm2', 'unmute', 30)]
+  assert.deepEqual(judge(call(page(60, s => s > 20 && s <= 29.5), 60, ...mute)).forbidden, [])
+  assert.equal(judge(call(page(60, s => (s > 20 && s <= 25) || (s > 25.5 && s <= 30)), 60, ...mute)).forbidden.length, 1)
+})

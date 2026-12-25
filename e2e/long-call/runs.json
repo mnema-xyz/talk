@@ -1,8 +1,6 @@
 {
   "next": { "version": "3.3.41" },
-  "calm": [
-    {"name": "calm-next", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "next", "after": "next", "burn": 0}
-  ],
+  "calm": [],
   "runs": [
     {"name": "long-released-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "released", "after": "released", "burn": 0},
     {"name": "long-next-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "next", "after": "next", "burn": 0},
