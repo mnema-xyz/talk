@@ -4,6 +4,7 @@ import { canSendH264 } from './h264Support'
 import { callDtx } from './dtx'
 import { enableMicDtx, publishMids, restrictVideoCodecs, tuneScreenLines } from './sdp'
 import { iceServers, relayOffered } from './iceServers'
+import { keepPlayersReady } from './audioPlayers'
 import { attachRemoteAudio, releaseRemoteAudio } from './remoteAudio'
 import { CAMERA_STREAM_PREFIX, SCREEN_AUDIO_STREAM_PREFIX, publisherId } from './streamIds'
 import { announceMediaUnprotected, announceNoMediaConnection } from './mediaRoom'
@@ -146,6 +147,7 @@ function handleRemoteTrack(cx: Cx, event: RTCTrackEvent) {
 export function setupPeerConnection(cx: Cx) {
   const { voice, chat, st } = cx
   cleanupPeerConnection(cx)
+  keepPlayersReady()
 
   const rtcConfig: RTCConfiguration = { iceServers: iceServers() }
   if (voice?.qosHighPriority) {

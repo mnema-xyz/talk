@@ -3,6 +3,7 @@
 // member once per call.
 import { t } from '../../../i18n'
 import type { MediaNotice } from '../../../lib/media/api'
+import { holdWire } from '../../../lib/media/heldWires'
 import { useChatStore } from '../../../stores/chat'
 import { useToastStore } from '../../../stores/toast'
 import { useVoiceStore } from '../../../stores/voice'
@@ -11,7 +12,7 @@ import { useVoiceStore } from '../../../stores/voice'
 // that arrives before voice_join. The call starts while the microphone is still
 // opening, so its first wires wait here until voice_join is sent.
 let roomOpen = false
-const heldWires: { channelId: string, wire: string }[] = []
+const heldWires = new Map<string, string[]>()
 
 function sendWire(channelId: string, wire: string) {
   if (useVoiceStore().currentChannelId !== channelId) return
@@ -19,18 +20,21 @@ function sendWire(channelId: string, wire: string) {
 }
 
 export function queueMediaWire(channelId: string, wire: string) {
-  if (roomOpen) sendWire(channelId, wire)
-  else heldWires.push({ channelId, wire })
+  if (roomOpen) return sendWire(channelId, wire)
+  const held = heldWires.get(channelId) ?? []
+  holdWire(held, wire)
+  heldWires.set(channelId, held)
 }
 
 export function openMediaRoom() {
   roomOpen = true
-  for (const held of heldWires.splice(0)) sendWire(held.channelId, held.wire)
+  for (const [channelId, held] of heldWires) for (const wire of held) sendWire(channelId, wire)
+  heldWires.clear()
 }
 
 export function closeMediaRoom() {
   roomOpen = false
-  heldWires.length = 0
+  heldWires.clear()
 }
 
 let unprotectedAnnounced = false
