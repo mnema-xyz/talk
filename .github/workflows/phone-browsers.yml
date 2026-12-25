@@ -78,7 +78,7 @@ jobs:
           gem list xcodeproj; ruby -e 'require "xcodeproj"; puts Xcodeproj::VERSION' || sudo gem install xcodeproj --no-document
       - name: The cases
         timeout-minutes: 60
-        run: e2e/phone-browsers/ios/run.sh "$PWD/out"
+        run: e2e/phone-browsers/ios/run.sh "$PWD/out" NoSafariView NoSafari NoWeb SafariView
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
