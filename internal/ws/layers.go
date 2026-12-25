@@ -13,6 +13,9 @@ import (
 // screen share consists of (empty once it ends), so viewers can label their
 // quality choices.
 func (h *Hub) announceScreenLayers(roomID, sharer uuid.UUID, layers []sfu.Layer) {
+	if h.isClosed() {
+		return
+	}
 	h.sendToVoiceRoom(roomID, screenLayersPayload(roomID, sharer, layers))
 }
 

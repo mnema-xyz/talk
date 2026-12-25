@@ -2355,6 +2355,10 @@
             "detail": "Lauscht – von außen noch nicht bestätigt. Die Sprache lauscht auf UDP {port}, aber seit dem Start des Servers hat sich kein Mitglied von außerhalb dieses Netzes verbunden; die Weiterleitung im Router ist also unbewiesen.",
             "fix": "Leite UDP {port_min}-{port_max} am Router an diesen Host weiter und öffne dann „Verbindung testen“ auf einem Handy im Mobilfunknetz (WLAN aus); der Punkt wird grün, sobald es klappt."
           },
+          "relay_only": {
+            "detail": "Kein Mitglied erreicht den Sprach-Port direkt: Seit dem Start des Servers kamen alle Mitglieder in einem Talk über das TURN-Relay. Talks funktionieren, aber niemand bekommt eine direkte Verbindung zu UDP {port}.",
+            "fix": "Leite UDP {port_min}-{port_max} am Router an diesen Host weiter und gib die Ports in der Firewall frei. Sind sie schon weitergeleitet, öffne „Verbindung testen“ auf einem Handy im Mobilfunknetz (WLAN aus), um zu sehen, was durchkommt."
+          },
           "confirmed": {
             "detail": "Bestätigt: Ein Mitglied von außen hat sich verbunden ({time}). Die Sprache lauscht auf UDP {port}."
           },

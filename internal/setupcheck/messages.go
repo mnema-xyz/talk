@@ -66,6 +66,10 @@ var messages = map[string]message{
 		"Listening – not yet confirmed from outside. Voice listens on UDP {port}, but no member from outside this network has connected since the server started, so the router forward is unproven.",
 		"Forward UDP {port_min}-{port_max} from the router to this host, then open Test my connection from a phone on mobile data (Wi-Fi off); this turns green once it works.",
 	},
+	"voice_udp.relay_only": {
+		"No member reaches the voice port directly: since the server started, every member in a Talk came through the TURN relay. Talks work, but nobody gets a direct connection to UDP {port}.",
+		"Forward UDP {port_min}-{port_max} from the router to this host and open it in the firewall. If it is forwarded already, open Test my connection from a phone on mobile data (Wi-Fi off) to see what gets through.",
+	},
 	"voice_udp.confirmed": {"Confirmed: a member from outside connected ({time}). Voice listens on UDP {port}.", ""},
 
 	"turn.builtin_failed_external": {"A TURN relay is configured for members behind strict firewalls; the built-in relay could not start.", ""},

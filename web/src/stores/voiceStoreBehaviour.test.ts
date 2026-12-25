@@ -177,6 +177,7 @@ describe('voice membership events and moderator profile updates', () => {
   })
 
   it('drops the opt-in of a share that ended during a reconnect once the room state is in', () => {
+    vi.useFakeTimers()
     const voice = useVoiceStore()
     voice.setChannel('room')
     voice.handleMediaState({ channel_id: 'room', user_id: 'live', screen: true })
@@ -186,7 +187,9 @@ describe('voice membership events and moderator profile updates', () => {
     voice.resetRemoteMedia()
     expect(voice.watchedScreens).toEqual({ live: true, ended: true })
     voice.handleMediaState({ channel_id: 'room', user_id: 'live', screen: true })
-    voice.dropEndedWatches()
+    voice.settleWatches()
+    vi.advanceTimersByTime(5000)
+    vi.useRealTimers()
     expect(voice.watchedScreens).toEqual({ live: true })
   })
 

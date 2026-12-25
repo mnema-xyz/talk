@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/safego"
 	"github.com/pion/sdp/v3"
 	"github.com/pion/webrtc/v4"
@@ -70,7 +71,7 @@ func (s *SFU) Probe(ctx context.Context, owner, offerSDP string) (string, error)
 		return "", err
 	}
 	s.watchProbe(pc, owner)
-	return answer, nil
+	return withoutHidden(answer, hiddenAddresses(s.udpMux, announced)), nil
 }
 
 // vetProbeOffer parses the offer, refuses anything but a data channel and
@@ -149,7 +150,7 @@ func (s *SFU) watchProbe(pc *webrtc.PeerConnection, owner string) {
 				if pair != nil {
 					slog.Info("sfu probe ice connected", "remote", pair.Remote.Address, "remote_type", pair.Remote.Typ.String())
 				}
-				s.iceSeen.connected(pair)
+				s.iceSeen.connected(uuid.Nil, pair)
 				safego.AfterFunc("sfu_probe", probeLinger, closeProbe, closeProbe)
 			case webrtc.ICEConnectionStateFailed, webrtc.ICEConnectionStateClosed:
 				closeProbe()

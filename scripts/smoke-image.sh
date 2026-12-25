@@ -2,7 +2,8 @@
 # Image smoke test: starts the production docker-compose.yml (app, postgres,
 # SeaweedFS) with a given image and throwaway secrets, then checks the
 # healthcheck, /api/health, an admin login and the session, a 12 MB upload
-# round trip (streamed to SeaweedFS as a multipart upload), and tears
+# round trip (streamed to SeaweedFS as a multipart upload), that media packets
+# reach a member whichever of the app's two networks comes first, and tears
 # everything down again. Exercises the image, its entrypoint and the compose
 # hardening (read-only root, cap_drop, tmpfs, memory limits) together.
 # Usage: scripts/smoke-image.sh [image]   (default mnema-talk:local; `make smoke`)
@@ -19,12 +20,13 @@ PORT="${SMOKE_PORT:-$(free_port "$UDP_MIN-$UDP_MAX")}"
 PROJECT="mnema-smoke-$(openssl rand -hex 8)"
 export COMPOSE_PROFILES=""
 OVERRIDE_FILE="$(mktemp)"
+HOLD_FILE="$(mktemp)"
 ENV_FILE="$(mktemp)"
 COOKIES="$(mktemp)"
 PAYLOAD="$(mktemp)"
 RESTORED="$(mktemp)"
 # Preflight failures may remove only this run's temporary files.
-trap 'rm -f "$ENV_FILE" "$OVERRIDE_FILE" "$COOKIES" "$PAYLOAD" "$RESTORED"' EXIT
+trap 'rm -f "$ENV_FILE" "$OVERRIDE_FILE" "$HOLD_FILE" "$COOKIES" "$PAYLOAD" "$RESTORED"' EXIT
 ADMIN_PASSWORD="smoke-$(openssl rand -hex 8)"
 BASE="http://127.0.0.1:$PORT"
 
@@ -46,7 +48,8 @@ UPDATE_CHECK_ENABLED=false
 LINK_PREVIEWS_ENABLED=false
 WEBRTC_UDP_PORT_MIN=$UDP_MIN
 WEBRTC_UDP_PORT_MAX=$UDP_MAX
-WEBRTC_NAT_1TO1_IP=127.0.0.1
+# Not a loopback address: with one the voice engine listens on nothing else.
+WEBRTC_NAT_1TO1_IP=203.0.113.7
 EOF
 
 # Only namespace and published test ports differ from the production stack.
@@ -76,6 +79,12 @@ networks:
     name: $PROJECT-recreator
   mnema-updater-egress:
     name: $PROJECT-updater-egress
+EOF
+# The app of this file waits before it starts, until its networks are in order.
+cat >"$HOLD_FILE" <<EOF
+services:
+  app:
+    entrypoint: ["sh", "-c", "until [ -e /tmp/start ]; do sleep 0.1; done; exec /usr/local/bin/mnema-talk"]
 EOF
 COMPOSE=(docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f docker-compose.yml -f "$OVERRIDE_FILE")
 
@@ -110,7 +119,7 @@ for kind in container network volume; do
   for name in $names; do
     if [[ $'\n'"$existing"$'\n' == *$'\n'"$name"$'\n'* ]]; then
       echo "refusing existing $kind: $name" >&2
-      rm -f "$ENV_FILE" "$OVERRIDE_FILE" "$COOKIES" "$PAYLOAD" "$RESTORED"
+      rm -f "$ENV_FILE" "$OVERRIDE_FILE" "$HOLD_FILE" "$COOKIES" "$PAYLOAD" "$RESTORED"
       exit 1
     fi
   done
@@ -123,7 +132,7 @@ cleanup() {
     "${COMPOSE[@]}" logs --no-color --tail 60 app >&2 || true
   fi
   "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
-  rm -f "$ENV_FILE" "$OVERRIDE_FILE" "$COOKIES" "$PAYLOAD" "$RESTORED"
+  rm -f "$ENV_FILE" "$OVERRIDE_FILE" "$HOLD_FILE" "$COOKIES" "$PAYLOAD" "$RESTORED"
   exit "$status"
 }
 trap cleanup EXIT
@@ -161,5 +170,28 @@ cmp -s "$PAYLOAD" "$RESTORED" || { echo "downloaded file differs from the upload
 echo "==> orphan scan lists the bucket"
 orphans="$(curl -fsS -b "$COOKIES" "$BASE/api/admin/media/orphans" | jq -r '.count')"
 [ "$orphans" = 0 ] || { echo "unexpected orphans: $orphans" >&2; exit 1; }
+
+# Docker creates the interfaces of the app's two networks in either order, by
+# chance. Taking a network off the waiting app and putting it back makes it the
+# last one, so both orders are tested each time.
+direct_media_with_first() {
+  local first="$1" last="$2" address listed
+  "${COMPOSE[@]}" -f "$HOLD_FILE" up -d --no-build --no-deps --force-recreate app >/dev/null
+  docker network disconnect "$last" "$PROJECT-app"
+  docker network connect "$last" "$PROJECT-app"
+  address="$(docker inspect -f "{{(index .NetworkSettings.Networks \"$first\").IPAddress}}" "$PROJECT-app")"
+  listed="$(docker exec "$PROJECT-app" ip -o -4 addr | awk '$2 != "lo" && !n++ { print $4 }')"
+  [ "${listed%/*}" = "$address" ] || { echo "could not put $first first" >&2; return 1; }
+  docker exec "$PROJECT-app" touch /tmp/start
+  for _ in $(seq 1 60); do
+    curl -fsS -o /dev/null "$BASE/api/health" 2>/dev/null && break
+    sleep 0.5
+  done
+  python3 scripts/direct-media-probe.py "$BASE" "$COOKIES" 127.0.0.1 "$UDP_MIN"
+}
+echo "==> direct media, the published network first"
+direct_media_with_first "$PROJECT-network" "$PROJECT-updater"
+echo "==> direct media, the internal network first"
+direct_media_with_first "$PROJECT-updater" "$PROJECT-network"
 
 echo "==> smoke test passed"

@@ -75,7 +75,7 @@ func TestAnnounceRewriteRules(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			got := announceRewriteRules(tc.ips)
+			got := announceRewriteRules(tc.ips, nil)
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("got  %+v\nwant %+v", got, tc.want)
 			}
@@ -95,7 +95,7 @@ func TestAnnounceRulesMatchLegacyNAT1To1(t *testing.T) {
 	legacy.SetNAT1To1IPs(ips, webrtc.ICECandidateTypeHost)
 	var rewrite webrtc.SettingEngine
 	rewrite.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
-	if err := rewrite.SetICEAddressRewriteRules(announceRewriteRules(ips)...); err != nil {
+	if err := rewrite.SetICEAddressRewriteRules(announceRewriteRules(ips, nil)...); err != nil {
 		t.Fatal(err)
 	}
 

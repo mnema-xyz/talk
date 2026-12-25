@@ -2,8 +2,12 @@ package setupcheck
 
 import (
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/mnema-xyz/talk/v3/internal/config"
 )
 
 // What the server saw while it ran, as opposed to what it found out at the
@@ -17,6 +21,10 @@ const (
 	wsFailLimit  = 3
 	// wsFailKept bounds the remembered misses.
 	wsFailKept = 16
+	// relayOnlyMembers is how many different members must have come through the
+	// relay, and nobody without it, before that is reported: one member alone
+	// may sit in a network that blocks UDP.
+	relayOnlyMembers = 2
 )
 
 // IsOutsideAddress reports whether a member reached the server from beyond
@@ -43,6 +51,38 @@ func (r *Runtime) RecordICEConnected(remote netip.Addr, now time.Time) {
 	r.mu.Lock()
 	r.outsideAt = now
 	r.mu.Unlock()
+}
+
+// RecordMediaPath notes whether a member's media connection came through the
+// TURN relay. It reports true once, when so many members needed the relay and
+// nobody did without that the voice port itself looks unreachable.
+func (r *Runtime) RecordMediaPath(member uuid.UUID, relayed bool) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !relayed {
+		r.direct, r.relayed = true, nil
+		return false
+	}
+	if r.direct || r.relayOnlyLocked() {
+		return false
+	}
+	if r.relayed == nil {
+		r.relayed = make(map[uuid.UUID]bool, relayOnlyMembers)
+	}
+	r.relayed[member] = true
+	return r.relayOnlyLocked()
+}
+
+// relayOnlyLocked requires r.mu.
+func (r *Runtime) relayOnlyLocked() bool { return len(r.relayed) >= relayOnlyMembers }
+
+// LogVoiceReach writes the voice port check to the log as it stands now, for a
+// finding that only comes up while members connect.
+func LogVoiceReach(logger *slog.Logger, cfg *config.Config, rt *Runtime) {
+	logCheck(logger, voiceReachCheck(rt.snapshot(), voicePorts(cfg)))
 }
 
 // RecordWebSocket notes the outcome of one browser's attempt to open /api/ws:
@@ -78,6 +118,9 @@ func recentWSFails(fails []time.Time, now time.Time) (int, time.Time) {
 }
 
 func voiceReachCheck(rt runtimeSnapshot, p Params) Check {
+	if rt.relayOnly {
+		return newCheck(VoiceUDP, "voice_udp.relay_only", Warn, p)
+	}
 	if rt.outsideAt.IsZero() {
 		return newCheck(VoiceUDP, "voice_udp.unconfirmed", Info, p)
 	}

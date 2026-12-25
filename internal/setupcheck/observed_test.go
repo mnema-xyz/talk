@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func TestOutsideAddresses(t *testing.T) {
@@ -53,6 +55,29 @@ func TestVoiceUDPIsNeutralUntilSomeoneFromOutsideConnected(t *testing.T) {
 		!strings.HasPrefix(c.Detail, "Confirmed: a member from outside connected (2026-10-29 21:30 UTC)") ||
 		c.Params["at"] != "2026-10-29T21:30:00Z" {
 		t.Fatalf("after an outside peer: %+v", c)
+	}
+}
+
+func TestVoiceUDPIsAmberWhileNobodyComesWithoutTheRelay(t *testing.T) {
+	in := healthy(prodConfig(t, nil))
+	level := func() Check { return byID(Run(in), VoiceUDP) }
+	if in.Runtime.RecordMediaPath(uuid.New(), true) || level().Level != Info {
+		t.Fatalf("one relayed member proves nothing: %+v", level())
+	}
+	if !in.Runtime.RecordMediaPath(uuid.New(), true) {
+		t.Fatal("the second relayed member did not raise the finding")
+	}
+	if c := level(); c.Level != Warn || c.Code != "voice_udp.relay_only" || c.Params["port_min"] == "" || c.Fix == "" {
+		t.Fatalf("two relayed members, nobody direct: %+v", c)
+	}
+	in.Runtime.RecordMediaPath(uuid.New(), false)
+	if c := level(); c.Level != Info {
+		t.Fatalf("a direct member did not clear it: %+v", c)
+	}
+	for range 2 {
+		if in.Runtime.RecordMediaPath(uuid.New(), true) || level().Level != Info {
+			t.Fatalf("raised although somebody was direct: %+v", level())
+		}
 	}
 }
 

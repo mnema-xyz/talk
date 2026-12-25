@@ -18,11 +18,16 @@ func Log(logger *slog.Logger, checks []Check) {
 			continue
 		}
 		problems++
-		level := slog.LevelWarn
-		if c.Level == Fail {
-			level = slog.LevelError
-		}
-		logger.Log(context.Background(), level, "setup check: "+c.Detail, "check", c.ID, "status", string(c.Level), "fix", c.Fix)
+		logCheck(logger, c)
 	}
 	logger.Info("setup checks", "ok", len(checks)-problems, "attention", problems, "worst", string(Worst(checks)))
+}
+
+// logCheck writes one amber or red check with its fix.
+func logCheck(logger *slog.Logger, c Check) {
+	level := slog.LevelWarn
+	if c.Level == Fail {
+		level = slog.LevelError
+	}
+	logger.Log(context.Background(), level, "setup check: "+c.Detail, "check", c.ID, "status", string(c.Level), "fix", c.Fix)
 }

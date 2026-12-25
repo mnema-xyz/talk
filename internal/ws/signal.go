@@ -10,7 +10,15 @@ import (
 
 // announceMediaState tells all clients that userID started or stopped
 // a screen share or camera so they can show the LIVE indicator and offer to watch.
+//
+// A closing hub announces nothing, here and in the two announcements below:
+// it drops its members one after another, and to those still connected each
+// share would seem to end. Their page would forget that they watched it, while
+// the share goes on as soon as everybody is back on the restarted server.
 func (h *Hub) announceMediaState(roomID, userID uuid.UUID, st sfu.MediaState) {
+	if h.isClosed() {
+		return
+	}
 	h.BroadcastChannel(roomID, mediaStatePayload(roomID, userID, st))
 }
 
@@ -21,6 +29,9 @@ func mediaStatePayload(roomID, userID uuid.UUID, st sfu.MediaState) wire.MediaSt
 // announceScreenViewers tells the members of a voice room who watches
 // sharer's screen share. Like in Discord, only the room sees it.
 func (h *Hub) announceScreenViewers(roomID, sharer uuid.UUID, viewers []uuid.UUID) {
+	if h.isClosed() {
+		return
+	}
 	h.sendToVoiceRoom(roomID, screenViewersPayload(roomID, sharer, viewers))
 }
 

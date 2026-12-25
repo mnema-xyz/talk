@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/config"
 	"github.com/mnema-xyz/talk/v3/internal/opwarn"
 )
@@ -87,6 +88,10 @@ type Runtime struct {
 	outsideAt time.Time
 	wsOKAt    time.Time
 	wsFails   []time.Time
+	// direct is whether any media connection came without the relay; relayed
+	// are the first members whose came through it (at most relayOnlyMembers).
+	direct  bool
+	relayed map[uuid.UUID]bool
 }
 
 // SetAnnounce records the announced voice addresses and where they came from.
@@ -125,6 +130,7 @@ type runtimeSnapshot struct {
 	outsideAt     time.Time
 	wsOKAt        time.Time
 	wsFails       []time.Time
+	relayOnly     bool
 }
 
 func (r *Runtime) snapshot() runtimeSnapshot {
@@ -133,7 +139,7 @@ func (r *Runtime) snapshot() runtimeSnapshot {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	s := runtimeSnapshot{source: r.announceSource, ips: r.announceIPs, detectErr: r.detectErr, skew: r.skew, clockMeasured: r.clockMeasured, outsideAt: r.outsideAt, wsOKAt: r.wsOKAt, wsFails: append([]time.Time(nil), r.wsFails...), networkCode: r.networkCode, networkLevel: r.networkLevel, networkParams: r.networkParams}
+	s := runtimeSnapshot{source: r.announceSource, ips: r.announceIPs, detectErr: r.detectErr, skew: r.skew, clockMeasured: r.clockMeasured, outsideAt: r.outsideAt, wsOKAt: r.wsOKAt, wsFails: append([]time.Time(nil), r.wsFails...), networkCode: r.networkCode, networkLevel: r.networkLevel, networkParams: r.networkParams, relayOnly: r.relayOnlyLocked()}
 	if s.source == "" {
 		s.source = SourceNone
 	}
@@ -277,11 +283,7 @@ var announcedCodes = map[string]string{
 }
 
 func voiceUDPCheck(cfg *config.Config, has map[string]bool, rt runtimeSnapshot) Check {
-	p := Params{
-		"port_min": fmt.Sprint(cfg.WebRTCUDPPortMin),
-		"port_max": fmt.Sprint(cfg.WebRTCUDPPortMax),
-		"port":     fmt.Sprint(mediaPort(cfg)),
-	}
+	p := voicePorts(cfg)
 	switch {
 	case has[opwarn.VoiceUnavailable]:
 		return newCheck(VoiceUDP, "voice_udp.unavailable", Fail, p)
@@ -289,6 +291,14 @@ func voiceUDPCheck(cfg *config.Config, has map[string]bool, rt runtimeSnapshot) 
 		return newCheck(VoiceUDP, "voice_udp.mux_disabled", Warn, p)
 	}
 	return voiceReachCheck(rt, p)
+}
+
+func voicePorts(cfg *config.Config) Params {
+	return Params{
+		"port_min": fmt.Sprint(cfg.WebRTCUDPPortMin),
+		"port_max": fmt.Sprint(cfg.WebRTCUDPPortMax),
+		"port":     fmt.Sprint(mediaPort(cfg)),
+	}
 }
 
 func mediaPort(cfg *config.Config) uint16 {

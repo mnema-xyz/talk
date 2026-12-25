@@ -46,6 +46,7 @@
     "voice_address.missing_turn_only",
     "voice_udp.confirmed",
     "voice_udp.mux_disabled",
+    "voice_udp.relay_only",
     "voice_udp.unavailable",
     "voice_udp.unconfirmed",
     "websocket.failing",

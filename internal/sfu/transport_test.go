@@ -266,11 +266,7 @@ func TestOnlyLoopbackAnnouncements(t *testing.T) {
 
 func TestUDPMuxAsksForLargeSocketBuffers(t *testing.T) {
 	for _, announce := range [][]string{nil, {"203.0.113.7"}} {
-		options, err := buildUDPMuxOptions(announce)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := len(options); got < 3 {
+		if got := len(udpMuxOptions(nil, announce)); got < 3 {
 			t.Fatalf("announce %v: %d options, want the read and write buffer sizes and the network among them", announce, got)
 		}
 	}
