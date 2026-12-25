@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.40](https://github.com/mnema-xyz/talk/compare/v3.3.39...v3.3.40) (2026-12-25)
+
+
+### Bug Fixes
+
+* **security:** use only key packages with keys in the usual form ([#1068](https://github.com/mnema-xyz/talk/issues/1068)) ([c366d8e](https://github.com/mnema-xyz/talk/commit/c366d8edce1eb43c2a1ae5e5d818b6a3db1252b1))
+
 ## [3.3.39](https://github.com/mnema-xyz/talk/compare/v3.3.38...v3.3.39) (2026-12-24)
 
 
