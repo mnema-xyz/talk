@@ -5,7 +5,7 @@ import { webcrypto } from 'node:crypto'
 import { defaultProposalTypes, nodeTypes } from 'ts-mls'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixtureId } from '../../test-fixtures.fixture'
-import { FIELD, inner, judgesLikeFirefox, large, littleEndian, oddPackage, oddRenewal, offers, type Odd, type OddKeys } from './badPackages.fixture'
+import { FIELD, inner, judgesLikeChromium, judgesLikeFirefox, large, littleEndian, oddPackage, oddRenewal, offers, type Odd, type OddKeys } from './badPackages.fixture'
 import { MediaGroup, type MediaStep } from './group'
 import { suite } from './groupTree'
 import { unusableLeaves } from './groupUsable'
@@ -20,6 +20,7 @@ const zeros = new Uint8Array(32)
 async function open(id: string): Promise<MediaGroup> {
   const group = await MediaGroup.open(id, fixtureId(9)) as MediaGroup
   if (id === bob) judgesLikeFirefox(group)
+  else judgesLikeChromium(group)
   return group
 }
 
