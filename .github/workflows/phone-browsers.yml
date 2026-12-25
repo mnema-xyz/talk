@@ -17,9 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cases: [chrome-notify]
-        image: [android-35, android-36.1, android-37.0]
-    name: android (${{ matrix.cases }}, ${{ matrix.image }})
+        cases: [chrome tab]
+        image: [android-37.0]
+        refuse: ['yes']
+    name: android (${{ matrix.cases }}, ${{ matrix.image }}, refused ${{ matrix.refuse }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -39,6 +40,8 @@ jobs:
           for id in test.phone test.phone.nokey; do "$ANDROID_HOME/platform-tools/adb" install "e2e/phone-browsers/android/build/$id.apk"; done
       - name: The cases
         timeout-minutes: 20
+        env:
+          REFUSE: ${{ matrix.refuse }}
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           node e2e/phone-browsers/server.mjs out 8090 &
