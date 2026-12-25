@@ -3,10 +3,12 @@ package ws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
 	"github.com/mnema-xyz/talk/v3/internal/events"
 	"github.com/mnema-xyz/talk/v3/internal/events/wire"
 	"github.com/mnema-xyz/talk/v3/internal/metrics"
@@ -160,8 +162,13 @@ func (c *Client) handleVoiceJoin(ctx context.Context, p clientEvent) {
 		c.SendEvent(kick)
 		return
 	}
-	ch, ok := h.voiceChannel(ctx, channelID)
-	if !ok {
+	ch, err := h.voiceChannel(ctx, channelID)
+	if err != nil {
+		// Never silent: the page would wait for its media connection forever, as after a restart, which ends every temporary Talk.
+		if !errors.Is(err, core.ErrChannelNotFound) {
+			c.logger().Warn("voice join refused, the Talk could not be looked up", "user", c.User.Username, "channel", channelID, "err", err)
+		}
+		c.SendEvent(wire.VoiceKicked{ChannelID: channelID, Reason: missingTalk(err)})
 		return
 	}
 	if ch.IsLobby && h.Lobby != nil {

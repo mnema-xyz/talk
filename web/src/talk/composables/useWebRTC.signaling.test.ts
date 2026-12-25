@@ -143,6 +143,23 @@ describe('kicked from voice', () => {
     } finally { setLocale('de') }
   })
 
+  it('ends a call whose Talk is gone after a server restart and says so', async () => {
+    const { rtc, chat, voice, sent } = setup()
+    const join = rtc.joinVoiceChannel('ch-2')
+    await grantMic()
+    await join
+    rtc.rejoinAfterReconnect()
+    chat.handleWSEvent({ type: 'voice_kicked', payload: { channel_id: 'ch-2', reason: 'talk_unavailable' } })
+    expect(voice.currentChannelId).toBeNull()
+    expect(present(FakePC.instances.at(-1)).closed).toBe(true)
+    const texts = useToastStore().toasts.map(toast => toast.text)
+    expect(texts).toContain('Dieser Talk ist beendet.')
+    expect(texts).not.toContain(t('voice.kicked'))
+    const joins = sent.filter(event => event.type === 'voice_join').length
+    rtc.rejoinAfterReconnect()
+    expect(sent.filter(event => event.type === 'voice_join')).toHaveLength(joins)
+  })
+
   it('says a throttled join is a matter of trying again, not a removal', async () => {
     const { rtc, chat, voice } = setup()
     const { useToastStore } = await import('../../stores/toast')

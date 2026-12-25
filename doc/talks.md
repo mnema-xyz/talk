@@ -137,7 +137,8 @@ still works. The ring is what makes the invitation visible where the member is:
   Talk, the caller, `ringing` and the seconds it still rings) for a conversation
   with a call going on, and `last_message.call` names the card and the record
   of a call, so a window that opens during a call shows it. The calls are kept in
-  memory: a restart ends them, together with their Talks.
+  memory: a restart ends them, together with their Talks. A page that was in one is told `voice_kicked` with
+  `talk_unavailable` when it comes back, leaves the call and says that the Talk has ended.
 - **The web app** shows an incoming call card (caller, "is calling you", Join,
   the conversation and Dismiss) over whatever is open, a phone on the
   conversation in the sidebar while a call rings or goes on, and to the caller

@@ -1377,6 +1377,7 @@
     "memberMuted": "Muted",
     "memberDeafened": "Deafened",
     "kicked": "You were removed from the Talk.",
+    "talkEnded": "This Talk has ended.",
     "roomFull": "This Talk is full. Try again when someone leaves.",
     "connectionLost": "The media connection to the Talk was lost. Join again to continue.",
     "noMediaConnection": "No media connection. Your network seems to block UDP to the server, or it is not reachable from outside. Try another network, or ask the server’s operator.",
