@@ -1,4 +1,4 @@
 {
-  "safari": "join,camera,screen-chromium,screen-firefox,screen-own,mute,reload,reload-other,restart,background,restart-background,late-permission,restart,no-microphone,restart,reload-twice,restart,reload-muted,plain-safari",
-  "webkit": "join,camera,screen-chromium,mute,reload,reload-other,restart,late-permission,no-microphone,rejoin"
+  "safari": "join,background,restart-background,late-permission,restart,reload,minimized,background,restart-background,late-permission,restart,reload,plain-safari",
+  "webkit": "join,reload,late-permission,restart"
 }

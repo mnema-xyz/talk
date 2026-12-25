@@ -12,7 +12,9 @@ concurrency:
   group: real-safari-${{ github.sha }}
 
 env:
-  RELEASED: v3.3.39
+  # What the call runs on: the released version, with the repairs of this commit.
+  UNDER_TEST: 21a8a7cba5366aa9ff42bc379df0408ea2897684
+  VERSION: 3.3.39-repairs
 
 jobs:
   build:
@@ -30,13 +32,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      - name: Build the released version for macOS and Linux
+      - name: Build the version under test for macOS and Linux
         run: |
           mkdir servers
-          git worktree add --detach ../released "$RELEASED"
+          git worktree add --detach ../released "$UNDER_TEST"
           (cd ../released/web && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
           cd ../released
-          flags="-X github.com/mnema-xyz/talk/v3/internal/version.Version=${RELEASED#v}"
+          flags="-X github.com/mnema-xyz/talk/v3/internal/version.Version=$VERSION"
           CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "$flags" -o "$GITHUB_WORKSPACE/servers/darwin" ./cmd/server
           CGO_ENABLED=0 go build -trimpath -ldflags "$flags" -o "$GITHUB_WORKSPACE/servers/linux" ./cmd/server
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -70,7 +72,7 @@ jobs:
       matrix:
         steps:
           - late-keys
-          - join,camera,screen-firefox
+          - join,reload,restart,background,late-permission,no-microphone,rejoin
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
