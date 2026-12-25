@@ -10,6 +10,19 @@ import (
 	"testing"
 )
 
+func TestStoredBrandIsOneAppleOpens(t *testing.T) {
+	out, err := Repack(testdata(t, "chromium.webm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Major brand isom, then minor 0, then isom, mp42 and mp41. "M4A " in
+	// any of those places is enough for AudioToolbox to refuse the file.
+	const want = "\x00\x00\x00\x1cftypisom\x00\x00\x00\x00isommp42mp41"
+	if string(out[:len(want)]) != want {
+		t.Fatalf("ftyp %q", out[:len(want)])
+	}
+}
+
 func TestBrowserRecordingsMatchTheMeasuredFile(t *testing.T) {
 	cases := []struct {
 		name string
@@ -17,8 +30,8 @@ func TestBrowserRecordingsMatchTheMeasuredFile(t *testing.T) {
 		sum  string
 		play uint32
 	}{
-		{"chromium", "chromium.webm", "a72cdbf21ca39edd43ea0939472cbe89d229ac2dac13495200be46ca367fbc2a", 478080},
-		{"firefox", "firefox.webm", "93e7eeb6aa5d80ff27d78b3ac0760a967e48ebe85461d75b9578a6af32eeba9a", 462408},
+		{"chromium", "chromium.webm", "5b6a1ebd43015399b6e23fac2b86aabf0a3987481e794de965e49a0225e7f105", 478080},
+		{"firefox", "firefox.webm", "ee4f16bf3cfbed97fef68019deaa8fca0a4b7723b350e938eb4c85ba77bce9f4", 462408},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

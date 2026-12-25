@@ -67,8 +67,10 @@ func opusEntry(channels, skip uint16) []byte {
 	return box("Opus", make([]byte, 6), put16(1), make([]byte, 8), put16(channels, 16, 0, 0), put32(48000<<16), dops)
 }
 
+// ftyp does not name the brand "M4A ": Apple's AudioToolbox, which Safari's
+// Web Audio reads files with, refuses Opus under it.
 func ftyp() []byte {
-	return box("ftyp", []byte("M4A "), put32(0), []byte("isomM4A mp42"))
+	return box("ftyp", []byte("isom"), put32(0), []byte("isommp42mp41"))
 }
 
 func movie(entry, runs, sizes []byte, nRuns, n, dur, skip, off uint32) []byte {
