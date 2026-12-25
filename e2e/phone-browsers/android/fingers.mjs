@@ -125,7 +125,9 @@ async function talk() {
   name = 'talk'
   shell('am', 'start', '-a', 'android.intent.action.VIEW', '-p', 'com.android.chrome', '-d', `'${readFileSync(join(out, 'enter.txt'), 'utf8')}'`)
   const row = () => screen().find(node => node.text.includes('Safari call') && node.high > 10 && node.x > 0)
-  for (let i = 0; i < 20 && !row(); i++) {
+  for (let i = 0; i < 30 && !row(); i++) {
+    const welcome = screen().find(node => /^(No thanks|Use without an account|Not now)$/.test(node.text))
+    if (welcome) { note(`welcome: ${welcome.text}`); tap(welcome); await pause(1500) }
     if (screen().some(node => node.text === 'Open channel list')) { note('the app is there'); shot('app'); await press('Open channel list', 1) }
     await pause(1500)
   }
