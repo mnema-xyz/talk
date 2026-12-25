@@ -41,7 +41,7 @@ await chromium.click(`//*[@data-channel-type="voice"][contains(., "${TITLE}")]`,
 await pause(4000)
 say(`C in the Talk: ${readings['C']?.at(-1)?.linked === true}`)
 const enter = Buffer.from(JSON.stringify({ username: p.name, password: p.password })).toString('base64')
-writeFileSync(join(out, 'enter.txt'), `${HOST}/__plain?who=P&hand&enter=${encodeURIComponent(enter)}`)
+writeFileSync(join(out, 'enter.txt'), `${HOST}/__plain?who=P&${process.env['ENTER'] ?? 'hand'}&enter=${encodeURIComponent(enter)}`)
 
 async function end() {
   const marks = existsSync(join(out, 'fingers.txt')) ? readFileSync(join(out, 'fingers.txt'), 'utf8').trim().split('\n').map(line => /^(\d+) \S+ (.*)$/.exec(line)).filter(mark => mark !== null) : []

@@ -348,7 +348,8 @@ export async function plainPage(): Promise<void> {
   const enter = new URL(location.href).searchParams.get('enter')
   if (enter) {
     // With `hand` a person (or a finger of the test) goes into the Talk, by a real tap.
-    if (!new URL(location.href).searchParams.has('hand')) localStorage.setItem('__auto', '1')
+    const { searchParams } = new URL(location.href)
+    if (!searchParams.has('hand')) localStorage.setItem('__auto', searchParams.has('stay') ? 'stay' : '1')
     facts['sign in'] = (await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: atob(enter) })).status
     await send()
     location.replace('/')
@@ -370,7 +371,8 @@ export async function plainPage(): Promise<void> {
 
 /** Without a driver: enters the Talk once by a click that is none (no person made it), and loads the page again after a while. */
 export function installAuto(): void {
-  if (localStorage.getItem('__auto') !== '1') return
+  const auto = localStorage.getItem('__auto')
+  if (!auto) return
   const loads = Number(sessionStorage.getItem('__loads') ?? 0) + 1
   sessionStorage.setItem('__loads', String(loads))
   if (loads > 1) return
@@ -379,6 +381,6 @@ export function installAuto(): void {
     if (!channel) return
     clearInterval(timer)
     channel.click()
-    setTimeout(() => location.reload(), 45_000)
+    if (auto !== 'stay') setTimeout(() => location.reload(), 45_000)
   }, 500)
 }

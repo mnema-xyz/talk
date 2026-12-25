@@ -24,7 +24,7 @@ final class PhoneTests: XCTestCase {
     }
 
     /// Answers every question that comes up within some seconds, and writes down what it said.
-    func answer(_ apps: [XCUIApplication], seconds: TimeInterval, tag: String) {
+    func answer(_ apps: [XCUIApplication], seconds: TimeInterval, tag: String, stopAfterFirst: Bool = false) {
         let end = Date().addingTimeInterval(seconds)
         var count = 0
         while Date() < end {
@@ -38,6 +38,7 @@ final class PhoneTests: XCTestCase {
                 shot("\(tag)-question\(count)")
                 let yes = ["Allow", "Allow While Using App", "Allow Once", "OK", "Open", "Continue"].first { buttons.contains($0) }
                 if let yes { alert.buttons[yes].tap(); note("pressed \(yes)") } else { return }
+                if stopAfterFirst { return }
             }
             usleep(200_000)
         }
@@ -131,18 +132,13 @@ final class PhoneTests: XCTestCase {
         name_ = "talk"
         guard let address = try? String(contentsOfFile: "\(out)/enter.txt", encoding: .utf8), let url = URL(string: address) else { return note("no address") }
         XCUIDevice.shared.system.open(url)
-        _ = safari.wait(for: .runningForeground, timeout: 30)
-        let menu = safari.webViews.buttons["Open channel list"].firstMatch
-        note("the app \(menu.waitForExistence(timeout: 60) ? "is there" : "is NOT there")")
-        sleep(3)
-        shot("app")
-        let row = safari.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Safari call'")).firstMatch
-        for _ in 0..<4 where !row.isHittable { if menu.exists { menu.tap() }; sleep(2) }
-        shot("drawer")
-        guard row.exists else { return note("no row for the Talk") }
-        row.tap()
-        note("pressed the Talk")
-        answer([safari], seconds: 9, tag: "join")
+        _ = safari.wait(for: .runningForeground, timeout: 60)
+        // The page goes into the Talk by itself, so nobody has tapped yet, as after a reload.
+        note("opened")
+        answer([safari], seconds: 60, tag: "join", stopAfterFirst: true)
+        sleep(6)
+        let banner = safari.webViews.buttons["You’re back in the Talk. Click to turn the sound on"].firstMatch
+        if banner.exists { shot("banner"); note("pressed the banner for the sound"); banner.tap() } else { note("no banner for the sound") }
         sleep(12)
         shot("in-talk")
         note("home")
