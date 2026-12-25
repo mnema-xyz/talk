@@ -11,6 +11,7 @@ import type { Cx } from './state'
 import { stopCaptureWatch, syncLayers } from './layers'
 import { dropMissingSenderClones } from './layerClones'
 import { syncCameraLayers } from './cameraLayerSync'
+import { watchDeadLines } from './deadLines'
 import { bindPublishSenders, tuneBoundSenders } from './senders'
 import { announceCamera } from './camera'
 
@@ -153,7 +154,7 @@ export function setupPeerConnection(cx: Cx) {
   }
   st.pc = new RTCPeerConnection(rtcConfig)
   const conn = st.pc
-  st.statsPolling.start(voice, payload => chat.sendWSEvent('webrtc_diag', payload))
+  st.statsPolling.start(voice, payload => chat.sendWSEvent('webrtc_diag', payload), watchDeadLines(cx))
   wireIceDiagnostics(cx, conn)
   conn.ontrack = (event) => {
     if (st.pc !== conn) return

@@ -273,4 +273,29 @@ describe('media transform guard', () => {
     expect(seen).toEqual([{ bob: { opened: 3, newer: 1, epoch: 6, legacy: 2, unreadable: 4 }, old: { opened: 1, newer: 0, epoch: 1, legacy: 0, unreadable: 0 } }])
     guard.reset()
   })
+
+  it('knows the lines of which the worker has seen a frame', () => {
+    installBrowser()
+    const guard = createMediaGuard()
+    const sender = { transform: null } as RTCRtpSender
+    const receiver = { transform: null } as RTCRtpReceiver
+    // Nothing is known of a line this guard did not arm, so it does not call it broken.
+    expect(guard.carried(sender)).toBe(true)
+    guard.armSender(sender, 'channel', 'alice', 0)
+    guard.armReceiver(receiver, 'channel', 'bob', 0)
+    const tell = (index: number, data: unknown) => (created.channels[index]?.port1 as unknown as { onmessage(event: { data: unknown }): void }).onmessage({ data })
+    expect([guard.carried(sender), guard.carried(receiver)]).toEqual([false, false])
+    tell(0, null)
+    tell(0, { type: 'other' })
+    expect(guard.carried(sender)).toBe(false)
+    tell(1, { type: 'carried' })
+    expect([guard.carried(sender), guard.carried(receiver)]).toEqual([false, true])
+    // WebKit hands out another object for the same receiver: it is found by its transform.
+    expect(guard.carried({ transform: receiver.transform } as RTCRtpReceiver)).toBe(true)
+    // Armed anew, a line has to show again that it works.
+    guard.armSender(sender, 'channel', 'alice', 0)
+    tell(0, { type: 'carried' })
+    expect(guard.carried(sender)).toBe(false)
+    guard.reset()
+  })
 })

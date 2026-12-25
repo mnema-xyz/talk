@@ -148,7 +148,7 @@ export class ReloadTalk {
 
   private guardFor(hold: { stats: (senders: Record<string, FrameStats>) => void, empty: () => void }): MediaGuard {
     return {
-      armSender: () => true, armReceiver: () => true, setKey: () => undefined, staleKeys: () => undefined, reset: () => hold.empty(),
+      armSender: () => true, armReceiver: () => true, setKey: () => undefined, staleKeys: () => undefined, carried: () => true, reset: () => hold.empty(),
       onStats: (listener) => { hold.stats = listener },
     }
   }

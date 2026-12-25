@@ -315,15 +315,33 @@ const lineActions: LineActions = {
   noteSeq,
 }
 
+// Chromium attaches a transformer to its line only after the page and this worker
+// have told each other of it, and until then holds it by nothing but weak
+// references. A garbage collection in between (a busy page makes the time long)
+// took every transformer of one offer: those lines were armed, connected and
+// received packets, but never handed over a frame, in either direction and
+// without an error, until the member joined again. So this worker holds them
+// until the first frame shows that they are attached. A browser does not end
+// the streams of a connection that is closed, so a line that never carries one
+// (a camera nobody turns on) goes with the worker at the end of the call.
+// Found by line: a handler that named the transformer would itself keep it.
+const held = new Map<Line, RtpTransformer>()
+
 scope.onrtctransform = (event) => {
   const transformer = event.transformer
   const port = transformer?.options?.port
   const line = lineFrom(transformer?.options)
   if (!transformer || !port || !line) return
+  held.set(line, transformer)
+  let carried = false
   port.onmessage = (message: MessageEvent<unknown>) => onLineMessage(line, message.data, lineActions)
   transformer.readable.pipeThrough(new TransformStream<EncodedFrame, EncodedFrame>({
     async transform(frame, controller) {
       try {
+        // Tells the guard that this line works; one that never says so is found by what the connection counts (talk/composables/webrtc/deadLines.ts).
+        if (!carried) port.postMessage({ type: 'carried' })
+        carried = true
+        held.delete(line)
         const next = await protect(frame, line)
         if (!next) return
         frame.data = next

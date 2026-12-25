@@ -312,6 +312,7 @@ export class GroupSim {
       armReceiver: () => true,
       setKey: (epoch, key) => { member.keys.push({ epoch, key }) },
       staleKeys: () => undefined,
+      carried: () => true,
       onStats: (listener) => { member.stats = listener },
       reset: () => undefined,
     }

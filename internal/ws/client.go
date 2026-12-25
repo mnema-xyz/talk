@@ -102,6 +102,8 @@ type Client struct {
 	// diagWindow/diagCount rate-limit logged client diagnostics.
 	diagWindow time.Time
 	diagCount  int
+	// deadLinesLogged: this connection's one line about a renewed call is written.
+	deadLinesLogged bool
 }
 
 func newClient(h *Hub, conn *websocket.Conn, user auth.User, tokenVersion int) *Client {

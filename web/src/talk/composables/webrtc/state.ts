@@ -111,6 +111,8 @@ export interface RtcState {
   joinSent: boolean
   /** A leave owed to the server after the user hung up while the socket was down. */
   leaveUnsent: string | null
+  /** How often this call has renewed its connection because of dead lines, and when last (see deadLines.ts). */
+  renewals: { count: number, at: number }
   /** Whether this call's microphone uses DTX: decided once, with the first offer, and kept (see callDtx). */
   dtx: boolean | null
   /** The join of a Create-a-Talk lobby that waits for its Talk (lobby.ts). */
@@ -195,7 +197,7 @@ export function createRtcState(): RtcState {
     audioSettingsBusy: 0,
     signalingChain: Promise.resolve(),
     pendingCandidates: [],
-    joinGeneration: 0, joinAttempt: 0, joinPendingGen: null, joinSent: false, leaveUnsent: null, dtx: null,
+    joinGeneration: 0, joinAttempt: 0, joinPendingGen: null, joinSent: false, leaveUnsent: null, renewals: { count: 0, at: 0 }, dtx: null,
     pendingLobby: null,
     screenAudioGuard: null,
     warnedScreenAudioTracks: new WeakSet(),

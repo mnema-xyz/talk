@@ -57,6 +57,8 @@ export interface MediaCall {
    * does not end it. A call without this method reports nobody.
    */
   unreadableSince?(): ReadonlyMap<string, number>
+  /** False for a protected line of which not one frame has arrived where frames are sealed and opened. A call without this method knows of none. */
+  carried?(line: RTCRtpSender | RTCRtpReceiver): boolean
 }
 
 const disabled: MediaCall = {
