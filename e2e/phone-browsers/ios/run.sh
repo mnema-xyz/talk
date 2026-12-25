@@ -4,7 +4,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$1"; shift
 cases=("$@")
-[ "${#cases[@]}" -gt 0 ] || cases=(Safari SafariView Web WebGrant WebDeny WebRefused WebNoKey)
+[ "${#cases[@]}" -gt 0 ] || cases=(Safari SafariView WebOpen WebReal WebRealRefused Web)
 mkdir -p "$out"
 # The log lies with the results: the one of the machine comes late or never.
 exec > >(tee "$out/run.log") 2>&1
@@ -27,7 +27,7 @@ for case in "${cases[@]}"; do
   echo "::group::$case"
   # Every case begins as on a phone that was never asked.
   xcrun simctl privacy "$phone" reset microphone || true
-  [ "$case" != WebRefused ] || xcrun simctl privacy "$phone" revoke microphone test.phone
+  case "$case" in WebRefused | WebRealRefused) xcrun simctl privacy "$phone" revoke microphone test.phone ;; esac
   xcodebuild test-without-building -project "$here/Phone.xcodeproj" -scheme Phone -destination "id=$phone" -derivedDataPath "$here/build" \
     -only-testing:"PhoneTests/PhoneTests/test$case" 2>&1 | grep -E "NOTE|error|failed|passed|Crash" || true
   echo "::endgroup::"

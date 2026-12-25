@@ -119,7 +119,8 @@ const ways = android ? {
   3: `googlechrome://navigate?url=${encodeURIComponent(`http://${target(3)}`)}`,
 } : {
   1: `x-safari-http://${target(1)}`,
-  2: `x-safari-https://${target(2)}`,
+  // A page over https, so that Safari can really open it.
+  2: 'x-safari-https://example.com/',
   3: `googlechrome://${target(3)}`,
 }
 const place = document.getElementById('ways')

@@ -58,7 +58,7 @@ final class PhoneTests: XCTestCase {
     func url(_ name: String) -> String { "http://127.0.0.1:8090/phone?as=\(name)" }
 
     /// `web`: whose window the page is in. `front`: brings that window back to the front.
-    func walk(_ name: String, web: XCUIApplication, front: () -> Void, ways: ClosedRange<Int> = 1...7) {
+    func walk(_ name: String, web: XCUIApplication, front: () -> Void, ways: ClosedRange<Int> = 1...7, short: Bool = false) {
         let start = web.webViews.buttons["Start microphone"].firstMatch
         note("page \(start.waitForExistence(timeout: 40) ? "is there" : "is NOT there")")
         shot("loaded")
@@ -67,6 +67,19 @@ final class PhoneTests: XCTestCase {
         answer([web], seconds: 9, tag: "first")
         sleep(5)
         shot("running")
+        if !short { leaveAndLock(front) }
+        note("load again")
+        web.swipeDown()
+        if press("Load again", in: web) {
+            sleep(4)
+            _ = press("Start microphone", in: web)
+            answer([web], seconds: 7, tag: "again")
+            sleep(3)
+        }
+        for way in ways { take(way, web: web, front: front) }
+    }
+
+    func leaveAndLock(_ front: () -> Void) {
         note("home")
         XCUIDevice.shared.press(.home)
         sleep(12)
@@ -85,25 +98,20 @@ final class PhoneTests: XCTestCase {
         front()
         sleep(6)
         shot("unlocked")
-        note("load again")
-        web.swipeDown()
-        if press("Load again", in: web) {
-            sleep(4)
-            _ = press("Start microphone", in: web)
-            answer([web], seconds: 7, tag: "again")
-            sleep(3)
-        }
-        for way in ways {
-            note("way \(way)")
-            guard press("Way \(way)", in: web) else { continue }
-            sleep(1)
-            answer([web], seconds: 3, tag: "way\(way)")
-            note("way \(way): Safari in front \(safari.state == .runningForeground)")
-            shot("way\(way)")
-            if way == 6 { web.swipeDown(velocity: .fast); web.buttons["Close"].firstMatch.exists ? web.buttons["Close"].firstMatch.tap() : () }
-            front()
-            sleep(2)
-        }
+    }
+
+    /// Tries one way out of the window and says who is in front then.
+    func take(_ way: Int, web: XCUIApplication, front: () -> Void) {
+        note("way \(way)")
+        guard press("Way \(way)", in: web) else { return }
+        sleep(1)
+        answer([web, viewService], seconds: 4, tag: "way\(way)")
+        note("way \(way): Safari in front \(safari.state == .runningForeground)")
+        shot("way\(way)")
+        for app in [web, viewService] { for label in ["OK", "Close", "Cancel"] where app.alerts.buttons[label].firstMatch.exists { app.alerts.buttons[label].firstMatch.tap() } }
+        if way == 6 { web.swipeDown(velocity: .fast) }
+        front()
+        sleep(2)
     }
 
     func testSafari() {
@@ -111,7 +119,8 @@ final class PhoneTests: XCTestCase {
         XCUIDevice.shared.system.open(URL(string: url("safari"))!)
         XCTAssert(safari.wait(for: .runningForeground, timeout: 30))
         // A fresh Safari shows a welcome page now and then.
-        for label in ["Continue", "Close"] where safari.buttons[label].firstMatch.waitForExistence(timeout: 2) { shot("welcome"); safari.buttons[label].firstMatch.tap() }
+        for label in ["Continue", "Close"] where safari.buttons[label].firstMatch.waitForExistence(timeout: 6) { shot("welcome"); safari.buttons[label].firstMatch.tap() }
+        if !safari.webViews.buttons["Start microphone"].firstMatch.waitForExistence(timeout: 10) { note("opens it again"); XCUIDevice.shared.system.open(URL(string: url("safari"))!) }
         walk("safari", web: safari, front: { self.safari.activate() }, ways: 4...7)
     }
 
@@ -160,14 +169,14 @@ final class PhoneTests: XCTestCase {
         note("end")
     }
 
-    func inApp(_ mode: String, as name: String, app: XCUIApplication = XCUIApplication(), ways: ClosedRange<Int> = 1...7) {
+    func inApp(_ mode: String, as name: String, app: XCUIApplication = XCUIApplication(), ways: ClosedRange<Int> = 1...7, short: Bool = false, real: Bool = false) {
         name_ = name
-        app.launchArguments = ["-mode", mode, "-url", url(name)]
+        app.launchArguments = ["-mode", mode, "-url", url(name), "-real", real ? "1" : "0"]
         app.launch()
         // The window of the system kind lives in a process of its own; its content is reachable through either.
         var web = app
         if mode == "safariview", !app.webViews.buttons["Start microphone"].firstMatch.waitForExistence(timeout: 15), viewService.webViews.firstMatch.exists { web = viewService; note("content through SafariViewService") }
-        walk(name, web: web, front: { app.activate() }, ways: ways)
+        walk(name, web: web, front: { app.activate() }, ways: ways, short: short)
         app.terminate()
     }
 
@@ -175,6 +184,11 @@ final class PhoneTests: XCTestCase {
     func testWeb() { inApp("web", as: "web") }
     func testWebGrant() { inApp("web-grant", as: "web-grant", ways: 1...5) }
     func testWebDeny() { inApp("web-deny", as: "web-deny", ways: 1...5) }
+    /// An app that hands unknown addresses to the phone, as Telegram does.
+    func testWebOpen() { inApp("web-open", as: "web-open", ways: 1...4, short: true) }
+    /// The phone's own microphone: here the system asks, too.
+    func testWebReal() { inApp("web", as: "web-real", ways: 1...1, short: false, real: true) }
+    func testWebRealRefused() { inApp("web", as: "web-real-refused", ways: 1...1, short: true, real: true) }
     /// After the person has taken the microphone away from the app in the settings.
     func testWebRefused() { inApp("web", as: "web-refused", ways: 1...1) }
     /// An app that never said what it would want a microphone for.

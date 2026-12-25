@@ -1,10 +1,11 @@
 // An app that shows a page the way apps show links: in the system's own browser window, or in a web view of its own.
-//   -mode safariview | web | web-grant | web-deny   -url <address>
+//   -mode safariview | web | web-grant | web-deny | web-open (hands every address that is not http to the phone)   -url <address>
+//   -real 1: the phone's own microphone instead of the test microphone a simulator puts in its place
 import SafariServices
 import UIKit
 import WebKit
 
-final class WebController: UIViewController, WKUIDelegate {
+final class WebController: UIViewController, WKUIDelegate, WKNavigationDelegate {
     let mode: String
     let url: URL
     init(mode: String, url: URL) { self.mode = mode; self.url = url; super.init(nibName: nil, bundle: nil) }
@@ -14,16 +15,24 @@ final class WebController: UIViewController, WKUIDelegate {
         super.viewDidLoad()
         let settings = WKWebViewConfiguration()
         settings.allowsInlineMediaPlayback = true
+        if UserDefaults.standard.bool(forKey: "real") { settings.preferences.setValue(false, forKey: "mockCaptureDevicesEnabled") }
         let web = WKWebView(frame: view.bounds, configuration: settings)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         // "web" is an app that does nothing about it.
-        if mode != "web" { web.uiDelegate = self }
+        if mode == "web-grant" || mode == "web-deny" { web.uiDelegate = self }
+        if mode == "web-open" { web.navigationDelegate = self }
         view.addSubview(web)
         web.load(URLRequest(url: url))
     }
 
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         decisionHandler(mode == "web-grant" ? .grant : .deny)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url, !["http", "https", "about"].contains(url.scheme ?? "") else { return decisionHandler(.allow) }
+        decisionHandler(.cancel)
+        UIApplication.shared.open(url)
     }
 }
 
