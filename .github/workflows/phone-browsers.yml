@@ -1,0 +1,83 @@
+name: Phone browsers
+
+# A test page in the browser windows of a simulated iPhone and an emulated Android phone (e2e/phone-browsers/README.md). Runs only on its own branch.
+on:
+  push:
+    branches: [test/phone-browsers]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-browsers-${{ github.sha }}
+
+jobs:
+  android:
+    if: ${{ !contains(github.event.head_commit.message, '[ios]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        cases: ['chrome tab', 'web web-grant', 'web-refused web-nokey']
+    name: android (${{ matrix.cases }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Not while a release needs the machines
+        run: |
+          now="$(date -u +%d%H%M)"
+          if [ "$now" -ge 250515 ] && [ "$now" -lt 250750 ]; then echo "::error::the machines belong to the release now"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The phone
+        timeout-minutes: 15
+        run: e2e/phone-browsers/android/emulator.sh "system-images;android-36;google_apis_playstore;x86_64" "$PWD/out"
+      - name: The apps
+        run: |
+          e2e/phone-browsers/android/build.sh
+          for id in test.phone test.phone.nokey; do "$ANDROID_HOME/platform-tools/adb" install "e2e/phone-browsers/android/build/$id.apk"; done
+      - name: The cases
+        timeout-minutes: 20
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          node e2e/phone-browsers/server.mjs out 8090 &
+          node e2e/phone-browsers/android/fingers.mjs out ${{ matrix.cases }}
+          adb logcat -d | grep -iE "chromium|AudioRecord|AudioPolicy|cr_|permission.*RECORD_AUDIO" | tail -800 > out/logcat.txt || true
+          pkill parec || true; sox -t raw -r 16000 -c 1 -e signed -b 16 out/ear.raw out/ear.flac && rm out/ear.raw
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: android-${{ strategy.job-index }}
+          path: out/
+          retention-days: 14
+
+  iphone:
+    if: ${{ !contains(github.event.head_commit.message, '[android]') }}
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    concurrency:
+      group: phone-browsers-machine
+    steps:
+      - name: Not while a release needs the machines
+        run: |
+          now="$(date -u +%d%H%M)"
+          if [ "$now" -ge 250430 ] && [ "$now" -lt 250750 ]; then echo "::error::the machines belong to the release now"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: What is here
+        run: |
+          xcrun simctl list runtimes
+          ls -d /Applications/Xcode*
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcrun simctl list runtimes
+          gem list xcodeproj; ruby -e 'require "xcodeproj"; puts Xcodeproj::VERSION' || sudo gem install xcodeproj --no-document
+      - name: The cases
+        timeout-minutes: 60
+        run: e2e/phone-browsers/ios/run.sh "$PWD/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: iphone
+          path: out/
+          retention-days: 14

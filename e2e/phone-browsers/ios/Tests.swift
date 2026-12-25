@@ -1,0 +1,137 @@
+// The fingers: opens the page in each kind of window, presses its buttons, answers the questions of the system, goes home,
+// locks the phone. What happens to the page the page tells by itself; here only what is on the screen.
+import XCTest
+
+final class PhoneTests: XCTestCase {
+    let out = ProcessInfo.processInfo.environment["PHONE_OUT"] ?? "/tmp/phone-out"
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    let viewService = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
+    var name_ = ""
+
+    override func setUp() { continueAfterFailure = true }
+
+    func note(_ text: String) {
+        let line = "\(Int(Date().timeIntervalSince1970 * 1000)) \(name_): \(text)\n"
+        print("NOTE \(line)", terminator: "")
+        let file = "\(out)/fingers.txt"
+        if !FileManager.default.fileExists(atPath: file) { FileManager.default.createFile(atPath: file, contents: nil) }
+        if let handle = FileHandle(forWritingAtPath: file) { handle.seekToEndOfFile(); handle.write(line.data(using: .utf8)!); handle.closeFile() }
+    }
+
+    func shot(_ what: String) {
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(out)/\(name_)-\(what).png"))
+    }
+
+    /// Answers every question that comes up within some seconds, and writes down what it said.
+    func answer(_ apps: [XCUIApplication], seconds: TimeInterval, tag: String) {
+        let end = Date().addingTimeInterval(seconds)
+        var count = 0
+        while Date() < end {
+            for app in apps + [springboard] {
+                let alert = app.alerts.firstMatch
+                guard alert.exists else { continue }
+                count += 1
+                let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " / ")
+                let buttons = alert.buttons.allElementsBoundByIndex.map(\.label)
+                note("question \(count) (\(tag)): \"\(texts)\" buttons \(buttons)")
+                shot("\(tag)-question\(count)")
+                let yes = ["Allow", "Allow While Using App", "Allow Once", "OK", "Open", "Continue"].first { buttons.contains($0) }
+                if let yes { alert.buttons[yes].tap(); note("pressed \(yes)") } else { return }
+            }
+            usleep(200_000)
+        }
+        if count == 0 { note("no question (\(tag))") }
+    }
+
+    func press(_ label: String, in web: XCUIApplication) -> Bool {
+        for kind in [web.webViews.buttons[label], web.webViews.links[label], web.buttons[label], web.links[label]] where kind.firstMatch.exists {
+            let element = kind.firstMatch
+            for _ in 0..<4 where !element.isHittable { web.swipeUp() }
+            element.tap()
+            return true
+        }
+        note("no button \(label)")
+        return false
+    }
+
+    func url(_ name: String) -> String { "http://127.0.0.1:8090/phone?as=\(name)" }
+
+    /// `web`: whose window the page is in. `front`: brings that window back to the front.
+    func walk(_ name: String, web: XCUIApplication, front: () -> Void, ways: ClosedRange<Int> = 1...7) {
+        let start = web.webViews.buttons["Start microphone"].firstMatch
+        note("page \(start.waitForExistence(timeout: 40) ? "is there" : "is NOT there")")
+        shot("loaded")
+        guard press("Start microphone", in: web) else { return }
+        note("pressed start")
+        answer([web], seconds: 9, tag: "first")
+        sleep(5)
+        shot("running")
+        note("home")
+        XCUIDevice.shared.press(.home)
+        sleep(12)
+        note("back")
+        front()
+        sleep(6)
+        shot("back")
+        note("lock")
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(12)
+        note("unlock")
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        front()
+        sleep(6)
+        shot("unlocked")
+        note("load again")
+        web.swipeDown()
+        if press("Load again", in: web) {
+            sleep(4)
+            _ = press("Start microphone", in: web)
+            answer([web], seconds: 7, tag: "again")
+            sleep(3)
+        }
+        for way in ways {
+            note("way \(way)")
+            guard press("Way \(way)", in: web) else { continue }
+            sleep(1)
+            answer([web], seconds: 3, tag: "way\(way)")
+            note("way \(way): Safari in front \(safari.state == .runningForeground)")
+            shot("way\(way)")
+            if way == 6 { web.swipeDown(velocity: .fast); web.buttons["Close"].firstMatch.exists ? web.buttons["Close"].firstMatch.tap() : () }
+            front()
+            sleep(2)
+        }
+    }
+
+    func testSafari() {
+        name_ = "safari"
+        XCUIDevice.shared.system.open(URL(string: url("safari"))!)
+        XCTAssert(safari.wait(for: .runningForeground, timeout: 30))
+        // A fresh Safari shows a welcome page now and then.
+        for label in ["Continue", "Close"] where safari.buttons[label].firstMatch.waitForExistence(timeout: 2) { shot("welcome"); safari.buttons[label].firstMatch.tap() }
+        walk("safari", web: safari, front: { self.safari.activate() }, ways: 4...7)
+    }
+
+    func inApp(_ mode: String, as name: String, app: XCUIApplication = XCUIApplication(), ways: ClosedRange<Int> = 1...7) {
+        name_ = name
+        app.launchArguments = ["-mode", mode, "-url", url(name)]
+        app.launch()
+        // The window of the system kind lives in a process of its own; its content is reachable through either.
+        var web = app
+        if mode == "safariview", !app.webViews.buttons["Start microphone"].firstMatch.waitForExistence(timeout: 15), viewService.webViews.firstMatch.exists { web = viewService; note("content through SafariViewService") }
+        walk(name, web: web, front: { app.activate() }, ways: ways)
+        app.terminate()
+    }
+
+    func testSafariView() { inApp("safariview", as: "safariview") }
+    func testWeb() { inApp("web", as: "web") }
+    func testWebGrant() { inApp("web-grant", as: "web-grant", ways: 1...5) }
+    func testWebDeny() { inApp("web-deny", as: "web-deny", ways: 1...5) }
+    /// After the person has taken the microphone away from the app in the settings.
+    func testWebRefused() { inApp("web", as: "web-refused", ways: 1...1) }
+    /// An app that never said what it would want a microphone for.
+    func testWebNoKey() { inApp("web", as: "web-nokey", app: XCUIApplication(bundleIdentifier: "test.phone.nokey"), ways: 1...1) }
+}
