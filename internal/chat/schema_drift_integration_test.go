@@ -72,11 +72,11 @@ func TestChatSchemaDriftReportsDecodeAndQueryFailures(t *testing.T) {
 		chattest.RequireError(t, err, `load message details: error preprocessing batch (prepare): ERROR: column "original_filename" does not exist`)
 	})
 	t.Run("attachment decoding", func(t *testing.T) {
-		p := chattest.DriftPool(t, f.p, map[string]string{"media": `SELECT gen_random_uuid() id,id message_id,NULL::text original_filename,'image/png'::text mime_type,1::bigint size_bytes,false is_deleted,NOW() created_at,0::smallint position,NULL::int width,NULL::int height FROM public.messages`})
+		p := chattest.DriftPool(t, f.p, map[string]string{"media": `SELECT gen_random_uuid() id,id message_id,NULL::text original_filename,'image/png'::text mime_type,1::bigint size_bytes,false is_deleted,NOW() created_at,0::smallint position,NULL::int width,NULL::int height,NULL::int voice_ms,NULL::bytea voice_peaks FROM public.messages`})
 		chattest.RequireError(t, messages.Enrich(ctx, p, []core.Message{{ID: f.m}}), "NULL")
 	})
 	t.Run("attachment stream", func(t *testing.T) {
-		p := chattest.DriftPool(t, f.p, map[string]string{"media": `SELECT gen_random_uuid() id,id message_id,'image.png'::text original_filename,'image/png'::text mime_type,1/(number-number) size_bytes,false is_deleted,NOW() created_at,0::smallint position,NULL::int width,NULL::int height FROM public.messages`})
+		p := chattest.DriftPool(t, f.p, map[string]string{"media": `SELECT gen_random_uuid() id,id message_id,'image.png'::text original_filename,'image/png'::text mime_type,1/(number-number) size_bytes,false is_deleted,NOW() created_at,0::smallint position,NULL::int width,NULL::int height,NULL::int voice_ms,NULL::bytea voice_peaks FROM public.messages`})
 		chattest.RequireError(t, messages.Enrich(ctx, p, []core.Message{{ID: f.m}}), "load attachments: ERROR: division by zero")
 	})
 	t.Run("reaction query", func(t *testing.T) {

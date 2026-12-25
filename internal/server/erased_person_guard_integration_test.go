@@ -29,6 +29,7 @@ var guardModes = map[string]string{
 	"permission_overwrites.user_id":    "drop",  // a moderator sets channel access for them
 	"message_reports.reported_user_id": "clear", // another member reports their message
 	"channels.leader_id":               "clear", // the talk lobby hands the lead on
+	"voice_texts.asked_by":             "clear", // someone else's voice text only names who asked
 }
 
 // guardSkips are foreign keys to users without the guard.

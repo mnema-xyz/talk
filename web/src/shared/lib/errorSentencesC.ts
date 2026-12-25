@@ -260,5 +260,8 @@ export const ROWS: readonly SentenceRow[] = [
   ['you already have %d open guest links: close one first', 'guestLinksFull'],
   ['you are a member here', 'guestIsMember'],
   ['you can make %d guest links per hour', 'guestLinksPerHour'],
-  ['you cannot share this channel with guests', 'guestLinkNotShareable']
+  ['you cannot share this channel with guests', 'guestLinkNotShareable'],
+  ['a voice message has no text', 'voiceNoText'],
+  ['not a voice recording', 'voiceNotRecording'],
+  ['peaks must be 64 bytes', 'voicePeaks']
 ]

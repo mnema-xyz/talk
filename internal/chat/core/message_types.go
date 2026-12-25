@@ -35,6 +35,13 @@ type MediaAttachment struct {
 	// Absent for other files and for pictures uploaded before 3.1.
 	Width  *int `json:"width,omitempty" binding:"optional"`
 	Height *int `json:"height,omitempty" binding:"optional"`
+	// VoiceMS is the playback length in milliseconds. It is set only on a
+	// voice message, and only while messages.voice is on.
+	VoiceMS *int `json:"voice_ms,omitempty" binding:"optional"`
+	// VoicePeaks is 64 bytes of loudness, base64 in JSON. It is set with VoiceMS.
+	VoicePeaks []byte `json:"voice_peaks,omitempty" binding:"optional" swaggertype:"string" format:"byte"`
+	// IsVoice is true when a bot reads a voice message. Members' answers omit it.
+	IsVoice bool `json:"is_voice,omitempty" binding:"optional"`
 }
 
 type ReactionSummary struct {

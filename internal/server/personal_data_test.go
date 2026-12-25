@@ -120,6 +120,7 @@ var eraseStatementsAfter = []string{
 	target_name = CASE WHEN target_type = 'user' AND target_id = $1::text THEN '' ELSE target_name END,
 	details     = '{}'::jsonb
 	WHERE actor_id = $1 OR (target_type = 'user' AND target_id = $1::text) OR details::text LIKE '%' || $1::text || '%'`,
+	`UPDATE voice_texts SET asked_by = NULL WHERE asked_by = $1`,
 }
 
 func TestAccountErasureKeepsTheOriginalStatementOrder(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/mnema-xyz/talk/v4/internal/auth"
 	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/communityevents"
 	"github.com/mnema-xyz/talk/v4/internal/httpx"
 	"github.com/mnema-xyz/talk/v4/internal/media"
@@ -147,6 +148,15 @@ func (c *components) mountAuthenticated(authed chi.Router) {
 		u.Use(httpx.MaxBody(c.mediaH.UploadBodyLimit()), c.uploadsPerUser.By(auth.UserKey), inFlight)
 		c.mediaH.MountUploads(u)
 	})
+
+	// Voice messages (messages.voice). While the flag is off the route is not
+	// there at all, so it answers like any unknown page.
+	if core.VoiceMessagesOn() {
+		authed.Group(func(u chi.Router) {
+			u.Use(httpx.MaxBody(media.VoiceBodyLimit()), c.uploadsPerUser.By(auth.UserKey), inFlight)
+			c.mediaH.MountVoice(u)
+		})
+	}
 
 	// Cover images are parsed in memory (at most 5 MB), like avatars.
 	authed.Group(func(u chi.Router) {

@@ -65,12 +65,20 @@ func uploadFile(ctx context.Context, q db.Querier, user uuid.UUID, limits userda
 		Deleted   bool       `json:"deleted" db:"is_deleted"`
 		CreatedAt time.Time  `json:"created_at" db:"created_at"`
 		URL       string     `json:"url,omitempty" db:"-"`
+		// VoiceMS is the playback length. It is left out while messages.voice
+		// is off, and for every file that is not a voice message.
+		VoiceMS *int `json:"voice_ms,omitempty" db:"voice_ms"`
+	}
+	query := `SELECT id, original_filename, mime_type, size_bytes, message_id, is_deleted, created_at, NULL::int AS voice_ms
+		FROM media WHERE uploader_id = $1 AND NOT staged ORDER BY created_at, position LIMIT $2`
+	if core.VoiceMessagesOn() {
+		query = `SELECT id, original_filename, mime_type, size_bytes, message_id, is_deleted, created_at, voice_ms
+		FROM media WHERE uploader_id = $1 AND NOT staged ORDER BY created_at, position LIMIT $2`
 	}
 	return userdata.File{
 		Name: "uploads.json", Order: userdata.FileUploads,
 		Build: func() (any, bool, error) {
-			us, cut, err := userRows[upload](ctx, q, user, limits.MaxRows, `SELECT id, original_filename, mime_type, size_bytes, message_id, is_deleted, created_at
-		FROM media WHERE uploader_id = $1 AND NOT staged ORDER BY created_at, position LIMIT $2`)
+			us, cut, err := userRows[upload](ctx, q, user, limits.MaxRows, query)
 			if err != nil {
 				return nil, false, err
 			}

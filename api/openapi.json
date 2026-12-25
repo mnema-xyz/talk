@@ -4060,6 +4060,10 @@
           "is_deleted": {
             "type": "boolean"
           },
+          "is_voice": {
+            "description": "IsVoice is true when a bot reads a voice message. Members' answers omit it.",
+            "type": "boolean"
+          },
           "mime_type": {
             "type": "string"
           },
@@ -4074,6 +4078,15 @@
           },
           "url": {
             "description": "URL is /api/media/{id} for members, /api/bot/v1/media/{id} for bots.",
+            "type": "string"
+          },
+          "voice_ms": {
+            "description": "VoiceMS is the playback length in milliseconds. It is set only on a\nvoice message, and only while messages.voice is on.",
+            "type": "integer"
+          },
+          "voice_peaks": {
+            "description": "VoicePeaks is 64 bytes of loudness, base64 in JSON. It is set with VoiceMS.",
+            "format": "byte",
             "type": "string"
           },
           "width": {
@@ -7965,6 +7978,14 @@
             "type": "integer"
           },
           "url": {
+            "type": "string"
+          },
+          "voice_ms": {
+            "description": "VoiceMS and VoicePeaks are a voice message's length and loudness, as\nmembers get them (core.MediaAttachment): only while messages.voice is on.",
+            "type": "integer"
+          },
+          "voice_peaks": {
+            "format": "byte",
             "type": "string"
           },
           "width": {

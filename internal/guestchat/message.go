@@ -53,6 +53,10 @@ type File struct {
 	URL       string    `json:"url"`
 	Width     *int      `json:"width,omitempty" binding:"optional"`
 	Height    *int      `json:"height,omitempty" binding:"optional"`
+	// VoiceMS and VoicePeaks are a voice message's length and loudness, as
+	// members get them (core.MediaAttachment): only while messages.voice is on.
+	VoiceMS    *int   `json:"voice_ms,omitempty" binding:"optional"`
+	VoicePeaks []byte `json:"voice_peaks,omitempty" binding:"optional" swaggertype:"string" format:"byte"`
 }
 
 // Reaction is an emoji and how many gave it.
@@ -86,7 +90,8 @@ func filesOf(all []core.MediaAttachment) []File {
 	for _, f := range all {
 		if !f.IsDeleted {
 			out = append(out, File{ID: f.ID, Name: f.OriginalFilename, MimeType: f.MimeType, SizeBytes: f.SizeBytes,
-				URL: "/api/guest/media/" + f.ID.String(), Width: f.Width, Height: f.Height})
+				URL: "/api/guest/media/" + f.ID.String(), Width: f.Width, Height: f.Height,
+				VoiceMS: f.VoiceMS, VoicePeaks: f.VoicePeaks})
 		}
 	}
 	return out

@@ -2387,11 +2387,14 @@ export type ChatMediaAttachment = {
   height?: number
   id: string
   is_deleted: boolean
+  is_voice?: boolean
   mime_type: string
   original_filename: string
   size?: number
   size_bytes: number
   url: string
+  voice_ms?: number
+  voice_peaks?: string
   width?: number
 }
 
@@ -2402,11 +2405,14 @@ export function isChatMediaAttachment(value: unknown): value is ChatMediaAttachm
     && (!hasOwn(value, "height") || isInteger(value["height"]))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (hasOwn(value, "is_deleted") && typeof value["is_deleted"] === 'boolean')
+    && (!hasOwn(value, "is_voice") || typeof value["is_voice"] === 'boolean')
     && (hasOwn(value, "mime_type") && isString(value["mime_type"]))
     && (hasOwn(value, "original_filename") && isString(value["original_filename"]))
     && (!hasOwn(value, "size") || isInteger(value["size"]))
     && (hasOwn(value, "size_bytes") && isInteger(value["size_bytes"]))
     && (hasOwn(value, "url") && isString(value["url"]))
+    && (!hasOwn(value, "voice_ms") || isInteger(value["voice_ms"]))
+    && (!hasOwn(value, "voice_peaks") || isString(value["voice_peaks"]))
     && (!hasOwn(value, "width") || isInteger(value["width"]))
 }
 
@@ -4638,6 +4644,8 @@ export type GuestchatFile = {
   name: string
   size_bytes: number
   url: string
+  voice_ms?: number
+  voice_peaks?: string
   width?: number
 }
 
@@ -4649,6 +4657,8 @@ export function isGuestchatFile(value: unknown): value is GuestchatFile {
     && (hasOwn(value, "name") && isString(value["name"]))
     && (hasOwn(value, "size_bytes") && isInteger(value["size_bytes"]))
     && (hasOwn(value, "url") && isString(value["url"]))
+    && (!hasOwn(value, "voice_ms") || isInteger(value["voice_ms"]))
+    && (!hasOwn(value, "voice_peaks") || isString(value["voice_peaks"]))
     && (!hasOwn(value, "width") || isInteger(value["width"]))
 }
 

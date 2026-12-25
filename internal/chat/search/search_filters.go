@@ -359,6 +359,10 @@ func hasCondition(has string) (string, error) {
 		return "EXISTS (SELECT 1 FROM polls p WHERE p.message_id = m.id)", nil
 	case "edit":
 		return "m.is_edited", nil
+	case "voice":
+		if core.VoiceMessagesOn() {
+			return mediaExists("f.voice_ms IS NOT NULL"), nil
+		}
 	}
 	return "", httpx.ErrInvalidInput("has must be file, image, video, link, embed, poll or edit")
 }

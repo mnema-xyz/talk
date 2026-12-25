@@ -87,6 +87,8 @@ type Notice struct {
 	SenderGuest bool
 	Content     string
 	HasFiles    bool
+	// HasVoice is a voice message with no text of its own.
+	HasVoice bool
 	// Forwarded is set when the message forwards another one.
 	Forwarded bool
 	// Poll is set when the message is a poll; its content is the question.
@@ -200,6 +202,9 @@ func previewLine(n Notice, locale string, preview bool) string {
 			return text(locale, "poll") + ": " + line
 		}
 		return line
+	}
+	if n.HasVoice {
+		return text(locale, "voice")
 	}
 	if n.HasFiles {
 		return text(locale, "attachment")

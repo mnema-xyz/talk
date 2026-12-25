@@ -85,6 +85,7 @@ const (
 	OrderTalkNoticePrefs
 	OrderAuditFlag
 	OrderScrubAudit
+	OrderVoiceTexts
 )
 
 // Export file order, after README.txt and before truncated.json.
