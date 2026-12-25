@@ -15,7 +15,7 @@ for id in test.phone test.phone.nokey; do
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$id">
   <uses-permission android:name="android.permission.INTERNET"/>$microphone
   <queries><package android:name="com.android.chrome"/></queries>
-  <application android:label="$id" android:usesCleartextTraffic="true" android:hasCode="true">
+  <application android:label="$id" android:usesCleartextTraffic="true" android:hasCode="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
     <activity android:name="test.phone.Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
   </application>
 </manifest>

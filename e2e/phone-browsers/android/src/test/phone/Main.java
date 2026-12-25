@@ -10,6 +10,7 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 /** An app that shows a page the way apps show links. mode: tab (Custom Tab), web (does nothing about the microphone), web-grant (asks the person and passes the microphone on). */
 public final class Main extends Activity {
@@ -43,7 +44,11 @@ public final class Main extends Activity {
                 requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 1);
             }
         });
-        setContentView(web);
+        // Below the bars of the phone, not under them.
+        FrameLayout frame = new FrameLayout(this);
+        frame.setFitsSystemWindows(true);
+        frame.addView(web);
+        setContentView(frame);
         web.loadUrl(url);
     }
 

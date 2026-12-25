@@ -26,6 +26,9 @@ export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -maxdepth 6 -name 'phone.avd'
 echo "the phone is in $ANDROID_AVD_HOME"
 echo "hw.audioInput=yes" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
 sed -i 's/^hw.ramSize=.*/hw.ramSize=4096M/' "$ANDROID_AVD_HOME/phone.avd/config.ini"
+# The key of this machine first: a phone that starts without it answers nobody.
+"$ANDROID_HOME/platform-tools/adb" start-server
+export ADB_VENDOR_KEYS="$HOME/.android/adbkey"
 QEMU_AUDIO_DRV=pa nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -allow-host-audio -audio pa >"$out/emulator.log" 2>&1 &
 adb="$ANDROID_HOME/platform-tools/adb"
 timeout 300 "$adb" wait-for-device

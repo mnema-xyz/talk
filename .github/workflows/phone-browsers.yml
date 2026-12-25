@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - name: The phone
         timeout-minutes: 15
-        run: e2e/phone-browsers/android/emulator.sh "system-images;android-36;google_apis_playstore;x86_64" "$PWD/out"
+        run: e2e/phone-browsers/android/emulator.sh "system-images;android-37.0;google_apis_playstore;x86_64" "$PWD/out"
       - name: The apps
         run: |
           e2e/phone-browsers/android/build.sh
@@ -142,7 +142,7 @@ jobs:
           chmod +x servers/*
       - name: The phone
         timeout-minutes: 15
-        run: e2e/phone-browsers/android/emulator.sh "system-images;android-36;google_apis_playstore;x86_64" "$PWD/out"
+        run: e2e/phone-browsers/android/emulator.sh "system-images;android-37.0;google_apis_playstore;x86_64" "$PWD/out"
       - name: The Talk
         timeout-minutes: 15
         env:
