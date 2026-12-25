@@ -144,7 +144,7 @@ func (h *Hub) kickAllFromChannel(chID uuid.UUID) {
 	}
 	h.mu.RUnlock()
 	for _, c := range all {
-		h.kickClient(c, &chID)
+		h.kickClientReason(c, &chID, kickTalkGone)
 	}
 }
 

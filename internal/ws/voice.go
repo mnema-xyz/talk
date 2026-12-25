@@ -2,6 +2,7 @@ package ws
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -67,13 +68,24 @@ func (h *Hub) voiceRooms(c *Client, snap *perm.Snapshot) VoiceRooms {
 	return VoiceRooms{Started: visibleTo(c, snap, started), Now: time.Now()}
 }
 
-// voiceChannel returns chID if it exists and is a voice channel.
-func (h *Hub) voiceChannel(ctx context.Context, chID uuid.UUID) (*core.ChannelInfo, bool) {
+// voiceChannel returns chID if it is a voice channel, else core.ErrChannelNotFound or why it could not be looked up.
+func (h *Hub) voiceChannel(ctx context.Context, chID uuid.UUID) (*core.ChannelInfo, error) {
 	ch, err := core.LoadChannel(ctx, h.DB, chID)
-	if err != nil || ch.Type != core.ChannelTypeVoice {
-		return nil, false
+	if err != nil {
+		return nil, err
 	}
-	return ch, true
+	if ch.Type != core.ChannelTypeVoice {
+		return nil, core.ErrChannelNotFound
+	}
+	return ch, nil
+}
+
+// missingTalk is the voice_kicked reason of a join whose Talk voiceChannel did not return.
+func missingTalk(err error) string {
+	if errors.Is(err, core.ErrChannelNotFound) {
+		return kickTalkGone
+	}
+	return kickMediaUnavailable
 }
 
 // applyUserUpdate keeps the hub's copies of a user's public profile current

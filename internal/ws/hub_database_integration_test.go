@@ -4,7 +4,9 @@ package ws
 
 import (
 	"context"
+	"errors"
 	"os"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/chat/core"
 	"github.com/mnema-xyz/talk/v3/internal/db"
 	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
@@ -68,9 +71,9 @@ func TestWSDatabaseBookkeepingAndChannelChecks(t *testing.T) {
 			}
 		})
 		perms.Invalidate() // as creating a channel through the API does
-		_, ok := h.voiceChannel(context.Background(), id)
-		if ok != (kind == "voice") {
-			t.Fatalf("%s channel accepted as voice: %v", kind, ok)
+		_, err := h.voiceChannel(context.Background(), id)
+		if (err == nil) != (kind == "voice") {
+			t.Fatalf("%s channel accepted as voice: %v", kind, err)
 		}
 		if kind == "voice" {
 			talk = id
@@ -84,9 +87,24 @@ func TestWSDatabaseBookkeepingAndChannelChecks(t *testing.T) {
 		c.handle("typing", []byte(`{"channel_id":"`+id.String()+`"}`))
 		c.handle("typing", []byte(`{"channel_id":"`+id.String()+`"}`)) // Duplicate notices are throttled before lookup.
 	}
-	c.handle("voice_join", []byte(`{"channel_id":"`+uuid.NewString()+`"}`))
-	if _, ok := h.voiceChannel(context.Background(), uuid.New()); ok {
-		t.Fatal("unknown channel accepted")
+	// The Talk of a call ends with a restart; the page that comes back for it must hear so.
+	drainTypes(t, c)
+	gone := uuid.NewString()
+	c.handle("voice_join", []byte(`{"channel_id":"`+gone+`","resume":true,"tab":"tab-1"}`))
+	if kicked := sentEvents(t, c, "voice_kicked"); len(kicked) != 1 || kicked[0]["channel_id"] != gone || kicked[0]["reason"] != "talk_unavailable" {
+		t.Fatalf("resuming a Talk that is gone: %+v, want one voice_kicked talk_unavailable", kicked)
+	}
+	logged := captureLog(t)
+	offline := testClient(NewHub(closedWSFixturePool(t, p), nil, nil, nil, perms), u)
+	offline.handle("voice_join", []byte(`{"channel_id":"`+talk.String()+`"}`))
+	if kicked := sentEvents(t, offline, "voice_kicked"); len(kicked) != 1 || kicked[0]["reason"] != "media_unavailable" {
+		t.Fatalf("joining while the database is away: %+v, want one voice_kicked media_unavailable", kicked)
+	}
+	if got := logged.attr("voice join refused, the Talk could not be looked up", "channel"); !slices.Equal(got, []string{talk.String()}) {
+		t.Fatalf("logged refusals = %v, want one for %s", got, talk)
+	}
+	if _, err := h.voiceChannel(context.Background(), uuid.New()); !errors.Is(err, core.ErrChannelNotFound) {
+		t.Fatalf("unknown channel: %v", err)
 	}
 	h.addVoiceTime(u.ID, talk, 2500*time.Millisecond, seatPublic)
 	var total int64

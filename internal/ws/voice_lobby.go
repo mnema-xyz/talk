@@ -43,5 +43,5 @@ func lobbyRefusal(err error) string {
 	if errors.As(err, &apiErr) && apiErr.Code == httpx.CodeRateLimited {
 		return "talk_rate_limited"
 	}
-	return "talk_unavailable"
+	return kickTalkGone
 }

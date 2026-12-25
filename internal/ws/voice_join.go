@@ -57,6 +57,10 @@ const (
 	// kickVoiceBusy answers a voice_join over the join/leave allowance.
 	kickVoiceBusy = "voice_busy"
 	kickTakenOver = "voice_taken_over"
+	// kickTalkGone: the Talk does not exist (any more), or a lobby opened none.
+	kickTalkGone = "talk_unavailable"
+	// kickMediaUnavailable: the join could not be carried out now.
+	kickMediaUnavailable = "media_unavailable"
 )
 
 // seatVoice is the join behind joinVoice, takeOverVoice and resumeVoice. It
@@ -320,7 +324,7 @@ func (h *Hub) attachPeer(c *Client, chID uuid.UUID, evictReason string) bool {
 		// instead of announcing a member nobody can hear.
 		c.logger().Error("sfu join failed", "user", c.User.ID, "channel", chID, "err", err)
 		h.leaveVoiceLocked(c, chID)
-		c.SendEvent(wire.VoiceKicked{ChannelID: chID, Reason: "media_unavailable"})
+		c.SendEvent(wire.VoiceKicked{ChannelID: chID, Reason: kickMediaUnavailable})
 		return false
 	}
 	// Only now: the join replaced the siblings' peers. After a failed join
