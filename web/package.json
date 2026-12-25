@@ -22,7 +22,7 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "@lucide/vue": "^1.93.0",
+    "@lucide/vue": "^1.94.0",
     "@noble/ciphers": "2.4.0",
     "@noble/curves": "2.4.0",
     "@noble/hashes": "2.4.0",
