@@ -6,6 +6,9 @@ out="$1"; shift
 cases=("$@")
 [ "${#cases[@]}" -gt 0 ] || cases=(Safari SafariView Web WebGrant WebDeny WebRefused WebNoKey)
 mkdir -p "$out"
+# The log lies with the results: the one of the machine comes late or never.
+exec > >(tee "$out/run.log") 2>&1
+trap 'echo "broke off in line $LINENO"' ERR
 export TEST_RUNNER_PHONE_OUT="$out"
 xcodebuild -version
 runtime="$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and (.identifier | contains("iOS")))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')"
@@ -13,9 +16,10 @@ model="$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.nam
 echo "simulator: $runtime $model" | tee "$out/simulator.txt"
 phone="$(xcrun simctl create phone "$model" "$runtime")"
 xcrun simctl boot "$phone"
-time xcrun simctl bootstatus "$phone" -b >/dev/null
 ruby "$here/project.rb"
-xcodebuild build-for-testing -project "$here/Phone.xcodeproj" -scheme Phone -destination "id=$phone" -derivedDataPath "$here/build" -quiet
+xcodebuild build-for-testing -project "$here/Phone.xcodeproj" -scheme Phone -destination "generic/platform=iOS Simulator" -derivedDataPath "$here/build" -quiet ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO
+echo "built"
+time xcrun simctl bootstatus "$phone" -b >/dev/null
 xcrun simctl install "$phone" "$here/build/Build/Products/Debug-iphonesimulator/NoKey.app"
 node "$here/../server.mjs" "$out" 8090 & server=$!
 trap 'kill $server; xcrun simctl shutdown "$phone" || true' EXIT

@@ -14,7 +14,7 @@ common = {
 app = lambda do |name, id, more|
   target = project.new_target(:application, name, :ios, '17.0', nil, :swift)
   target.add_file_references([app_file])
-  File.write("#{name}.plist", { 'NSAppTransportSecurity' => { 'NSAllowsArbitraryLoads' => true }, 'UILaunchScreen' => {} }.merge(more).to_plist)
+  Xcodeproj::Plist.write_to_path({ 'NSAppTransportSecurity' => { 'NSAllowsArbitraryLoads' => true }, 'UILaunchScreen' => {} }.merge(more), "#{name}.plist")
   target.build_configurations.each { |c| c.build_settings.merge!(common, 'PRODUCT_BUNDLE_IDENTIFIER' => id, 'PRODUCT_NAME' => name, 'INFOPLIST_FILE' => "#{name}.plist") }
   target
 end
