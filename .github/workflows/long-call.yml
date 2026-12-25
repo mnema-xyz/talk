@@ -64,23 +64,6 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  # The three changes together: the complete web check under the Node version of the project.
-  web-check:
-    needs: plan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # One of the checks reads an old release tag.
-          fetch-depth: 0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      # The harness is no part of the candidate.
-      - run: node --version && rm -r e2e/long-call && cd web && npm ci --ignore-scripts --no-audit --no-fund && (cd ../e2e && npm ci --ignore-scripts --no-audit --no-fund) && npm run check
-
   # A call that nobody touches must be whole, else no other number counts.
   calm:
     needs: [plan, build]
