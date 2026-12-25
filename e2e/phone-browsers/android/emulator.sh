@@ -2,6 +2,7 @@
 # Starts an Android phone with a microphone that hears a 1000 Hz tone, and keeps what its loudspeaker plays.
 # Usage: emulator.sh <system image> <out>
 set -euo pipefail
+trap 'echo "broke off in line $LINENO"' ERR
 image="$1"; out="$2"
 mkdir -p "$out"
 sudo chmod 666 /dev/kvm
@@ -19,10 +20,12 @@ date +%s%3N > "$out/ear.start"
 manager="$ANDROID_HOME/cmdline-tools/latest/bin"
 yes | "$manager/sdkmanager" --licenses >/dev/null 2>&1 || true
 "$manager/sdkmanager" --list 2>/dev/null | grep -oE 'system-images;android-3[5-9][^ ]*;google_apis_playstore;x86_64' | sort -u | tail -8
-"$manager/sdkmanager" emulator platform-tools "$image" >/dev/null
-echo no | "$manager/avdmanager" create avd -n phone -k "$image" -d pixel_7 --force >/dev/null
-echo "hw.audioInput=yes" >> "$HOME/.android/avd/phone.avd/config.ini"
-sed -i 's/^hw.ramSize=.*/hw.ramSize=4096M/' "$HOME/.android/avd/phone.avd/config.ini"
+(yes || true) | "$manager/sdkmanager" emulator platform-tools "$image" 2>&1 | tr '\r' '\n' | grep -vE '^\[|^$' | tail -15
+echo no | "$manager/avdmanager" create avd -n phone -k "$image" -d pixel_7 --force | tail -5
+export ANDROID_AVD_HOME="$(dirname "$(find "$HOME" -maxdepth 6 -name 'phone.avd' -type d 2>/dev/null | head -1)")"
+echo "the phone is in $ANDROID_AVD_HOME"
+echo "hw.audioInput=yes" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+sed -i 's/^hw.ramSize=.*/hw.ramSize=4096M/' "$ANDROID_AVD_HOME/phone.avd/config.ini"
 QEMU_AUDIO_DRV=pa nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -allow-host-audio -audio pa >"$out/emulator.log" 2>&1 &
 adb="$ANDROID_HOME/platform-tools/adb"
 timeout 300 "$adb" wait-for-device
