@@ -7,7 +7,7 @@ import type { Cx } from './state'
 import { micErrorKey, requestMicrophone, setupMicPipeline, teardownMicPipeline } from './micPipeline'
 import { startMicTest } from './micTest'
 import { aiModel } from './audioMath'
-import { noticeOnce, withAudioSettings } from './audioNotice'
+import { noticeOnce, tellMicFailed, withAudioSettings } from './audioNotice'
 import { retryBlockedAudio } from './remoteAudio'
 import { activeAudioTrack, applyQos } from './senders'
 import { startSpeakingDetection, stopSpeakingDetection } from './voiceAudio'
@@ -101,7 +101,7 @@ async function acquireMicrophone(cx: Cx): Promise<MediaStream | null> {
   } catch (err) {
     console.warn('Could not switch microphone:', err)
     // The running microphone stays; the user learns the new one was not applied.
-    useToastStore().error(t(micErrorKey(err)), withAudioSettings('input-device'))
+    tellMicFailed(micErrorKey(err))
     return null
   }
 }
@@ -190,7 +190,7 @@ export async function attachLateMicrophone(cx: Cx, capture: Promise<MediaStream 
     retryBlockedAudio(voice)
   } catch (err) {
     console.warn('The microphone could not be set up:', err)
-    toasts.error(t(micErrorKey(err)), withAudioSettings('input-device'))
+    tellMicFailed(micErrorKey(err))
   } finally {
     if (notice !== null) toasts.dismiss(notice)
   }
