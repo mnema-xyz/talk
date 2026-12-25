@@ -82,8 +82,8 @@ function installAudioWatchers(cx: Cx) {
   // The same for the camera's layers.
   watch(() => voice.cameraLayersWanted, () => { void syncCameraLayers(cx) })
 
-  // Everyone sees whether I am muted or deafened.
-  watch(() => [voice.isMuted, voice.isDeafened], () => sendMuteState(cx))
+  // Everyone sees whether I am muted, deafened, or not heard while the page is not in front.
+  watch(() => [voice.isMuted, voice.isDeafened, st.awayMic.marked.value], () => sendMuteState(cx))
 }
 
 function installMediaCallWatchers(cx: Cx) {

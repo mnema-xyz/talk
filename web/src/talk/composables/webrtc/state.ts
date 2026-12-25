@@ -3,6 +3,7 @@ import type { useVoiceStore } from '../../../stores/voice'
 import type { useChatStore } from '../../../stores/chat'
 import type { FilterNode } from '../../lib/dfn/dfnNode'
 import type { NoiseModel } from '../../lib/dfn/dfnTypes'
+import { createAwayMic, type AwayMic } from './awayMic'
 import { createPushToTalk } from './pushToTalk'
 import { createStatsPolling } from './statsPolling'
 import { playPausedRemoteAudio } from './remoteAudio'
@@ -51,6 +52,8 @@ export interface RtcState {
   noAudioDismissed: boolean
   /** The no-sound warning is shown once per call. */
   noAudioWarned: boolean
+  /** Whether the microphone gives nothing because the page is not in front (awayMic.ts). */
+  awayMic: AwayMic
 
   pc: RTCPeerConnection | null
   /**
@@ -173,6 +176,7 @@ export function createRtcState(): RtcState {
     noAudioStart: 0,
     noAudioDismissed: false,
     noAudioWarned: false,
+    awayMic: createAwayMic(),
     pc: null,
     audioSender: null,
     screenSender: null,

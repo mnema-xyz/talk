@@ -78,6 +78,16 @@ again, neither takes it back by itself nor brings its old microphone setting wit
 knows from an id that every join leaves in `localStorage`; a browser that cannot store it does not come back by itself.
 A call that went on on another device is not known to the tab: opened again within the 30 seconds, it takes the call back.
 
+## While the page is not in front
+
+A phone may take the microphone from a browser that is not in front (another app, a locked screen): Chrome on Android
+gives silence after some seconds and says so nowhere, web views on the iPhone mute the track at once. The page looks at
+what the capture gives, never at the name of the browser: is the track muted, or is there digital silence for 3 seconds
+from a microphone that gave sound before, the member counts as muted for the others (`voice_mute_state`) until the page
+is in front again or the sound is back, and reads then that the others could not hear them. Their own mute is not
+touched. Where the browser goes on recording (Safari, a desktop), nothing changes. A microphone that is silent between
+words by itself (a gate in the device) is never judged by its silence.
+
 ## Start a Talk from a direct message
 
 A conversation has no call of its own. In the header of a direct message
