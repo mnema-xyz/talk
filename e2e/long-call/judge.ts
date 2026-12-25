@@ -248,6 +248,24 @@ export function connections(run: Run): Built[] {
   return built
 }
 
+/** For calls of two: after each restart, how long until a page was out of the call that is over, and what it said. */
+export function callsThatEnded(run: Run): { text: string, told: number, of: number } {
+  const rows: string[] = []
+  let told = 0
+  for (const restart of run.happenings.filter(one => one.what === 'restart')) {
+    for (const { name, browser } of run.people) {
+      const looks = (run.readings.get(name) ?? []).filter(isLook)
+      if (!looks.filter(look => look.t < restart.from).at(-1)?.talk) continue
+      const after = looks.filter(look => look.t > restart.to && look.t < restart.to + 45_000)
+      const out = after.find(look => look.talk === null)
+      const words = [...new Set(after.flatMap(look => look.toasts))]
+      if (out && words.includes('This Talk has ended.')) told++
+      rows.push(`| ${name} | ${browser} | ${out ? ((out.t - restart.to) / 1000).toFixed(1) : 'still in it after 45 s'} | ${words.join(' / ') || 'nothing'} | ${out?.conn.length ?? after.at(-1)?.conn.join(' ') ?? ''} |`)
+    }
+  }
+  return { text: ['| member | browser | out of the call after s | what the page said | connections left |', '|---|---|---|---|---|', ...rows].join('\n'), told, of: rows.length }
+}
+
 // --- The report ----------------------------------------------------------------
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
@@ -336,6 +354,12 @@ export function report(out: string): { text: string, green: boolean, result: Ret
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const out = process.argv[2] ?? ''
   if (!readdirSync(out).includes('run.json')) throw new Error(`no run in ${out}`)
+  if (JSON.parse(readFileSync(join(out, 'run.json'), 'utf8')).plan === 'pairs') {
+    const { text, told, of } = callsThatEnded(load(out))
+    writeFileSync(join(out, 'report.md'), `${text}\n`)
+    console.log(`told that the call ended: ${told} of ${of}`)
+    process.exit(0)
+  }
   const { text, green, result } = report(out)
   writeFileSync(join(out, 'report.md'), `${text}\n`)
   writeFileSync(join(out, 'result.json'), JSON.stringify(result))

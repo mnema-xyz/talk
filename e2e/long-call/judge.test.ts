@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Look } from './page.ts'
-import { causeOf, connections, judge, onSlots, runsOf, wanted, type Happening, type Reading, type Run } from './judge.ts'
+import { callsThatEnded, causeOf, connections, judge, onSlots, runsOf, wanted, type Happening, type Reading, type Run } from './judge.ts'
 
 const T0 = 1_000_000
 const [A, B] = [{ name: 'm1', id: 'a', browser: 'chromium' }, { name: 'm2', id: 'b', browser: 'chromium' }]
@@ -74,4 +74,12 @@ test('packets that make no sample on a connected line are a dead connection', ()
   const dead = alive.map(reading => ('nothing' in reading ? reading : { ...reading, lines: { b: [{ ...reading.lines['b']?.[0] as NonNullable<Look['lines'][string]>[number], pl: 0, s: 0 }] } }))
   assert.deepEqual(connections(call(alive, 60)).map(one => one.dead), [[]])
   assert.deepEqual(connections(call(dead, 60)).map(one => one.dead), [['m2']])
+})
+test('a call of two that a restart ended counts as told only when the page left it and said so', () => {
+  const restart = happening(3, '', 'restart', 20, 23)
+  const pageThat = (leaves: boolean, says: string[]) => page(60, () => false).map(reading => ('nothing' in reading || reading.t < T0 + 25_000 ? reading : { ...reading, talk: leaves ? null : 't', toasts: says }))
+  assert.equal(callsThatEnded(call(pageThat(true, ['This Talk has ended.']), 60, restart)).told, 1)
+  assert.equal(callsThatEnded(call(pageThat(true, []), 60, restart)).told, 0)
+  const stuck = callsThatEnded(call(pageThat(false, []), 60, restart))
+  assert.deepEqual([stuck.told, stuck.of], [0, 1])
 })

@@ -196,6 +196,26 @@ async function perform(step: Step): Promise<void> {
   })
 }
 
+/** Four calls of two at once, five times, the server restarted in the middle of each. What the pages say then is in their readings. */
+async function callsOfTwo(pairs: [string, string][], accounts: Account[]): Promise<void> {
+  const cookie = (name: string) => accounts.find(account => account.id === byName(name).id)?.cookie ?? ''
+  const conversations = await Promise.all(pairs.map(async ([one, other]) => String((await server.request('POST', '/api/dms', { user_ids: [byName(other).id] }, cookie(one))).json['id'])))
+  await pause(3000)
+  for (let round = 0; round < 5; round++) {
+    await Promise.all(pairs.map(async (pair, i) => {
+      const [caller, callee] = round % 2 ? [pair[1], pair[0]] : pair
+      await event(caller, 'call', () => byName(caller).tell('call', conversations[i]))
+      await event(callee, 'answer', () => byName(callee).tell('answer'))
+    }))
+    await pause(15_000)
+    await event('', 'restart', () => server.replace(imageAfter))
+    await pause(45_000)
+    // Whoever still sits in a call that is over gets out by hand, for the next round.
+    for (const member of members) if (await member.tell('inside').catch(() => null) !== null) await event(member.name, 'leave', () => member.tell('leave'))
+    await pause(5000)
+  }
+}
+
 async function main() {
   say(`starting ${image}`)
   await server.start(image)
@@ -216,6 +236,14 @@ async function main() {
     await Promise.all(members.slice(i, i + 2).map(async (member) => { write('browsers.jsonl', { name: member.name, ...(await member.tell('open') as object) }) }))
   }
   say('everybody is signed in')
+  if (plan.pairs) {
+    write('events.jsonl', { id: 0, who: '', what: 'start', from: Date.now(), to: Date.now() })
+    await callsOfTwo(plan.pairs, accounts)
+    clearInterval(metrics)
+    clearInterval(machine)
+    await Promise.all(members.map(member => Promise.race([member.tell('close').catch(() => null), pause(20_000)])))
+    return
+  }
   // The tiles stand in the order of joining: whoever has a camera comes first and stays on everybody's screen.
   const first = [plan.roles.still, plan.roles.camera, plan.roles.sharer]
   const joining = [...members].sort((a, b) => (first.indexOf(a.name) + 9) % 9 - (first.indexOf(b.name) + 9) % 9)

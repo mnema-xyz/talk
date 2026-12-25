@@ -142,6 +142,16 @@ const orders: Record<string, (...args: never[]) => Promise<unknown>> = {
     await page.locator('[data-channel-type="voice"]', { hasText: config.title }).click({ timeout: 15_000 })
     await settled('join', now => now.currentChannelId !== null, 30_000)
   },
+  /** Calls the other member of a conversation, or takes their call. */
+  async call(dm: string) {
+    await page.locator(`[data-dm="${dm}"]`).getByTestId('dm-open').click({ timeout: 15_000 })
+    await page.getByTestId('dm-start-talk').click({ timeout: 15_000 })
+    await settled('call', now => now.currentChannelId !== null, 30_000)
+  },
+  async answer() {
+    await page.getByTestId('incoming-call-join').click({ timeout: 30_000 })
+    await settled('answer', now => now.currentChannelId !== null, 30_000)
+  },
   async leave() {
     await press('Leave')
     await settled('leave', now => now.currentChannelId === null)

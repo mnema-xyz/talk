@@ -9,7 +9,7 @@ export type Step =
   | { at: number, who: '', do: 'restart' }
 
 export type Browsers = ('chromium' | 'firefox' | 'webkit')[]
-export interface Plan { seconds: number, roles: Partial<Record<Role, string>>, browsers: Browsers, steps: Step[] }
+export interface Plan { seconds: number, roles: Partial<Record<Role, string>>, browsers: Browsers, steps: Step[], pairs?: [string, string][] }
 
 const EIGHT: Browsers = ['chromium', 'chromium', 'chromium', 'chromium', 'chromium', 'chromium', 'firefox', 'firefox']
 
@@ -100,6 +100,8 @@ function alternate(steps: Step[]): Step[] {
 
 export function planOf(name: string, cast: string): Plan {
   if (name === 'webkit') return { seconds: clock(12), roles: { still: 'm1' }, browsers: ['webkit', 'webkit', 'chromium'], steps: webkit() }
+  // Calls of two people, each with a restart in the middle: the call is over then, and both have to be told.
+  if (name === 'pairs') return { seconds: 0, roles: { relay: 'm8' }, browsers: EIGHT, steps: [], pairs: [['m1', 'm2'], ['m7', 'm3'], ['m4', 'm8'], ['m5', 'm6']] }
   const roles = CASTS[cast]
   if (!roles) throw new Error(`no cast ${cast}`)
   if (name === 'calm') return { seconds: clock(11, 40), roles, browsers: EIGHT, steps: calm(roles) }

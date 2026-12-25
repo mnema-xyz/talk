@@ -5,8 +5,11 @@
     {"name": "calm-next", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "next", "after": "next", "burn": 0}
   ],
   "runs": [
-    {"name": "long-released", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "released", "after": "released", "burn": 0},
-    {"name": "long-next", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "next", "after": "next", "burn": 0},
+    {"name": "long-released-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "released", "after": "released", "burn": 0},
+    {"name": "long-next-b", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "b", "image": "next", "after": "next", "burn": 0},
+    {"name": "long-next-a", "machine": "ubuntu-24.04-arm", "plan": "long", "cast": "a", "image": "next", "after": "next", "burn": 0},
+    {"name": "pairs-released", "machine": "ubuntu-24.04-arm", "plan": "pairs", "cast": "a", "image": "released", "after": "released", "burn": 0},
+    {"name": "pairs-next", "machine": "ubuntu-24.04-arm", "plan": "pairs", "cast": "a", "image": "next", "after": "next", "burn": 0},
     {"name": "restarts-released-1", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "a", "image": "released", "after": "released", "burn": 0},
     {"name": "restarts-next-1", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "a", "image": "next", "after": "next", "burn": 0},
     {"name": "restarts-released-2", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "b", "image": "released", "after": "released", "burn": 3},
@@ -14,5 +17,7 @@
     {"name": "restarts-released-3", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "c", "image": "released", "after": "released", "burn": 3},
     {"name": "restarts-next-3", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "c", "image": "next", "after": "next", "burn": 3}
   ],
-  "webkit": []
+  "webkit": [
+    {"name": "webkit-next", "image": "next"}
+  ]
 }
