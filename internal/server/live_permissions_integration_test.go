@@ -172,14 +172,14 @@ func TestTalkAccessIsEnforcedAndRevokedLive(t *testing.T) {
 	outWS := mustDial(t, f.outsider)
 
 	// A private Talk: outsiders cannot join, do not see who is in it.
-	inWS.send("voice_join", map[string]any{"channel_id": staffTalk})
+	inWS.send("voice_join", voiceJoin(staffTalk))
 	if _, ok := ownerWS.expect("voice_state_update", soon); !ok {
 		t.Fatal("the owner sees the insider join")
 	}
 	if p, ok := outWS.expect("voice_state_update", none); ok {
 		t.Fatalf("a private Talk's presence leaked: %s", p)
 	}
-	outWS.send("voice_join", map[string]any{"channel_id": staffTalk})
+	outWS.send("voice_join", voiceJoin(staffTalk))
 	p, ok := outWS.expect("voice_kicked", soon)
 	if !ok || !strings.Contains(string(p), "missing_permission") {
 		t.Fatalf("joining a private Talk: %s", p)
@@ -202,7 +202,7 @@ func TestTalkAccessIsEnforcedAndRevokedLive(t *testing.T) {
 	}
 
 	// Connect is its own permission: @everyone loses it for the Lounge.
-	outWS.send("voice_join", map[string]any{"channel_id": lounge})
+	outWS.send("voice_join", voiceJoin(lounge))
 	if _, ok := ownerWS.expect("voice_state_update", soon); !ok {
 		t.Fatal("the lounge join is announced")
 	}
@@ -213,7 +213,7 @@ func TestTalkAccessIsEnforcedAndRevokedLive(t *testing.T) {
 	if p, ok := ownerWS.expect("voice_state_update", soon); !ok || !strings.Contains(string(p), `"leave"`) {
 		t.Fatalf("the leave must be announced: %s", p)
 	}
-	outWS.send("voice_join", map[string]any{"channel_id": lounge})
+	outWS.send("voice_join", voiceJoin(lounge))
 	if _, ok := outWS.expect("voice_kicked", soon); !ok {
 		t.Fatal("rejoining without Connect must fail")
 	}
@@ -230,7 +230,7 @@ func TestVoiceKickReasonIsOptional(t *testing.T) {
 	lounge := f.a.createChannel(f.owner, "Lounge", "voice")
 	ownerWS := mustDial(t, f.owner)
 	outWS := mustDial(t, f.outsider)
-	outWS.send("voice_join", map[string]any{"channel_id": lounge})
+	outWS.send("voice_join", voiceJoin(lounge))
 	if _, ok := ownerWS.expect("voice_state_update", soon); !ok {
 		t.Fatal("join not announced")
 	}

@@ -185,7 +185,13 @@ a variable, or widening a value range (a larger maximum a response may carry).
   `POST /api/admin/reports/{id}/resolve` (automod entries have no message) — a
   breaking change in a minor release, announced via the `BREAKING CHANGE:`
   footer; strict third-party clients must treat the field as optional (see
-  [upgrade.md](upgrade.md#automod-and-moderation-history)).
+  [upgrade.md](upgrade.md#automod-and-moderation-history)). 3.4.0 replaced the messages
+  with which the pages in a Talk agree on their keys: the WebSocket event
+  `media_handshake` is gone, `voice_join` needs `media: 2`, `tab` and `group`, and the
+  messages in [talk-lead.md](talk-lead.md#messages) are new. Only a client that joins Talks
+  is affected, and there is none besides our own web app, which the server or the desktop app
+  brings along; `web_client_api` went from 1 to 2 so that the desktop app never runs a page
+  that does not fit its server. REST, bots, the gateway and webhooks did not change.
 
 ## How it is enforced
 

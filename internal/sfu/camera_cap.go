@@ -71,8 +71,14 @@ func (r *Room) announceCapped(peer *Peer, capped []uuid.UUID) {
 		return
 	}
 	peer.lastCapped = slices.Clone(capped)
+	r.sayCapped(peer)
+}
+
+// sayCapped tells the peer whose cameras are capped now. The caller owns
+// peer.signalingMu.
+func (r *Room) sayCapped(peer *Peer) {
 	if fn := r.notifier.cappedFn(); fn != nil {
-		fn(r.ID, peer.ID, slices.Clone(capped))
+		fn(r.ID, peer.ID, slices.Clone(peer.lastCapped))
 	}
 }
 

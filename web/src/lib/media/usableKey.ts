@@ -2,7 +2,7 @@
 // a key that is not written the way RFC 7748 and RFC 8032 write it, and with
 // the few points of small order (RFC 9180, section 7.1.4). So the form of the
 // key decides, by its bytes alone, and every browser comes to the same answer.
-// The server has the same rule (internal/ws/mediaframe/keypackage.go).
+// The server has the same rule (internal/ws/groupline/usablekey.go).
 
 /** 2^255 - 19, the field of both curves. Numbers are hex here, the highest digit first: they compare like text. */
 const FIELD = `7${'f'.repeat(61)}ed`

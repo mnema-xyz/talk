@@ -13,14 +13,11 @@ describe('media call seam', () => {
     expect(installed.protectIncoming(undefined, 'alice', 0)).toBe(false)
     expect(installed.prepareIncoming({} as RTCRtpReceiver)).toBe(false)
     installed.start('channel', 'alice')
-    installed.roster([])
-    installed.receive('bob', '')
-    installed.resume()
-    installed.onKey(() => {})
-    installed.onWire(() => {})
-    installed.onNotice(() => {})
-    installed.onVerification(() => {})
+    installed.receive('media_beat', 1, {})
+    installed.answered(0)
+    installed.lost()
     installed.stop()
+    expect(await installed.enter()).toBeNull()
 
     const replacement = await load()
     let built = 0

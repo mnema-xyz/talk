@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // Lane 10 of the defect hunt, part two. A write by the member that is in
@@ -150,7 +151,7 @@ func inFlightSites() []inFlightSite {
 // inFlightOutcome is what one held erasure saw.
 type inFlightOutcome struct {
 	status int
-	waited time.Duration
+	waited bool // the write stood at the erasure's lock while the erasure was held
 	left   string
 }
 
@@ -174,13 +175,15 @@ func runInFlightSite(t *testing.T, s inFlightSite) inFlightOutcome {
 	var out inFlightOutcome
 	done := make(chan struct{})
 	hold.fn = func() {
+		// The erasure goes on once the write waits for the users row's lock, or
+		// has answered: then there is nothing to wait for.
+		inFlight, answered := context.WithCancel(context.Background())
 		go func() {
 			defer close(done)
-			began := time.Now()
+			defer answered()
 			out.status = s.write(f, word).status
-			out.waited = time.Since(began)
 		}()
-		time.Sleep(500 * time.Millisecond) // the write reaches the users row's lock and waits there
+		out.waited = testutil.AwaitLockWaiters(inFlight, a.db, 1, 0) == nil
 	}
 	if res := a.deleteAccount(f.alice, memberPassword, ""); res.status != http.StatusNoContent {
 		t.Fatalf("delete: %d %s", res.status, res.body)
@@ -189,8 +192,8 @@ func runInFlightSite(t *testing.T, s inFlightSite) inFlightOutcome {
 	if s.others && out.status >= 300 {
 		t.Fatalf("another member's write answered %d: it must still go through", out.status)
 	}
-	if !s.noWait && out.waited < 400*time.Millisecond {
-		t.Fatalf("the write answered %d after %v: it did not wait for the erasure, the interleaving did not happen", out.status, out.waited)
+	if !s.noWait && !out.waited {
+		t.Fatalf("the write answered %d without waiting for the erasure: the interleaving did not happen", out.status)
 	}
 	if s.rows != "" {
 		if n := a.countRows(s.rows, f.alice.user.ID); n > 0 {
@@ -209,7 +212,7 @@ func TestAWriteInFlightDuringTheErasureLeavesNothingOfThePerson(t *testing.T) {
 	for _, s := range inFlightSites() {
 		t.Run(s.name, func(t *testing.T) {
 			out := runInFlightSite(t, s)
-			t.Logf("%s: the write answered %d after %v; left behind: %q", s.name, out.status, out.waited, out.left)
+			t.Logf("%s: the write answered %d, waited for the erasure: %v; left behind: %q", s.name, out.status, out.waited, out.left)
 			if out.left != "" {
 				t.Errorf("%s: a write that waited for the erasure left the erased person's data behind: %s", s.name, out.left)
 			}

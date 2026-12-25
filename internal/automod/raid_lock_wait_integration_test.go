@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // Lane 7 of the defect hunt, probe of the shape of H-L7-06: restrictJoiners
@@ -38,31 +39,26 @@ func TestAJoinThatWaitedForTheRaidLockDoesNotHideTheRaid(t *testing.T) {
 	type outcome struct {
 		started bool
 		err     error
-		took    time.Duration
 	}
 	run := func(uid uuid.UUID) chan outcome {
 		ch := make(chan outcome, 1)
 		go func() {
-			began := time.Now()
 			_, started, err := e.restrictJoiners(ctx, raid, uid)
-			ch <- outcome{started, err, time.Since(began)}
+			ch <- outcome{started, err}
 		}()
 		return ch
 	}
 	firstDone := run(first)
-	time.Sleep(300 * time.Millisecond) // the first call waits with a count of one joiner
+	testutil.WaitForLockWaiters(t, p, 1) // the first call waits with a count of one joiner
 	second := newUser(t, p, "second_user")
 	secondDone := run(second)
-	time.Sleep(300 * time.Millisecond)
+	testutil.WaitForLockWaiters(t, p, 2)
 	if err := hold.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	a, b := <-firstDone, <-secondDone
 	if a.err != nil || b.err != nil {
 		t.Fatalf("errors: %v %v", a.err, b.err)
-	}
-	if a.took < 250*time.Millisecond || b.took < 250*time.Millisecond {
-		t.Fatalf("the calls took %v and %v: they did not wait, the interleaving did not happen", a.took, b.took)
 	}
 	if a.started || !b.started {
 		t.Errorf("started: first %v, second %v; want the second call (newest snapshot) to begin the raid", a.started, b.started)

@@ -6,6 +6,7 @@ import { within } from '../../../shared/lib/within'
 import { navigate } from '../../../shared/lib/router'
 import type { ServerEventPayloads } from '../../../types/events'
 import type { Cx } from './state'
+import { tabId } from './joinMessage'
 import { socketUp } from './socketGap'
 
 // Create-a-Talk lobbies. Joining a lobby seats nobody: the server opens a
@@ -53,7 +54,7 @@ function openFromLobby(cx: Cx, lobbyId: string): Promise<string | null> {
       settle(cx, null)
     }, LOBBY_WAIT_MS)
     cx.st.pendingLobby = { lobby: lobbyId, resolve, timer }
-    cx.chat.sendWSEvent('voice_join', { channel_id: lobbyId })
+    cx.chat.sendWSEvent('voice_join', { channel_id: lobbyId, media: 2, tab: tabId() })
   })
 }
 

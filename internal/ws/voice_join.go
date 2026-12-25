@@ -9,44 +9,48 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/events/wire"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
 	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/pion/webrtc/v4"
+	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
 )
 
-// joinVoice puts c into ch's voice room. Re-joining the same room keeps the
+// joinMode says what kind of join it is.
+type joinMode struct {
+	// takeover is a join the user confirmed to move their voice here: once c
+	// is seated, every other connection of the user leaves voice (in this room
+	// or any other) with "voice_taken_over". Their sockets stay up.
+	takeover bool
+	// resume is the join a client sends after its WebSocket reconnected, to
+	// resume the call it was in. When a takeover ended that call for the user
+	// and another connection of theirs holds voice, the resume is refused with
+	// "voice_taken_over" instead of taking the voice back. A resume never fails
+	// because of the user's own stale socket (a network flap): only a takeover
+	// leaves the mark that refuses it.
+	resume bool
+	// enter is how the page comes into the Talk's media group.
+	enter groupline.Enter
+	// keep says that the page still has the media connection it had before its
+	// WebSocket dropped, and would go on with it.
+	keep bool
+}
+
+// evictReason is what the same room's other connections of the user are told.
+func (m joinMode) evictReason() string {
+	if m.takeover {
+		return kickTakenOver
+	}
+	return kickJoinedElsewhere
+}
+
+// enterVoice puts c into ch's voice room. Re-joining the same room keeps the
 // presence entry but renegotiates the SFU peer, which is how a client attaches
 // its microphone once getUserMedia resolves.
 //
 // Another connection of the same user in the same room is told
-// "joined_elsewhere"; one in a different room keeps its seat.
-func (h *Hub) joinVoice(c *Client, ch *core.ChannelInfo) {
-	h.seatVoice(c, ch, joinMode{evictReason: kickJoinedElsewhere})
-}
-
-// resumeVoice is the join a client sends after its WebSocket reconnected, to
-// resume the call it was in. When a takeover ended that call for the user and
-// another connection of theirs holds voice, the resume is refused with
-// "voice_taken_over" instead of taking the voice back. A resume never fails
-// because of the user's own stale socket (a network flap): only a takeover
-// leaves the mark that refuses it.
-func (h *Hub) resumeVoice(c *Client, ch *core.ChannelInfo) {
-	h.seatVoice(c, ch, joinMode{evictReason: kickJoinedElsewhere, resume: true})
-}
-
-// joinMode says how a join treats the user's other connections.
-type joinMode struct {
-	// evictReason is what the same room's other connections are told.
-	evictReason string
-	// resume marks the rejoin of a reconnecting client (see resumeVoice).
-	resume bool
-}
-
-// takeOverVoice is a join the user confirmed to move their voice here: once
-// c is seated, every other connection of the user leaves voice (in this room
-// or any other) with "voice_taken_over". Their sockets stay up.
-func (h *Hub) takeOverVoice(c *Client, ch *core.ChannelInfo) {
+// "joined_elsewhere"; one in a different room keeps its seat, unless the join
+// is a takeover.
+func (h *Hub) enterVoice(c *Client, ch *core.ChannelInfo, mode joinMode) {
 	// Without c.voiceMu: the others' voiceMu is taken one at a time below,
 	// and two takeovers that hold their own would wait on each other.
-	if h.seatVoice(c, ch, joinMode{evictReason: kickTakenOver}) {
+	if h.seatVoice(c, ch, mode) && mode.takeover {
 		h.endSiblingVoices(c)
 	}
 }
@@ -59,12 +63,13 @@ const (
 	kickTakenOver = "voice_taken_over"
 	// kickTalkGone: the Talk does not exist (any more), or a lobby opened none.
 	kickTalkGone = "talk_unavailable"
-	// kickMediaUnavailable: the join could not be carried out now.
+	// kickMediaUnavailable ends a call that can have no media: the server could
+	// not look the Talk up or set the connection up, or the page is too old. The
+	// text asks to reload it.
 	kickMediaUnavailable = "media_unavailable"
 )
 
-// seatVoice is the join behind joinVoice, takeOverVoice and resumeVoice. It
-// reports whether c ended up seated.
+// seatVoice is the join behind enterVoice. It reports whether c ended up seated.
 func (h *Hub) seatVoice(c *Client, ch *core.ChannelInfo, mode joinMode) bool {
 	c.voiceMu.Lock()
 	defer c.voiceMu.Unlock()
@@ -76,18 +81,22 @@ func (h *Hub) seatVoice(c *Client, ch *core.ChannelInfo, mode joinMode) bool {
 	}
 	rejoin, tab, done := h.leaveOtherRooms(c, ch.ID)
 	if done {
+		h.enterGroup(c, ch.ID, mode.enter)
 		return true
 	}
 	if mode.resume && !rejoin && h.taken.has(voiceKey{c.User.ID, ch.ID}, c.tabID()) && h.voiceHeldElsewhere(c) {
 		c.SendEvent(wire.VoiceKicked{ChannelID: ch.ID, Reason: kickTakenOver})
 		return false
 	}
-	seat, ok := h.takeSeat(c, ch)
+	seat, ok := h.takeSeat(c, ch, mode.keep)
 	if !ok {
 		if rejoin {
 			h.restoreGraceIfAbandoned(c, ch.ID, tab)
 		}
 		return false
+	}
+	if seat.unused != nil { // before the page gets a new one
+		h.endMedia(seat.unused.owner.Load(), ch.ID, seat.unused)
 	}
 	seat.joined.TalkPower, seat.joined.HandRaisedAt = h.seatStage(c.User.ID, ch.ID)
 
@@ -95,12 +104,13 @@ func (h *Hub) seatVoice(c *Client, ch *core.ChannelInfo, mode joinMode) bool {
 	if !mode.resume {
 		h.taken.clear(voiceKey{c.User.ID, ch.ID}, c.tabID())
 	}
-	if !h.finalizeVoiceSeat(c, ch.ID, mode.evictReason) {
+	if !h.finalizeVoiceSeat(c, ch.ID, mode, seat.kept) {
 		return false
 	}
 	if h.SFU == nil {
 		c.stampSeat(h.seatClock.Add(1)) // no media peer orders the seats
 	}
+	h.enterGroup(c, ch.ID, mode.enter)
 	c.logger().Info("voice join", "user", c.User.Username, "channel", ch.ID, "rejoin", seat.rejoin)
 	h.announceVoiceJoin(c, ch.ID, seat)
 	return true
@@ -148,7 +158,7 @@ func (h *Hub) checkJoinPermission(c *Client, chID uuid.UUID) bool {
 	return true
 }
 
-func (h *Hub) finalizeVoiceSeat(c *Client, chID uuid.UUID, evictReason string) bool {
+func (h *Hub) finalizeVoiceSeat(c *Client, chID uuid.UUID, mode joinMode, kept *mediaLink) bool {
 	if h.afterSeat != nil {
 		h.afterSeat() // tests change permissions exactly here
 	}
@@ -157,7 +167,7 @@ func (h *Hub) finalizeVoiceSeat(c *Client, chID uuid.UUID, evictReason string) b
 	if _, ok := h.recheckJoin(c, chID); !ok {
 		return false
 	}
-	if h.SFU != nil && !h.attachPeer(c, chID, evictReason) {
+	if h.SFU != nil && !h.attachPeer(c, chID, mode, kept) {
 		return false
 	}
 	return true
@@ -215,6 +225,9 @@ type voiceSeat struct {
 	rejoin      bool
 	joined      VoiceUser
 	roomStarted time.Time
+	// kept is the media connection the page goes on with, unused one that waited
+	// for a page that does not (takeMediaLocked).
+	kept, unused *mediaLink
 }
 
 // takeSeat records c in ch's room and the room on c, under one lock: a seat
@@ -222,17 +235,23 @@ type voiceSeat struct {
 // of the member's other connection (releaseSeat) would give it up. A member
 // who is still listed rejoins; one whose seat went meanwhile joins anew. It
 // refuses (telling the client) when the hub is closing or the room is full.
-func (h *Hub) takeSeat(c *Client, ch *core.ChannelInfo) (voiceSeat, bool) {
+func (h *Hub) takeSeat(c *Client, ch *core.ChannelInfo, keep bool) (voiceSeat, bool) {
 	key := voiceKey{c.User.ID, ch.ID}
-	bypass := h.mayExceedLimit(c, ch) // before h.mu: it asks the permission cache
+	limit := ch.UserLimit
+	if h.mayExceedLimit(c, ch) { // before h.mu: it asks the permission cache
+		limit = 0
+	}
+	if limit <= 0 || limit > maxTalkMembers {
+		limit = maxTalkMembers
+	}
 	class := h.classifySeat(ch.ID)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
 		return voiceSeat{}, false
 	}
-	if !bypass && h.isVoiceRoomFull(ch, c.User.ID) {
-		c.logger().Info("voice join refused, room full", "user", c.User.Username, "channel", ch.ID, "limit", ch.UserLimit)
+	if h.isVoiceRoomFull(key, limit) {
+		c.logger().Info("voice join refused, room full", "user", c.User.Username, "channel", ch.ID, "limit", limit)
 		// The client ends the call on voice_kicked; reason tells it why.
 		c.SendEvent(wire.VoiceKicked{ChannelID: ch.ID, Reason: "room_full"})
 		return voiceSeat{}, false
@@ -255,7 +274,9 @@ func (h *Hub) takeSeat(c *Client, ch *core.ChannelInfo) (voiceSeat, bool) {
 	profile := h.profileLocked(c)
 	h.voice[ch.ID][c.User.ID] = profile
 	c.setVoiceLocked(&key.ch)
+	kept, unused := h.takeMediaLocked(c, key, keep)
 	seat := voiceSeat{
+		kept: kept, unused: unused,
 		rejoin:      rejoin,
 		joined:      VoiceUser{User: profile, JoinedAt: h.voiceSince[key], MuteState: h.voiceMute[key]},
 		roomStarted: h.roomSince[ch.ID],
@@ -274,15 +295,11 @@ func (h *Hub) mayExceedLimit(c *Client, ch *core.ChannelInfo) bool {
 	return ok && c.can(snap, ch.ID, perm.DisconnectMembers)
 }
 
-func (h *Hub) isVoiceRoomFull(ch *core.ChannelInfo, userID uuid.UUID) bool {
-	if ch.UserLimit <= 0 {
-		return false
-	}
-	_, present := h.voice[ch.ID][userID]
-	if present {
-		return false
-	}
-	return len(h.voice[ch.ID]) >= ch.UserLimit
+// isVoiceRoomFull reports whether limit members have a seat
+// already, and key's is none of them. Callers hold h.mu.
+func (h *Hub) isVoiceRoomFull(key voiceKey, limit int) bool {
+	_, present := h.voice[key.ch][key.user]
+	return !present && len(h.voice[key.ch]) >= limit
 }
 
 func (h *Hub) initVoiceRoomLocked(chID uuid.UUID, now time.Time) {
@@ -313,12 +330,18 @@ func (h *Hub) recheckJoin(c *Client, chID uuid.UUID) (*perm.Snapshot, bool) {
 	return snap, true
 }
 
-// attachPeer joins c to the SFU room and brings it up to date. It reports
-// false when the permission check after the join revoked the seat.
-func (h *Hub) attachPeer(c *Client, chID uuid.UUID, evictReason string) bool {
-	sendOffer := func(offer webrtc.SessionDescription) { c.SendEvent(WebrtcOffer(offer)) }
-	sendICE := func(cand *webrtc.ICECandidateInit) { c.SendEvent((*WebrtcCandidate)(cand)) }
-	_, peer, err := h.SFU.Join(chID, c.User.ID, c.connID, sendOffer, sendICE)
+// attachPeer joins c to the SFU room, unless its page goes on with the media
+// connection it kept, and brings it up to date. A kept one that was lost since
+// is not replaced here: the page was told that it goes on, and is told of the
+// loss as any other (OnLost). It reports false when the permission check after
+// the join revoked the seat.
+func (h *Hub) attachPeer(c *Client, chID uuid.UUID, mode joinMode, kept *mediaLink) bool {
+	l, err := kept, error(nil)
+	if l != nil {
+		l.peer.Reattached()
+	} else {
+		l, err = h.joinSFU(c, chID)
+	}
 	if err != nil {
 		// Without a media connection the seat is worth nothing: give it up
 		// instead of announcing a member nobody can hear.
@@ -329,10 +352,10 @@ func (h *Hub) attachPeer(c *Client, chID uuid.UUID, evictReason string) bool {
 	}
 	// Only now: the join replaced the siblings' peers. After a failed join
 	// they still own theirs, and the other tabs keep their media.
-	if !h.seatPeer(c, chID, peer, evictReason) {
+	if !h.seatPeer(c, chID, l, mode.evictReason()) {
 		return false
 	}
-	if peer != nil {
+	if peer := l.peer; peer != nil {
 		// A media connection that fails after the join leaves the seat
 		// without media: tell the client so it can rejoin.
 		peer.OnLost(func() { safego.RunConn(c.panics(), "ws_peer_lost", c.close, func() { h.kickLostPeer(c, peer) }) })

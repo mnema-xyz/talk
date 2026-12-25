@@ -2,18 +2,13 @@
 
 ## Supported versions
 
-Mnema Talk is a small, self-hosted, non-commercial project. Security fixes go
-to:
-
-- the **latest minor release** (for example the newest `3.y.z`), and
-- the **previous minor release for 90 days** after the newer minor was
-  published, so an operator has a quarter to move up.
-
-Fixes land on `main` first and reach those lines as patch releases. With 3.3
-published (2026-11-15), 3.3.x is the latest line and 3.2.x gets fixes for 90
-days after the 3.3.0 release. `3.1.x` and older releases get no fixes, and
-neither do forks or unreleased commits. Update to a supported line
-([doc/upgrade.md](doc/upgrade.md)). Desktop clients refuse
+Mnema Talk is a small, self-hosted, non-commercial project. **Only the newest
+release gets security fixes.** A fix comes out as a new release; no older line
+gets one, and neither do forks or unreleased commits. So keep your server on the
+newest release ([doc/upgrade.md](doc/upgrade.md)). If your image tag follows one
+line (`:X.Y`), change it when a new line comes out
+([doc/updating.md](doc/updating.md#2-choose-how-to-update)): the old tag gets
+nothing more. Desktop clients refuse
 web bundles below the release that carries the latest marked security fix, see
 [doc/desktop-trusted-client.md](doc/desktop-trusted-client.md).
 
@@ -222,23 +217,6 @@ lets anyone read or change what they may not. The finding files, with the
 repro and the severity scale (S1 the worst, N no defect today), are in
 [doc/security/findings/2026-11-hunt](doc/security/findings/2026-11-hunt/README.md);
 an entry leaves this list with its fix.
-
-- **A split of the media group that is invisible to it (H-L2-06, S4,
-  availability only).** Two groups of a Talk with the same members and the
-  same epoch number cannot see each other: a heartbeat names the epoch
-  number, not the epoch's state, so neither side starts over. Such a split
-  heals only by chance, at a membership change or when a rotation makes the
-  numbers differ for long enough. Members observe a Talk in two parts that
-  hear and see nothing of each other while everyone is shown as present. It
-  needs a relay that delays or drops the committer's commits while the lowest
-  member reloads, or a lossy relay and several reloads. In the simulator the
-  split heals within minutes (5 to 8 at its compressed timings); the heal
-  time in production is not measured. Confidentiality is not affected: each
-  part's key is held by members only. The proposed fix changes the wire
-  format (a short tag of the epoch in each heartbeat); the finding also names
-  a direction without a wire change (judge a rival welcome by the leaf
-  instead of the id). Either is a protocol decision.
-  [Finding](doc/security/findings/2026-11-hunt/h-l2-06.md).
 
 - **The login limiter under a flood of fresh keys (H-L8-01, N, claimed S4).**
   The in-memory limiters are bounded; when one is full, a flood of new keys
@@ -560,14 +538,15 @@ details and the limits.
   ping, typing, speaking and the like; larger only for an SDP answer, an ICE
   candidate, a diagnostic and a media handshake), and a frame too big for its
   type is dropped before it is decoded. On top of the per-connection limits,
-  an account has shared limits across all of its connections (frames, events
-  and media handshakes per second), so several sockets of one member do not
-  multiply the allowance. The relay of media handshakes checks only their
-  framing (an MLS key package, welcome or public message, or a heartbeat or
-  capability message of the exact size) and that a key package has a usual size
-  and public keys in the usual form, none of them of small order; the rest of
-  the content stays opaque to the server, and anything that is not shaped like one of these is not fanned
-  out to the room. ICE candidates in a client's answer SDP get the same
+  an account has shared limits across all of its connections (frames and events
+  per second), so several sockets of one member do not multiply the allowance.
+  What it sends for the media group of its Talk has a limit of its own, 30
+  messages and 1 MiB a second; more closes the connection. The server checks the
+  form and size of these messages, that a key package has keys in the
+  usual form, none of them of small order, and that a commit starts from the group's
+  current state. It never gets a key and logs none of them, but not all of it is encrypted: the server could read
+  key packages, proposed renewals and commits, which show who joins and leaves the
+  group, and public keys. Welcome messages are encrypted to the newcomer. ICE candidates in a client's answer SDP get the same
   vetting and budget as trickled ones (no loopback, link-local, multicast,
   unspecified or name addresses, at most 64 per peer).
 - **Media connection limits.** Each published track has an ingress budget far
@@ -953,337 +932,82 @@ details and the limits.
   screen video and screen-audio payloads are encrypted in the browser with
   keys derived from an MLS group, so an honest SFU, and anyone who only sees
   or stores the forwarded RTP, cannot read them. A browser that cannot seal a
-  track does not send it. This is not protection against an active or
-  compromised server: the server serves the web app's code, relays the MLS
-  handshakes, asserts who is in the room and stamps each sender, and
-  credentials are self-asserted user ids. Such a server can add a member,
-  impersonate the committer, or swap a present member's leaf for its own
-  (the member is told its media keys changed) and obtain the keys. It can also
-  force a group restart (rate-limited with backoff) or stop the call by
-  dropping messages. A newcomer joins the group of whichever member of the
-  Talk lets it in, so such a server, or a malicious member, can also steer a
-  newcomer into a group of its own. The connection details show a safety code for the current
-  key epoch (derived from the MLS epoch authenticator) and who holds its keys.
+  track does not send it. The server puts the changes of the group in order, but
+  never gets a key ([doc/talk-lead.md](doc/talk-lead.md) has the rules, messages
+  and limits). This is not protection against an active or
+  compromised server: the server serves the web app's code, passes on the MLS
+  messages, says who is in the Talk and stamps each sender, and
+  credentials are self-asserted user ids. Such a server can add a member, put a
+  leaf of its own in the place of a present member's, or part a call into two
+  groups, and obtain the keys. It can also stop a call by dropping messages. The
+  connection details show a safety code for the current key epoch (derived from the
+  MLS epoch authenticator) and who holds its keys.
   Members who compare it in person or over a channel they trust notice an
   added member, a swapped leaf or a split call; this cannot help against a
   server that also serves a modified web app. Every sealed frame is signed
   with its sender's MLS leaf key (Ed25519) and checked against the publisher
   the line belongs to, so neither the server nor another member can pass off
-  media as someone else's; an id that holds two leaves verifies nothing. Each
-  sending transform numbers its frames, and a receiver opens a frame only once
-  (64-frame window per stream, see below for streams and layers). The previous epoch's key is kept for 30
-  seconds after a switch.
+  media as someone else's. A group state in which one id holds two leaves is
+  refused. Each sending transform numbers its frames, and a receiver opens a frame
+  only once (64-frame window per stream, see below for streams and layers).
   **What a member can do.** A member of the call is inside the trust
-  boundary for the media it can read, but the group's rules limit what it can
-  do to the others. Every receiver checks a commit after its signature has
-  verified and before it takes effect, and ignores one that breaks the rules
-  (without discarding anything, as for an untrusted rival): it must come from
-  the member who commits now (the lowest id in the group and the room, with the
-  hung-tab skip); it may only add or remove; an add must be of an identity that
-  is in the room and sent that very key package through the relay, and never
-  of an identity that already holds a leaf, unless the same commit removes the
-  old leaf (a member who came back); a remove must be of a member the roster no
-  longer lists, one silent for about the absence limit by the receiver's own
-  clock, one the commit replaces, or one whose leaf cannot be used. A key
-  package or a leaf can be used when its keys are in the form of RFC 7748 and
-  RFC 8032 and not of small order, so that every browser judges them alike, and
-  it takes no more than 640 bytes (`groupUsable.ts`); a member does not let in
-  a package that cannot, and the committer puts a commit of its own in the
-  place of a renewal that cannot. A browser that slept, and the member being
-  removed itself, take a removal on the committer's word, since neither can
-  judge silence. A commit from the committer whose first violation is an add of a
-  key package the relay never delivered to this receiver is held for one offer wait (4 seconds), since
-  the package may be on its way, and taken then if it has come (it is never taken if it breaks another rule); if not, the
-  receiver starts over like for a commit ahead (not more often than the reset
-  limit allows), because the members that were given the package may be in the
-  next epoch. A relay that gives a reloaded member's package to the committer
-  only therefore costs the others a start-over, not a split until the next
-  commit (design: `doc/security/h-l2-04-unseen-add.md`). So another member cannot remove a present member or give
-  someone a second leaf (an epoch where an identity holds two leaves is
-  refused and the member starts over). A malicious committer (the lowest id)
-  keeps the powers the rules give the role: it can remove a member that looks
-  silent to it, delay joins or stop the call, as above. Only authenticated input discards a
-  group: a handshake that merely parses, a key package, or a public message from
-  an id outside the group never does (a group of one, which nobody else depends
-  on, is the exception: it steps aside for a lower id the roster lists, on a
-  roster change or on its maintenance tick). A welcome from an id outside my
-  group that is lower than the member who commits in my group replaces it only
-  if it opens with the key package I hold and passes the committer rule, at
-  most once per minute per sender (doubling to ten minutes); one that does not
-  open changes nothing and does not count. A key package is good for one
-  join: its init key is wiped once a welcome built on it was taken, so a second
-  copy of that welcome opens nothing. The package that takes its place is
-  signed with the key of the member's leaf, the member being the same; a new
-  signature key comes only with a reload, with a package made by a member that
-  holds no group (after a start-over or a removal, or when it offers again), or
-  with the package a group that shrank to one makes for itself: it replaces its package at once,
-  signature key included, so a welcome built on the package it was founded
-  with, held back until its other members are gone, opens nothing either. That
-  is the one founder case closed. A welcome built on the package a member
-  founded its group with still opens, however old, while that group never had
-  another member, or has grown and not shrunk to one since, as it always did;
-  it takes the server to hold such a welcome back, and the member is out of
-  that epoch again at the next commit. Two groups in one Talk become one in the group of the room's lowest
-  id. A member whose group lacks that id sends it a key package on its
-  maintenance tick, but only once that id has shown that it holds a group.
-  That is a commit or a welcome under its id, which nobody outside that group
-  can check, or a heartbeat that verifies under the key of the leaf that id had
-  in a tree of mine and is newer than every heartbeat of that key I verified
-  (so a copy or an older one is no sign, and nobody without that leaf's key can
-  make one). I hold such a key only if I verified a heartbeat of that id while
-  we shared a group, and only for as long as the id stays in the Talk. A
-  member that never shared a group with it, or took no heartbeat of it while
-  they shared one (less than a heartbeat period, say), holds none: it cannot
-  read that id's heartbeats and waits for its next commit, at most one rotation
-  period, and the merge follows that commit. If the id reloaded after it left
-  my tree, the key of its old leaf stays: the new tab's heartbeats stay unread,
-  and heartbeats its previous tab signed that I never saw still count, which
-  only the server can supply, at the rate of the wait below. An id whose
-  heartbeat verified this way also counts as heard from, as after any handshake
-  of its. A sign older than ten minutes is none.
-  The offer discards nothing and costs the member's group nothing, whether it
-  is answered or not: the package is signed with the key of the member's own
-  leaf, and the members of its group, the one who commits there included, take
-  a package under a leaf's own key for a duplicate (only a package under a new
-  signature key is a member coming back, whose leaf is swapped). A second offer
-  follows only after a wait (one minute, doubling to ten) and only once that id
-  has shown its group again, so an id that is merely listed is never asked, and
-  one that fell silent is asked once; leaving the Talk and coming back does not
-  shorten the wait. The lowest id the roster lists, and nobody else,
-  answers a package under the key of a leaf it holds by swapping that leaf, so a
-  member whose welcome was lost gets another. (Members offer to the lowest id
-  they have heard from. Where the roster lists a still lower id that never said
-  a word, nobody swaps, and the leaf that is left over goes with the absence
-  limit.) A member that moved to the other group keeps its signature key, so
-  until its old leaf is removed its heartbeats still verify in the group it
-  left, and are a sign of life there when the two epoch numbers happen to be
-  equal; they make nobody start over. A listed member whose id is below
-  the one who commits in my group, and who holds the key package I offered
-  last, can therefore still pull me into a group of its own, as noted above;
-  because I offer on a tick, it need not have been in the Talk when I joined.
-  A commit
-  for an epoch I have not reached makes me start over only from one of the two
-  lowest live members and naming that member's own leaf. So do two heartbeats
-  of the room's lowest id for an epoch that is not mine, under all of these
-  conditions: each verifies under the leaf key my tree holds for that id; each
-  is newer, by its signed time, than every heartbeat of that key I ever
-  verified, for whatever epoch and also before I last started over (I keep
-  that time for as long as the id stays in the Talk); I took a heartbeat for my
-  own epoch from that key since I joined the group I hold; the second comes at
-  least 8 seconds after the first by its signed time and by my own clock, and
-  no more than three heartbeat periods after it; my group did not change in
-  between. That id then lives in another state of the group, and its state is
-  the one everyone ends up in. I start over at most as often as for any other
-  reason (once per 10 seconds, doubling to a minute). "For my own epoch" means
-  the epoch number: a heartbeat names the group, the id, the epoch number and
-  the time, not the state of the tree. The server cannot forge
-  such a heartbeat. A copy, an older one, two in the wrong order, and any that
-  were signed before the commit that let me in or before the last one I
-  verified count for nothing, also after I started over. What the server can do is hold back
-  genuine heartbeats, or the commit that leads to their epoch, so that two I
-  have not seen reach me while I am in another epoch: I start over, once per
-  two such heartbeats, which it can make me do anyway. A member counts as alive only for a verified
-  heartbeat or a verified commit, never for a message that merely parses.
-  Three more signs say that the lowest id lives in another group although my
-  tree holds it: its frames have kept arriving for 8 seconds and none of them
-  opened; it sent a key package under a new signature key (it reloaded) at
-  least 8 seconds ago and my tree still has the leaf it had before, which the
-  next member in line replaces at once in a group that is whole; or it sends a
-  commit for an epoch my group has left that is none of my group's own (each
-  carries the confirmation tag of the epoch it leads to, and I know those of
-  mine from the last 8 epochs). None of them is proof: a member can send frames nobody can open, and
-  the server says who sent a package or a commit. So I do not start over for
-  them. I send that id a new key package, signed with the key of my leaf, and
-  stay in my group until its welcome is here. I take a welcome of an id that
-  has a leaf in my tree only from the id I asked, for 10 seconds and 0.3 more
-  for each member of the Talk (an id that answers one by one needs that long),
-  while it is still the lowest and its page is still the one I asked, and only
-  if it opens with the package I asked with. An id that never answers therefore
-  takes nobody out of a group, and a member that is not the lowest moves nobody.
-  What could still pull members apart is an id that lets them in and is gone
-  again. So I ask only a page that has shown a group since it loaded (by a
-  commit or a welcome, or, alone in its group, by saying after a few seconds
-  that it is still here) or has been there for 90 seconds. How often it has
-  reloaded does not count: the group moves as one, so following it once
-  more does not split an ordinary Talk. And one member of a group asks first, by turns a
-  second apart, while the others wait for what comes of it, for 5 seconds after
-  each question and 15 at most. The answer tells all of them at the same
-  moment. A commit that verifies against my tree proves that the lowest id is
-  in my group and that its frames are junk: nobody asks about them for five
-  minutes, so junk from the lowest id costs even a Talk of a hundred one leaf
-  swap. A commit for another group (it is behind mine, or for my epoch and does
-  not verify, or ahead of me right after the question) makes everyone ask and
-  move together. An id that lets in many does so with one commit for up to 20
-  of them, since the welcome must fit into a handshake. The lowest id itself
-  does not move: when members it hears cannot be opened for 8 seconds, it sends
-  one commit that holds nothing (as a rotation does), which shows the others
-  that it holds a group. Asking has a limit per page of the asked id (once per
-  30 seconds, doubling to five minutes), and so has showing. An id can make
-  itself new pages as fast as it likes, so there is one for all its pages
-  together too: five questions in 20 seconds, so about 15 small packages a minute
-  from each member at most, for as long as it goes on. What is left to a malicious lowest id is
-  what the role always gave it: it can let those who ask into a group of its
-  choice, only some of them if it likes, and this lasts for as long as it
-  stays in the Talk or keeps coming back; a ban ends it. The server can do the same in its name, after making its
-  frames unreadable, and the member is told nothing but the new safety code;
-  that is a quieter way to what it can do anyway, as said above. Two members
-  who hold the two lowest ids and reload again and again, every 5 to 10
-  seconds, can keep the others in pieces for as long as they go on, in a Talk of
-  any size from four members: the lowest id lets in the first who asks and is gone before it
-  answers the rest, and the next page starts the same again. Simulated with
-  unmodified clients: in a Talk of 6, the four others who did nothing were apart
-  for 78 to 108 of 180 seconds while the two reloaded about every 4.7 seconds
-  (longest stretch 25 seconds); over 40 random lives of such reloads, for 698
-  of about 2400 seconds (before this change: 263). Everybody is whole again about
-  6 seconds after the two stop. They hear nothing they may not, and it ends when
-  they stop or are removed. This is accepted as a limit of this release: nobody
-  reloads like that in normal use; before this change the Talk of 6 stayed split
-  for good in about a third of such lives (4 of 12); one modified client could do
-  more before this change, and still can; and the design in which the server
-  orders the handshakes, planned next, removes the cause.
-  **Key lifetime.** An epoch lasts 30 minutes, plus or minus a random
-  two-minute jitter per epoch so Talks do not rotate in step, and the
-  committer notices an old epoch on a 30-second check, so an awake committer
-  advances the epoch at most 32.5 minutes after it began and receivers then
-  keep the old key for 30 more seconds; a committer that sleeps or is skipped
-  can extend that by a time that has not been measured. Once the
-  epoch is due, the committer (the lowest member id in the group and the
-  room) advances it with a commit that carries an update path, so even with
-  no joins or leaves every member gets a new exporter key, and the committer's
-  own leaf secrets are replaced (post-compromise security for it).
-  **Leaf renewal.** Every other member renews its own leaf too, so that
-  post-compromise security covers each member and not only the committer: once
-  a member's leaf is about 30 minutes old (the same jittered period) it sends a
-  commit that holds nothing but its own new update path. To keep it from racing
-  the committer it waits for a quiet moment (no handshake or roster change for
-  one maintenance interval, the epoch that old, and one more interval per
-  member with a lower id whose leaf is due too); a leaf long overdue stops
-  waiting. Receivers take such a commit from any member in the group but at
-  most twice per rotation period per member, and only if the result differs
-  from the old tree in nothing but the sender's own leaf encryption key (same
-  identity, same signature key, no other leaf touched); anything else is
-  ignored without discarding the group. The same check applies to every
-  commit, the committer's included: no commit may change the identity or
-  signature key of a leaf it does not remove, or the encryption key of a leaf
-  other than the sender's. If two
-  commits for the same epoch still meet (a renewal with the committer's commit
-  or with another renewal), the committer's wins and, between renewals, the
-  lower id's; a member that took the loser goes back to the state it kept for
-  ten seconds and takes the winner (and once more if a still better one
-  follows within that time), so the call does not split (anything else
-  that has split is repaired by the existing start-over). It goes back only
-  while that renewal is the last commit it took: once another commit followed
-  (a removal, for one), a late rival renewal changes nothing for it. That one
-  ordering does split the call: a member that took the rival renewal first
-  cannot follow the commit built on the other one. So the committer, when a
-  rival renewal that would have won reaches it after its own commit, commits
-  once more at once; the members on the other branch see a commit for an epoch
-  they have not reached, start over and are let in again. A member's leaf
-  secrets that an attacker held are therefore useless to it after about one
-  period of the member being online and in the group, and a member's keys
-  change at most once per period more than before: with 100 members that is
-  about 100 small commits per 30 minutes, inside the handshake budget. The
-  schedule is the epoch's age, which every member knows, not a timer that
-  restarts when the committer changes, and it is measured with the browser's
-  monotonic clock, so a wall-clock step moves nothing. Receivers hold the
-  previous epoch's key for 30 seconds after a switch within the same group,
-  so media keeps playing while the commit reaches the slowest member; after
-  that deadline its key and verifier set are deleted and nothing sealed or
-  signed under it opens. A member removed by a commit can therefore inject
-  frames under the epoch it was in for at most those 30 seconds. After a
-  commit that only adds a member or rotates, a sender goes on sealing under
-  the epoch it left for 1.5 seconds so receivers have the commit before the
-  first frame of the new epoch arrives; after a commit that removes someone
-  it seals under the new epoch at once, so a removed member never reads
-  anything sealed after the commit (receivers that have not yet processed the
-  commit drop those few frames for about a second). A committer that is
-  connected but shows no sign of life for longer than the absence limit plus
-  two maintenance intervals (a hung tab) is skipped when choosing the
-  committer: the next-lowest member takes over and removes it, and it is
-  let in again normally if it returns. A browser that wakes from sleep does
-  not commit on the tick that finds it slept, so the messages queued meanwhile
-  are handled first. The cost is one small commit
-  per 30 minutes per Talk and nothing per frame. A member that showed no sign
-  of life for 20 minutes is removed from the group (rekeyed out, so what it
-  held no longer opens anything new) and must be let in again with a fresh
-  key package when it returns. The committer removes a silent member only
-  once the newest member of its group (an add of its id, or a swap of its
-  leaf, counts as coming in) has been in for the patience, the absence limit
-  plus two maintenance intervals, and one interval more; or once the silent
-  one has been silent for twice the limit, by that committer's own record. A
-  member that came in by a welcome counts everyone as alive from that moment
-  (it heard none of their heartbeats) and refuses a removal sooner (a
-  receiver's rule, unchanged: nobody present is removed early), and takes a
-  silent lowest id for the committer until the patience has passed; a
-  committer that removed by what it heard alone would be refused by every
-  newcomer, be one epoch ahead of them, and start them all over, which set
-  their clocks back so the next removal was refused again (the simulator
-  showed Talks that never settled). Waiting only delays the committer. The
-  twice-the-limit bound is each committer's own, and holds only for an
-  honest one: a new committer counts again from its own record, and a
-  malicious or hung lowest id can keep any member in by never committing, as
-  before. A member that is connected and silent (a hung tab, a frozen
-  browser, or a client that chooses to say nothing) therefore stays in the
-  group, and can decrypt the media of every epoch it holds while it is
-  connected, for up to twice the limit (40 minutes in production, where it
-  was 20), and only while newcomers keep coming in within every 20 minutes;
-  otherwise for about the limit. A member that left the Talk is removed at
-  once, as before. A server that restarts forgets who is in a Talk and lists
-  each member again only when its connection is back, so the first list after a
-  restart is no word about anybody leaving. A client waits for the members that
-  list does not have, until 30 seconds after the last sign of the server before
-  the restart, which is how long a member whose connection drops keeps its seat
-  anyway. That sign is the newest ping the server answered, and it counts from
-  the moment the ping was sent. When a frame is read says nothing: a device that
-  slept reads at the wake what came before, and only then that the connection is
-  gone. It does so only when the list proves a restart: the server gave its
-  last sign less than 30 seconds ago, by the monotonic and by the wall clock,
-  which must agree (after sleep, or when the clock was set, they do not), and
-  the list knows none of the stays the client knew, in no Talk, its own
-  included. Waiting means only that this client does not take the missing
-  members out. Nobody is let in for being waited for, nobody's turn is kept,
-  and a commit of another member is judged by the server's list alone, as
-  before. The wait for a member ends at once when the server lists it in any
-  Talk this client may see, when it says that the member left, when the member is no longer in the
-  member list, and when that list cannot be read. So a ban or a deleted account
-  takes the keys as fast as without a restart, also while the lowest id is not
-  back. What remains is a kick the others do not hear of in time. A member who
-  loses the right to join, or is signed out by a kick, after the restart and
-  before it was back: no event tells the others, so it can hold the key of that
-  epoch for the rest of the 30 seconds. And a member who was back and is kicked
-  while the lowest id is still on its way: that id does not find it in its
-  first list and waits for it like for the others, so the key this member knows
-  can stay in use for up to 23 seconds (3 without a restart), never beyond the
-  30. Neither has a media connection left to use it on, and a ban takes the
-  keys at once in both cases. And a member that comes back after the others
-  have taken somebody out goes on with the key it had until it learns of the
-  new one, so what it sends until then is sealed with a key the removed member
-  holds: for about 8 seconds when everybody speaks, about 40 when the lowest id
-  is muted, and until the next commit when nobody speaks. That is the same
-  without a restart. A client that comes back and is not
-  listed with the stay it had, without proof of a restart, has lost its seat: it
-  drops all its keys at that first list and joins the group anew. A receiver accepts a removal for silence from the limit
-  minus one maintenance interval (19.5 minutes in production), measured by
-  its own clock, and never earlier. A 3.0.7 committer still removes at the limit and a new receiver
-  treats that as before; a new committer among 3.0.7 receivers waits where
-  they would have refused, which is strictly better for them. A receiver
-  that slept counts everyone alive from its wake and may still refuse one
-  removal; it then starts over and takes the group again, once per silent
-  member, and the simulator shows no loop (see groupSim.settle.test.ts). No
-  message changes.
-  Liveness is not media (listeners are muted): every
-  member signs a 78-byte heartbeat (group, id, epoch, increasing time) with its
-  MLS leaf key about every 5 minutes over the existing handshake channel, and
-  any other handshake it sends counts too. An older copy of a heartbeat, one
-  for another epoch or one signed by another leaf is no sign of life (one for
-  another epoch from the room's lowest id can show a split, see above). The
-  committer whose browser itself slept starts everyone's clock over instead of
-  removing people for silence it could not hear, and a returning member is
-  re-admitted by the existing offer path (rate-limited with backoff), so it
-  costs at most one removal per 20 minutes. This stays inside the server's
-  handshake budget. The server can still withhold heartbeats to get a member
-  removed; that is the same denial-of-service it already has by dropping
-  messages.
+  boundary for the media it can read, but the rules limit what it can do to the
+  others. The group has one line of states: the server takes a change (a commit)
+  only if it starts from the current state, so there is never a second group beside
+  the first. One member, the lead, makes the commits at once. What it has not done
+  after 5 seconds any other member may do, so a lead that hangs, or does nothing on
+  purpose, cannot hold up the rest. The server does not look into a commit. Every
+  member does, and follows it only if it is signed by the member the server names,
+  lets in, takes out and renews exactly whom the server was told, uses the very
+  key packages the server had passed on, brings in no key that was seen before,
+  changes nobody else's leaf, and leads to the state the server names. A key package or
+  a leaf is used only if its keys are in the form of RFC 7748 and RFC 8032 and not of
+  small order, so that every browser judges them alike, and if it takes no more than
+  640 bytes (`groupUsable.ts`): no member lets in a package or takes up a renewal that
+  is not like this, or follows a commit that brings one. Whoever cannot
+  follow says so and asks to be let in again, and the maker of the commit loses the
+  lead. So another member cannot take out a member who is there, cannot give an id a
+  second leaf, and cannot lead a newcomer into a group of its own unnoticed. The server
+  also refuses the removal of a member that gave a sign of life in the last 19.5
+  minutes. What is left: one hostile member can make the others wait for seconds at a
+  time and cause new keys more often, and two who help each other can keep somebody
+  else from being let in until a moderator removes one of them. They hear nothing they
+  could not hear anyway. A kick or a ban ends the seat and the media connection
+  at once.
+  **Key lifetime.** Whenever somebody comes in or leaves, everybody gets a new key.
+  Besides that every member, the lead included, renews its own key 30 minutes after
+  the last time, plus or minus a random two minutes, and each renewal is a new key for
+  everybody. Pages look at their clocks every 30 seconds, so while the lead is
+  awake a key is in use for at most 32.5 minutes. No page sends under the same key for
+  more than 40 minutes, whatever the lead or the server does (next paragraph). What an
+  attacker copied from a member's page is useless once that member has renewed its key.
+  A state that was left still opens frames for 30 seconds, so that nobody hears a
+  gap; then its key is deleted, and nothing sealed or signed under it opens. A member who was taken
+  out could therefore still inject frames for those 30 seconds, but has no media
+  connection to do it with. After a commit that takes somebody out, a page seals under
+  the new key at once; after any other it goes on under the old one for 1.5 seconds,
+  until the others have the new one.
+  **Every page judges for itself.** A page does not rely on the server's word about who
+  could listen. By its own clock it stops sending, and tells its member why, when
+  somebody in its group was not connected for 80 seconds in total, when no
+  heartbeat proves that a member was there in the last 45 minutes, when its own key is
+  older than 40 minutes or another's older than 75, or when it has heard nothing from the server
+  for 20 seconds. The server's list can only make this stricter. A server that
+  holds back a member's heartbeats from the first one on can stretch the 45 minutes to
+  about 95. The part that seals gets leave for at most 10 seconds at a time, so
+  a page that is frozen stops as well.
+  **When a connection drops.** The page goes on sending for those 20 seconds under the
+  key it has, so that a short drop is not heard. Who left in that time could still
+  open these frames if somebody passed them on; an honest server does not. Whoever was
+  away for more than 15 seconds in total comes back with a new leaf.
+  **Silence.** Listening members send no media, so every member signs a 78-byte
+  heartbeat (group, id, epoch, increasing time) with its leaf key about every 5
+  minutes. An older copy, or one signed by another leaf, counts for nothing. A member that
+  was not heard for 20 minutes is taken out by the others, each by its own clock, and
+  let in again when it returns. The server can withhold heartbeats to get a member
+  taken out; that is the denial of service it already has by dropping messages.
+  **Restart of the server.** No group survives it. The first member back founds a new
+  one with new keys, so whoever left or was banned meanwhile is not in it.
   **Layers of a screen share.** A screen share may go out as up to three
   encodings (layers), each on a sending line of its own and so each sealed by
   its own transform, and the SFU hands a viewer one layer at a time, switching
@@ -1291,10 +1015,10 @@ details and the limits.
   nonce is 96 fresh random bits from the browser (never derived from the layer,
   stream or counter), so layers add no way to repeat a nonce under the epoch
   key; in the worst case (a 4K share at 60 FPS in three layers, 100 members)
-  about 2^25.5 frames are sealed per key in one 30-minute epoch, about 2^28.5
+  about 2^26 frames are sealed per key in the 40 minutes it can be used at most, about 2^29
   with eight H.264 slices per frame, below the 2^32 invocations NIST SP
-  800-38D allows for random 96-bit nonces under one key. Rotation needs more
-  than one member, so a lone sender keeps its key until someone joins. The tests seal thousands of frames across layers and check that
+  800-38D allows for random 96-bit nonces under one key. A member who is alone in a
+  Talk renews its key as well. The tests seal thousands of frames across layers and check that
   every nonce is a distinct draw. Each layer's transform starts a stream of its
   own whose ID carries the layer in its low two bits, so two layers of a share
   never share a stream, whatever the random rest of the ID is; the counter,
@@ -1338,35 +1062,12 @@ details and the limits.
   sealed and signed but does not open. Only the sender's own MLS leaf key
   can sign for a line. The replay windows, stream retirement, nonces and key
   lifecycle are unchanged.
-  **Version 2 is gone (1.2.0).** Frames before version 3 carried no line, so an
-  active SFU could move a sender's units between its lines. Since 1.2.0 a
-  sender seals version 3 always and a receiver opens nothing else: a unit with
-  the old `M` `2` magic is dropped without opening and counted per publisher, and
-  the web app tells the member once per call that someone uses an outdated
-  client ("Someone in this Talk uses an outdated Mnema client ..."). There is no
-  negotiation left to attack, so a downgrade or a replay of old frames opens
-  nothing, and a server that withholds capability messages can no longer keep an
-  epoch on a weaker format. The version-3 signature domain and wire layout are
-  unchanged, so 1.0.x and 1.1.x tabs (which open version 3 and send it once every
-  member has advertised it) still hear a 1.2 member. What breaks is the other
-  direction: a tab that predates 0.8.2 cannot open version 3 at all, and a 1.0.x
-  or 1.1.x tab seals version 2 at the start of every epoch until it has heard a
-  capability message from each member, so its media is dropped by 1.2 members
-  for that moment (usually a second or two; longer if the server delays the
-  message). Members therefore keep sending the capability message (`M` `C`, bits,
-  Ed25519 signature over group, id and bits, with the member's leaf key) when they
-  join or meet a member they have not told, and with each heartbeat; older clients
-  decide their format by it, and a 1.2 member answers it like any other. The security floor of the signed web
-  bundle was not raised by this change (its `Security-Floor: raise` line was not
-  a git trailer, so the signed 1.2.0 manifest declares `security_floor` 0.7.23);
-  a desktop client that has run a 1.2 bundle still never falls back to an older
-  bundle that sealed version 2, because the high-water mark of its
-  `web_client_api` keeps it at 1.2 or newer. The server cannot enforce this: it relays media it
-  cannot read, and the format is checked by the receiving clients.
-  Also known and accepted: two colluding members, or the server, can make a
-  listener who hears nobody else regroup by naming a newer epoch in unopened
-  frames; this is rate-limited with a backoff and no more than the denial of
-  service the server already has.
+  **One format, one protocol.** A sender seals format 3 and a receiver opens
+  nothing else, so there is nothing to downgrade to. Older pages (before 3.4) cannot
+  take part in a Talk: the server turns them away at the join, and the page asks
+  to be loaded again. A page also leaves a server that does not know the group's
+  messages. The server cannot check the format of the media it relays; the receiving
+  pages do.
   Video stays decodable by the
   browser's packetizer, so the codec headers it parses (H.264 parameter sets
   and slice headers, the VP8 payload header) are readable but authenticated;

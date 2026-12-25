@@ -3,7 +3,6 @@
 package server
 
 import (
-	"encoding/base64"
 	"net/http"
 	"slices"
 	"strings"
@@ -25,7 +24,7 @@ import (
 //     leave), so their voice list matches the member list.
 //   - room events: talk_reaction is sent to the room by seat, so it stops
 //     only when the seat does (internal/ws/voice_mute.go sendToVoiceRoomExcept).
-//   - key messages: media_handshake, the same room relay (internal/ws/media.go).
+//   - key messages: what the media group sends to its members, by seat (internal/ws/grouproom).
 const (
 	cellTold        = "told"
 	cellRoomEvents  = "room events"
@@ -72,8 +71,8 @@ func newConversationWorld(t *testing.T) *conversationWorld {
 	w.talk = out.ChannelID
 	w.aliceWS = f.alice.dialLiveWSQuery(f.a.origin(), "?dm=1")
 	w.carolWS = f.carol.dialLiveWSQuery(f.a.origin(), "?dm=1")
-	w.aliceWS.send("voice_join", map[string]any{"channel_id": w.talk})
-	w.carolWS.send("voice_join", map[string]any{"channel_id": w.talk})
+	w.aliceWS.send("voice_join", voiceJoin(w.talk))
+	w.carolWS.send("voice_join", voiceJoin(w.talk))
 	deadline := time.Now().Add(soon)
 	for !w.seated(f.alice) || !w.seated(f.carol) {
 		if time.Now().After(deadline) {
@@ -100,11 +99,8 @@ func (w *conversationWorld) measure() map[string]cellResult {
 	w.aliceWS.send("talk_reaction", map[string]any{"emoji": "👍"})
 	_, relayed := w.carolWS.expect("talk_reaction", time.Second)
 	got[cellRoomEvents] = cellResult{stopped: !relayed, took: time.Since(start)}
-	// An MLS message, framing only (0, version 1, 0, wire format 3): the hub
-	// relays it without reading it.
-	wire := base64.StdEncoding.EncodeToString(append([]byte{0, 1, 0, 3}, make([]byte, 64)...))
-	w.aliceWS.send("media_handshake", map[string]any{"channel_id": w.talk, "wire": wire})
-	_, relayed = w.carolWS.expect("media_handshake", time.Second)
+	w.aliceWS.send("media_beat", map[string]any{"channel_id": w.talk, "body": map[string]any{"heartbeat": []byte("beat")}})
+	_, relayed = w.carolWS.expect("media_beat", time.Second)
 	got[cellKeyMessages] = cellResult{stopped: !relayed, took: time.Since(start)}
 	return got
 }

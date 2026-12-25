@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { present } from '../../media-test.fixture'
 import { CAPTURE_POLL_MS, CAPTURE_SETTLE_MS } from './useWebRTC'
 import { useChatStore } from '../../stores/chat'
-import { installHarness, FakePC, SFU_LAYER_OFFER, SFU_OFFER, declared, declaredLayersOf, display, encodingOf, installRecordingCall, joinedWithLayers, stubDisplayMedia } from './useWebRTC.harness.fixture'
+import { installHarness, FakePC, SFU_LAYER_OFFER, SFU_OFFER, declared, declaredLayersOf, display, encodingOf, installRecordingCall, joinedWithLayers, stubDisplayMedia, comesBack } from './useWebRTC.harness.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
 vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
@@ -209,7 +209,7 @@ describe('layers of my screen share', () => {
     stubDisplayMedia(display(1920, 1080).stream)
     await rtc.startScreenShare()
     voice.serverScreenLayers = 3
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const pc = present(FakePC.instances.at(-1))
     useChatStore().handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: SFU_LAYER_OFFER } })
     await vi.waitFor(() => expect(pc.transceivers.length).toBe(6))
@@ -392,7 +392,7 @@ describe('layers of my screen share', () => {
 
     // Reconnect with an offer that has no screen layer lines (only the four fixed lines).
     voice.serverScreenLayers = 0
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const pc = present(FakePC.instances.at(-1))
     chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: SFU_OFFER } })
     await vi.waitFor(() => expect(pc.transceivers.length).toBe(4))

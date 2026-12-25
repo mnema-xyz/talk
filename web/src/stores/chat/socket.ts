@@ -2,7 +2,7 @@
 // (stores/socket.ts). It says who is signed in, routes every event into the
 // chat modules and reads the state again after each (re)connect.
 import { decodeServerEvent } from '../../types/events'
-import type { ServerEventPayloads, ClientEventPayloads } from '../../types/events'
+import type { ClientEventPayloads } from '../../types/events'
 import { useEmojiStore } from '../emoji'
 import { usePermissionsStore } from '../permissions'
 import { useBlocksStore } from '../blocks'
@@ -12,7 +12,7 @@ import { useLaterStore } from '../later'
 import { useSavedStore } from '../saved'
 import { closeSocket, installSocketRetry, openSocket, renewSocket, retrySocketNow, sendSocketEvent, type SocketHost, type SocketState } from '../socket'
 import { uninstallGlobalSearch } from '../../chat/lib/globalSearch'
-import type { Cx } from './state'
+import type { Cx, WebRTCHandlers } from './state'
 import { fetchChannels } from './channels'
 import { fetchDms } from './dms'
 import { handleWSEvent } from './events'
@@ -40,8 +40,6 @@ function resyncState(cx: Cx) {
   const features = useServerFeaturesStore()
   void (cs.reconnectCount.value > 0 ? features.refresh() : features.load())
   fetchChannels(cx)
-  // A request that failed while the server was away says nothing about this connection; one that fails from now on does.
-  cs.membersUnknown.value = false
   fetchMembers(cx)
   fetchReadState(cx)
   fetchNotificationSettings(cx)
@@ -91,9 +89,9 @@ function hostOf(cx: Cx): SocketHost {
     connected: () => { if (cs.isIdle) sendWSEvent(cx, 'presence_idle', { idle: true }) },
     resync: () => resyncState(cx),
     message: data => handleSocketMessage(cx, data),
-    dropped: () => {
+    dropped: (code) => {
       cs.suppressedPresence.clear()
-      cx.voiceStore.connectionLost(cs.socket.lastHeard)
+      cs.webrtc?.onDropped(code)
     },
     inCall: () => cx.voiceStore.currentChannelId !== null,
     closing: () => {
@@ -120,11 +118,6 @@ export function retryNow(cx: Cx) {
   retrySocketNow(transportOf(cx))
 }
 
-/** The call needs a new media connection, which only a new socket brings (see renewSocket). */
-export function renewConnection(cx: Cx) {
-  renewSocket(transportOf(cx))
-}
-
 export function initWebSocket(cx: Cx) {
   openSocket(transportOf(cx))
 }
@@ -137,19 +130,13 @@ export function sendWSEvent<K extends keyof ClientEventPayloads>(cx: Cx, type: K
   sendSocketEvent(transportOf(cx), type, payload)
 }
 
-export function setWebRTCHandlers(cx: Cx, { onOffer, onCandidate, onKicked, onMedia, onTalkMoved }: {
-  onOffer: (payload: ServerEventPayloads['webrtc_offer']) => void | Promise<void>
-  onCandidate: (payload: ServerEventPayloads['webrtc_candidate']) => void | Promise<void>
-  onKicked?: (payload: ServerEventPayloads['voice_kicked']) => void | Promise<void>
-  onMedia?: (payload: ServerEventPayloads['media_handshake']) => void | Promise<void>
-  onTalkMoved?: (payload: ServerEventPayloads['talk_moved']) => void | Promise<void>
-}) {
-  const { cs } = cx
-  cs.webrtcOfferHandler = onOffer
-  cs.webrtcCandidateHandler = onCandidate
-  cs.voiceKickedHandler = onKicked || null
-  cs.mediaHandshakeHandler = onMedia || null
-  cs.talkMovedHandler = onTalkMoved || null
+export function setWebRTCHandlers({ cs }: Cx, handlers: WebRTCHandlers) {
+  cs.webrtc = handlers
+}
+
+/** The connection is worth nothing any more (a message on it is missing): it ends, and a new one comes. */
+export function renewConnection(cx: Cx) {
+  renewSocket(transportOf(cx))
 }
 
 export function installVisibilityRetry(cx: Cx) {

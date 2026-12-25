@@ -10,19 +10,26 @@ import (
 const (
 	// smallEventPayload is the payload cap of every client event that carries
 	// a few fields (ping, idle, typing, speaking, join, subscribe, ...).
-	smallEventPayload = 1 << 10
+	smallEventPayload  = 1 << 10
+	maxAnswerPayload   = 64 << 10 // an SDP has a few KB
+	maxPackagePayload  = 2 << 10
+	maxProposalPayload = 8 << 10
 	// frameEnvelopeSlack is what a frame may carry beyond its payload: the
 	// {"type":...,"payload":...} wrapper and a little whitespace.
 	frameEnvelopeSlack = 256
 )
 
 // payloadCaps are the larger payloads some events may carry. An answer is a
-// full SDP, a handshake an MLS message in base64, a diagnostic a few stats.
+// full SDP, a commit two MLS messages in base64, a diagnostic a few stats.
 var payloadCaps = map[string]int{
-	events.ClientWebrtcAnswer:    maxMessageBytes,
+	events.ClientWebrtcAnswer:    maxAnswerPayload,
 	events.ClientWebrtcCandidate: 2 << 10,
-	events.ClientMediaHandshake:  maxMessageBytes,
 	events.ClientWebrtcDiag:      4 << 10,
+	// Before base64 a key package has 640 bytes, a proposal 4 KiB.
+	events.ClientVoiceJoin:    maxPackagePayload,
+	events.ClientMediaOffer:   maxPackagePayload,
+	events.ClientMediaPropose: maxProposalPayload,
+	events.ClientMediaCommit:  maxMessageBytes,
 }
 
 // payloadCap is the most payload bytes an event of this type may carry.

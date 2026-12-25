@@ -25,8 +25,8 @@ Contents:
 | Item | Value |
 |---|---|
 | Product | Mnema Talk, a self-hosted, invite-only chat and voice server for small communities |
-| Audit target | The latest release of the current line, **3.3.x** (at the time of writing v3.3.10); the tag is the reference |
-| Previous releases | 3.0 to 3.2 (bot platform with manifests and interactions, timed messages, finer auto-delete), 2.x (built-in TURN relay, wiki, events, raid protection), 1.2 (the large feature release described below), 1.1.0 (direct messages, blocks, reports, forwarding), 1.0.x (first stable line) |
+| Audit target | The latest release of the current line, **3.4.x** (at the time of writing v3.4.0); the tag is the reference |
+| Previous releases | 3.3 (members create invites; until then the pages of a Talk agreed on the order of its keys among themselves), 3.0 to 3.2 (bot platform with manifests and interactions, timed messages, finer auto-delete), 2.x (built-in TURN relay, wiki, events, raid protection), 1.2 (the large feature release described below), 1.1.0 (direct messages, blocks, reports, forwarding), 1.0.x (first stable line) |
 | Repository | <https://github.com/mnema-xyz/talk> (public, source available to the reviewers) |
 | Server | Go (module `go 1.27`), chi 5.5, pgx 5.13, Pion WebRTC 4.2, `golang.org/x/crypto`, `webpush-go` 1.4 |
 | Web app | Vue 3 single-page app (TypeScript), `ts-mls` 2.0.0 for MLS, Vite build, embedded in the server binary |
@@ -69,7 +69,7 @@ forwarding unit (SFU) and the embedded web app. Component list:
  +-----------------------------------------------------------+
  | mnema-talk                                                |
  |  chi router -> middleware -> REST handlers                |
- |  ws hub  (events, presence, voice signalling, MLS relay)  |
+ |  ws hub  (events, presence, voice signalling, MLS order)  |
  |  sfu     (Pion, forwards sealed RTP, UDP)                 |
  |  web     (embedded SPA)                                   |
  +--------+---------------------+----------------+-----------+
@@ -85,7 +85,7 @@ forwarding unit (SFU) and the embedded web app. Component list:
 | WebSocket | `/api/ws`, one per session | Cookie auth on upgrade, origin check, re-checked every two minutes, per-event payload caps and flood limits, per-recipient permission filter | Everything except media payloads and MLS contents |
 | Voice/video transport | UDP between browser and SFU | DTLS-SRTP | Encrypted RTP, plus metadata (who, when, sizes, layers) |
 | Media E2EE | Inside the RTP payload, in the browser | MLS-derived AES-128-GCM key, Ed25519 signature per frame, replay window | Ciphertext and codec headers (authenticated, readable) |
-| MLS handshake | Over the WebSocket as opaque messages | MLS signatures; server checks only framing and size | Key packages, welcomes, commits (public), who sent them |
+| MLS messages | Over the WebSocket (`media_*`) | MLS signatures; the server orders the commits and checks form, size and starting state, not the content | Key packages, welcomes, commits (public), who sent them |
 | Web Push | Server to browser vendor push service | RFC 8291 encryption, VAPID; endpoint guarded by the SSRF resolver | Subscription endpoints and push contents before encryption |
 | Storage | App to S3 API; media only through the app, never direct | Content sniffing, avatar/banner/emoji re-encode, metadata of JPEG/PNG/WebP attachments removed (Owner switch, on by default), per-account quotas; access check on every download | Plain files (other attachments are stored as uploaded) |
 | Outbound | Webhooks, link previews, update check, push | `internal/ssrf` resolve-vet-connect guard, no redirects, size caps | Targets chosen by members or admins |
@@ -152,21 +152,20 @@ and release images.
 
 * **Group protocol.** MLS (RFC 9420) in the browser with `ts-mls` 2.0.0, one
   cipher suite: `MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519`. One group per
-  voice channel; the group id is the channel's UUID. The server relays
-  handshakes as opaque messages and checks only framing and size.
+  voice channel; the group id is the channel's UUID. The server puts the commits in
+  one order and says who makes them (the lead). It checks form, size and the state a
+  commit starts from, never its content, and never has a key. Rules, messages and
+  limits: [talk-lead.md](../talk-lead.md).
   Every group operation passes the same credential check to the library (basic
   credentials that name a valid member id; `web/src/lib/media/groupTree.ts`).
-  The wire is the same as with `ts-mls` 1.x, so a tab that has not reloaded
-  after an update still joins and commits in the same call. Our key packages
-  keep the 1.x lifetime (0 to 2^63-1) and the group does not limit the length
-  of a key package lifetime, because 1.x packages have that lifetime and 2.x
-  would refuse them; calls are not stored, so no saved state needs converting
-  (`web/src/lib/media/groupV1.test.ts` keeps 1.x bytes).
+  Our key packages have an open lifetime (0 to 2^63-1), so a wrong clock keeps nobody
+  out. Calls are not stored. Pages from before 3.4 speak another protocol and are
+  turned away at the join.
 * **Key derivation.** Every epoch, the media key is `MLS-Exporter("mnema-media-v1", groupId, 16)`,
   an AES-128-GCM key held in a non-extractable `CryptoKey`. The safety code is a
   hash (domain `mnema-safety-v1`) of the epoch authenticator, shown as 20 digits
   so members can compare it over another channel.
-* **Frame format version 3** (the only version in 1.2):
+* **Frame format version 3** (the only one):
 
   ```
   'M' '3' | epoch u32 | stream u32 | counter u32 | line u8 | nonce (12) |
@@ -183,24 +182,24 @@ and release images.
   leaf signature key (an id with two leaves verifies nothing). The replay
   window (64 units per `(epoch, stream)`) is marked only after verification and
   decryption.
-* **Other signed messages** over the handshake channel, each with its own
-  domain string and the sender's leaf key: heartbeat (`mnema-media-heartbeat-v1`,
-  epoch and increasing time, about every 5 minutes) and capability
-  (`mnema-media-capability-v1`, being phased out with version 2).
-* **Key rotation.** An epoch lasts about 30 minutes (plus or minus a random jitter of two
-  minutes per epoch): the committer (lowest member id) advances it with an
-  update-path commit; every other member renews its own leaf on the same
-  schedule. A member silent for 20 minutes is removed. The previous epoch's
-  key opens frames for 30 seconds after a switch within the same group, then
-  its keys and verifiers are deleted. After a removal the sender seals under
-  the new epoch at once; after an add or rotation it keeps the old epoch for
-  1.5 seconds so receivers have the commit.
+* **Heartbeat**, the one other message signed with the leaf key, under a domain
+  string of its own (`mnema-media-heartbeat-v1`): epoch and increasing time, about
+  every 5 minutes.
+* **Key rotation.** Every join, leave and kick brings a new epoch. Besides that every
+  member renews its own leaf about every 30 minutes (plus or minus two): the lead with
+  an update-path commit, the others with a proposal the next commit takes up. A member
+  silent for 20 minutes is removed. A page stops sending by its own clock when it
+  cannot be sure who could listen (`web/src/lib/media/ownClock.ts`). The key of an epoch that was left
+  opens frames for 30 seconds, then it is deleted with its verifiers. After a removal
+  the sender seals under the new epoch at once; after any other commit it keeps the
+  old one for 1.5 seconds so receivers have the commit.
 * **Commit rules checked by every receiver** (after the MLS signature verifies):
-  only the current committer may add or remove; an add must name an identity
-  in the room whose key package the relay delivered and that holds no leaf;
-  a remove must target a member the roster no longer lists, one silent for the
-  absence limit, or one the same commit replaces; no commit may change another
-  leaf's identity, signature key or encryption key. Details:
+  it is signed by the member the server names; what it adds, removes and renews is
+  exactly what the server was told; an add uses the very key package the server passed
+  on, with a signature key never met before; no key of somebody else comes in; no
+  other leaf changes; the state it leads to has the name the server tells. A
+  receiver also refuses the removal of a member it heard lately. Whoever cannot
+  follow drops that state, says so and asks to be let in again. Details:
   [SECURITY.md, Voice and screenshare](../../SECURITY.md#security-model-summary).
 
 ### 4.3 What a group member can do
@@ -208,17 +207,19 @@ and release images.
 A member of a call can read the media of that call (it holds the key). It
 cannot impersonate another member (frames are signed per leaf), remove a present
 member, add a second leaf for an identity, or move units between a sender's
-lines. A malicious committer keeps the powers of the role: removing a member
-that looks silent to it, delaying joins, stopping the call.
+lines. A malicious lead can leave its work undone or make commits nobody can
+follow; the others take over after 5 seconds or after the first complaint. Two
+members who help each other can keep somebody else from being let in until a
+moderator removes one of them.
 
 ### 4.4 Authentication of group members
 
 MLS credentials are `basic` credentials holding the user id; there is no
 certificate authority and no binding to a long-term identity key. Membership is
-decided by the roster the **server** asserts plus a key package the server
-relays. An active or compromised server can therefore insert itself as a member,
-swap a present member's leaf for its own, or steer a newcomer into a group of
-its own, and read the media. The safety code and the "who holds the keys" list
+decided by the seats the **server** lists plus a key package the server
+passes on. An active or compromised server can therefore insert itself as a member,
+swap a present member's leaf for its own, or part a call into two groups, and read
+the media. The safety code and the "who holds the keys" list
 exist so members can notice this; they do not help against a server that also
 serves modified web app code. This is the documented boundary, not a bug: see
 [8](#8-known-limitations-and-accepted-risks).
@@ -713,10 +714,10 @@ permission check on the channel.
 
 ### WebSocket events
 
-**Server to client (67):** `block_updated`, `cameras_capped`, `channels_changed`, `community_updated`, `dm_call_end`, `dm_call_ring`, `dm_created`, `dm_member_added`, `dm_member_removed`, `dm_prefs_updated`, `emoji_changed`, `event_comment`, `event_comment_notice`, `event_delete`, `event_reminder`, `event_signup_notice`, `event_update`, `forum_tags_changed`, `interaction_deferred`, `interaction_modal`, `interaction_response`, `kicked`, `media_handshake`, `member_joined`, `member_roles_changed`, `member_timeout`, `message_create`, `message_delete`, `message_reaction`, `message_update`, `moderation_notice`, `permissions_changed`, `pins_changed`, `poll_update`, `pong`, `presence_snapshot`, `presence_update`, `read_state`, `reminder_update`, `reports_open`, `roles_changed`, `saved_updated`, `scheduled_message_update`, `screen_layers`, `screen_layers_wanted`, `screen_quality`, `screen_viewers`, `server_info`, `stage_hand`, `stage_talk_power`, `system_update`, `talk_leader`, `talk_moved`, `talk_reaction`, `thread_follow_updated`, `typing`, `user_stats`, `user_update`, `voice_kicked`, `voice_mute_state`, `voice_rooms`, `voice_snapshot`, `voice_speaking`, `voice_state_update`, `webrtc_candidate`, `webrtc_media_state`, `webrtc_offer`
+**Server to client (75):** `block_updated`, `cameras_capped`, `channels_changed`, `community_updated`, `dm_call_end`, `dm_call_ring`, `dm_created`, `dm_member_added`, `dm_member_removed`, `dm_prefs_updated`, `emoji_changed`, `event_comment`, `event_comment_notice`, `event_delete`, `event_reminder`, `event_signup_notice`, `event_update`, `forum_tags_changed`, `interaction_deferred`, `interaction_modal`, `interaction_response`, `kicked`, `media_beat`, `media_commit`, `media_later`, `media_lead`, `media_proposal`, `media_refused`, `media_room`, `media_seat`, `member_joined`, `member_roles_changed`, `member_timeout`, `message_create`, `message_delete`, `message_reaction`, `message_update`, `moderation_notice`, `permissions_changed`, `pins_changed`, `poll_update`, `pong`, `presence_snapshot`, `presence_update`, `read_state`, `reminder_update`, `reports_open`, `roles_changed`, `saved_updated`, `scheduled_message_update`, `screen_layers`, `screen_layers_wanted`, `screen_quality`, `screen_viewers`, `server_info`, `stage_hand`, `stage_talk_power`, `system_update`, `talk_leader`, `talk_moved`, `talk_reaction`, `thread_follow_updated`, `typing`, `user_stats`, `user_update`, `voice_kicked`, `voice_mute_state`, `voice_rooms`, `voice_snapshot`, `voice_speaking`, `voice_state_update`, `webrtc_candidate`, `webrtc_kept`, `webrtc_media_state`, `webrtc_offer`
 
 
-**Client to server (20):** `media_handshake`, `ping`, `presence_idle`, `stage_hand`, `stage_talk_power`, `talk_reaction`, `typing`, `voice_join`, `voice_leave`, `voice_mute_state`, `voice_speaking`, `webrtc_answer`, `webrtc_camera_stop`, `webrtc_candidate`, `webrtc_diag`, `webrtc_layers`, `webrtc_request_keyframe`, `webrtc_screenshare_start`, `webrtc_screenshare_stop`, `webrtc_subscribe`
+**Client to server (25):** `media_beat`, `media_commit`, `media_complain`, `media_offer`, `media_proof`, `media_propose`, `ping`, `presence_idle`, `stage_hand`, `stage_talk_power`, `talk_reaction`, `typing`, `voice_join`, `voice_leave`, `voice_mute_state`, `voice_speaking`, `webrtc_answer`, `webrtc_camera_stop`, `webrtc_candidate`, `webrtc_diag`, `webrtc_layers`, `webrtc_request_keyframe`, `webrtc_screenshare_start`, `webrtc_screenshare_stop`, `webrtc_subscribe`
 
 <!-- attack-surface:end -->
 
@@ -822,7 +823,10 @@ auto-delete; search SQL (all user input travels as parameters); and no new
   could make a call's key exchange stall by repeating this. Availability only; no
   confidentiality impact. Fixed with a regression test.
 * **Review of MLS, rotation and signature-domain paths** (read-only, by the
-  maintainers; no crypto change made):
+  maintainers; no crypto change made). It looked at the group of 1.2, which 3.4
+  replaced ([talk-lead.md](../talk-lead.md)): R5 and R6 do not apply any more, there is no
+  capability message (R1, R3, R9), a newcomer also compares the state it came to with the
+  one the server names (R7), and a member who is alone renews its key too (R8):
 
 | ID | Result |
 |---|---|
@@ -846,7 +850,7 @@ auto-delete; search SQL (all user input travels as parameters); and no new
 * **Replay by an active SFU:** a layer stream a receiver has not seen yet starts a fresh replay window, so an active SFU can feed old recorded frames of that layer.
 * **Rate limiter and lockout state is in memory** and cleared on restart.
 * **Hub state is in memory** (presence, voice rooms and the 30 second voice grace, bot gateway sessions and their replay buffers): a restart drops it and clients reconnect and rejoin.
-* **Regroup nuisance (RT-6):** two colluding members or the server can make a quiet listener regroup; backoff-limited.
+* **Two members who help each other** can keep somebody else out of the media group of a Talk until a moderator removes one of them. They hear nothing they could not hear anyway.
 * **Audit log keeps deleted and edited message text** for moderation; operators must name it in their privacy notice. Direct messages are not audited.
 * **Attachments are not re-encoded.** JPEG, PNG and WebP attachments lose their metadata (EXIF with GPS, XMP, IPTC, comments; `internal/imgstrip`, an Owner switch that is on by default since migration 0101); other files, and pictures stored before that, keep theirs. Only avatars, banners and emoji are re-encoded.
 * **Self-update sidecar:** the Docker socket is root on the host; the sidecar is off by default and described in [SECURITY.md](../../SECURITY.md#self-update-sidecar).
@@ -902,11 +906,11 @@ Ordered by where a mistake would cost most.
    existence of conversations they are not in; check search, mentions, unread
    counts, sequence numbers, push, reports, export and webhooks/bots.
 3. **Media E2EE.** Frame parser and replay window (`web/src/lib/media/frame.ts`,
-   `replay.ts`, `mediaFrameWorker.ts`); MLS commit vetting
-   (`groupVet.ts`, `group.ts`, `groupTree.ts`); confusion between handshake
-   message types; behaviour with hostile members (second leaf, forged
-   remove/add, early removal), reloads and races; signature domains (R1, R2);
-   welcome sender binding (R7). The tests under `web/src/lib/media/*.test.ts`
+   `replay.ts`, `mediaFrameWorker.ts`); what a member checks in a commit and in a welcome
+   (`groupFollow.ts`, `groupUsable.ts`, `groupTree.ts`); when a page stops sending
+   (`ownClock.ts`, `sendPermit.ts`); the server's order (`internal/ws/groupline`,
+   `internal/ws/grouproom`); behaviour with hostile members (second leaf, forged
+   remove/add, early removal, work left undone), reloads and races; signature domains (R1, R2). The tests under `web/src/lib/media/*.test.ts`
    are a map of what is already pinned.
 4. **Authentication.** Sign-in lockout and the known-device cookie, TOTP
    brute-force budget, reset and confirmation tokens, session revocation

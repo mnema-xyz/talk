@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { clock } from './clock'
 import { createMediaGuard } from './guard'
 import type { EpochKeys } from './frame'
 
@@ -10,6 +11,7 @@ interface CreatedWorker {
   url: URL
   options: WorkerOptions | undefined
   terminate: ReturnType<typeof vi.fn>
+  postMessage: ReturnType<typeof vi.fn>
 }
 interface CreatedTransform {
   worker: CreatedWorker
@@ -31,6 +33,7 @@ function installBrowser() {
     this.url = url
     this.options = options
     this.terminate = vi.fn()
+    this.postMessage = vi.fn()
     created.workers.push(this)
   })
   vi.stubGlobal('MessageChannel', function MessageChannel(this: { port1: Port, port2: Port }) {
@@ -84,8 +87,10 @@ describe('media transform guard', () => {
     expect(created.channels[0]?.port1.postMessage).toHaveBeenCalledWith({ type: 'key', epoch: 6, key: next, soft: true, seq: 3 })
     guard.setKey(0, key, true, true)
     expect(created.channels[0]?.port1.postMessage).toHaveBeenCalledWith({ type: 'key', epoch: 0, key, replace: true, seq: 4 })
-    guard.staleKeys()
-    expect(created.channels[1]?.port1.postMessage).toHaveBeenCalledWith({ type: 'stale' })
+    guard.dropKeys()
+    for (const channel of created.channels.slice(0, 2)) expect(channel.port1.postMessage).toHaveBeenLastCalledWith({ type: 'leave', seq: 5 })
+    guard.armReceiver({ transform: null } as RTCRtpReceiver, 'channel', 'bob')
+    expect(created.channels[2]?.port1.postMessage).not.toHaveBeenCalled()
     created.channels[0]?.port1.postMessage.mockImplementationOnce(() => { throw new Error('closed') })
     created.channels[0]?.port1.close.mockImplementationOnce(() => { throw new Error('closed') })
     guard.reset()
@@ -261,6 +266,35 @@ describe('media transform guard', () => {
     expect(created.transforms).toHaveLength(2)
   })
 
+  it('tells the worker for how long the call may send, and one that starts later what is left of it', () => {
+    installBrowser()
+    let now = 1000
+    vi.spyOn(clock, 'now').mockImplementation(() => now)
+    const guard = createMediaGuard()
+    const said = () => created.workers.at(-1)?.postMessage.mock.calls.map(([message]) => message)
+    const arm = () => guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)
+    guard.maySend(8000)
+    now += 3000
+    arm()
+    expect(said()).toEqual([{ type: 'send', forMs: 5000 }])
+    arm()
+    guard.maySend(0)
+    expect(said()).toEqual([{ type: 'send', forMs: 5000 }, { type: 'send', forMs: 0 }])
+    guard.reset()
+    arm()
+    expect(said()).toEqual([])
+    vi.restoreAllMocks()
+  })
+
+  it('gives the worker no permission of its own accord', () => {
+    installBrowser()
+    const guard = createMediaGuard()
+    guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)
+    guard.setKey(1, {} as EpochKeys)
+    guard.dropKeys()
+    expect(created.workers[0]?.postMessage).not.toHaveBeenCalled()
+  })
+
   it('passes on what the worker counted, ignoring anything malformed', () => {
     installBrowser()
     const guard = createMediaGuard()
@@ -268,9 +302,9 @@ describe('media transform guard', () => {
     guard.onStats(senders => seen.push(senders))
     expect(guard.armReceiver({ transform: null } as RTCRtpReceiver, 'channel', 'bob')).toBe(true)
     const worker = created.workers[0] as unknown as { onmessage: (event: { data: unknown }) => void }
-    worker.onmessage({ data: { type: 'stats', senders: { bob: { opened: 3, newer: 1, epoch: 6, legacy: 2, unreadable: 4 }, eve: { opened: -1, newer: 0, epoch: 1, legacy: 0 }, old: { opened: 1, newer: 0, epoch: 1, legacy: 0 }, early: { opened: 1, newer: 0, epoch: 1 }, mallory: { opened: 1 }, odd: 7 } } })
+    worker.onmessage({ data: { type: 'stats', senders: { bob: { opened: 3, unreadable: 4 }, eve: { opened: -1, unreadable: 0 }, mallory: { opened: 1 }, odd: 7 } } })
     for (const data of [null, 'stats', { type: 'other' }, { type: 'stats' }, { type: 'stats', senders: 3 }]) worker.onmessage({ data })
-    expect(seen).toEqual([{ bob: { opened: 3, newer: 1, epoch: 6, legacy: 2, unreadable: 4 }, old: { opened: 1, newer: 0, epoch: 1, legacy: 0, unreadable: 0 } }])
+    expect(seen).toEqual([{ bob: { opened: 3, unreadable: 4 } }])
     guard.reset()
   })
 

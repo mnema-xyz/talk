@@ -340,3 +340,14 @@ func TestFullVoiceRoomRefusesNewcomers(t *testing.T) {
 		t.Fatal("a member's second connection was turned away")
 	}
 }
+
+// The joins of a client, without its frames.
+func (h *Hub) joinVoice(c *Client, ch *core.ChannelInfo) { h.enterVoice(c, ch, joinMode{}) }
+func (h *Hub) resumeVoice(c *Client, ch *core.ChannelInfo) {
+	h.enterVoice(c, ch, joinMode{resume: true})
+}
+func (h *Hub) takeOverVoice(c *Client, ch *core.ChannelInfo) {
+	h.enterVoice(c, ch, joinMode{takeover: true})
+}
+
+func (c *Client) setPeer(p *sfu.Peer) { c.setLink(newMediaLink(c, p)) }

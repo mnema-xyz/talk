@@ -14,6 +14,7 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/metrics"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
 	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -24,10 +25,15 @@ type clientEvent struct {
 	Idle      bool      `json:"idle"`
 	Takeover  bool      `json:"takeover"`
 	Resume    bool      `json:"resume"`
-	// BusyReason: this client understands the voice_busy reason of voice_kicked (older ones drop an event with a reason they do not know).
-	BusyReason bool    `json:"busy_reason"`
-	Tab        string  `json:"tab"`
-	T          float64 `json:"t"`
+	Tab       string    `json:"tab"`
+	T         float64   `json:"t"`
+	// Media and Group are the media group's part of a voice_join, Body the
+	// content of its other messages (doc/talk-lead.md).
+	Media int             `json:"media"`
+	Group json.RawMessage `json:"group"`
+	Body  json.RawMessage `json:"body"`
+	// KeepMedia says that the page still has its media connection (joinMode.keep).
+	KeepMedia bool `json:"keep_media"`
 }
 
 func (c *Client) handle(eventType string, payload json.RawMessage) {
@@ -50,7 +56,7 @@ func (c *Client) handle(eventType string, payload json.RawMessage) {
 		c.hub.voiceGate.take(c.User.ID, time.Now())
 		noSeat := c.currentVoice() == nil
 		c.hub.leaveCurrentVoice(c)
-		if noSeat && p.ChannelID != uuid.Nil && p.Tab != "" && len(p.Tab) <= 64 {
+		if noSeat && p.ChannelID != uuid.Nil && isTabID(p.Tab) {
 			c.hub.leaveLostVoice(c.User.ID, p.ChannelID, p.Tab, c.logger())
 		}
 	case events.ClientTyping:
@@ -90,8 +96,10 @@ func (c *Client) handle(eventType string, payload json.RawMessage) {
 		c.removeOwnSource(sfu.SourceScreen)
 	case events.ClientWebrtcCameraStop:
 		c.removeOwnSource(sfu.SourceCamera)
-	case events.ClientMediaHandshake:
-		c.handleMediaHandshake(payload)
+	default:
+		if isGroupEvent(eventType) {
+			c.handleGroupMessage(eventType, p)
+		}
 	}
 }
 
@@ -143,25 +151,25 @@ func (c *Client) removeOwnSource(source sfu.Source) {
 	}
 }
 
+// isTabID reports whether id can name a page (Client.tab).
+func isTabID(id string) bool { return id != "" && len(id) <= 64 }
+
 func (c *Client) handleVoiceJoin(ctx context.Context, p clientEvent) {
 	h := c.hub
 	channelID := p.ChannelID
-	if len(p.Tab) <= 64 {
-		c.setTab(p.Tab)
-	}
 	if !h.voiceGate.take(c.User.ID, time.Now()) {
 		// Over the join/leave allowance: refused, and the client ends
-		// the attempt on voice_kicked. A client that asked for it (busy_reason)
-		// hears why, so it can say "try again in a moment" instead of announcing
-		// a removal; any other gets the plain kick it always got.
+		// the attempt on voice_kicked. The reason lets it say "try again in a
+		// moment" instead of announcing a removal.
 		metrics.WSDropped.With("voice_churn").Inc()
-		kick := wire.VoiceKicked{ChannelID: channelID}
-		if p.BusyReason {
-			kick.Reason = kickVoiceBusy
-		}
-		c.SendEvent(kick)
+		c.SendEvent(wire.VoiceKicked{ChannelID: channelID, Reason: kickVoiceBusy})
 		return
 	}
+	if p.Media != mediaProtocol || !isTabID(p.Tab) { // a page from before the group: also before it opens a Talk from a lobby
+		c.SendEvent(wire.VoiceKicked{ChannelID: channelID, Reason: kickMediaUnavailable})
+		return
+	}
+	c.setTab(p.Tab)
 	ch, err := h.voiceChannel(ctx, channelID)
 	if err != nil {
 		// Never silent: the page would wait for its media connection forever, as after a restart, which ends every temporary Talk.
@@ -175,14 +183,12 @@ func (c *Client) handleVoiceJoin(ctx context.Context, p clientEvent) {
 		h.enterLobby(c, ch)
 		return
 	}
-	switch {
-	case p.Takeover:
-		h.takeOverVoice(c, ch)
-	case p.Resume:
-		h.resumeVoice(c, ch)
-	default:
-		h.joinVoice(c, ch)
+	enter, err := groupline.DecodeEnter(p.Group)
+	if err != nil {
+		c.SendEvent(wire.VoiceKicked{ChannelID: channelID, Reason: kickMediaUnavailable})
+		return
 	}
+	h.enterVoice(c, ch, joinMode{takeover: p.Takeover, resume: p.Resume && !p.Takeover, enter: enter, keep: p.KeepMedia})
 }
 
 func (c *Client) handleTyping(ctx context.Context, channelID uuid.UUID) {

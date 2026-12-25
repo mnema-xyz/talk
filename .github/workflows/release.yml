@@ -312,7 +312,10 @@ jobs:
           skip-github-pull-request: true
 
   image:
-    needs: release-please
+    # Servers follow the image, and a desktop app stops in front of a server whose
+    # web_client_api none of its web apps has. So the image waits until the signed
+    # web app of this release can be fetched.
+    needs: [release-please, web-bundle]
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30

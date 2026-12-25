@@ -102,6 +102,28 @@ export async function awaitSettled(page: Page) {
   })
 }
 
+/**
+ * Resolves once an explicit-save form (useSettingsDraft, UnsavedChangesBar) has
+ * stored its draft. A disabled Save button does not say so: it is disabled
+ * while the request is still on its way, too. "Reset" is on screen for as long
+ * as the draft differs from what is stored.
+ */
+export async function expectSaved(form: Page | Locator) {
+  await expect(form.getByTestId('unsaved-reset')).toHaveCount(0)
+}
+
+/**
+ * The open emoji picker, once it takes a search. emoji-picker-element drops
+ * what is typed while it loads its first category: the late answer puts the
+ * category in the place of the results. The first emoji of the category on
+ * screen says that this is over.
+ */
+export async function readyEmojiPicker(page: Page): Promise<Locator> {
+  const picker = page.getByTestId('emoji-picker').locator('emoji-picker')
+  await expect(picker.getByRole('tabpanel').getByRole('menuitem').first()).toBeVisible()
+  return picker
+}
+
 /** Resolves once the page has stopped scrolling (a smooth scroll has landed): its position held for 5 frames in a row. */
 export async function awaitScrollEnd(page: Page) {
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
@@ -200,6 +222,23 @@ export function audioDecodedIn(page: Page): Promise<number> {
     if (pc) (await pc.getStats()).forEach((s) => { if (s.type === 'inbound-rtp' && s.kind === 'audio') samples += (s.totalSamplesReceived || 0) - (s.concealedSamples || 0) })
     return samples
   })
+}
+
+/**
+ * The video goes on: new pictures reach the screen. Counted by the browser's own frame callback, because
+ * getVideoPlaybackQuality().totalVideoFrames stays 0 in Firefox for a video that plays a call's stream.
+ */
+export async function expectNewFrames(video: Locator, timeout = 15_000) {
+  const shownInThreeSeconds = () => video.evaluate(v => new Promise<number>((resolve) => {
+    if (!(v instanceof HTMLVideoElement)) throw new Error('Expected video')
+    let shown = 0
+    let next = v.requestVideoFrameCallback(function count() {
+      shown++
+      next = v.requestVideoFrameCallback(count)
+    })
+    setTimeout(() => { v.cancelVideoFrameCallback(next); resolve(shown) }, 3000)
+  }))
+  await expect.poll(shownInThreeSeconds, { timeout }).toBeGreaterThan(5)
 }
 
 /** The page's own call is up: after a reload it rejoins by itself, and leaving before that leaves nothing for the server to end. */

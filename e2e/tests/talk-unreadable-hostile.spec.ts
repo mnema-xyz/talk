@@ -11,7 +11,7 @@ const CHANNEL = `Hostile ${suffix}`
 
 // A member who really sends garbage: well-formed frames that carry a signature of the wrong key, so that every
 // other member can tell they are media frames and cannot open them. Switched on at run time (window.__garbage);
-// it takes effect with the next change of the keys, which this build makes every few seconds.
+// it takes effect with the next change of the keys: a member who reloads makes one.
 const garbageSender = () => {
   const w = window as unknown as { __garbage?: boolean, __decoy?: CryptoKey }
   void crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']).then((pair) => { w.__decoy = (pair as CryptoKeyPair).privateKey })
@@ -21,9 +21,6 @@ const garbageSender = () => {
     const swapped = w.__garbage && w.__decoy && m?.type === 'key' && m.key ? { ...m, key: { ...m.key, signer: w.__decoy } } : message
     return (post as (this: MessagePort, ...a: unknown[]) => void).call(this, swapped, ...rest)
   } as typeof MessagePort.prototype.postMessage
-}
-const rotateOften = () => {
-  (window as unknown as { __MNEMA_MEDIA_TIMING__: unknown }).__MNEMA_MEDIA_TIMING__ = { rotateMs: 4000, rotateJitterMs: 500, absentMs: 3_600_000, heartbeatMs: 1000, maintenanceMs: 250 }
 }
 
 interface Member { page: Page, id: string, name: string }
@@ -45,7 +42,6 @@ async function fiveMembers(browser: Browser): Promise<Member[]> {
   for (let i = 0; i < 5; i++) {
     const context = await browser.newContext({ permissions: ['microphone', 'camera'] })
     opened.push(context)
-    await context.addInitScript(rotateOften)
     await context.addInitScript(garbageSender)
     const page = await context.newPage()
     let name = ADMIN_USER
@@ -98,10 +94,12 @@ test('one hostile member of five, then two: nobody but their tiles changes and n
   const [h1, h2, ...good] = [members[3], members[4], members[0], members[1], members[2]] as [Member, Member, Member, Member, Member]
   // One member sends garbage for 90 s.
   await h1.page.evaluate(() => { (window as unknown as { __garbage: boolean }).__garbage = true })
+  await good[2]?.page.reload()
   for (const member of good) await expect(tileOf(member.page, h1.id).getByTestId('tile-unreadable')).toBeVisible({ timeout: 60_000 })
   await watchOthers(good, [h1], 90)
   // Two of five.
   await h2.page.evaluate(() => { (window as unknown as { __garbage: boolean }).__garbage = true })
+  await good[2]?.page.reload()
   for (const member of good) await expect(tileOf(member.page, h2.id).getByTestId('tile-unreadable')).toBeVisible({ timeout: 60_000 })
   await watchOthers(good, [h1, h2], 90)
 })

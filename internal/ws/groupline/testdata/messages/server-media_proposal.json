@@ -1,0 +1,12 @@
+{
+  "type": "media_proposal",
+  "payload": {
+    "channel_id": "c0607d7c-050b-5de9-8d33-1dc009b4e30d",
+    "n": 6,
+    "body": {
+      "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+      "number": 7,
+      "proposal": "dXBkYXRlIHByb3Bvc2FsIG9mIGJlbg=="
+    }
+  }
+}

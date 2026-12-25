@@ -1,6 +1,7 @@
 package ws
 
 import (
+	"bytes"
 	"testing"
 	"time"
 
@@ -20,12 +21,15 @@ type wireHub struct {
 	watch *Client
 }
 
-// step records what the watching connection received since the last step.
+// step records what the watching connection received since the last step. The
+// messages of the media group have examples of their own (groupline/testdata).
 func (w *wireHub) step(name string) {
 	w.t.Helper()
 	var frames []eventstest.Frame
 	for len(w.watch.send) > 0 {
-		frames = append(frames, eventstest.Frame{Wire: <-w.watch.send})
+		if frame := <-w.watch.send; !bytes.HasPrefix(frame, []byte(`{"type":"media_`)) {
+			frames = append(frames, eventstest.Frame{Wire: frame})
+		}
 	}
 	w.g.Step(name, frames...)
 }

@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { test, expect } from './fixtures'
 import type { Page } from '@playwright/test'
-import { apiFetch, awaitSettled, responseString } from './helpers'
+import { apiFetch, awaitSettled, expectSaved, responseString } from './helpers'
 
 // The forum end to end: a moderator defines the tags and the rules, a post is
 // created with tags, its tags are edited afterwards, the list is filtered by
@@ -66,7 +66,7 @@ for (const viewport of [{ width: 1440, height: 900, label: 'desktop' }, { width:
       await addTag(page, 'Frage', 'Blau')
       await manage.getByLabel('Richtlinien').fill('Bitte erst die Suche benutzen.')
       await manage.getByTestId('forum-settings-save').click()
-      await expect(manage.getByTestId('forum-settings-save')).toBeDisabled()
+      await expectSaved(manage)
       await shot(page, `forum-${label}-2-manage-tags`)
       await manage.getByRole('button', { name: 'Schließen' }).last().click()
       await expect(manage).toBeHidden()

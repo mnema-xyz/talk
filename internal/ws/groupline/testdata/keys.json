@@ -1,0 +1,380 @@
+[
+  {
+    "what": "0",
+    "key": "0000000000000000000000000000000000000000000000000000000000000000",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "0, with the highest bit",
+    "key": "0000000000000000000000000000000000000000000000000000000000000080",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "1",
+    "key": "0100000000000000000000000000000000000000000000000000000000000000",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "1, with the highest bit",
+    "key": "0100000000000000000000000000000000000000000000000000000000000080",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "2",
+    "key": "0200000000000000000000000000000000000000000000000000000000000000",
+    "encryption": true,
+    "signature": true
+  },
+  {
+    "what": "2, with the highest bit",
+    "key": "0200000000000000000000000000000000000000000000000000000000000080",
+    "encryption": false,
+    "signature": true
+  },
+  {
+    "what": "the field less 2",
+    "key": "ebffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": true,
+    "signature": true
+  },
+  {
+    "what": "the field less 2, with the highest bit",
+    "key": "ebffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": true
+  },
+  {
+    "what": "the field less 1",
+    "key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field less 1, with the highest bit",
+    "key": "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 0",
+    "key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 0, with the highest bit",
+    "key": "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 1",
+    "key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 1, with the highest bit",
+    "key": "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 2",
+    "key": "efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 2, with the highest bit",
+    "key": "efffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 3",
+    "key": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 3, with the highest bit",
+    "key": "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 4",
+    "key": "f1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 4, with the highest bit",
+    "key": "f1ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 5",
+    "key": "f2ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 5, with the highest bit",
+    "key": "f2ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 6",
+    "key": "f3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 6, with the highest bit",
+    "key": "f3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 7",
+    "key": "f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 7, with the highest bit",
+    "key": "f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 8",
+    "key": "f5ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 8, with the highest bit",
+    "key": "f5ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 9",
+    "key": "f6ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 9, with the highest bit",
+    "key": "f6ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 10",
+    "key": "f7ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 10, with the highest bit",
+    "key": "f7ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 11",
+    "key": "f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 11, with the highest bit",
+    "key": "f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 12",
+    "key": "f9ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 12, with the highest bit",
+    "key": "f9ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 13",
+    "key": "faffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 13, with the highest bit",
+    "key": "faffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 14",
+    "key": "fbffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 14, with the highest bit",
+    "key": "fbffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 15",
+    "key": "fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 15, with the highest bit",
+    "key": "fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 16",
+    "key": "fdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 16, with the highest bit",
+    "key": "fdffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 17",
+    "key": "feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 17, with the highest bit",
+    "key": "feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 18",
+    "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "the field and 18, with the highest bit",
+    "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "an X25519 point of order 8",
+    "key": "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800",
+    "encryption": false,
+    "signature": true
+  },
+  {
+    "what": "an X25519 point of order 8, with the highest bit",
+    "key": "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b880",
+    "encryption": false,
+    "signature": true
+  },
+  {
+    "what": "an X25519 point of order 8",
+    "key": "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157",
+    "encryption": false,
+    "signature": true
+  },
+  {
+    "what": "an X25519 point of order 8, with the highest bit",
+    "key": "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f11d7",
+    "encryption": false,
+    "signature": true
+  },
+  {
+    "what": "an Ed25519 point of order 8",
+    "key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05",
+    "encryption": true,
+    "signature": false
+  },
+  {
+    "what": "an Ed25519 point of order 8, with the highest bit",
+    "key": "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "an Ed25519 point of order 8",
+    "key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a",
+    "encryption": true,
+    "signature": false
+  },
+  {
+    "what": "an Ed25519 point of order 8, with the highest bit",
+    "key": "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "0 bytes",
+    "key": "",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "5 bytes",
+    "key": "0909090909",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "31 bytes",
+    "key": "09090909090909090909090909090909090909090909090909090909090909",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "33 bytes",
+    "key": "090909090909090909090909090909090909090909090909090909090909090909",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "64 bytes",
+    "key": "09090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909090909",
+    "encryption": false,
+    "signature": false
+  },
+  {
+    "what": "any key",
+    "key": "0909090909090909090909090909090909090909090909090909090909090909",
+    "encryption": true,
+    "signature": true
+  },
+  {
+    "what": "any key, with the highest bit",
+    "key": "0909090909090909090909090909090909090909090909090909090909090989",
+    "encryption": false,
+    "signature": true
+  }
+]

@@ -182,7 +182,8 @@ func (h *Hub) EndingUser(userID uuid.UUID) {
 	}
 }
 
-// DisconnectUser closes every live connection of userID.
+// DisconnectUser closes every live connection of userID, and the media of one
+// that dropped a moment ago.
 func (h *Hub) DisconnectUser(userID uuid.UUID) {
 	var clients []*Client
 	safego.Locked(&h.mu, func() {
@@ -203,6 +204,7 @@ func (h *Hub) DisconnectUser(userID uuid.UUID) {
 	for _, c := range clients {
 		c.close()
 	}
+	h.endKeptMedia(func(c *Client) bool { return c.User.ID == userID })
 }
 
 // enforceFailClosed runs the enforcement fn for userIDs (nil: everybody). The

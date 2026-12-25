@@ -685,9 +685,9 @@
         }
       }
     ],
-    "media_handshake": [
+    "media_beat": [
       {
-        "go": "wire.MediaHandshake",
+        "go": "groupline.Heard",
         "type": {
           "kind": "object",
           "fields": [
@@ -699,16 +699,559 @@
               }
             },
             {
-              "name": "user_id",
+              "name": "n",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "body",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "user_id",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  {
+                    "name": "heartbeat",
+                    "type": {
+                      "kind": "string",
+                      "format": "byte"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "media_commit": [
+      {
+        "go": "groupline.Taken",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
               "type": {
                 "kind": "string",
                 "format": "uuid"
               }
             },
             {
-              "name": "wire",
+              "name": "n",
               "type": {
-                "kind": "string"
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "body",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "by",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  {
+                    "name": "base",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  {
+                    "name": "name",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  {
+                    "name": "commit",
+                    "optional": true,
+                    "type": {
+                      "kind": "string",
+                      "format": "byte"
+                    }
+                  },
+                  {
+                    "name": "welcome",
+                    "optional": true,
+                    "type": {
+                      "kind": "string",
+                      "format": "byte"
+                    }
+                  },
+                  {
+                    "name": "adds",
+                    "optional": true,
+                    "type": {
+                      "kind": "array",
+                      "items": {
+                        "kind": "object",
+                        "fields": [
+                          {
+                            "name": "user_id",
+                            "type": {
+                              "kind": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          {
+                            "name": "package_id",
+                            "type": {
+                              "kind": "string"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "name": "removes",
+                    "optional": true,
+                    "type": {
+                      "kind": "array",
+                      "items": {
+                        "kind": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  {
+                    "name": "renews",
+                    "optional": true,
+                    "type": {
+                      "kind": "array",
+                      "items": {
+                        "kind": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  {
+                    "name": "number",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  {
+                    "name": "lead",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "media_later": [
+      {
+        "go": "groupline.Later",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "n",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "body",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "wait_ms",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "media_lead": [
+      {
+        "go": "groupline.Lead",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "n",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "body",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "number",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  {
+                    "name": "lead",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "media_proposal": [
+      {
+        "go": "groupline.Proposal",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "n",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "body",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "user_id",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  {
+                    "name": "number",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  {
+                    "name": "proposal",
+                    "type": {
+                      "kind": "string",
+                      "format": "byte"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "media_refused": [
+      {
+        "go": "groupline.Refused",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "n",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "body",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "next",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  {
+                    "name": "reason",
+                    "type": {
+                      "kind": "string",
+                      "enum": [
+                        "not_current",
+                        "not_lead",
+                        "package_gone",
+                        "still_here",
+                        "nothing_to_do",
+                        "too_large",
+                        "malformed"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "number",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  {
+                    "name": "lead",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "media_room": [
+      {
+        "go": "groupline.Room",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "n",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "body",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "run",
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  {
+                    "name": "name",
+                    "optional": true,
+                    "type": {
+                      "kind": "string"
+                    }
+                  },
+                  {
+                    "name": "seats",
+                    "type": {
+                      "kind": "array",
+                      "items": {
+                        "kind": "object",
+                        "fields": [
+                          {
+                            "name": "user_id",
+                            "type": {
+                              "kind": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          {
+                            "name": "status",
+                            "type": {
+                              "kind": "string",
+                              "enum": [
+                                "here",
+                                "held",
+                                "gone"
+                              ]
+                            }
+                          },
+                          {
+                            "name": "guest",
+                            "optional": true,
+                            "type": {
+                              "kind": "boolean"
+                            }
+                          },
+                          {
+                            "name": "old_key",
+                            "optional": true,
+                            "type": {
+                              "kind": "boolean"
+                            }
+                          },
+                          {
+                            "name": "package",
+                            "optional": true,
+                            "type": {
+                              "kind": "string",
+                              "format": "byte"
+                            }
+                          },
+                          {
+                            "name": "proposal",
+                            "optional": true,
+                            "type": {
+                              "kind": "string",
+                              "format": "byte"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "name": "number",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  {
+                    "name": "lead",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "media_seat": [
+      {
+        "go": "groupline.Seat",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "n",
+              "type": {
+                "kind": "integer"
+              }
+            },
+            {
+              "name": "body",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "user_id",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  {
+                    "name": "status",
+                    "type": {
+                      "kind": "string",
+                      "enum": [
+                        "here",
+                        "held",
+                        "gone"
+                      ]
+                    }
+                  },
+                  {
+                    "name": "guest",
+                    "optional": true,
+                    "type": {
+                      "kind": "boolean"
+                    }
+                  },
+                  {
+                    "name": "old_key",
+                    "optional": true,
+                    "type": {
+                      "kind": "boolean"
+                    }
+                  },
+                  {
+                    "name": "package",
+                    "optional": true,
+                    "type": {
+                      "kind": "string",
+                      "format": "byte"
+                    }
+                  },
+                  {
+                    "name": "number",
+                    "type": {
+                      "kind": "integer"
+                    }
+                  },
+                  {
+                    "name": "lead",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid",
+                      "nullable": true
+                    }
+                  }
+                ]
               }
             }
           ]
@@ -2457,6 +3000,23 @@
               "type": {
                 "kind": "string",
                 "nullable": true
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "webrtc_kept": [
+      {
+        "go": "wire.WebrtcKept",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
               }
             }
           ]

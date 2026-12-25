@@ -61,7 +61,6 @@ function exposedState(cs: ChatState) {
     jumpTarget: cs.jumpTarget,
     isConnected: cs.isConnected,
     members: cs.members,
-    membersUnknown: cs.membersUnknown,
     dms: cs.dms,
     dmsLoaded: cs.dmsLoaded,
     dmSettings: cs.dmSettings,

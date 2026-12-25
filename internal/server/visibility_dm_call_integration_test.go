@@ -54,7 +54,7 @@ func TestACallOfAConversationNeedsNoViewChannelsAndNoCommunityRightOpensIt(t *te
 		}
 	}
 	bobWS := bob.dialLiveWSQuery(a.origin(), "?dm=1")
-	bobWS.send(events.ClientVoiceJoin, map[string]any{"channel_id": call.ID})
+	bobWS.send(events.ClientVoiceJoin, voiceJoin(call.ID))
 	raw, ok := aliceWS.expect(events.DMCallEnd, 3*time.Second)
 	if !ok {
 		t.Fatal("bobby could not join the call: the ring was not answered")

@@ -1,0 +1,262 @@
+{
+  "about": "Ben asks five times at once. The fifth package is not kept. Anna leaves, and Ben founds a group.",
+  "users": {
+    "anna": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+    "ben": "7dff4fba-53cc-558b-9f44-809222c8308f"
+  },
+  "steps": [
+    {
+      "at_ms": 0,
+      "what": "enter",
+      "page": "anna",
+      "body": {
+        "state": null,
+        "package": "AAEABQABAAEgaX+SFOxgKeRoMMo+bMhZiuBQYLPhgH8dySFjesDlOSogI0ngOU2g5zHgx3QGFmBWxJorYJh6YIuM4K6SyHFjxDsgs0dhZg8jxX1mRmKu+QbNomr0GZWwS47eoWrt5Sd1Oy9rZXkgcGFja2FnZSBvZiBhbm5h"
+      },
+      "out": [
+        {
+          "to": [
+            "anna"
+          ],
+          "type": "media_room",
+          "body": {
+            "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+            "seats": [
+              {
+                "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+                "status": "here",
+                "package": "AAEABQABAAEgaX+SFOxgKeRoMMo+bMhZiuBQYLPhgH8dySFjesDlOSogI0ngOU2g5zHgx3QGFmBWxJorYJh6YIuM4K6SyHFjxDsgs0dhZg8jxX1mRmKu+QbNomr0GZWwS47eoWrt5Sd1Oy9rZXkgcGFja2FnZSBvZiBhbm5h"
+              }
+            ],
+            "number": 0,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "anna",
+      "type": "media_commit",
+      "body": {
+        "base": null,
+        "next": "ZEym75KwwgmWv4/Kjkrvvj11Y32ZUPLDqwSXptJXBrc="
+      },
+      "out": [
+        {
+          "to": [
+            "anna"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+            "base": 0,
+            "name": "UEOTAxNkAMvPpC4wmJcpIpEfHKJCsPMH8n/L0IcdvHQ=",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "enter",
+      "page": "ben",
+      "body": {
+        "state": null,
+        "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+      },
+      "out": [
+        {
+          "to": [
+            "ben"
+          ],
+          "type": "media_room",
+          "body": {
+            "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+            "name": "UEOTAxNkAMvPpC4wmJcpIpEfHKJCsPMH8n/L0IcdvHQ=",
+            "seats": [
+              {
+                "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+                "status": "here"
+              },
+              {
+                "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+                "status": "here",
+                "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+              }
+            ],
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        },
+        {
+          "to": [
+            "anna"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "status": "here",
+            "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4=",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "ben",
+      "type": "media_offer",
+      "body": {
+        "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+      },
+      "out": [
+        {
+          "to": [
+            "anna",
+            "ben"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "status": "here",
+            "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4=",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "ben",
+      "type": "media_offer",
+      "body": {
+        "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+      },
+      "out": [
+        {
+          "to": [
+            "anna",
+            "ben"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "status": "here",
+            "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4=",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "ben",
+      "type": "media_offer",
+      "body": {
+        "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+      },
+      "out": [
+        {
+          "to": [
+            "anna",
+            "ben"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "status": "here",
+            "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4=",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "ben",
+      "type": "media_offer",
+      "body": {
+        "package": "AAEABQABAAEghtQn8hq86Apcs81e9wzOKn5ZMEujicNkQ2vjlWVhCDMgU6NiOex0svhg/kHJzcVuFkcXWJqeRuB0QDfKpiYxwQMg4uHasToFj+KI92TtZrzE52nEad5rCoMWJeSKSF7SrzlrZXkgcGFja2FnZSBvZiBiZW4="
+      },
+      "out": [
+        {
+          "to": [
+            "ben"
+          ],
+          "type": "media_later",
+          "body": {
+            "wait_ms": 15000
+          }
+        },
+        {
+          "to": [
+            "anna",
+            "ben"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "status": "here",
+            "number": 1,
+            "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "gone",
+      "page": "anna",
+      "out": [
+        {
+          "to": [
+            "ben"
+          ],
+          "type": "media_seat",
+          "body": {
+            "user_id": "4a4df753-579f-5b27-89c1-5ed6960a5a43",
+            "status": "gone",
+            "number": 0,
+            "lead": "7dff4fba-53cc-558b-9f44-809222c8308f"
+          }
+        }
+      ]
+    },
+    {
+      "at_ms": 0,
+      "what": "message",
+      "page": "ben",
+      "type": "media_commit",
+      "body": {
+        "base": null,
+        "next": "ZEym75KwwgmWv4/Kjkrvvj11Y32ZUPLDqwSXptJXBrc="
+      },
+      "out": [
+        {
+          "to": [
+            "ben"
+          ],
+          "type": "media_commit",
+          "body": {
+            "by": "7dff4fba-53cc-558b-9f44-809222c8308f",
+            "base": 0,
+            "name": "jzX3roeJOXSJxQh8oYIY+gBiDWA6xoayvhxYjAbV0n8=",
+            "number": 2,
+            "lead": "7dff4fba-53cc-558b-9f44-809222c8308f"
+          }
+        }
+      ]
+    }
+  ]
+}

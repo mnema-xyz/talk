@@ -69,8 +69,29 @@ export type BotInteractionResponse = { bot_avatar_url: string; bot_id: string; b
 /** kicked, as the server's wire.Kicked writes it. */
 export type WireKicked = { reason: string }
 
-/** media_handshake, as the server's wire.MediaHandshake writes it. */
-export type WireMediaHandshake = { channel_id: string; user_id: string; wire: string }
+/** media_beat, as the server's groupline.Heard writes it. */
+export type GrouplineHeard = { channel_id: string; n: number; body: { user_id: string; heartbeat: string } }
+
+/** media_commit, as the server's groupline.Taken writes it. */
+export type GrouplineTaken = { channel_id: string; n: number; body: { by: string; base: number; name: string; commit?: string; welcome?: string; adds?: Array<{ user_id: string; package_id: string }>; removes?: Array<string>; renews?: Array<string>; number: number; lead: string | null } }
+
+/** media_later, as the server's groupline.Later writes it. */
+export type GrouplineLater = { channel_id: string; n: number; body: { wait_ms: number } }
+
+/** media_lead, as the server's groupline.Lead writes it. */
+export type GrouplineLead = { channel_id: string; n: number; body: { number: number; lead: string | null } }
+
+/** media_proposal, as the server's groupline.Proposal writes it. */
+export type GrouplineProposal = { channel_id: string; n: number; body: { user_id: string; number: number; proposal: string } }
+
+/** media_refused, as the server's groupline.Refused writes it. */
+export type GrouplineRefused = { channel_id: string; n: number; body: { next: string; reason: 'not_current' | 'not_lead' | 'package_gone' | 'still_here' | 'nothing_to_do' | 'too_large' | 'malformed'; number: number; lead: string | null } }
+
+/** media_room, as the server's groupline.Room writes it. */
+export type GrouplineRoom = { channel_id: string; n: number; body: { run: string; name?: string; seats: Array<{ user_id: string; status: 'here' | 'held' | 'gone'; guest?: boolean; old_key?: boolean; package?: string; proposal?: string }>; number: number; lead: string | null } }
+
+/** media_seat, as the server's groupline.Seat writes it. */
+export type GrouplineSeat = { channel_id: string; n: number; body: { user_id: string; status: 'here' | 'held' | 'gone'; guest?: boolean; old_key?: boolean; package?: string; number: number; lead: string | null } }
 
 /** member_joined, as the server's auth.MemberJoined writes it. */
 export type AuthMemberJoined = AuthUser
@@ -228,6 +249,9 @@ export type WsVoiceJoin = { action: 'join'; channel_id: string; started_at: stri
 /** webrtc_candidate, as the server's ws.WebrtcCandidate writes it. */
 export type WsWebrtcCandidate = { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null; usernameFragment: string | null }
 
+/** webrtc_kept, as the server's wire.WebrtcKept writes it. */
+export type WireWebrtcKept = { channel_id: string }
+
 /** webrtc_media_state, as the server's wire.MediaState writes it. */
 export type WireMediaState = { camera: boolean; channel_id: string; screen: boolean; user_id: string }
 
@@ -258,7 +282,14 @@ export interface ServerEventShapes {
   interaction_modal: BotInteractionModal
   interaction_response: BotInteractionResponse
   kicked: WireKicked
-  media_handshake: WireMediaHandshake
+  media_beat: GrouplineHeard
+  media_commit: GrouplineTaken
+  media_later: GrouplineLater
+  media_lead: GrouplineLead
+  media_proposal: GrouplineProposal
+  media_refused: GrouplineRefused
+  media_room: GrouplineRoom
+  media_seat: GrouplineSeat
   member_joined: AuthMemberJoined
   member_roles_changed: WireMemberRolesChanged
   member_timeout: WireMemberTimeout
@@ -301,6 +332,7 @@ export interface ServerEventShapes {
   voice_speaking: WireVoiceSpeaking
   voice_state_update: WireVoiceLeave | WsVoiceJoin
   webrtc_candidate: WsWebrtcCandidate
+  webrtc_kept: WireWebrtcKept
   webrtc_media_state: WireMediaState
   webrtc_offer: WsWebrtcOffer
 }

@@ -12,20 +12,17 @@ const (
 	// subscriptions, ...).
 	maxEventsPerSec = 40
 	// maxSignalingPerSec is a separate, larger budget for the events a media
-	// connection cannot do without: an answer, ICE candidate, or media
-	// handshake dropped by the flood guard would leave the call half
-	// negotiated or silent. A browser sends a burst of candidates per
-	// negotiation, far below this.
+	// connection cannot do without: an answer or ICE candidate dropped by the
+	// flood guard would leave the call half negotiated. A browser sends a burst
+	// of candidates per negotiation, far below this.
 	maxSignalingPerSec = 200
-	// maxHandshakesPerSec and maxHandshakeBytesPerSec are the media_handshake
-	// budget. A relayed handshake fans out to every other connection in the
-	// room, so it is metered apart from the signaling budget and by bytes as
-	// well. A join, leave or rekey is a handful of messages (key package,
-	// commit, welcome; the last two up to ~44 KiB of base64 each), so a full
-	// room still passes while one member cannot push megabytes per second
-	// at everyone else.
-	maxHandshakesPerSec     = 10
-	maxHandshakeBytesPerSec = 256 << 10
+	// maxGroupPerSec and maxGroupBytesPerSec are what one account may send for
+	// the media group of its Talk, over all its connections. After each commit a
+	// page proves its state and may send a proposal and a heartbeat; the lead of
+	// a full Talk makes a few commits a second, of 86 KiB each with their
+	// welcome. Most of these messages go to everybody in the Talk.
+	maxGroupPerSec      = 30
+	maxGroupBytesPerSec = 1 << 20
 	// maxFramesPerSec bounds all frames before they are even parsed.
 	maxFramesPerSec = maxEventsPerSec + maxSignalingPerSec
 )
@@ -37,8 +34,15 @@ var signalingEvents = map[string]struct{}{
 	events.ClientWebrtcCandidate: {},
 }
 
-// handshakeEvent is metered by handleHandshake, not by signalingEvents.
-const handshakeEvent = events.ClientMediaHandshake
+// isGroupEvent reports whether a page sends this to the media group.
+func isGroupEvent(eventType string) bool {
+	switch eventType {
+	case events.ClientMediaProof, events.ClientMediaOffer, events.ClientMediaPropose,
+		events.ClientMediaCommit, events.ClientMediaComplain, events.ClientMediaBeat:
+		return true
+	}
+	return false
+}
 
 // eventBudget is a connection's per-second flood guard. It is used only by
 // the connection's read loop, so it needs no lock.
@@ -47,15 +51,11 @@ type eventBudget struct {
 	frames    int
 	events    int
 	signaling int
-
-	handshakes     int
-	handshakeBytes int
 }
 
 func (b *eventBudget) roll(now time.Time) {
 	if now.Sub(b.window) >= time.Second {
 		b.window, b.frames, b.events, b.signaling = now, 0, 0, 0
-		b.handshakes, b.handshakeBytes = 0, 0
 	}
 }
 
@@ -75,10 +75,10 @@ func countDroppedFrame() {
 	metrics.WSDropped.With("flood_frame").Inc()
 }
 
-// countDroppedEvent counts an event dropped by a flood budget: handshakes
-// have their own label.
+// countDroppedEvent counts an event dropped by a flood budget: those for the
+// media group have a counter of their own.
 func countDroppedEvent(eventType string) {
-	if eventType == handshakeEvent {
+	if isGroupEvent(eventType) {
 		metrics.MLSHandshakes.With("rate_limited").Inc()
 		return
 	}
@@ -99,15 +99,8 @@ func (b *eventBudget) allowEvent(eventType string, payloadLen int, now time.Time
 
 func (b *eventBudget) admit(eventType string, payloadLen int, now time.Time) bool {
 	b.roll(now)
-	if eventType == handshakeEvent {
-		// One handshake is the only copy of a key package or welcome. It
-		// stays inside the socket frame limit; the voice room then caps the
-		// decoded body. Dropped attempts still count.
-		b.handshakes++
-		b.handshakeBytes += payloadLen
-		return b.handshakes <= maxHandshakesPerSec &&
-			b.handshakeBytes <= maxHandshakeBytesPerSec &&
-			payloadLen <= payloadCap(eventType)
+	if isGroupEvent(eventType) { // counted for the account (see userBudgets)
+		return payloadLen <= payloadCap(eventType)
 	}
 	if _, ok := signalingEvents[eventType]; ok {
 		b.signaling++

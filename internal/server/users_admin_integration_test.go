@@ -220,7 +220,7 @@ func TestAdminKicksFromVoiceAndLastSeen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ws.send("voice_join", map[string]any{"channel_id": voice})
+	ws.send("voice_join", voiceJoin(voice))
 	if _, ok := watcher.expect("voice_state_update", 2*time.Second); !ok {
 		t.Fatal("join not announced")
 	}

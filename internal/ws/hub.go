@@ -16,6 +16,7 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/httpx"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
 	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/ws/grouproom"
 )
 
 // Hub tracks connected clients, online presence and voice rooms. It implements
@@ -92,6 +93,10 @@ type Hub struct {
 	// stay listed in it for VoiceGrace so a page reload rejoins without a
 	// leave/join flicker for everyone else (like Discord).
 	grace map[voiceKey]*graceLeave
+	// kept holds the media connections of those users: they are heard, and
+	// hear, while their page connects again. Every way in which a seat ends
+	// ends its kept media (endPresence).
+	kept map[voiceKey]*mediaLink
 	// voiceSince is when a user joined a voice room; roomSince is when each
 	// room got its first member. Both survive the grace period.
 	voiceSince map[voiceKey]time.Time
@@ -140,6 +145,10 @@ type Hub struct {
 	seatClock atomic.Uint64
 	// taken marks stays a takeover ended (see resumeVoice).
 	taken takeoverMarks
+	// groups orders the media group of every Talk. It has locks of its own and
+	// asks the hub who is seated: nothing calls it while holding h.mu or a
+	// Client.mu.
+	groups grouproom.Rooms
 	// stage holds talk power and raised hands of Stage seats; stageGate and
 	// reactionGate limit Stage commands and live reactions per member.
 	stage        stageBook
@@ -185,6 +194,7 @@ func NewHub(p *db.Pool, sessions Authenticator, voiceSFU *sfu.SFU, origins []str
 		voice:    map[uuid.UUID]map[uuid.UUID]auth.User{},
 		rooms:    map[uuid.UUID]map[*Client]struct{}{},
 		grace:    map[voiceKey]*graceLeave{},
+		kept:     map[voiceKey]*mediaLink{},
 
 		voiceSince:  map[voiceKey]time.Time{},
 		seatClasses: map[voiceKey]seatClass{},

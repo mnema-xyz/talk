@@ -1,20 +1,14 @@
 package sfu
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
-	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/safego"
 	"github.com/pion/webrtc/v4"
 )
-
-// layerGroupSeq makes every group's track ID unique, so a viewer's sender for
-// a share that ended is never mistaken for the track of the next one.
-var layerGroupSeq atomic.Uint64
 
 // receiveScreenLayer starts forwarding one layer of peer's screen share. The
 // first layer to arrive makes the group; the others join it.
@@ -104,7 +98,7 @@ func (r *Room) layerGroupLocked(peer *Peer, source Source, trackID string, codec
 		return nil
 	}
 	if g == nil || g.superseded.Load() {
-		id := fmt.Sprintf("%s~%d", trackKey(userID, trackID), layerGroupSeq.Add(1))
+		id := captureKey(userID, trackID)
 		g = newLayerGroup(id, r.ID, userID, r.notifier, codec)
 		g.source = source
 		g.declared.Store(int32(len(r.layerMetaLocked(source)[userID])))

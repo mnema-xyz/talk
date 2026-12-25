@@ -57,6 +57,22 @@ func TestRevalidationClosesSignedOutSession(t *testing.T) {
 	expectPolicyClose(t, remote, runWriter(t, h, c, remote))
 }
 
+// Nobody told the hub that the session has ended: the server finds out by
+// itself, closes the connection, and the media ends with it.
+func TestMediaEndsWhenTheServerFindsTheSessionEnded(t *testing.T) {
+	k := newGroupTalk(t, true)
+	k.h.RevalidateInterval = 100 * time.Millisecond
+	page := k.members(1)[0]
+	link := k.h.clientsOf(page.user)[0].link()
+
+	if _, err := k.p.Exec(t.Context(), `UPDATE users SET token_version = token_version + 1 WHERE id = $1`, page.user); err != nil {
+		t.Fatal(err)
+	}
+
+	k.until(5*time.Second, "the connection is closed", func() bool { return len(k.h.clientsOf(page.user)) == 0 })
+	k.until(time.Second, "the media has ended", func() bool { return !link.peer.Healthy() })
+}
+
 // Another session of the same user being signed out leaves this one alone.
 func TestRevalidationKeepsOtherSessions(t *testing.T) {
 	p := testutil.DB(t)

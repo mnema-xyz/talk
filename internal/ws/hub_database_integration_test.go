@@ -77,8 +77,7 @@ func TestWSDatabaseBookkeepingAndChannelChecks(t *testing.T) {
 		}
 		if kind == "voice" {
 			talk = id
-			payload := []byte(`{"channel_id":"` + id.String() + `"}`)
-			c.handle("voice_join", payload)
+			c.handle("voice_join", pageJoin(t, id, nil))
 			if c.currentVoice() == nil || *c.currentVoice() != id {
 				t.Fatal("protocol voice_join failed")
 			}
@@ -89,14 +88,14 @@ func TestWSDatabaseBookkeepingAndChannelChecks(t *testing.T) {
 	}
 	// The Talk of a call ends with a restart; the page that comes back for it must hear so.
 	drainTypes(t, c)
-	gone := uuid.NewString()
-	c.handle("voice_join", []byte(`{"channel_id":"`+gone+`","resume":true,"tab":"tab-1"}`))
-	if kicked := sentEvents(t, c, "voice_kicked"); len(kicked) != 1 || kicked[0]["channel_id"] != gone || kicked[0]["reason"] != "talk_unavailable" {
+	gone := uuid.New()
+	c.handle("voice_join", pageJoin(t, gone, map[string]any{"resume": true}))
+	if kicked := sentEvents(t, c, "voice_kicked"); len(kicked) != 1 || kicked[0]["channel_id"] != gone.String() || kicked[0]["reason"] != "talk_unavailable" {
 		t.Fatalf("resuming a Talk that is gone: %+v, want one voice_kicked talk_unavailable", kicked)
 	}
 	logged := captureLog(t)
 	offline := testClient(NewHub(closedWSFixturePool(t, p), nil, nil, nil, perms), u)
-	offline.handle("voice_join", []byte(`{"channel_id":"`+talk.String()+`"}`))
+	offline.handle("voice_join", pageJoin(t, talk, nil))
 	if kicked := sentEvents(t, offline, "voice_kicked"); len(kicked) != 1 || kicked[0]["reason"] != "media_unavailable" {
 		t.Fatalf("joining while the database is away: %+v, want one voice_kicked media_unavailable", kicked)
 	}

@@ -1,14 +1,7 @@
-import type { EpochKeys, FrameSource } from './frame'
+import { clock } from './clock'
+import type { EpochKeys, FrameSource, FrameStats } from './frame'
 import { ownScriptUrl } from '../../shared/lib/trustedTypes'
 import mediaFrameWorkerUrl from './mediaFrameWorker.ts?worker&url'
-
-/**
- * What one publisher's frames did at this member in the last second: `opened`,
- * `newer` (from an epoch newer than any key held), `legacy` (the retired
- * format) and `unreadable` (current format, opened under no key: counted also
- * when the epoch is not newer, and together with `newer`).
- */
-export interface FrameStats { opened: number, newer: number, epoch: number, legacy: number, unreadable: number }
 
 interface KeyedPort {
   onmessage: ((event: MessageEvent<unknown>) => void) | null
@@ -28,14 +21,19 @@ export interface MediaGuard {
    * With soft, the epoch was reached by a commit that removed nobody: sealing may stay one moment on the epoch left.
    */
   setKey(epoch: number, key: EpochKeys, replace?: boolean, soft?: boolean): void
+  /** The keys in use seal nothing any more. They open for as long as those of a group that was left. */
+  dropKeys(): void
+  /**
+   * Lets the call send for this long from now (OwnClock.sendFor); 0 ends it at
+   * once. The worker ends it by itself, and starts without a permission.
+   */
+  maySend(forMs: number): void
   /**
    * False for an armed line of which no frame has reached the worker yet, whether it could be opened or not. A line this
    * guard does not know counts as working: WebKit does not always report the same object for it.
    */
   carried(line: RTCRtpSender | RTCRtpReceiver): boolean
-  /** The call lost its group: the last keys may seal only a little longer. */
-  staleKeys(): void
-  /** Per publisher: frames opened, frames from an epoch newer than any key held, and units in the retired version 2 format. */
+  /** Per publisher, once a second. */
   onStats(listener: (senders: Record<string, FrameStats>) => void): void
   reset(): void
 }
@@ -58,21 +56,10 @@ function isCarriedMessage(data: unknown): boolean {
   return !!data && typeof data === 'object' && 'type' in data && data.type === 'carried'
 }
 
-type StatsEntry = { opened: unknown, newer: unknown, epoch: unknown, legacy: unknown, unreadable?: unknown }
-
-function isStatsEntry(entry: unknown): entry is StatsEntry {
-  if (!entry || typeof entry !== 'object') return false
-  if (!('opened' in entry) || !('newer' in entry)) return false
-  return 'epoch' in entry && 'legacy' in entry
-}
-
-function statsOf(entry: StatsEntry): FrameStats | null {
-  const { opened, newer, epoch, legacy } = entry
-  // A worker of an older build says nothing of unreadable frames.
-  const unreadable = entry.unreadable ?? 0
-  if (!count(opened) || !count(newer) || !count(legacy) || !count(unreadable)) return null
-  if (typeof epoch !== 'number' || !Number.isInteger(epoch)) return null
-  return { opened, newer, epoch, legacy, unreadable }
+function statsOf(entry: unknown): FrameStats | null {
+  if (!entry || typeof entry !== 'object' || !('opened' in entry) || !('unreadable' in entry)) return null
+  const { opened, unreadable } = entry
+  return count(opened) && count(unreadable) ? { opened, unreadable } : null
 }
 
 function readStats(data: unknown): Record<string, FrameStats> | null {
@@ -81,10 +68,8 @@ function readStats(data: unknown): Record<string, FrameStats> | null {
   if (!raw || typeof raw !== 'object') return null
   const out: Record<string, FrameStats> = {}
   for (const [id, entry] of Object.entries(raw)) {
-    if (!isStatsEntry(entry)) continue
     const stats = statsOf(entry)
-    if (!stats) continue
-    out[id] = stats
+    if (stats) out[id] = stats
   }
   return out
 }
@@ -206,6 +191,39 @@ function releasePort(ports: Set<KeyedPort>, lines: Map<object, KeyedPort>, port:
   try { port.close() } catch (error) { ignoreClosedPort(error) }
 }
 
+/** The one worker of a call: started with the first line, told how long the call may send, ended with the call. */
+function callWorker() {
+  let worker: Worker | null = null
+  let statsListener: ((senders: Record<string, FrameStats>) => void) | null = null
+  // Until when the call may send. A worker that starts later is told what is left.
+  let sendUntil: number | null = null
+
+  function tellPermit() {
+    if (sendUntil !== null) worker?.postMessage({ type: 'send', forMs: sendUntil - clock.now() })
+  }
+
+  return {
+    shared(): Worker | null {
+      if (!canArm()) return null
+      if (!worker) {
+        worker = spawnWorker(senders => statsListener?.(senders))
+        tellPermit()
+      }
+      return worker
+    },
+    maySend(forMs: number) {
+      sendUntil = clock.now() + forMs
+      tellPermit()
+    },
+    onStats(listener: (senders: Record<string, FrameStats>) => void) { statsListener = listener },
+    end() {
+      sendUntil = null
+      worker?.terminate()
+      worker = null
+    },
+  }
+}
+
 // A WebKit receiver object is not the same object every time it is asked for
 // (an unreferenced one is collected and made anew), so the receiver alone
 // forgot lines that were armed and armed them again: a second transform on a
@@ -216,7 +234,7 @@ function releasePort(ports: Set<KeyedPort>, lines: Map<object, KeyedPort>, port:
 
 /** One worker seals every local track and opens every remote track of this call. */
 export function createMediaGuard(): MediaGuard {
-  let worker: Worker | null = null
+  const worker = callWorker()
   const ports = new Set<KeyedPort>()
   // The port of the line each sender or receiver carries now, so arming it
   // again (renegotiation, a replaced track) releases the port it replaces.
@@ -227,17 +245,10 @@ export function createMediaGuard(): MediaGuard {
   // worker apply a message once however many lines deliver it.
   let current: KeyMessage | null = null
   let seq = 0
-  let statsListener: ((senders: Record<string, FrameStats>) => void) | null = null
-
-  function sharedWorker(): Worker | null {
-    if (!canArm()) return null
-    worker ??= spawnWorker(senders => statsListener?.(senders))
-    return worker
-  }
 
   function arm(target: TransformTarget, direction: 'send' | 'recv', channelId: string, senderId: string | null, source?: FrameSource, layer?: number, dtx?: boolean): boolean {
     if (!isValidArmTarget(direction, channelId, senderId, source)) return false
-    const currentWorker = sharedWorker()
+    const currentWorker = worker.shared()
     if (!currentWorker) return false
     const channel = new MessageChannel()
     if (!setTransform(target, currentWorker, transformOptions(channel.port2, direction, channelId, senderId, source, layer, dtx))) {
@@ -281,17 +292,19 @@ export function createMediaGuard(): MediaGuard {
     carried(line) {
       return reports.seen((line.transform ? lines.get(line.transform) : undefined) ?? armed.get(line))
     },
-    staleKeys() {
-      for (const port of ports) port.postMessage({ type: 'stale' })
+    dropKeys() {
+      seq += 1
+      current = null
+      for (const port of ports) port.postMessage({ type: 'leave', seq })
     },
-    onStats(listener) { statsListener = listener },
+    maySend: worker.maySend,
+    onStats: worker.onStats,
     reset() {
       current = null
       for (const port of [...ports]) releasePort(ports, lines, port, true)
       armed = new WeakMap()
       lines = new Map()
-      worker?.terminate()
-      worker = null
+      worker.end()
     },
   }
 }

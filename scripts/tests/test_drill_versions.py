@@ -103,6 +103,55 @@ class PullRetry(unittest.TestCase):
         self.assertIn('does not exist', r.stderr)
 
 
+# A machine that has the images in PRESENT; the first pull of every other one
+# is cut off by the registry. Every call is written down.
+FAKE_DOCKER_WITH_IMAGES = r'''#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+calls = os.environ['DOCKER_CALLS']
+before = open(calls).read().splitlines() if os.path.exists(calls) else []
+open(calls, 'a').write(' '.join(args) + '\n')
+if args == ['compose', 'config', '--images']:
+    print(os.environ['SERVICES'])
+elif args[:2] == ['image', 'inspect']:
+    sys.exit(args[2] not in os.environ['PRESENT'].split())
+elif args[0] == 'pull' and ' '.join(args) not in before:
+    print('failed to authorize: Post "https://auth.docker.io/token": connection reset by peer', file=sys.stderr)
+    sys.exit(1)
+'''
+
+
+class NeededImages(unittest.TestCase):
+    APP, DB, STORE = 'mnema-talk:ci', 'postgres:18-alpine@sha256:' + 'a' * 64, 'chrislusf/seaweedfs:4.58@sha256:' + 'b' * 64
+    CHECK_DB, TOOLS = 'postgres:18-alpine@sha256:' + 'c' * 64, 'alpine:3.24.4@sha256:' + 'd' * 64
+
+    def pulls(self, script, attempts='2'):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake, calls, helper = Path(tmp) / 'docker', Path(tmp) / 'calls', Path(tmp) / 'restore.sh'
+            fake.write_text(FAKE_DOCKER_WITH_IMAGES)
+            fake.chmod(0o755)
+            helper.write_text(script)
+            r = run_shell(f'drill_pull_needed_images "{helper}"', path_extra=tmp,
+                          env={'DOCKER_CALLS': str(calls), 'SERVICES': '\n'.join((self.APP, self.DB, self.STORE)), 'PRESENT': self.APP,
+                               'DRILL_PULL_ATTEMPTS': attempts, 'DRILL_PULL_DELAY': '0'})
+            return r, [c.split()[-1] for c in calls.read_text().splitlines() if c.startswith('pull ')]
+
+    def test_every_missing_image_survives_a_connection_reset(self):
+        r, pulled = self.pulls(f'alpine={self.TOOLS}\nx=$(docker run --rm -d -e A=b {self.CHECK_DB})\n')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(sorted(pulled), sorted([self.DB, self.STORE, self.CHECK_DB, self.TOOLS] * 2))
+
+    def test_an_outage_still_fails(self):
+        r, _ = self.pulls(f'alpine={self.TOOLS}\n', attempts='1')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('registry unavailable', r.stderr)
+
+    def test_a_script_without_a_pinned_image_is_an_error(self):
+        r, _ = self.pulls('echo nothing pinned\n')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('no image pinned by digest', r.stderr)
+
+
 class HealthFeatures(unittest.TestCase):
     def test_reports_ok_when_all_features_present(self):
         json_str = '{"features": ["blocks", "dm", "saved"]}'

@@ -42,9 +42,13 @@ func TestBuiltInModeratorAndAdminHandleReportsAndKick(t *testing.T) {
 
 // seedBuiltInRoles puts the two roles back that the test reset removes: the
 // seed of migration 0034 and the grant of 0097, as a real database has them.
+// There the seeded roles are as old as the migration, and 0097 knows them by
+// that (within five minutes); seeded now, they would be as old as this test,
+// which starts any time after the database was migrated.
 func seedBuiltInRoles(t *testing.T, f *builtinsFixture) {
 	t.Helper()
-	for _, file := range []string{"0034_starter_roles.sql", "0097_starter_roles_reports_kick.sql"} {
+	runMigration := func(file string) {
+		t.Helper()
 		sql, err := os.ReadFile("../db/migrations/" + file)
 		if err != nil {
 			t.Fatal(err)
@@ -53,4 +57,8 @@ func seedBuiltInRoles(t *testing.T, f *builtinsFixture) {
 			t.Fatalf("%s: %v", file, err)
 		}
 	}
+	runMigration("0034_starter_roles.sql")
+	f.a.runSQL(`UPDATE roles r SET created_at = m.applied_at FROM schema_migrations m
+		WHERE m.filename = '0034_starter_roles.sql' AND r.name IN ('Moderator', 'Admin') AND NOT r.is_everyone AND NOT r.managed`)
+	runMigration("0097_starter_roles_reports_kick.sql")
 }

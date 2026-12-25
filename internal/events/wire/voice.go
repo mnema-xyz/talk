@@ -109,15 +109,14 @@ type CamerasCapped struct {
 
 func (CamerasCapped) EventName() string { return events.CamerasCapped }
 
-// MediaHandshake relays a member's media-key handshake to the others in the
-// Talk (media_handshake); the server never reads wire.
-type MediaHandshake struct {
+// WebrtcKept answers a voice_join with keep_media (webrtc_kept): the page's
+// media connection from before its WebSocket dropped goes on. Without it the
+// next webrtc_offer is that of a new one.
+type WebrtcKept struct {
 	ChannelID uuid.UUID `json:"channel_id" format:"uuid"`
-	UserID    uuid.UUID `json:"user_id" format:"uuid"`
-	Wire      string    `json:"wire"`
 }
 
-func (MediaHandshake) EventName() string { return events.MediaHandshake }
+func (WebrtcKept) EventName() string { return events.WebrtcKept }
 
 // TalkMoved tells a connection that joining a Create-a-Talk lobby opened the
 // Talk channel_id (talk_moved).

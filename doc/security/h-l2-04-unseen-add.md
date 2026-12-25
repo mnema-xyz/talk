@@ -1,5 +1,9 @@
 # Design note: a commit that adds a key package this member never saw (H-L2-04)
 
+> Of the media group before 3.4, kept for the record. Its files are gone. Since 3.4 the
+> server orders the commits, and a commit with a package that does not wait any more is
+> refused ([talk-lead.md](../talk-lead.md)).
+
 Code: `web/src/lib/media/groupBehind.ts`, hooks in `group.ts` (`validator`, `processCommit`). Rule text:
 SECURITY.md, "What a member can do". Tests: `group.behind.test.ts`, the seed sweep and the production-ratio
 run in `groupSim.settle.test.ts`.

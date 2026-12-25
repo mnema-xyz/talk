@@ -1,5 +1,5 @@
 import { layersShape } from '../../talk/lib/screenLayers'
-import type { MediaState, ScreenLayers, ScreenLayersWanted, ScreenReception, ScreenViewers } from '../../types/events'
+import type { MediaState, ScreenLayers, ScreenLayersWanted, ScreenReception, ScreenViewers, VoiceSnapshot } from '../../types/events'
 import { serverOffset } from '../../shared/lib/clock'
 import type { VoiceState } from './state'
 import { emitSubscription, screenRequest } from './cameras'
@@ -216,35 +216,65 @@ export function handleMediaState(cs: VoiceState, update: Pick<MediaState, 'user_
 /** How long a sharer who came back to the Talk gets until the share is live again. */
 const SHARE_RETURN_MS = 10_000
 
+/** How long a sharer the restarted server does not list may take to come back: as long as a server keeps a dropped member's seat. */
+const SHARER_RETURN_MS = 30_000
+
+const staysOf = (rooms: VoiceSnapshot) => Object.entries(rooms).flatMap(([channelId, users]) => Object.entries(users).map(([id, user]) => `${channelId} ${id} ${user.joined_at}`))
+
+/**
+ * The first list after my connection came back. If it has none of the stays I
+ * knew, the server restarted: it lists only who was back before me, and a sharer
+ * I watch who is missing has not left.
+ */
+export function awaitSharers(cs: VoiceState, rooms: VoiceSnapshot) {
+  const known = new Set(staysOf(cs.channelUsers.value))
+  const isRestarted = known.size > 0 && !staysOf(rooms).some(stay => known.has(stay))
+  const isBack = (id: string) => Object.values(rooms).some(users => users[id])
+  const missing = isRestarted ? Object.keys(cs.watchedScreens.value).filter(id => !isBack(id)) : []
+  // My connection may drop again before they are back: their time goes on from the first list.
+  const still = Object.entries(cs.awaitedSharers).filter(([id]) => !isBack(id))
+  cs.awaitedSharers = { ...Object.fromEntries(missing.map(id => [id, Date.now()])), ...Object.fromEntries(still) }
+}
+
 // Whether userId may still bring the share back that I watched: the server
 // restarted and does not list them yet, or they came in a moment ago.
 function mayShareAgain(cs: VoiceState, userId: string): boolean {
-  if (cs.awaited.value[userId]) return true
+  const awaitedSince = cs.awaitedSharers[userId]
+  if (awaitedSince !== undefined && Date.now() - awaitedSince < SHARER_RETURN_MS) return true
   const joined = Date.parse(cs.channelUsers.value[cs.currentChannelId.value ?? '']?.[userId]?.joined_at ?? '')
   return Date.now() + serverOffset.value - joined < SHARE_RETURN_MS
 }
 
-// The media connection restarted (reconnect): streams are gone and the server
-// announces what is published again. Opt-ins for shares that were live, or may
-// be again, are kept for now; settleWatches retires those the server did not
-// announce.
-export function resetRemoteMedia(cs: VoiceState) {
+// The server tells after every join who publishes what and who watches it. Opt-ins for shares that were live, or may be
+// again, are kept for now; settleWatches retires those the server did not announce.
+export function forgetAnnouncedMedia(cs: VoiceState) {
   const keep: Record<string, boolean> = {}
   for (const id of Object.keys(cs.watchedScreens.value)) {
     if (cs.mediaState.value[id]?.screen || mayShareAgain(cs, id)) keep[id] = true
   }
   cs.watchedScreens.value = keep
-  cs.remoteScreenStreams.value = {}
   cs.mediaState.value = {}
-  // The server sends who watches what again after the join.
   cs.screenViewers.value = {}
   cs.screenLayers.value = {}
   cs.receivedLayer.value = {}
+  cs.cappedCameras.value = {}
+  syncScreenFocus(cs, null)
+}
+
+// The media connection is gone, and with it every stream and what was wanted of mine.
+export function dropRemoteStreams(cs: VoiceState) {
+  cs.remoteScreenStreams.value = {}
   cs.layersWanted.value = null
   cs.cameraLayersWanted.value = null
   cs.userVideoStreams.value = {}
-  cs.cappedCameras.value = {}
   syncScreenFocus(cs, null)
+}
+
+
+/** Both: nothing is left of what others publish. */
+export function resetRemoteMedia(cs: VoiceState) {
+  forgetAnnouncedMedia(cs)
+  dropRemoteStreams(cs)
 }
 
 /** How long the room state after a rejoin gets to arrive. */

@@ -22,7 +22,7 @@ func TestDeletingVoiceChannelEvictsMembers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	member.send("voice_join", map[string]any{"channel_id": voice})
+	member.send("voice_join", voiceJoin(voice))
 	if _, ok := watcher.expect("voice_state_update", 2*time.Second); !ok {
 		t.Fatal("voice join not announced")
 	}

@@ -1,0 +1,13 @@
+{
+  "type": "media_proof",
+  "payload": {
+    "channel_id": "c0607d7c-050b-5de9-8d33-1dc009b4e30d",
+    "body": {
+      "state": {
+        "run": "cnVuIG9mIHRoZSB0ZXN0cw==",
+        "number": 7,
+        "proof": "rcmNcnobogHSDyHDH3BfP8l3Q9CdZWtaNPaPROv/NmY="
+      }
+    }
+  }
+}

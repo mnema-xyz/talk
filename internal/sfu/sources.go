@@ -1,6 +1,10 @@
 package sfu
 
 import (
+	"fmt"
+	"maps"
+	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -55,6 +59,20 @@ func (p *Peer) SetDeniedSources(set SourceSet) { p.denied.Store(uint32(set)) }
 func (p *Peer) DeniedSources() SourceSet { return SourceSet(p.denied.Load()) }
 
 func (p *Peer) sourceDenied(s Source) bool { return SourceSet(p.denied.Load()).Has(s) }
+
+// trackKey scopes a client-chosen track ID to its publisher.
+func trackKey(userID uuid.UUID, trackID string) string {
+	return userID.String() + ":" + trackID
+}
+
+var captureSeq atomic.Uint64
+
+// captureKey is a trackKey that no other capture gets, also when a client
+// comes back with the track ID it had: a viewer's sender for what ended is
+// never mistaken for the track of what came after it.
+func captureKey(userID uuid.UUID, trackID string) string {
+	return fmt.Sprintf("%s~%d", trackKey(userID, trackID), captureSeq.Add(1))
+}
 
 // withSound is source and what travels with it: a shared screen's sound.
 func withSound(source Source) SourceSet {
@@ -152,6 +170,13 @@ func (p *Peer) putViewerTrack(trackID string, vt *viewerTrack) bool {
 	}
 	p.viewerTracks[trackID] = vt
 	return true
+}
+
+// layeredTracks lists the peer's outgoing layered tracks.
+func (p *Peer) layeredTracks() []*viewerTrack {
+	p.vtMu.Lock()
+	defer p.vtMu.Unlock()
+	return slices.Collect(maps.Values(p.viewerTracks))
 }
 
 // releaseViewerTracks stops every layered track this peer receives.

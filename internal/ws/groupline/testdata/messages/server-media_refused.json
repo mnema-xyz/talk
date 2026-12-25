@@ -1,0 +1,13 @@
+{
+  "type": "media_refused",
+  "payload": {
+    "channel_id": "c0607d7c-050b-5de9-8d33-1dc009b4e30d",
+    "n": 4,
+    "body": {
+      "next": "wvwFC1E6hcDwtS2RICJzZUp3cxgswwdMyN4KMDD8vak=",
+      "reason": "not_current",
+      "number": 7,
+      "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+    }
+  }
+}

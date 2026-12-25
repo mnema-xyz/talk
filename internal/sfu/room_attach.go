@@ -227,7 +227,7 @@ func (r *Room) publishRemoteTrack(peer *Peer, remoteTrack *webrtc.TrackRemote, r
 		return
 	}
 
-	key := trackKey(userID, remoteTrack.ID())
+	key := captureKey(userID, remoteTrack.ID())
 	// The stream ID names the publishing user, so clients can map tracks to people.
 	trackLocal, err := webrtc.NewTrackLocalStaticRTP(remoteTrack.Codec().RTPCodecCapability, key, role.streamID)
 	if err != nil {

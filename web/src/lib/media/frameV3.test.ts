@@ -132,13 +132,11 @@ function legacyOf(packet: Uint8Array): Uint8Array {
 }
 
 describe('the retired frame version 2', () => {
-  it('is not opened on any line, however it is relabelled, and is reported', async () => {
+  it('is not opened on any line, however it is relabelled', async () => {
     const keys = await keysOf()
     const legacy = legacyOf(await made(keys))
     for (const source of [SOURCE_MIC, SOURCE_CAMERA, SOURCE_SCREEN, SOURCE_SCREEN_AUDIO, null, undefined] as (FrameSource | null | undefined)[]) {
-      let reported = 0
-      await expect(open(keys, legacy, { ...(source === undefined ? {} : { source }), onLegacy: () => { reported++ } })).resolves.toBeNull()
-      expect(reported).toBe(1)
+      await expect(open(keys, legacy, source === undefined ? {} : { source })).resolves.toBeNull()
     }
   })
 
@@ -151,10 +149,9 @@ describe('the retired frame version 2', () => {
 })
 
 describe('malformed units are refused without a crash', () => {
-  it('refuses empty, truncated, mismagicked and bit-flipped units, and reports only version 2', async () => {
+  it('refuses empty, truncated, mismagicked and bit-flipped units', async () => {
     const keys = await keysOf()
     const good = await made(keys)
-    let legacyReports = 0
     const cases: [string, Uint8Array][] = [
       ['empty', new Uint8Array()],
       ['one byte', Uint8Array.of(0x4d)],
@@ -182,19 +179,16 @@ describe('malformed units are refused without a crash', () => {
       cases.push([`random ${round}`, body])
     }
     for (const [name, packet] of cases) {
-      await expect(open(keys, packet, { source: SOURCE_MIC, onLegacy: () => { legacyReports++ } }), name).resolves.toBeNull()
+      await expect(open(keys, packet, { source: SOURCE_MIC }), name).resolves.toBeNull()
     }
-    expect(legacyReports).toBe(0)
     await expect(open(keys, good, { source: SOURCE_MIC })).resolves.toEqual(Uint8Array.of(1, 2, 3))
   })
 
   it('refuses units too short or oddly shaped as version 2 too', async () => {
     const keys = await keysOf()
     const legacy = legacyOf(await made(keys))
-    let reported = 0
     for (const length of [2, 3, 13, 14, 26, legacy.byteLength - 1]) {
-      await expect(open(keys, legacy.subarray(0, length), { source: SOURCE_MIC, onLegacy: () => { reported++ } })).resolves.toBeNull()
+      await expect(open(keys, legacy.subarray(0, length), { source: SOURCE_MIC })).resolves.toBeNull()
     }
-    expect(reported).toBe(6)
   })
 })

@@ -1,0 +1,11 @@
+{
+  "type": "media_lead",
+  "payload": {
+    "channel_id": "c0607d7c-050b-5de9-8d33-1dc009b4e30d",
+    "n": 3,
+    "body": {
+      "number": 7,
+      "lead": "4a4df753-579f-5b27-89c1-5ed6960a5a43"
+    }
+  }
+}

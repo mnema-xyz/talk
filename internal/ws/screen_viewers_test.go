@@ -185,42 +185,60 @@ func TestScreenViewersClearedWhenSharerStops(t *testing.T) {
 	expectNoViewers(t, late)
 }
 
+// What tells a viewer that the share they watch has ended.
+var shareEnded = []string{"webrtc_media_state", "screen_viewers", "screen_layers"}
+
+func expectShareGoesOn(t *testing.T, viewer *Client) {
+	t.Helper()
+	if got := eventTypesWithin(t, viewer, quietWait); slices.ContainsFunc(got, func(e string) bool { return slices.Contains(shareEnded, e) }) {
+		t.Errorf("the viewer was told %v", got)
+	}
+}
+
+// watchedShare is a share with one viewer, and the sharer's WebSocket about to drop.
+func watchedShare(t *testing.T, grace time.Duration) (h *Hub, sharer, viewer *Client) {
+	t.Helper()
+	h, voiceSFU := newSFUHub(t)
+	h.VoiceGrace = grace
+	ch := voiceCh()
+	sharer = testClient(h, auth.User{ID: uuid.New(), Username: "sharer"})
+	viewer = testClient(h, auth.User{ID: uuid.New(), Username: "viewer"})
+	h.joinVoice(sharer, ch)
+	h.joinVoice(viewer, ch)
+	startShare(t, voiceSFU, ch.ID, sharer, sharer, viewer)
+	sendLayers(sharer, []sfu.Layer{{Width: 1280, Height: 720, FPS: 30}})
+	subscribeScreen(viewer, sharer.User.ID, true)
+	expectViewers(t, viewer, ch.ID, sharer.User.ID, viewer.User.ID)
+	drainTypes(t, viewer)
+	return h, sharer, viewer
+}
+
 // A server that stops drops its members one after another. Those whose turn has
 // not come must not hear that the share they watch ended: it goes on as soon as
 // everybody is back on the restarted server.
 func TestStoppingServerDoesNotEndTheShareForItsViewers(t *testing.T) {
-	for name, stopping := range map[string]bool{"the server stops": true, "only the sharer drops out": false} {
-		t.Run(name, func(t *testing.T) {
-			h, voiceSFU := newSFUHub(t)
-			h.VoiceGrace = time.Hour
-			ch := voiceCh()
-			sharer := testClient(h, auth.User{ID: uuid.New(), Username: "sharer"})
-			viewer := testClient(h, auth.User{ID: uuid.New(), Username: "viewer"})
-			h.joinVoice(sharer, ch)
-			h.joinVoice(viewer, ch)
-			startShare(t, voiceSFU, ch.ID, sharer, sharer, viewer)
-			sendLayers(sharer, []sfu.Layer{{Width: 1280, Height: 720, FPS: 30}})
-			subscribeScreen(viewer, sharer.User.ID, true)
-			expectViewers(t, viewer, ch.ID, sharer.User.ID, viewer.User.ID)
-			drainTypes(t, viewer)
+	h, sharer, viewer := watchedShare(t, time.Hour)
+	// Where Hub.Close stands after it dropped the sharer and before the viewer.
+	h.mu.Lock()
+	h.closed = true
+	h.mu.Unlock()
 
-			// Where Hub.Close stands after it dropped the sharer and before the viewer.
-			h.mu.Lock()
-			h.closed = stopping
-			h.mu.Unlock()
-			h.unregister(sharer)
+	h.unregister(sharer)
 
-			if !stopping {
-				if _, ok := nextEventOf(viewer, "webrtc_media_state", viewersWait); !ok {
-					t.Fatal("the viewer never heard that the share ended")
-				}
-				return
-			}
-			ended := []string{"webrtc_media_state", "screen_viewers", "screen_layers"}
-			if got := eventTypesWithin(t, viewer, quietWait); slices.ContainsFunc(got, func(e string) bool { return slices.Contains(ended, e) }) {
-				t.Errorf("the stopping server told the viewer %v", got)
-			}
-		})
+	expectShareGoesOn(t, viewer)
+}
+
+// Only the sharer's WebSocket is gone: the picture still comes, over a
+// connection of its own. That of a page that is gone altogether ends sooner
+// (TestOnlyThePageThatIsGoneLosesItsMediaBeforeItsSeat).
+func TestAShareGoesOnWithoutTheSharersWebSocketAndEndsWithTheSeat(t *testing.T) {
+	h, sharer, viewer := watchedShare(t, time.Second)
+
+	h.unregister(sharer)
+
+	expectShareGoesOn(t, viewer)
+	if _, ok := nextEventOf(viewer, "webrtc_media_state", viewersWait); !ok {
+		t.Fatal("the viewer never heard that the share ended")
 	}
 }
 
@@ -267,8 +285,11 @@ func TestScreenViewersFollowLeavesAndDisconnects(t *testing.T) {
 	h.leaveCurrentVoice(leaver)
 	expectViewers(t, sharer, ch.ID, sharer.User.ID, dropper.User.ID)
 
-	// A dropped socket stops watching at once, even while its presence lingers.
+	// A dropped socket keeps its media, so it goes on watching while its seat
+	// is held, and stops with it.
 	h.unregister(dropper)
+	expectNoViewers(t, sharer)
+	h.KickFromVoice(dropper.User.ID)
 	expectViewers(t, sharer, ch.ID, sharer.User.ID)
 	expectNoViewers(t, sharer)
 }

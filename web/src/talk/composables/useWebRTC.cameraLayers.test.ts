@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { present } from '../../media-test.fixture'
-import { installHarness, cameraCapture, declared, declaredLayersOf, encodingOf, installRecordingCall, joinedWithCameraLayers, joined, FakePC, SFU_CAMERA_LAYER_OFFER, SFU_LAYER_OFFER } from './useWebRTC.harness.fixture'
+import { installHarness, cameraCapture, declared, declaredLayersOf, encodingOf, installRecordingCall, joinedWithCameraLayers, joined, FakePC, SFU_CAMERA_LAYER_OFFER, SFU_LAYER_OFFER, comesBack } from './useWebRTC.harness.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
 vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
@@ -185,7 +185,7 @@ describe('layers of my camera', () => {
     expect(cameraDeclarations(sent)).toHaveLength(1)
 
     voice.serverCameraLayers = 3
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const pc = present(FakePC.instances.at(-1))
     // The new connection's lines are bound from its offer: the camera goes out at once, so the server must already know its layers.
     const known: number[] = []
@@ -245,7 +245,7 @@ describe('layers of my camera', () => {
 
     // Reconnect with an offer that has no camera layer lines (only the four fixed lines).
     voice.serverCameraLayers = 0
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const pc = present(FakePC.instances.at(-1))
     chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: SFU_LAYER_OFFER } })
     await vi.waitFor(() => expect(pc.transceivers.length).toBe(6))

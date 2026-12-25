@@ -1,7 +1,8 @@
 import { effectScope, watch } from 'vue'
 import { mediaCall } from '../../../lib/media/api'
+import type { ClientEventPayloads } from '../../../types/events'
 import { applyOutput, applyOutputToRemote, followOutputDevice, updateRemoteVolume } from './remoteAudio'
-import { announceMediaRekeyed, queueMediaWire } from './mediaRoom'
+import { announcePaused } from './mediaRoom'
 import type { Cx } from './state'
 import { setNodeGain } from './audioMath'
 import { applyAudioSettings } from './audioSettings'
@@ -10,7 +11,8 @@ import { stopScreenLayerClones, syncLayers } from './layers'
 import { applyScreenQuality, liveScreenAudioTrack } from './senders'
 import { installDeviceChangeWatcher } from './deviceChange'
 import { installMediaRightsWatchers } from './mediaRights'
-import { joinMediaAnew, sendMuteState } from './session'
+import { sendMuteState } from './joinMessage'
+import { cannotTakePart } from './session'
 import { installUnreadablePoll } from './unreadablePoll'
 import { setGamingPttLease } from './voiceAudio'
 
@@ -88,30 +90,13 @@ function installAudioWatchers(cx: Cx) {
 
 function installMediaCallWatchers(cx: Cx) {
   const { voice, chat } = cx
-  const call = mediaCall()
-  call.onKey(() => {
-    if (!voice.currentChannelId) return
-    chat.sendWSEvent('webrtc_request_keyframe', {})
-  })
-  call.onWire((channelId, wire) => {
-    queueMediaWire(channelId, wire)
-  })
-  call.onNotice(announceMediaRekeyed)
-  call.onVerification((verification) => { voice.mediaVerification = verification })
-  watch(() => voice.seatLost, () => joinMediaAnew(cx))
-  // Who is listed, and who a restarted server does not list again yet. The latter only while they are known to be
-  // members of the community: a ban or a deleted account reaches the member list at once and ends the wait.
-  watch(() => {
-    const channelId = voice.currentChannelId
-    if (!channelId) return { listed: '', awaited: '' }
-    return {
-      listed: packIds(Object.keys(voice.channelUsers[channelId] || {})),
-      awaited: packIds(Object.keys(voice.awaited).filter(id => !chat.membersUnknown && chat.members.some(member => member.id === id)))
-    }
-  }, (now, before) => {
-    if (now.listed !== before.listed || now.awaited !== before.awaited) mediaCall().roster(unpackIds(now.listed), unpackIds(now.awaited))
+  const inCall = (channelId: string) => voice.currentChannelId === channelId
+  mediaCall().listen({
+    key: () => { if (voice.currentChannelId) chat.sendWSEvent('webrtc_request_keyframe', {}) },
+    send: (channelId, { type, body }) => { if (inCall(channelId)) chat.sendWSEvent(type, { channel_id: channelId, body } as ClientEventPayloads[typeof type]) },
+    reconnect: () => chat.renewConnection(),
+    unanswered: () => { if (voice.currentChannelId) cannotTakePart(cx) },
+    paused: announcePaused,
+    verification: (verification) => { voice.mediaVerification = verification },
   })
 }
-
-const packIds = (ids: string[]) => ids.sort().join('\0')
-const unpackIds = (packed: string) => (packed ? packed.split('\0') : [])

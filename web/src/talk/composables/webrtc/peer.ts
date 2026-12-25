@@ -4,6 +4,7 @@ import { canSendH264 } from './h264Support'
 import { callDtx } from './dtx'
 import { enableMicDtx, publishMids, restrictVideoCodecs, tuneScreenLines } from './sdp'
 import { iceServers, relayOffered } from './iceServers'
+import { keepPlayersReady } from './audioPlayers'
 import { attachRemoteAudio, releaseRemoteAudio } from './remoteAudio'
 import { CAMERA_STREAM_PREFIX, SCREEN_AUDIO_STREAM_PREFIX, publisherId } from './streamIds'
 import { announceMediaUnprotected, announceNoMediaConnection } from './mediaRoom'
@@ -16,7 +17,13 @@ import { bindPublishSenders, tuneBoundSenders } from './senders'
 import { announceCamera } from './camera'
 
 export function cleanupPeerConnection(cx: Cx) {
+  closeConnection(cx)
+  cx.voice?.forgetAnnouncedMedia()
+}
+
+function closeConnection(cx: Cx) {
   const { voice, st } = cx
+  st.keeping = false
   stopCaptureWatch(cx)
   st.statsPolling.stop(voice)
   st.signalingChain = Promise.resolve()
@@ -35,7 +42,7 @@ export function cleanupPeerConnection(cx: Cx) {
   st.cameraLayerSenders = [null, null]
   st.declaredKey = ''
   st.declaredCameraKey = ''
-  voice?.resetRemoteMedia()
+  voice?.dropRemoteStreams()
 }
 
 function candidateKey(candidate: RTCIceCandidate): string {
@@ -145,14 +152,26 @@ function handleRemoteTrack(cx: Cx, event: RTCTrackEvent) {
 }
 
 export function setupPeerConnection(cx: Cx) {
-  const { voice, chat, st } = cx
   cleanupPeerConnection(cx)
+  return openConnection(cx)
+}
 
+/** The server does not go on with the connection I kept: what it has to say belongs to a new one. What it told of the others meanwhile stays. */
+function replaceKeptConnection(cx: Cx) {
+  if (!cx.st.keeping) return
+  closeConnection(cx)
+  openConnection(cx)
+}
+
+function openConnection(cx: Cx) {
+  const { voice, chat, st } = cx
+  keepPlayersReady()
   const rtcConfig: RTCConfiguration = { iceServers: iceServers() }
   if (voice?.qosHighPriority) {
     rtcConfig.dscp = true
   }
   st.pc = new RTCPeerConnection(rtcConfig)
+  st.mediaEnded = false
   const conn = st.pc
   st.statsPolling.start(voice, payload => chat.sendWSEvent('webrtc_diag', payload), watchDeadLines(cx))
   wireIceDiagnostics(cx, conn)
@@ -170,6 +189,7 @@ export function setupPeerConnection(cx: Cx) {
 // must never bind tracks or send an answer into a replacement connection.
 export function handleRemoteOffer(cx: Cx, offer: RTCSessionDescriptionInit) {
   const { st } = cx
+  replaceKeptConnection(cx)
   const generation = st.joinGeneration
   const expectedConnection = st.pc
   st.signalingChain = st.signalingChain.then(() => applyRemoteOffer(cx, offer, generation, expectedConnection))
@@ -308,6 +328,7 @@ async function applyRemoteOffer(
 export async function handleRemoteCandidate(cx: Cx, candidate: RTCIceCandidateInit) {
   const { voice, st } = cx
   if (!candidate || !voice.currentChannelId) return
+  replaceKeptConnection(cx)
   const conn = st.pc
   if (!conn || !conn.remoteDescription) {
     st.pendingCandidates.push(candidate)

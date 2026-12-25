@@ -343,13 +343,7 @@ func negotiateOffer(peer *Peer) error {
 // watchOffer arms the watchdog for offer gen: if it is still unanswered
 // after the room's offerTimeout, the same offer goes out again.
 func (p *Peer) watchOffer(gen uint64, attempt int) {
-	safego.AfterFuncConn(p.panics(), "sfu_signal", p.room.offerTimeout, p.room.dropOnPanic(p), func() {
-		p.signalingMu.Lock()
-		// An answer may stabilize the peer while the resend callback is
-		// still running; finishing drains changes queued behind this task.
-		defer p.finishSignalingTask()
-		p.resendOffer(gen, attempt)
-	})
+	p.resendOfferAfter(p.room.offerTimeout, gen, attempt)
 }
 
 func (p *Peer) isOfferStaleOrInactive(gen uint64) bool {

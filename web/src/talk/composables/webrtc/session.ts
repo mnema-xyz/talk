@@ -8,13 +8,13 @@ import { usePermissionsStore } from '../../../stores/permissions'
 import { mediaCall } from '../../../lib/media/api'
 import { t } from '../../../i18n'
 import { within } from '../../../shared/lib/within'
-import type { SubscribeRequest, ServerEventPayloads } from '../../../types/events'
+import type { ServerEventPayloads } from '../../../types/events'
 import { iceServersExpired, loadIceServersWithin } from './iceServers'
 import { withAudioSettings } from './audioNotice'
 import { attachLateMicrophone } from './audioSettings'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
-import { closeMediaRoom, mediaConnectionAnnounced, openMediaRoom, resetMediaAnnouncements } from './mediaRoom'
+import { mediaConnectionAnnounced, resetMediaAnnouncements } from './mediaRoom'
 import type { Cx } from './state'
 import { announceTakenOver, askTakeover } from './takeover'
 import { aiModel } from './audioMath'
@@ -24,42 +24,29 @@ import { stopMicTest } from './micTest'
 import { sealingRefusal } from './sealing'
 import { cleanupPeerConnection, handleRemoteCandidate, handleRemoteOffer, setupPeerConnection } from './peer'
 import { stopScreenShare } from './screen'
-import { socketUp } from './socketGap'
+import { enterMediaGroup, goOnWithConnection, sendJoin, sendResume, tabId } from './joinMessage'
 import { cleanupVoiceAudio, startSpeakingDetection } from './voiceAudio'
 
+// The server closed the socket because the media connection has to be a new one (4002), or for a newer tab (4001).
+const MEDIA_ENDED: ReadonlySet<number> = new Set([4001, 4002])
+
 function registerSignalingHandlers(cx: Cx) {
-  const { voice, chat } = cx
+  const { voice, chat, st } = cx
   chat.setWebRTCHandlers({
     onOffer: offer => handleRemoteOffer(cx, offer),
     onCandidate: candidate => handleRemoteCandidate(cx, candidate),
+    onKept: () => goOnWithConnection(cx),
     onKicked: payload => handleKicked(cx, payload),
     onTalkMoved: payload => lobbyMoved(cx, payload),
-    onMedia(payload) {
-      if (payload.channel_id !== voice.currentChannelId) return
-      mediaCall().receive(payload.user_id, payload.wire)
+    onMediaGroup(type, { channel_id, n, body }) {
+      if (channel_id === voice.currentChannelId) mediaCall().receive(type, n, body)
+    },
+    onAnswered: sentAt => mediaCall().answered(sentAt),
+    onDropped(code) {
+      mediaCall().lost()
+      st.mediaEnded ||= code !== undefined && MEDIA_ENDED.has(code)
     }
   })
-}
-
-function startMediaCall({ voice }: Cx, channelId: string) {
-  const mediaUser = useAuthStore().user?.id
-  if (mediaUser) {
-    mediaCall().start(channelId, mediaUser)
-    // Whoever the Talk already lists (also members whose reload is still in
-    // its grace period): the group must not take the room for empty and
-    // found its own before the roster changes for the first time.
-    mediaCall().roster(Object.keys(voice.channelUsers[channelId] || {}))
-  }
-}
-
-/**
- * The server gave my seat up while my connection was gone (stores/voice/awaited.ts): the group goes on without me,
- * so the call drops its keys and joins it anew. The first list says so, before the offer whose lines the new call arms.
- */
-export function joinMediaAnew(cx: Cx) {
-  const { voice, st } = cx
-  // A join that is not sent yet has started its own call.
-  if (voice.currentChannelId && st.joinPendingGen !== st.joinGeneration) startMediaCall(cx, voice.currentChannelId)
 }
 
 async function captureMicrophone(cx: Cx): Promise<MediaStream | null> {
@@ -121,15 +108,6 @@ async function prepareAudioPipeline(cx: Cx, superseded: Superseded): Promise<Med
  * auto: a rejoin the user did not ask for (after a reload), never asks to take
  * the call over. takeover: the user already agreed to move the call here.
  */
-// This page's id for the server: the same across WebSocket reconnects, so it
-// can tell a takeover's victim resuming from the page that took over.
-let tabIdValue: string | null = null
-export function tabId(): string {
-  // randomUUID only exists in secure contexts; a trusted-LAN http:// install lacks it.
-  tabIdValue ??= globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)
-  return tabIdValue
-}
-
 export interface JoinOptions { auto?: boolean, takeover?: boolean }
 
 export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOptions = {}): Promise<void> {
@@ -156,7 +134,6 @@ export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOpti
   const { st } = cx
   st.joinSent = false
   resetMediaAnnouncements()
-  closeMediaRoom()
   stopMicTest(cx)
   cleanupVoiceAudio(cx)
   registerSignalingHandlers(cx)
@@ -176,9 +153,9 @@ export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOpti
 }
 
 async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean, superseded: Superseded) {
-  const { voice, chat, st } = cx
+  const { voice, st } = cx
   voice.setChannel(channelId)
-  startMediaCall(cx, channelId)
+  mediaCall().start(channelId, useAuthStore().user?.id ?? '')
   voiceSession.track(channelId, () => ({ user: myUserId(), muted: voice.isMuted, deafened: voice.isDeafened }))
   await loadIceServersWithin()
   if (superseded()) return
@@ -189,14 +166,15 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   if (ready === 'late') void attachLateMicrophone(cx, capture)
   const sendStream = ready === 'late' ? null : ready
 
-  // A join sent before the realtime socket is up would be dropped and the call
-  // would wait for an answer forever (a Talk picked right after the page
-  // loaded): it waits for the socket instead.
-  if (!chat.isConnected) await socketUp(cx)
+  const group = await enterMediaGroup(cx, superseded)
   if (superseded()) {
     // A capture that was not routed through the pipeline is stopped by nobody else.
     stopStreams(sendStream)
     return
+  }
+  if (!group) {
+    stopStreams(sendStream)
+    return cannotTakePart(cx)
   }
 
   // A microphone that came late is there already (attachLateMicrophone).
@@ -210,10 +188,7 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   st.joinPendingGen = null
   st.joinSent = true
   st.leaveUnsent = null
-  // busy_reason: this client can say "try again in a moment" when the server throttles the join (older servers ignore it).
-  chat.sendWSEvent('voice_join', takeover ? { channel_id: channelId, takeover: true, tab: tabId(), busy_reason: true } : { channel_id: channelId, tab: tabId(), busy_reason: true })
-  openMediaRoom()
-  attachSubscriptions(cx)
+  sendJoin(cx, channelId, group, takeover ? { takeover: true } : {})
 
   if (sendStream) {
     startSpeakingDetection(cx)
@@ -221,16 +196,8 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   }
 }
 
-// Everyone sees whether I am muted or deafened (marks on my avatar).
-export function sendMuteState(cx: Cx) {
-  const { voice, chat } = cx
-  if (!voice.currentChannelId) return
-  chat.sendWSEvent('voice_mute_state', { muted: !!voice.isMuted, deafened: !!voice.isDeafened })
-}
-
-// After the WebSocket reconnected the server may have dropped our media
-// peer; start a fresh connection and announce the join again. The server
-// treats it as a resume (no leave/join for the others) within its grace time.
+// After the WebSocket reconnected the server holds my seat for its grace time: a join within it goes on with the call,
+// and the others see nobody leave.
 export function rejoinAfterReconnect(cx: Cx) {
   const { voice, chat, st } = cx
   const channelId = voice.currentChannelId
@@ -243,40 +210,30 @@ export function rejoinAfterReconnect(cx: Cx) {
     }
     return
   }
-  // The TURN credential minted at the join may have expired by now (a call
-  // can outlive it): a stale config is refetched before the new connection uses it.
-  if (!iceServersExpired()) { resumeCall(cx, channelId); return }
-  // A stalled request must not keep the call from resuming: after the limit
-  // it resumes with the config it has, and a late answer only updates the cache.
-  const gen = st.joinGeneration
-  void loadIceServersWithin().then(() => {
-    if (gen === st.joinGeneration && voice.currentChannelId === channelId) resumeCall(cx, channelId)
-  })
+  void resumeCall(cx, channelId)
 }
 
-function resumeCall(cx: Cx, channelId: string) {
-  const { voice, chat } = cx
-  // The server keeps the roster across a short disconnect, so nobody else
-  // joins or leaves and a handshake that was dropped is not sent again.
-  setupPeerConnection(cx)
-  // resume: the server refuses it when another device took the call over meanwhile.
-  chat.sendWSEvent('voice_join', { channel_id: channelId, resume: true, tab: tabId() })
-  // After the join, so a package it produces is not dropped by the hub.
-  mediaCall().resume()
-  attachSubscriptions(cx)
+async function resumeCall(cx: Cx, channelId: string) {
+  const { voice, chat, st } = cx
+  const gen = st.joinGeneration, connection = chat.reconnectCount
+  // The next reconnect resumes by itself.
+  const superseded = () => gen !== st.joinGeneration || voice.currentChannelId !== channelId || !chat.isConnected || chat.reconnectCount !== connection
+  // The TURN credential minted at the join may have expired by now (a call can outlive it): a stale config is refetched
+  // before a new connection uses it. A stalled request must not keep the call from resuming: after the limit it goes on
+  // with the config it has, and a late answer only updates the cache.
+  if (iceServersExpired()) await loadIceServersWithin()
+  const group = superseded() ? null : await enterMediaGroup(cx, superseded)
+  if (superseded()) return
+  if (!group) return cannotTakePart(cx)
+  sendResume(cx, channelId, group)
   // The room state arrives right after the join; a share missing by then ended.
   voice.settleWatches()
 }
 
-// Which video I receive is decided on the server: tell it my camera opt-outs
-// and screen opt-ins after every join, and forward later changes.
-function attachSubscriptions(cx: Cx) {
-  const { voice, chat } = cx
-  voice.setSubscriptionSink((msg: SubscribeRequest) => chat.sendWSEvent('webrtc_subscribe', msg))
-  voice.resendSubscriptions()
-  // The server forgot which cameras were off: ask again for what is not on screen.
-  voice.resetCameraVisibility()
-  sendMuteState(cx)
+/** Without a place in the media group there is no call: the keys could not be made, or the server is another version. */
+export function cannotTakePart(cx: Cx) {
+  endCall(cx, { notifyServer: true })
+  useToastStore().error(t('voice.mediaUnavailable'))
 }
 
 // Ends the call locally. The stored session is cleared and the channel
@@ -287,7 +244,6 @@ function endCall(cx: Cx, { notifyServer }: { notifyServer: boolean }) {
   st.joinAttempt++
   st.dtx = null
   resetMediaAnnouncements()
-  closeMediaRoom()
   mediaCall().stop()
   voiceSession.forget()
   cleanupPeerConnection(cx)

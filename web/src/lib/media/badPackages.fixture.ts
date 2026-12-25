@@ -1,8 +1,5 @@
-import { createCommit, defaultCapabilities, defaultCredentialTypes, encode, generateKeyPackageWithKey, getOwnLeafNode, mlsMessageEncoder, type Capabilities, type CiphersuiteImpl, type ClientState, type KeyPackage, type Lifetime, type Proposal, type SignatureKeyPair } from 'ts-mls'
-import { keyPackageWire, mlsContext, suite } from './groupTree'
-import type { MediaGroup } from './group'
-import { isUsableSignatureKey } from './usableKey'
-import type { OwnPackage } from './groupParams'
+import { createCommit, defaultCapabilities, defaultCredentialTypes, encode, generateKeyPackageWithKey, getOwnLeafNode, mlsMessageEncoder, type Capabilities, type CiphersuiteImpl, type ClientState, type Lifetime, type SignatureKeyPair } from 'ts-mls'
+import { mlsContext, suite, type OwnPackage } from './groupTree'
 
 /** 2^255 - 19, the field of X25519. */
 export const FIELD = 2n ** 255n - 19n
@@ -47,32 +44,6 @@ export async function oddPackage(id: string, odd: Odd = {}): Promise<OwnPackage>
     signatureKeyPair,
     cipherSuite: odd.signatureKey ? { ...named, signature: { ...named.signature, sign: () => Promise.resolve(everywhere) } } : named,
   })
-}
-
-/** What a test needs of a group beyond its public face. */
-export interface Inner { own: OwnPackage, state: ClientState, pending: Map<string, KeyPackage>, cs: CiphersuiteImpl, hello(): Uint8Array | null, commit(proposals: Proposal[], renewal: boolean): Promise<Uint8Array[]> }
-export const inner = (group: MediaGroup) => group as unknown as Inner
-
-type Verify = CiphersuiteImpl['signature']['verify']
-
-function judges(group: MediaGroup, by: (real: Verify) => Verify) {
-  const { cs } = inner(group)
-  Object.assign(group, { cs: { ...cs, signature: { ...cs.signature, verify: by(cs.signature.verify) } } })
-}
-
-/** The browser of `group` refuses signatures under keys that are not written as they should be: Firefox, Safari and Node 26 do, Chromium and Node 24 do not. */
-export function judgesLikeFirefox(group: MediaGroup) {
-  judges(group, real => async (key, message, signature) => isUsableSignatureKey(key) && real(key, message, signature))
-}
-
-/** The other way round, whatever Node runs the test. The odd keys here come with a signature that is good for them. */
-export function judgesLikeChromium(group: MediaGroup) {
-  judges(group, real => async (key, message, signature) => !isUsableSignatureKey(key) || real(key, message, signature))
-}
-
-/** The page of `group` offers this package from now on, and no other. */
-export function offers(group: MediaGroup, own: OwnPackage) {
-  Object.assign(group, { own, hello: () => keyPackageWire(own.publicPackage) })
 }
 
 export interface OddKeys { at?: number, key?: Uint8Array, capabilities?: Partial<Capabilities>, signatureKeyPair?: SignatureKeyPair }

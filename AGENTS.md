@@ -87,7 +87,7 @@ mnema-talk/
 │   ├── media/               # Uploads (MIME sniffing), authenticated media serving, retention
 │   ├── s3/                  # S3 client
 │   ├── events/              # Realtime events: the names, the Event interface and the Publisher; wire/ holds the plain event types, registry/ lists every event type and derives api/events.json, eventstest/ pins the JSON in golden files
-│   ├── ws/                  # Real-time WebSocket hub (events, presence); mediaframe/ checks the media-key handshake framing
+│   ├── ws/                  # Real-time WebSocket hub (events, presence); groupline/ orders the media group of a Talk (doc/talk-lead.md) and grouproom/ connects it to the hub's seats
 │   ├── bot/                 # Bot accounts, tokens, bot API authentication, slash commands (doc/bots.md)
 │   ├── slash/               # Built-in slash commands: the registry and the Builtin interface (doc/bots.md)
 │   ├── slashcmd/            # The built-ins besides /poll: /me, /shrug, /tableflip, /unflip, /spoiler, /nick, /thread, /msg, /timeout, /ban, /kick
@@ -135,7 +135,7 @@ mnema-talk/
 │   ├── image-scan.yml       # Weekly trivy scan of the released :latest image
 │   ├── plain-sweep.yml      # Nightly: 200,000 generated messages on a new seed, what the web renderer hides against the web and server plain forms (internal/mdplain: pushes, snippets); no leak allowed
 │   ├── release-check.yml    # After each release run and daily: the latest release's GHCR image and web bundle pass TestLiveReleaseImage and TestPublishedBundlesSatisfyDesktopLayout
-│   ├── sim-sweep.yml        # Nightly: the media group simulator on seeds 1..400, both relays, against the failure budget in web/src/lib/media/groupSim.known.fixture.ts (it may only shrink); the link parity sweep (web/src/shared/lib/markdown/linkParity.sweep.test.ts: automod must judge every host the client links); the desktop update trust chain model on generated sequences (internal/webbundle/trustchain_test.go); and the deep race and crash-point sweeps of the server (RACE_SWEEP=1, internal/testutil/racetest); the protocol under a relay that replays and lies, under clocks that are off, drift and step, the recurrence of room states, every script of a small room and a tab that dies mid-step (groupPowers, groupClocks, groupCycle, groupExplore and groupCrash sweeps, lists in web/src/lib/media/groupSweep.known.fixture.ts, the availability table in groupAvailability.fixture.ts); and the SFU's resource bounds in deep mode
+│   ├── sim-sweep.yml        # Nightly: the link parity sweep (web/src/shared/lib/markdown/linkParity.sweep.test.ts: automod must judge every host the client links); the desktop update trust chain model on generated sequences (internal/webbundle/trustchain_test.go); the deep race and crash-point sweeps of the server (RACE_SWEEP=1, internal/testutil/racetest); and the SFU's resource bounds in deep mode
 │   ├── trust-expiry.yml     # Weekly: fails when the desktop trust statement has under 60 days left
 │   ├── visibility-sweep.yml # Nightly: the permission snapshot against a plain reference model on 200,000 communities, and the canary world (every GET route as every observer, frames, hidden against missing) at full depth; known leaks in canaryKnownLeaks may only shrink
 │   └── release.yml          # CD after green CI on main: release-please + GHCR image push; blocked by a red, stale or missing night of the deep sweeps (scripts/nightly-gate.py)

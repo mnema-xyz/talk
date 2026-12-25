@@ -5,8 +5,7 @@ import { createVoiceState, type VoiceState } from './voice/state'
 import { toggleScreenAudioMute, setScreenQuality, resetScreenQuality, openScreenShareModal, closeScreenShareModal, recordPing, setNoiseMode, toggleNoiseCancelling, toggleMute, toggleDeafen } from './voice/controls'
 import { setSubscriptionSink, isCameraHidden, isCameraOffscreen, setCameraHidden, toggleCameraHidden, setAllCamerasOff, setHideNoVideo, toggleHideNoVideo, resendSubscriptions, setVideoPaused, cameraStreamOf, canFocusCamera, focusCamera, unfocusCamera, toggleCameraFocus, setUserVideoStream, removeUserVideoStream } from './voice/cameras'
 import { setVisibleCameras, resetCameraVisibility, handleCamerasCapped, isCameraCapped, installCameraVisibility } from './voice/cameraVisibility'
-import { watchScreen, unwatchScreen, focusScreen, focusOwnScreen, setRemoteScreen, removeRemoteScreen, handleMediaState, handleScreenViewers, handleScreenLayers, setScreenFit, handleScreenQuality, handleLayersWanted, setScreenChoice, viewersOf, resetRemoteMedia, settleWatches } from './voice/screens'
-import { connectionLost, endWaits } from './voice/awaited'
+import { watchScreen, unwatchScreen, focusScreen, focusOwnScreen, setRemoteScreen, removeRemoteScreen, handleMediaState, handleScreenViewers, handleScreenLayers, setScreenFit, handleScreenQuality, handleLayersWanted, setScreenChoice, viewersOf, forgetAnnouncedMedia, dropRemoteStreams, resetRemoteMedia, settleWatches } from './voice/screens'
 import { updateUser, setVoiceRooms, syncSpeakingVisibility, joinedAtOf, setVoiceSnapshot, handleVoiceStateUpdate, handleSpeakingEvent, handleMuteState, muteStateOf, isSpeaking, setChannel, disconnect } from './voice/room'
 import { setCameraSize } from './voice/cameraFit'
 import { installStage } from './voice/cameras'
@@ -78,8 +77,6 @@ function exposedState(cs: VoiceState, stage: ReturnType<typeof installStage>) {
     localAudioStream: cs.localAudioStream,
     remoteScreenStream: cs.remoteScreenStream,
     channelUsers: cs.channelUsers,
-    awaited: cs.awaited,
-    seatLost: cs.seatLost,
     roomStartedAt: cs.roomStartedAt,
     talkReactions: cs.talkReactions,
     speakingUsers: cs.speakingUsers
@@ -128,6 +125,8 @@ function exposedActions(cs: VoiceState) {
     setScreenFit: bind(setScreenFit),
     setCameraSize: bind(setCameraSize),
     viewersOf: bind(viewersOf),
+    forgetAnnouncedMedia: bind(forgetAnnouncedMedia),
+    dropRemoteStreams: bind(dropRemoteStreams),
     resetRemoteMedia: bind(resetRemoteMedia),
     settleWatches: bind(settleWatches),
     setUserVideoStream: bind(setUserVideoStream),
@@ -139,8 +138,6 @@ function exposedActions(cs: VoiceState) {
     setVoiceRooms: bind(setVoiceRooms),
     joinedAtOf: bind(joinedAtOf),
     setVoiceSnapshot: bind(setVoiceSnapshot),
-    connectionLost: bind(connectionLost),
-    endWaits: bind(endWaits),
     handleVoiceStateUpdate: bind(handleVoiceStateUpdate),
     handleSpeakingEvent: bind(handleSpeakingEvent),
     handleMuteState: bind(handleMuteState),

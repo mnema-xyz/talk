@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test'
-import { apiFetch, responseString, responseUserId, suiteMember, leaveTalks, audioDecodedIn, leaveAndClose, observeFor } from './helpers'
+import { apiFetch, responseString, suiteMember, leaveTalks, audioDecodedIn, leaveAndClose } from './helpers'
 import { test, expect } from './fixtures'
 
 const ADMIN_USER = process.env.E2E_ADMIN_USER || 'cool_guy'
@@ -10,13 +10,10 @@ const suffix = Date.now().toString(36)
 
 // The e2e build (MNEMA_E2E=1) lets a page shorten the media key lifetimes; a
 // release build ignores this value. See web/src/lib/media/lifetime.ts.
-interface Timing { rotateMs: number, rotateJitterMs: number, absentMs: number, heartbeatMs: number, maintenanceMs: number }
-const NEVER = 3_600_000
-const live: Timing = { rotateMs: NEVER, rotateJitterMs: 0, absentMs: NEVER, heartbeatMs: 1000, maintenanceMs: 250 }
-
-const setTiming = (page: Page, timing: Timing) => page.addInitScript((value) => {
-  (window as unknown as { __MNEMA_MEDIA_TIMING__: unknown }).__MNEMA_MEDIA_TIMING__ = value
-}, timing)
+// The server takes the renewal of a member's key at most once a minute.
+const renewSoon = (page: Page) => page.addInitScript(() => {
+  (window as unknown as { __MNEMA_MEDIA_TIMING__: unknown }).__MNEMA_MEDIA_TIMING__ = { rotateMs: 62_000, rotateJitterMs: 0, maintenanceMs: 250 }
+})
 
 async function signIn(page: Page, username: string, password: string) {
   await page.goto('/')
@@ -39,9 +36,7 @@ async function safetyCode(page: Page): Promise<string | null> {
 
 const opened: BrowserContext[] = []
 
-// The member with the lowest id commits (removes, rotates), so the roles follow
-// the ids that this run's accounts happened to get.
-async function setup(browser: Browser, committerTiming: Timing, otherTiming: Timing, channel: string) {
+async function setup(browser: Browser, channel: string) {
   const contexts = await Promise.all([0, 1].map(() => browser.newContext({ permissions: ['microphone', 'camera'] })))
   opened.push(...contexts)
   const [adminCtx, memberCtx] = contexts as [typeof contexts[0], typeof contexts[0]]
@@ -57,11 +52,8 @@ async function setup(browser: Browser, committerTiming: Timing, otherTiming: Tim
     expect((await apiFetch(member, 'POST', '/api/auth/register', { username: suiteMember.username, password: suiteMember.password, invite_code: responseString(invite, 'code') })).status).toBe(201)
     suiteMember.registered = true
   }
-  const adminId = responseUserId(await apiFetch(admin, 'GET', '/api/auth/me'))
-  const memberId = responseUserId(await apiFetch(member, 'GET', '/api/auth/me'))
-  const [committer, other] = adminId < memberId ? [admin, member] : [member, admin]
-  await setTiming(committer, committerTiming)
-  await setTiming(other, otherTiming)
+  await renewSoon(admin)
+  await renewSoon(member)
   await admin.reload()
   await member.reload()
   const sidebarVoice = (page: Page) => page.locator('[data-channel-type="voice"]', { hasText: channel })
@@ -70,7 +62,7 @@ async function setup(browser: Browser, committerTiming: Timing, otherTiming: Tim
   for (const page of [admin, member]) {
     await expect.poll(() => page.evaluate(() => window.__pcs.at(-1)?.connectionState), { timeout: 20_000 }).toBe('connected')
   }
-  return { adminCtx, memberCtx, committer, other, pages: [committer, other] as Page[] }
+  return { adminCtx, memberCtx, pages: [admin, member] }
 }
 
 const hearEachOther = async (pages: Page[]) => {
@@ -87,53 +79,26 @@ async function sameCode(pages: Page[], not: string | null = null) {
     const [one, two] = codes
     agreed = one && one === two && one !== not ? one : null
     return agreed
-  }, { timeout: 30_000 }).not.toBeNull()
+  }, { timeout: 100_000 }).not.toBeNull()
   return agreed as unknown as string
 }
 
 test.describe.configure({ mode: 'serial' })
 test.afterEach(() => leaveAndClose(opened))
 
-test('the media key rotates on its own and audio keeps flowing across it', async ({ browser }) => {
-  const timing = { ...live, rotateMs: 7000 }
-  const { adminCtx, memberCtx, committer, pages } = await setup(browser, timing, timing, `Rotate ${suffix}`)
+test('the media key is renewed on its own and audio keeps flowing across it', async ({ browser }) => {
+  test.setTimeout(300_000)
+  const { adminCtx, memberCtx, pages } = await setup(browser, `Rotate ${suffix}`)
   await hearEachOther(pages)
-  const connections = await committer.evaluate(() => window.__pcs.length)
-  // Over several rotations both members agree on each epoch's code and hear each other.
+  const connections = await pages[0]?.evaluate(() => window.__pcs.length)
+  // Each of the two renews its key once: both agree on each new code and hear each other.
   let code = await sameCode(pages)
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     code = await sameCode(pages, code)
     await hearEachOther(pages)
   }
   // No reconnect was needed for any of it.
-  expect(await committer.evaluate(() => window.__pcs.length)).toBe(connections)
-  await leaveTalks(pages)
-  await adminCtx.close()
-  await memberCtx.close()
-})
-
-test('a member that showed no sign of life is rekeyed out and is let back in when it returns', async ({ browser }) => {
-  // The other member never sends a heartbeat (as a frozen tab would not).
-  const { adminCtx, memberCtx, committer, other, pages } = await setup(
-    browser,
-    { ...live, absentMs: 5000 },
-    { ...live, heartbeatMs: NEVER },
-    `Absent ${suffix}`,
-  )
-  await hearEachOther(pages)
-  const before = await sameCode(pages)
-  // The committer removes the silent one: its group changes, the other holds none.
-  await expect.poll(() => safetyCode(committer), { timeout: 30_000 }).not.toBe(before)
-  // The silent member returns (reloads, now alive) and is let in with fresh keys.
-  await setTiming(other, { ...live, absentMs: 5000 })
-  await other.reload()
-  await expect.poll(() => other.evaluate(() => window.__pcs.at(-1)?.connectionState), { timeout: 30_000 }).toBe('connected')
-  const back = await sameCode(pages, before)
-  await hearEachOther(pages)
-  // It now beats, so it stays: the code holds well past the absence limit.
-  await observeFor(committer, 9000)
-  expect(await sameCode(pages)).toBe(back)
-  await hearEachOther(pages)
+  expect(await pages[0]?.evaluate(() => window.__pcs.length)).toBe(connections)
   await leaveTalks(pages)
   await adminCtx.close()
   await memberCtx.close()

@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/auth"
 	"github.com/mnema-xyz/talk/v3/internal/bot"
 	"github.com/mnema-xyz/talk/v3/internal/chat/blocks"
@@ -23,6 +24,7 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/later"
 	"github.com/mnema-xyz/talk/v3/internal/poll"
 	"github.com/mnema-xyz/talk/v3/internal/ws"
+	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
 )
 
 // Entry is one event type. Payload is set when the event is a domain type
@@ -47,7 +49,7 @@ func (e Entry) shape() reflect.Type {
 
 // All is every event type the server publishes.
 func All() []Entry {
-	return slices.Concat(members(), messageEvents(), channels(), talks(), moderation(), others())
+	return slices.Concat(members(), messageEvents(), channels(), talks(), mediaGroup(), moderation(), others())
 }
 
 // Members and presence.
@@ -110,9 +112,9 @@ func talks() []Entry {
 		{Event: wire.ScreenQuality{}},
 		{Event: wire.ScreenLayersWanted{}},
 		{Event: wire.CamerasCapped{}},
-		{Event: wire.MediaHandshake{}},
 		{Event: ws.WebrtcOffer{}},
 		{Event: (*ws.WebrtcCandidate)(nil)},
+		{Event: wire.WebrtcKept{}},
 		{Event: wire.TalkMoved{}},
 		{Event: wire.TalkLeader{}},
 		{Event: wire.TalkReaction{}},
@@ -120,6 +122,30 @@ func talks() []Entry {
 		{Event: wire.StageTalkPower{}},
 		{Event: dm.DMCallRing{}},
 		{Event: dm.DMCallEnd{}},
+	}
+}
+
+// inTalk is how a message of the media group reaches a page (groupline.ToPage):
+// n counts what the connection was sent since it came in.
+type inTalk[B any] struct {
+	ChannelID uuid.UUID `json:"channel_id" format:"uuid"`
+	N         uint64    `json:"n"`
+	Body      B         `json:"body"`
+}
+
+func told[B events.Event](body B) Entry { return Entry{Event: body, Payload: inTalk[B]{}} }
+
+// The media group of a Talk (doc/talk-lead.md).
+func mediaGroup() []Entry {
+	return []Entry{
+		told(groupline.Room{}),
+		told(groupline.Refused{}),
+		told(groupline.Seat{}),
+		told(groupline.Lead{}),
+		told(groupline.Taken{}),
+		told(groupline.Proposal{}),
+		told(groupline.Heard{}),
+		told(groupline.Later{}),
 	}
 }
 

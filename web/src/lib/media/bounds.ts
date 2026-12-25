@@ -1,8 +1,3 @@
-// One handshake must survive base64 inside a 64 KiB WebSocket frame.
-// The server rejects anything larger than HANDSHAKE_MAX_BYTES.
-export const HANDSHAKE_MAX_BYTES = 32 * 1024
-export const HANDSHAKE_MAX_CHARS = 48_000
-
 // How long the previous epoch of the same group still opens frames after the
 // group moved on (a commit in flight to the slowest member), then its key and
 // verifier set are dropped. A member removed by that commit cannot inject
@@ -13,15 +8,12 @@ export const PREVIOUS_EPOCH_MS = 30_000
 // epoch it left for this long, so receivers have the commit before the first
 // frame of the new epoch reaches them. Never after a removal.
 export const SEND_GRACE_MS = 1500
-// How long a member without a group (regrouping, or removed and waiting to be
-// let in again) goes on sealing with its last keys before it sends nothing.
-export const STALE_SEAL_MS = 10_000
 
 // Time-based key lifecycle (see SECURITY.md, "Key lifetime").
-// The committer advances the epoch with a path commit once the epoch is this
-// old, even if nobody joined or left, so a key never lives longer than this.
+// Every member renews its own key once it is this old, by a commit when it leads,
+// else by a proposal. Each renewal is a new key for everybody.
 export const ROTATE_MS = 30 * 60_000
-// Each epoch draws its own delay in ROTATE_MS +- this, so Talks do not rotate in lockstep.
+// Each page draws its own delay in ROTATE_MS +- this, so that a Talk does not renew all its keys at once.
 export const ROTATE_JITTER_MS = 2 * 60_000
 // A member that showed no sign of life for this long is removed from the group.
 export const ABSENT_MS = 20 * 60_000
@@ -33,16 +25,12 @@ export const MAINTENANCE_MS = 30_000
 export interface MediaTiming {
   rotateMs: number
   rotateJitterMs: number
-  absentMs: number
-  heartbeatMs: number
   maintenanceMs: number
 }
 
 export const DEFAULT_TIMING: MediaTiming = {
   rotateMs: ROTATE_MS,
   rotateJitterMs: ROTATE_JITTER_MS,
-  absentMs: ABSENT_MS,
-  heartbeatMs: HEARTBEAT_MS,
   maintenanceMs: MAINTENANCE_MS,
 }
 

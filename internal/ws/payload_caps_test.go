@@ -8,7 +8,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v3/internal/events"
 	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
 )
 
 func frameOf(eventType string, payloadBytes int) []byte {
@@ -38,8 +40,12 @@ func TestPayloadCapsPerEventType(t *testing.T) {
 	if payloadCap("typing") != smallEventPayload || payloadCap("voice_speaking") != smallEventPayload {
 		t.Fatal("ordinary events must stay small")
 	}
-	for _, typ := range []string{"webrtc_answer", "media_handshake"} {
-		if payloadCap(typ) != maxMessageBytes {
+	// The largest join, offer and commit the group takes have to fit.
+	for typ, want := range map[string]int{
+		"webrtc_answer": 64 << 10, events.ClientVoiceJoin: 2 << 10, groupline.KindOffer: 2 << 10,
+		groupline.KindPropose: 8 << 10, groupline.KindCommit: 128 << 10, groupline.KindProof: smallEventPayload,
+	} {
+		if payloadCap(typ) != want {
 			t.Fatalf("%s cap = %d", typ, payloadCap(typ))
 		}
 	}
@@ -123,24 +129,27 @@ func TestUserBudgetIsSharedAcrossConnections(t *testing.T) {
 	}
 }
 
-func TestUserHandshakeBudgetCoversAllSocketsOfTheAccount(t *testing.T) {
+func TestTheBudgetOfTheMediaGroupCoversAllSocketsOfTheAccount(t *testing.T) {
 	var u userBudgets
 	id := uuid.New()
 	now := time.Now()
 	allowed := 0
-	// Two sockets would each get maxHandshakesPerSec; together they share it.
-	for range 2 * maxHandshakesPerSec {
-		if u.allowEvent(id, handshakeEvent, 1<<10, now) {
+	for i := range 2 * maxGroupPerSec {
+		if u.allowEvent(id, []string{groupline.KindBeat, groupline.KindProof}[i%2], 1<<10, now) {
 			allowed++
 		}
 	}
-	if allowed != maxHandshakesPerSec {
-		t.Fatalf("account relayed %d handshakes in a second, want %d", allowed, maxHandshakesPerSec)
+	if allowed != maxGroupPerSec {
+		t.Fatalf("an account sent %d messages in a second, want %d", allowed, maxGroupPerSec)
 	}
-	if u.allowEvent(id, handshakeEvent, maxHandshakeBytesPerSec, now.Add(time.Second)) != true {
-		t.Fatal("one big handshake at the byte budget must pass")
+	// All 150 members let in within a second, with commits of the largest size.
+	later := now.Add(time.Second)
+	for i := range (maxTalkMembers + groupline.MaxAdds - 1) / groupline.MaxAdds {
+		if !u.allowEvent(id, groupline.KindCommit, 125<<10, later) {
+			t.Fatalf("commit %d of an honest lead was refused", i+1)
+		}
 	}
-	if u.allowEvent(id, handshakeEvent, 1, now.Add(time.Second)) {
+	if u.allowEvent(id, groupline.KindCommit, 125<<10, later) {
 		t.Fatal("bytes beyond the shared budget were admitted")
 	}
 	if !u.allowEvent(id, "webrtc_answer", 10, now) {

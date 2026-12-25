@@ -4,7 +4,7 @@ import { toRaw } from 'vue'
 import { screenAudioConstraints } from './useWebRTC'
 import { useToastStore } from '../../stores/toast'
 import { streamBitrate, DEFAULT_STREAM_QUALITY } from '../lib/streamQuality'
-import { installHarness, FakeAudioContext, fakeSender, fakeStream, grantMic, joined, negotiate, stubDisplayMedia } from './useWebRTC.harness.fixture'
+import { installHarness, FakeAudioContext, fakeSender, fakeStream, grantMic, joined, negotiate, stubDisplayMedia, comesBack } from './useWebRTC.harness.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
 vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
@@ -207,7 +207,7 @@ describe('screen share with audio', () => {
     stubDisplayMedia(display)
     await rtc.startScreenShare()
 
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const fresh = await negotiate()
     expect(present(fresh.senders[0]).track).toBe(sentMic)
     expect(present(fresh.senders[1]).track).toBe(present(display.getVideoTracks()[0]))
@@ -340,7 +340,7 @@ describe('stream quality of my own share', () => {
     voice.setScreenQuality({ resolution: 720, fps: 15 })
     await new Promise(r => setTimeout(r, 0))
 
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const screen = present((await negotiate()).senders[1])
     await vi.waitFor(() => expect(screen.setParameters).toHaveBeenCalled())
     const enc = present(lastParams(screen).encodings[0])

@@ -17,14 +17,12 @@ clock.now = () => Date.now()
 // The real call loads the group stack. Tests that need it install their own.
 installMediaCall({
   start() {},
-  roster() {},
+  enter: async () => ({ state: null, package: 'cGFja2FnZQ==' }),
+  lost() {},
   receive() {},
-  resume() {},
+  answered() {},
   stop() {},
-  onKey() {},
-  onWire() {},
-  onNotice() {},
-  onVerification() {},
+  listen() {},
   protectSender: () => true,
   prepareIncoming: () => true,
   protectIncoming: () => true,

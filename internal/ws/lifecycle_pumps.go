@@ -23,6 +23,7 @@ func (c *Client) readPump() {
 	c.conn.SetReadLimit(maxMessageBytes)
 	_ = c.conn.SetReadDeadline(time.Now().Add(pongWait))
 	c.conn.SetPongHandler(func(string) error {
+		c.sawSign(false)
 		return c.conn.SetReadDeadline(time.Now().Add(pongWait))
 	})
 
@@ -41,6 +42,7 @@ func (c *Client) dispatchFrame(budget *eventBudget, message []byte) bool {
 	if c.ending.Load() {
 		return true // being banned or kicked: the notice flushes, nothing is acted on
 	}
+	c.sawSign(true)
 	// Per-connection flood guard: excess events are dropped.
 	now := time.Now()
 	if !budget.allowFrame(now) {
@@ -62,9 +64,15 @@ func (c *Client) dispatchFrame(budget *eventBudget, message []byte) bool {
 	if err := json.Unmarshal(message, &ev); err != nil {
 		return true
 	}
-	if budget.allowEvent(ev.Type, len(ev.Payload), now) && c.userAllowsEvent(ev.Type, len(ev.Payload), now) {
-		c.handle(ev.Type, ev.Payload)
+	if !budget.allowEvent(ev.Type, len(ev.Payload), now) {
+		return true
 	}
+	if !c.userAllowsEvent(ev.Type, len(ev.Payload), now) {
+		// A page counts on every message of the media group being heard. Rather
+		// than miss one, it has to connect again and learn where the group is.
+		return !isGroupEvent(ev.Type)
+	}
+	c.handle(ev.Type, ev.Payload)
 	return true
 }
 
@@ -116,6 +124,7 @@ func (c *Client) writePump() {
 
 // writeQueued sends one queued message; false ends the connection.
 func (c *Client) writeQueued(msg []byte) bool {
+	defer c.queued.Add(-int64(len(msg)))
 	_ = c.conn.SetWriteDeadline(time.Now().Add(writeWait))
 	return c.conn.WriteMessage(websocket.TextMessage, msg) == nil
 }
@@ -173,6 +182,7 @@ func (c *Client) sessionExpiry() (<-chan time.Time, func()) {
 }
 
 func (c *Client) writeSessionRevokedClose() {
+	c.shutdown() // the server ends it: nothing of it is kept for a return
 	// Revalidation may run after the previous ping's write deadline expired.
 	// Control writes use their own fresh bounded deadline before teardown.
 	_ = c.conn.WriteControl(websocket.CloseMessage,

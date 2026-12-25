@@ -1,6 +1,5 @@
 import { webcrypto } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { CAPABILITY_BYTES, openCapability, sealCapability } from './capability'
 import { openMedia, type VideoCodec } from './codec'
 import { ReplayWindow, SOURCE_CAMERA, SOURCE_MIC, SOURCE_SCREEN, SOURCE_SCREEN_AUDIO, openFrame, sealFrame, type EpochKeys, type FrameSource } from './frame'
 import { mulberry32 as prng, randomBytes as bytes } from './malformed.fixture'
@@ -96,16 +95,14 @@ describe('malformed media units are refused without throwing', () => {
     }
   })
 
-  it('never opens a unit in the retired version 2 format, and reports it', async () => {
+  it('never opens a unit in the retired version 2 format', async () => {
     const v3 = await sealedUnit()
     // A version 3 unit presented as version 2, and unknown versions.
-    let legacy = 0
     for (const version of [0x32, 0x00, 0x31, 0x34, 0x4d, 0xff]) {
       const other = v3.slice()
       other[1] = version
-      await expect(tryOpen(other, { onLegacy: () => { legacy++ } })).resolves.toBeNull()
+      await expect(tryOpen(other)).resolves.toBeNull()
     }
-    expect(legacy).toBe(1)
     // A version 2 layout (no line byte) with the version 2 magic.
     const v2 = new Uint8Array(v3.byteLength - 1)
     v2.set(v3.subarray(0, 14))
@@ -156,31 +153,6 @@ describe('malformed media units are refused without throwing', () => {
           expect(result).toBeNull()
         }
       }
-    }
-  })
-
-  it('refuses capability messages that are random, truncated, extended or changed', async () => {
-    const random = prng(SEED + 6)
-    const group = Uint8Array.of(1, 2, 3)
-    const wire = await sealCapability(alice.signer, group, 'alice')
-    if (!wire) throw new Error('expected a capability')
-    expect(wire.byteLength).toBe(CAPABILITY_BYTES)
-    await expect(openCapability(alice.verifier, group, 'alice', wire)).resolves.toBe(1)
-    // Another member's key, another group, another user.
-    await expect(openCapability(bob.verifier, group, 'alice', wire)).resolves.toBeNull()
-    await expect(openCapability(alice.verifier, Uint8Array.of(9), 'alice', wire)).resolves.toBeNull()
-    await expect(openCapability(alice.verifier, group, 'bob', wire)).resolves.toBeNull()
-    for (let length = 0; length < wire.byteLength; length++) {
-      await expect(openCapability(alice.verifier, group, 'alice', wire.slice(0, length))).resolves.toBeNull()
-    }
-    await expect(openCapability(alice.verifier, group, 'alice', new Uint8Array([...wire, 0]))).resolves.toBeNull()
-    for (let at = 0; at < wire.byteLength; at++) {
-      const copy = wire.slice()
-      copy[at] = (copy[at] as number) ^ (1 + Math.floor(random() * 255))
-      await expect(openCapability(alice.verifier, group, 'alice', copy)).resolves.toBeNull()
-    }
-    for (let i = 0; i < 100; i++) {
-      await expect(openCapability(alice.verifier, group, 'alice', bytes(random, Math.floor(random() * 120)))).resolves.toBeNull()
     }
   })
 })

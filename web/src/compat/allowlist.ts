@@ -21,4 +21,6 @@ export const newEndpoints: ReadonlyArray<{ method: string, path: string, expectO
 /** WebSocket events added since the oldest baseline. A client ignores unknown names, so an entry says the app copes without it. */
 // interaction_modal: an older server opens no bot forms, so the dialog simply never shows.
 // interaction_deferred: an older server never says a bot acknowledged; the wait then ends by its timeout.
-export const newEvents: readonly string[] = ['reports_open', 'interaction_modal', 'interaction_deferred']
+// The messages of the media group: only a server that knows media: 2 is asked for them, and a page leaves one that does not answer with media_room.
+// webrtc_kept: without it the next webrtc_offer is that of a new media connection, as after every reconnect so far.
+export const newEvents: readonly string[] = ['reports_open', 'interaction_modal', 'interaction_deferred', 'webrtc_kept', 'media_room', 'media_refused', 'media_seat', 'media_lead', 'media_commit', 'media_proposal', 'media_beat', 'media_later']

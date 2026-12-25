@@ -60,7 +60,9 @@ func hubSizes(h *Hub) map[string]int {
 	s["chosen"], s["profiles"], s["voice"] = len(h.chosen), len(h.profiles), len(h.voice)
 	s["rooms"], s["grace"], s["voiceSince"] = len(h.rooms), len(h.grace), len(h.voiceSince)
 	s["seatClasses"], s["voiceMute"], s["roomSince"] = len(h.seatClasses), len(h.voiceMute), len(h.roomSince)
+	s["kept"] = len(h.kept)
 	h.mu.RUnlock()
+	s["groups"] = h.groups.Len()
 	lock := func(name string, f func() int) { s[name] = f() }
 	lock("voiceGate", func() int { h.voiceGate.mu.Lock(); defer h.voiceGate.mu.Unlock(); return len(h.voiceGate.m) })
 	lock("voiceTimes", func() int { h.vtimes.mu.Lock(); defer h.vtimes.mu.Unlock(); return len(h.vtimes.m) })

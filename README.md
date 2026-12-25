@@ -257,9 +257,9 @@ Details: [Browsers in product-status.md](doc/product-status.md#browsers).
   group: microphone, camera, screen video and screen audio. Keys rotate about
   every 30 minutes, every sealed frame is signed by its sender, and a **safety code**
   in the connection details lets members compare keys out of band.
-  The old media frame format 2 is gone in 1.2: only format 3 is sealed or
-  opened, so a client that old must be reloaded or updated
-  ([doc/upgrade.md](doc/upgrade.md#calls-and-the-security-floor)).
+  The server puts the changes of the keys in order but never has one
+  ([doc/talk-lead.md](doc/talk-lead.md)). Pages from before 3.4 cannot join a Talk
+  until they are loaded again ([doc/upgrade.md](doc/upgrade.md#talks-reload-every-open-window-340)).
 - **Invite-only.** There is no public registration. Admins can change an
   invite's expiry and use limit later, or remove them. An optional vanity link
   (`/join/your-community`) lets the Owner offer an open door: while active,

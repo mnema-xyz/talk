@@ -13,7 +13,7 @@ import (
 	"github.com/mnema-xyz/talk/v3/internal/metrics"
 	"github.com/mnema-xyz/talk/v3/internal/perm"
 	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
 )
 
 // Client is one WebSocket connection.
@@ -21,7 +21,9 @@ type Client struct {
 	hub  *Hub
 	conn *websocket.Conn
 	send chan []byte
-	User auth.User
+	// queued is how many bytes wait in send (see maxQueuedBytes).
+	queued atomic.Int64
+	User   auth.User
 	// connID names this connection in the log and log binds it (see nameConn).
 	connID string
 	log    *slog.Logger
@@ -41,10 +43,8 @@ type Client struct {
 	// revalidateFails counts consecutive revalidation database errors.
 	revalidateFails int
 	closeOnce       sync.Once
-	// policyMu serialises applyMediaPolicy for this member.
-	policyMu sync.Mutex
-	// closing is set by the first deliver that finds the buffer full, so a
-	// slow client's later events don't each start another close.
+	// closing is set by the first deliver that finds the buffer full: nothing
+	// is delivered after that, and later events don't each start another close.
 	closing atomic.Bool
 	// ending is set when the account is being banned or kicked: the
 	// connection stays open for the notice but no longer acts (see
@@ -84,10 +84,15 @@ type Client struct {
 	// across its WebSocket reconnects, which tell a takeover's victim
 	// (whose resume is refused) from the taker (whose resume is not).
 	tab string
-	// sfuPeer is this connection's own media peer. Another connection of the
-	// same user (reconnect, second tab) gets its own, and tearing this one
-	// down never touches the other.
-	sfuPeer *sfu.Peer
+	// media is this connection's own media connection. Another connection of
+	// the same user (second tab) gets its own, and tearing this one down never
+	// touches the other.
+	media *mediaLink
+
+	// group names the connection in the media group of its Talk, 0 while it is
+	// in none. seen is the last sign of life it gave there.
+	group groupline.Conn
+	seen  time.Time
 
 	// typing is when a typing notice was last relayed, per channel.
 	typing map[uuid.UUID]time.Time
@@ -135,9 +140,15 @@ func (c *Client) shutdown() {
 }
 
 // deliver queues data for c; a client whose buffer is full is too slow to keep
-// up and gets disconnected rather than blocking everyone else.
+// up and gets disconnected rather than blocking everyone else. From then on it
+// gets nothing more: what it does get has no gap.
 func (c *Client) deliver(data []byte) {
 	if c.closed.Load() {
+		return
+	}
+	size := int64(len(data))
+	if queued := c.queued.Add(size); c.closing.Load() || (queued > maxQueuedBytes && queued > size) {
+		c.dropSlow()
 		return
 	}
 	select {
@@ -151,6 +162,11 @@ func (c *Client) deliver(data []byte) {
 // dropSlow disconnects a client that cannot keep up, once.
 func (c *Client) dropSlow() {
 	metrics.WSDropped.With("slow_client").Inc()
+	c.closeSoon()
+}
+
+// closeSoon closes the connection without waiting for it, once.
+func (c *Client) closeSoon() {
 	if c.closing.CompareAndSwap(false, true) {
 		safego.GoConn(c.panics(), "ws_close", safego.Abandon, c.close)
 	}
@@ -258,10 +274,12 @@ func (c *Client) setVoiceLocked(ch *uuid.UUID) {
 	c.mu.Lock()
 	was := c.voiceCh
 	c.voiceCh = ch
-	c.seat = 0
+	c.seat, c.group = 0, 0
 	c.speaking = false
 	if ch == nil {
-		c.sfuPeer = nil
+		c.media = nil
+	} else {
+		c.seen = time.Now() // from here on the seat can be held (graceLeft)
 	}
 	c.mu.Unlock()
 	c.hub.moveRoomLocked(c, was, ch)
@@ -291,18 +309,6 @@ func (c *Client) seatStamp() uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.seat
-}
-
-func (c *Client) setPeer(p *sfu.Peer) {
-	c.mu.Lock()
-	c.sfuPeer = p
-	c.mu.Unlock()
-}
-
-func (c *Client) peer() *sfu.Peer {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.sfuPeer
 }
 
 const (

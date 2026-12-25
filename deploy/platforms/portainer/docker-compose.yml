@@ -20,7 +20,7 @@ x-logging: &default-logging
 
 services:
   app:
-    image: ${MNEMA_IMAGE:-ghcr.io/mnema-xyz/mnema-talk:3.3}
+    image: ${MNEMA_IMAGE:-ghcr.io/mnema-xyz/mnema-talk:3.4}
     restart: unless-stopped
     ports:
       - "${PUBLISH_ADDR:-127.0.0.1}:${PORT:-8080}:8080/tcp"

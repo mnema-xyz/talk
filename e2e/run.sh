@@ -76,8 +76,10 @@ pg() { "${PG_BIN:+$PG_BIN/}$1" "${@:2}"; }
 cleanup() {
   status=$?
   if [ -n "$SERVER_PID" ]; then
-    kill "$SERVER_PID" 2>/dev/null || true
+    rm -f "$E2E_SERVER_DIR/restart"
+    kill "$(cat "$E2E_SERVER_DIR/pid")" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
+    rm -rf "$E2E_SERVER_DIR"
   fi
   if [ "$status" -ne 0 ] && [ -f "$LOG" ]; then
     echo "--- server log (last 60 lines) ---" >&2
@@ -137,8 +139,13 @@ else
 fi
 
 echo "==> starting server on 127.0.0.1:$APP_PORT"
+# A spec restarts the server as an update does (tests/server-restart.ts): it writes into $E2E_SERVER_DIR/restart for how
+# many seconds the server stays away, and ends the process whose id is in $E2E_SERVER_DIR/pid.
+export E2E_SERVER_DIR; E2E_SERVER_DIR="$(mktemp -d)"
+: >"$LOG"
 # env -i keeps a developer's .env/shell secrets out of the test server.
-env -i PATH="$PATH" HOME="$HOME" \
+run_server() {
+  env -i PATH="$PATH" HOME="$HOME" \
   APP_ENV=development \
   PORT="$APP_PORT" BIND_ADDR=127.0.0.1 \
   PUBLIC_URL="http://127.0.0.1:$APP_PORT" \
@@ -153,7 +160,19 @@ env -i PATH="$PATH" HOME="$HOME" \
   WEBRTC_UDP_MUX_PORT="${E2E_WEBRTC_UDP_MUX_PORT:-}" \
   WEBRTC_NAT_1TO1_IP=127.0.0.1 \
   WEBRTC_BUILTIN_TURN=on WEBRTC_BUILTIN_TURN_PORT="$TURN_PORT" \
-  "$BIN" >"$LOG" 2>&1 &
+  "$BIN" >>"$LOG" 2>&1 &
+  echo $! >"$E2E_SERVER_DIR/pid"
+  wait $! || true
+}
+(
+  run_server
+  while [ -s "$E2E_SERVER_DIR/restart" ]; do
+    away="$(cat "$E2E_SERVER_DIR/restart")"
+    rm "$E2E_SERVER_DIR/restart"
+    sleep "$away"
+    run_server
+  done
+) &
 SERVER_PID=$!
 
 for _ in $(seq 1 60); do

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { channelFixture } from '../../test-fixtures.fixture'
-import { grantMic, installHarness, joined, setup } from './useWebRTC.harness.fixture'
+import { grantMic, installHarness, joined, setup, joinOf, comesBack } from './useWebRTC.harness.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
 vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
@@ -21,7 +21,7 @@ describe('a lobby join before the realtime socket is up', () => {
     expect(of(sent, 'voice_join')).toEqual([])
     chat.isConnected = true
     await flushPromises()
-    expect(of(sent, 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'lobby' } }])
+    expect(of(sent, 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'lobby', media: 2, tab: expect.any(String) } }])
   })
 
   it('asks for nothing when the member gave up meanwhile', async () => {
@@ -47,13 +47,13 @@ describe('a reconnect during the microphone prompt', () => {
     rtc.rejoinAfterReconnect()
     await grantMic()
     await join
-    expect(of(sent, 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String), busy_reason: true } }])
+    expect(of(sent, 'voice_join')).toEqual([joinOf('ch-1')])
   })
 
   it('resumes the call after its join went out', async () => {
     const { rtc, sent } = await joined()
-    rtc.rejoinAfterReconnect()
-    expect(of(sent, 'voice_join').at(-1)).toEqual({ type: 'voice_join', payload: { channel_id: 'ch-1', resume: true, tab: expect.any(String) } })
+    await comesBack(rtc)
+    expect(of(sent, 'voice_join').at(-1)).toEqual(joinOf('ch-1', { resume: true }))
   })
 })
 
@@ -67,7 +67,7 @@ describe('a resume after the TURN credential may have run out', () => {
       rtc.rejoinAfterReconnect()
       await flushPromises()
       expect(fetchMock).toHaveBeenCalledWith('/api/webrtc/config', expect.anything())
-      expect(of(sent, 'voice_join').at(-1)).toEqual({ type: 'voice_join', payload: { channel_id: 'ch-1', resume: true, tab: expect.any(String) } })
+      expect(of(sent, 'voice_join').at(-1)).toEqual(joinOf('ch-1', { resume: true }))
     } finally {
       vi.useRealTimers()
     }

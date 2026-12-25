@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { test, expect, showFirstRun } from './fixtures'
 import type { Page } from '@playwright/test'
-import { apiFetch } from './helpers'
+import { apiFetch, expectSaved } from './helpers'
 
 // The Owner's first run: a calm "Get started" list under the channel header.
 // Its steps tick from real state, it can be closed and the server menu brings
@@ -61,7 +61,7 @@ test('a fresh community walks its Owner through naming it, inviting people and f
     await shot(page, 'after-02-welcome-rules')
     await admin.locator('#onb-name').fill(COMMUNITY)
     await admin.getByTestId('onboarding-save').click()
-    await expect(admin.locator('#onb-name')).toHaveValue(COMMUNITY)
+    await expectSaved(admin)
     await admin.locator('[data-dialog-close]').click()
     await expect(admin).toBeHidden()
 
@@ -81,12 +81,19 @@ test('a fresh community walks its Owner through naming it, inviting people and f
     await shot(page, 'after-04-invited')
 
     // Closing the list keeps it one click away in the server menu.
+    // The card goes at once, before the server has the choice; a reload that
+    // overtakes the request cancels it, so wait for the answer.
+    const stored = page.waitForResponse(res => res.url().endsWith('/api/admin/first-run') && res.request().method() === 'PUT')
     await card.getByTestId('first-run-hide').click()
     await expect(card).toBeHidden()
+    expect((await stored).ok()).toBe(true)
     await page.reload()
     await expect(page.locator('#main-content')).toBeVisible()
-    await expect(page.getByTestId('first-run')).toHaveCount(0)
     await page.getByRole('button', { name: COMMUNITY }).first().click()
+    // The menu entry says that the list was read again and is closed: only
+    // then does a missing card mean something.
+    await expect(page.getByTestId('menu-first-run')).toBeVisible()
+    await expect(page.getByTestId('first-run')).toHaveCount(0)
     await page.getByTestId('menu-first-run').click()
     await expect(page.getByTestId('first-run')).toBeVisible()
   } finally {

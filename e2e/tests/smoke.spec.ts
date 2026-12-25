@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test'
-import { apiFetch, awaitApiBudget, responseString } from './helpers'
+import type { BrowserContext, Page } from '@playwright/test'
+import { apiFetch, awaitApiBudget, leaveAndClose, responseString } from './helpers'
 import { randomBytes } from 'node:crypto'
 import { test, expect } from './fixtures'
 
@@ -32,9 +32,14 @@ async function signIn(page: Page, username: string, password: string) {
   await expect(dialog).toBeHidden()
 }
 
+// A failed run must not leave the Owner in the Talk: the next spec would meet the "take over the Talk here?" dialog.
+const opened: BrowserContext[] = []
+test.afterEach(() => leaveAndClose(opened))
+
 test('login, chat and talk', async ({ browser }) => {
   const adminCtx = await browser.newContext({ permissions: ['microphone', 'camera'] })
   const userCtx = await browser.newContext({ permissions: ['microphone', 'camera'] })
+  opened.push(adminCtx, userCtx)
   const admin = await adminCtx.newPage()
   const user = await userCtx.newPage()
 

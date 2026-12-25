@@ -129,7 +129,7 @@ func TestAuditRecordsTalkPresence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn.send("voice_join", map[string]any{"channel_id": voice})
+	conn.send("voice_join", voiceJoin(voice))
 	waitForAudit(t, admin, "action=voice.join", 1)
 	conn.send("voice_leave", nil)
 	waitForAudit(t, admin, "action=voice.leave", 1)

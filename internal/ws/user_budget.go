@@ -30,15 +30,15 @@ const (
 type userWindow struct {
 	start          time.Time
 	frames, events int
-	handshakes     int
-	handshakeBytes int
 	answers        int
 	answerBytes    int
+	group          int
+	groupBytes     int
 }
 
-// userBudgets is the per-account, cross-connection flood guard. The
-// media_handshake allowance is shared too, so several sockets of one account in
-// a room cannot add up to a larger fan-out than one.
+// userBudgets is the per-account, cross-connection flood guard. What a page
+// sends for a media group is counted only here, so several sockets of one
+// account cannot add up to a larger fan-out than one.
 type userBudgets struct {
 	mu        sync.Mutex
 	m         map[uuid.UUID]*userWindow
@@ -82,10 +82,10 @@ func (u *userBudgets) allowEvent(userID uuid.UUID, eventType string, payloadLen 
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	w := u.windowLocked(userID, now)
-	if eventType == handshakeEvent {
-		w.handshakes++
-		w.handshakeBytes += payloadLen
-		return w.handshakes <= maxHandshakesPerSec && w.handshakeBytes <= maxHandshakeBytesPerSec
+	if isGroupEvent(eventType) {
+		w.group++
+		w.groupBytes += payloadLen
+		return w.group <= maxGroupPerSec && w.groupBytes <= maxGroupBytesPerSec
 	}
 	if eventType == events.ClientWebrtcAnswer {
 		w.answers++

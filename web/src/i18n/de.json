@@ -1395,9 +1395,10 @@
     "mediaUnsupported": "Dieser Browser kann die Medien eines Talks nicht schützen und kann deshalb nicht beitreten. Nutze Chrome oder Edge ab 137, Safari ab 17 oder Firefox ab 129.",
     "mediaLoadFailed": "Der Teil der App, der die Medien eines Talks schützt, konnte nicht geladen werden. Prüfe deine Verbindung, lade die Seite neu und tritt erneut bei.",
     "mediaUnprotected": "Dieser Browser kann den Talk nicht schützen. Mikrofon, Kamera und Bildschirm bleiben aus.",
-    "mediaRekeyed": "Die Medienschlüssel dieses Talks wurden von jemandem im Talk oder vom Server zurückgesetzt. Der Talk richtet neue Schlüssel selbst ein.",
-    "mediaOutdatedClient": "Jemand in diesem Talk nutzt einen veralteten Mnema-Client, der nicht mehr sicher an Talks teilnehmen kann, deshalb kannst du ihn weder hören noch sehen. Bitte ihn, die App zu aktualisieren oder neu zu laden.",
-    "mediaRefreshed": "Der Talk wurde nach einer Zeit der Inaktivität aufgefrischt. Seine Medienschlüssel wurden erneuert.",
+    "pausedApart": "Die anderen hören und sehen dich gerade nicht, und vielleicht hörst du sie auch nicht. Meist geht das von selbst vorbei. Bleibt es so, verlass den Talk und tritt wieder bei.",
+    "pausedMissing": "Die anderen hören und sehen dich gerade nicht: Jemand, der nicht mehr in diesem Talk ist, könnte noch mithören. Wenn das nicht von selbst aufhört, verlasst alle den Talk und tretet dann wieder bei.",
+    "pausedSilent": "Die anderen hören und sehen dich gerade nicht: Jemand in diesem Talk hat seit längerer Zeit kein Lebenszeichen gegeben. Wenn das nicht von selbst aufhört, verlasst alle den Talk und tretet dann wieder bei.",
+    "pausedOldKeys": "Die anderen hören und sehen dich gerade nicht: Die Schlüssel, die diesen Talk schützen, wurden zu lange nicht erneuert. Wenn das nicht von selbst aufhört, verlasst alle den Talk und tretet dann wieder bei.",
     "noPermission": "Du darfst diesem Talk nicht beitreten oder darin sprechen."
   },
   "audio": {

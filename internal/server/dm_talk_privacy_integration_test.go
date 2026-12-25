@@ -107,7 +107,7 @@ func TestTimeInAConversationsCallIsNotInThePublicVoiceTotal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn.send(events.ClientVoiceJoin, map[string]any{"channel_id": talk})
+	conn.send(events.ClientVoiceJoin, voiceJoin(talk))
 	if _, ok := f.bob.expect(events.DMCallRing, 3*time.Second); !ok {
 		t.Fatal("no ring")
 	}
@@ -133,7 +133,7 @@ func TestTimeInACallWhoseConversationWasDeletedMidCallIsNotInThePublicVoiceTotal
 	if err != nil {
 		t.Fatal(err)
 	}
-	conn.send(events.ClientVoiceJoin, map[string]any{"channel_id": talk})
+	conn.send(events.ClientVoiceJoin, voiceJoin(talk))
 	if _, ok := f.bob.expect(events.DMCallRing, 3*time.Second); !ok {
 		t.Fatal("no ring")
 	}

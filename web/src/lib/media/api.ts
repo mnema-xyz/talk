@@ -1,32 +1,36 @@
+import type { Enter, PageMessage } from './lineMessages'
+import type { StopReason } from './ownClock'
 import type { MediaVerification } from './verify'
 import type { FrameSource } from './frame'
 
-/**
- * Keys changed in a way the member did not ask for: 'removed' by someone else
- * in the call, 'absent' after this browser itself slept and was dropped for silence.
- * 'outdated' is something else: a member sends media in the retired frame
- * format (an old client), which this one drops.
- */
-export type MediaNotice = 'removed' | 'absent' | 'outdated'
+/** What the call has to tell the page. */
+export interface CallListener {
+  /** New keys are in use. */
+  key(): void
+  /** A message of the media group for the server. */
+  send(channelId: string, message: PageMessage): void
+  /** A message of the server is missing: only a new connection helps. */
+  reconnect(): void
+  /** The server let me in and knows nothing of a media group: it is another version than this page. */
+  unanswered(): void
+  /** Why nothing of mine is sent at the moment, or null when it is. Told again and again. */
+  paused(reason: StopReason | null): void
+  /** The safety code of the keys in use, or null while there are none. */
+  verification(verification: MediaVerification | null): void
+}
 
 export interface MediaCall {
   start(channelId: string, userId: string): void
-  /**
-   * Who the server lists in the Talk. `awaited` are members a restarted server
-   * does not list again yet: this member does not take them out of the group while
-   * they are named here. Nobody is let in for being named there, and what others
-   * may do to the group is judged by `ids` alone.
-   */
-  roster(ids: readonly string[], awaited?: readonly string[]): void
-  receive(fromUserId: string, wire: string): void
-  /** Sends a missing key package again after the socket comes back. */
-  resume(): void
+  /** The media group's part of the voice_join to send now on this connection. Null when the call is over or cannot take part. */
+  enter(): Promise<Enter | null>
+  /** The connection to the server is gone. */
+  lost(): void
+  /** A message of the media group; `n` counts them since the last enter. */
+  receive(type: string, n: number, body: unknown): void
+  /** The server answered what I sent at this time of the media clock. */
+  answered(sentAt: number): void
   stop(): void
-  onKey(listener: () => void): void
-  onWire(listener: (channelId: string, wire: string) => void): void
-  onNotice(listener: (notice: MediaNotice) => void): void
-  /** The safety code of the keys in use, or null while there are none. */
-  onVerification(listener: (verification: MediaVerification | null) => void): void
+  listen(listener: CallListener): void
   /**
    * Seals what a sender sends. `source` is what the line carries (microphone,
    * camera, screen, screen sound); it is bound into every frame. `layer` (0..3)
@@ -63,14 +67,12 @@ export interface MediaCall {
 
 const disabled: MediaCall = {
   start() {},
-  roster() {},
+  enter: () => Promise.resolve(null),
+  lost() {},
   receive() {},
-  resume() {},
+  answered() {},
   stop() {},
-  onKey() {},
-  onWire() {},
-  onNotice() {},
-  onVerification() {},
+  listen() {},
   protectSender: () => false,
   prepareIncoming: () => false,
   protectIncoming: () => false,

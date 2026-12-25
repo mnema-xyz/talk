@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -189,6 +190,20 @@ func (m *member) readLoop(conn *websocket.Conn, pc *webrtc.PeerConnection) error
 	}
 }
 
+// voiceJoin asks for a seat without a part in the media group. The package has
+// the form the server asks for, and no page can read more of it, so nobody lets
+// the member into the group. It only counts what arrives.
+func voiceJoin(channel string) map[string]any {
+	pkg := []byte{0, 1, 0, 5, 0, 1, 0, 1} // MLS 1.0, a key package, X25519 and Ed25519
+	for range 3 {
+		key := make([]byte, 32)
+		_, _ = rand.Read(key) // never fails (crypto/rand)
+		key[31] &= 0x3f       // in the usual form: far below 2^255 - 19
+		pkg = append(append(pkg, byte(len(key))), key...)
+	}
+	return map[string]any{"channel_id": channel, "media": 2, "tab": rand.Text(), "group": map[string]any{"package": pkg}}
+}
+
 func run(api *webrtc.API, c viewerConfig, tk token, m *member) error {
 	conn, err := dialVoice(c.base, tk)
 	if err != nil {
@@ -212,7 +227,7 @@ func run(api *webrtc.API, c viewerConfig, tk token, m *member) error {
 		m.candMu.Unlock()
 	}
 	m.startedAt = time.Now()
-	m.send("voice_join", map[string]any{"channel_id": c.channel})
+	m.send("voice_join", voiceJoin(c.channel))
 	if d := iceTimeout(); d > 0 {
 		go m.watchConnect(d)
 	}

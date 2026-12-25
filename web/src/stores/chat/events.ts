@@ -17,6 +17,7 @@ import { useOnboardingStore } from '../onboarding'
 import { useServerFeaturesStore } from '../serverFeatures'
 import { noticeText, kickedText, KICKED_NOTICE_MS } from '../../shared/lib/moderation'
 import { snapshotToMap, applyPresenceUpdate } from '../../shared/lib/presence'
+import type { ServerBodies } from '../../lib/media/lineMessages'
 import { MAX_EPHEMERAL } from './types'
 import { messageAnswer, noteBotAnswer, noteBotDeferral } from './botAnswers'
 import type { Cx } from './state'
@@ -230,13 +231,22 @@ function onMessageDelete(cx: Cx, p: Payload<'message_delete'>) {
   if (cs.activeThread.value?.id === p.id) closeThread(cx)
 }
 
+/** The media group of my Talk, ordered by the server (doc/talk-lead.md). */
+function mediaGroupHandlers() {
+  const pass = <K extends keyof ServerBodies>(type: K) => ({ cs }: Cx, p: Payload<K>) => { cs.webrtc?.onMediaGroup(type, p) }
+  return {
+    media_room: pass('media_room'), media_refused: pass('media_refused'), media_seat: pass('media_seat'), media_lead: pass('media_lead'),
+    media_commit: pass('media_commit'), media_proposal: pass('media_proposal'), media_beat: pass('media_beat'), media_later: pass('media_later'),
+  }
+}
+
 const HANDLERS: Handlers = {
   pong: ({ cs, voiceStore }, p) => {
     cs.socket.lastPongAt = Date.now()
     if (!p?.t) return
-    pingAnswered(cs.socket, p.t)
+    const sentAt = pingAnswered(cs.socket, p.t)
+    if (sentAt !== null) cs.webrtc?.onAnswered(sentAt)
     voiceStore.recordPing(Date.now() - p.t)
-    voiceStore.endWaits()
   },
   server_info: ({ authStore, voiceStore }, p) => {
     const versions = useAppVersionStore()
@@ -329,9 +339,10 @@ const HANDLERS: Handlers = {
   interaction_deferred: ({ cs }, p) => {
     if (p?.interaction_id) noteBotDeferral(cs, { interactionId: p.interaction_id, channelId: p.channel_id })
   },
-  webrtc_offer: ({ cs }, p) => { cs.webrtcOfferHandler?.(p) },
-  webrtc_candidate: ({ cs }, p) => { cs.webrtcCandidateHandler?.(p) },
-  media_handshake: ({ cs }, p) => { cs.mediaHandshakeHandler?.(p) },
+  webrtc_offer: ({ cs }, p) => { void cs.webrtc?.onOffer(p) },
+  webrtc_candidate: ({ cs }, p) => { void cs.webrtc?.onCandidate(p) },
+  webrtc_kept: ({ cs }, p) => { cs.webrtc?.onKept(p) },
+  ...mediaGroupHandlers(),
   voice_snapshot: ({ voiceStore }, p) => voiceStore.setVoiceSnapshot(p),
   voice_state_update: ({ voiceStore }, p) => voiceStore.handleVoiceStateUpdate(p),
   voice_rooms: ({ voiceStore }, p) => voiceStore.setVoiceRooms(p),
@@ -354,9 +365,9 @@ const HANDLERS: Handlers = {
   // An admin removed me from voice; the call ends locally.
   talk_leader: onTalkLeader,
   // Joining a Create-a-Talk lobby opened a Talk: the voice layer joins it.
-  talk_moved: ({ cs }, p) => { cs.talkMovedHandler?.(p) },
+  talk_moved: ({ cs }, p) => { cs.webrtc?.onTalkMoved(p) },
   voice_kicked: ({ cs, voiceStore }, p) => {
-    if (cs.voiceKickedHandler) cs.voiceKickedHandler(p)
+    if (cs.webrtc) cs.webrtc.onKicked(p)
     else if (voiceStore.currentChannelId) voiceStore.disconnect()
   },
   forum_tags_changed: ({ cs }, p) => {

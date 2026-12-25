@@ -291,8 +291,11 @@ export const test = base.extend<{ testContextsClosed: void; apiHeadroom: void; c
       await closeTestContexts(opened)
     }
   }, { auto: true }],
+  // A timeout of its own: without one the wait for the request budget (up to a
+  // minute, depending on what the test before sent) came out of the test's 90 s,
+  // and a test that needs 30 s failed only because of the one before it.
   // eslint-disable-next-line no-empty-pattern
-  apiHeadroom: [async ({}, use) => { await awaitApiHeadroom(); await use() }, { auto: true }],
+  apiHeadroom: [async ({}, use) => { await awaitApiHeadroom(); await use() }, { auto: true, timeout: MAX_WAIT_MS + 5_000 }],
   // eslint-disable-next-line no-empty-pattern
   cspViolations: [async ({}, use) => {
     cspViolations = []

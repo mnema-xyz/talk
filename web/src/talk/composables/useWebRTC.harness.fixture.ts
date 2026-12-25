@@ -4,8 +4,8 @@ import { setActivePinia, createPinia } from 'pinia'
 import { TestTrack, TestStream, present } from '../../media-test.fixture'
 import type { ClientEventPayloads } from '../../types/events'
 import { installMediaCall } from '../../lib/media/api'
-import type { MediaCall, MediaNotice } from '../../lib/media/api'
-import type { MediaVerification } from '../../lib/media/verify'
+import type { CallListener, MediaCall } from '../../lib/media/api'
+import type { Enter } from '../../lib/media/lineMessages'
 import { useWebRTC } from './useWebRTC'
 import { useVoiceStore } from '../../stores/voice'
 import { useChatStore } from '../../stores/chat'
@@ -183,50 +183,51 @@ export let audioElements: HTMLAudioElement[]
 
 export const permissiveMediaCall: MediaCall = {
   start() {},
-  roster() {},
+  enter: async () => GROUP,
+  lost() {},
   receive() {},
-  resume() {},
+  answered() {},
   stop() {},
-  onKey() {},
-  onWire() {},
-  onNotice() {},
-  onVerification() {},
+  listen() {},
   protectSender: () => true,
   prepareIncoming: () => true,
   protectIncoming: () => true,
 }
 
+/** A call that writes down what it is told; `tell` is its listener, to play what the real one would say. */
 export function installRecordingCall(allow = true) {
-  let onKeyListener: (() => void) | null = null
-  let onWireListener: ((channelId: string, wire: string) => void) | null = null
-  let onNoticeListener: ((notice: MediaNotice) => void) | null = null
-  let onVerificationListener: ((verification: MediaVerification | null) => void) | null = null
+  let listener: CallListener | null = null
   let unreadable: ReadonlyMap<string, number> = new Map()
   const call = {
     start: vi.fn(),
-    roster: vi.fn(),
+    enter: vi.fn(async () => GROUP as Enter | null),
+    lost: vi.fn(),
     receive: vi.fn(),
-    resume: vi.fn(),
+    answered: vi.fn(),
     stop: vi.fn(),
-    onKey: vi.fn((listener: () => void) => { onKeyListener = listener }),
-    onWire: vi.fn((listener: (channelId: string, wire: string) => void) => { onWireListener = listener }),
-    onNotice: vi.fn((listener: (notice: MediaNotice) => void) => { onNoticeListener = listener }),
-    onVerification: vi.fn((listener: (verification: MediaVerification | null) => void) => { onVerificationListener = listener }),
+    listen: vi.fn((next: CallListener) => { listener = next }),
     protectSender: vi.fn((_sender: RTCRtpSender, _source: number, _layer?: number, _dtx?: boolean) => allow),
     prepareIncoming: vi.fn((_receiver: RTCRtpReceiver) => allow),
     protectIncoming: vi.fn((_receiver: RTCRtpReceiver | undefined, _senderId: string, _source: number) => allow),
     unreadableSince: vi.fn(() => unreadable),
     reportUnreadable(map: ReadonlyMap<string, number>) { unreadable = map },
-    fireKey() { onKeyListener?.() },
-    fireWire(channelId: string, wire: string) { onWireListener?.(channelId, wire) },
-    fireNotice(notice: MediaNotice = 'removed') { onNoticeListener?.(notice) },
-    fireVerification(verification: MediaVerification | null) { onVerificationListener?.(verification) },
+    get tell() { return present(listener) },
   }
   installMediaCall(call)
   return call
 }
 
+/** The voice_join of this page for a Talk. */
+export const joinOf = (channelId: string, how: Partial<ClientEventPayloads['voice_join']> = {}) => ({ type: 'voice_join', payload: { channel_id: channelId, media: 2, tab: expect.any(String), group: GROUP, ...how } })
 
+/** The socket is back, and the page sends its resume. */
+export async function comesBack(rtc: ReturnType<typeof useWebRTC>) {
+  rtc.rejoinAfterReconnect()
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+}
+
+/** The media group's part of a voice_join, as the fake calls make it. */
+export const GROUP: Enter = { state: null, package: 'cGFja2FnZQ==' }
 
 export function setup() {
   const chat = useChatStore()
@@ -370,8 +371,15 @@ export function installHarness() {
       el.play = vi.fn(async () => {})
       el.pause = vi.fn()
       // The DOM would only accept a real MediaStream here.
-      Object.defineProperty(el, 'srcObject', { value: null, writable: true })
-      audioElements.push(el)
+      let stream: unknown = null
+      Object.defineProperty(el, 'srcObject', {
+        get: () => stream,
+        set(next: unknown) {
+          // A player kept ready is none of the call's before it gets its first voice.
+          if (next && !audioElements.includes(el)) audioElements.push(el)
+          stream = next
+        }
+      })
       return el
     })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ ice_servers: [] }) }))

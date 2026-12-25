@@ -6,10 +6,10 @@ import {
   defaultPaddingConfig,
   encode,
   generateKeyPackage,
-  generateKeyPackageWithKey,
   isDefaultCredential,
   getCiphersuiteImpl,
   mlsMessageEncoder,
+  leafNodeSources,
   nodeTypes,
   protocolVersions,
   zeroOutUint8Array,
@@ -21,11 +21,9 @@ import {
   type KeyPackage,
   type Lifetime,
   type PrivateKeyPackage,
-  type SignatureKeyPair,
-  type MlsMessage,
   wireformats,
 } from 'ts-mls'
-import { HANDSHAKE_MAX_BYTES, mediaUserId } from './bounds'
+import { mediaUserId } from './bounds'
 import { importFrameVerifier } from './frame'
 
 let suitePromise: Promise<CiphersuiteImpl> | null = null
@@ -55,31 +53,18 @@ const authService: AuthenticationService = {
 }
 
 /**
- * Key packages made by ts-mls 1.x carry the lifetime 0 .. 2^63-1, and 1.x never
- * checked a lifetime against `maximumTotalLifetime`; 2.x does. A call that still
- * has a 1.x member (a tab that has not reloaded since the update) must be able
- * to add or join it, so the length of a lifetime is not limited. Receivers do
- * not check the lifetime's dates either (`validateLifetimeOnReceive` stays off).
- * Remove this, and OPEN_LIFETIME, once no 1.x client is left in calls.
+ * A package is good for one join and the group renews its keys itself, so no
+ * date may make a client with a wrong clock fail to add or join: the library's
+ * own default is a window of about two weeks, and it refuses longer ones.
  */
 const MAX_LIFETIME = 2n ** 63n - 1n
-
-/**
- * Our packages keep the 1.x lifetime too: a package is good for one join and
- * the group rotates it itself, so no date may make a client with a wrong clock
- * fail to add or join (2.x's own default is a window of about two weeks).
- */
 const OPEN_LIFETIME: Lifetime = { notBefore: 0n, notAfter: MAX_LIFETIME }
 
-type OwnKeyPackage = { publicPackage: KeyPackage, privatePackage: PrivateKeyPackage }
+/** A key package of mine, with what only I may have. */
+export interface OwnPackage { publicPackage: KeyPackage, privatePackage: PrivateKeyPackage }
 
-export function newKeyPackage(credential: Credential, cipherSuite: CiphersuiteImpl): Promise<OwnKeyPackage> {
+export function newKeyPackage(credential: Credential, cipherSuite: CiphersuiteImpl): Promise<OwnPackage> {
   return generateKeyPackage({ credential, lifetime: OPEN_LIFETIME, cipherSuite })
-}
-
-/** A package for the leaf that already holds this signature key. */
-export function newKeyPackageWithKey(credential: Credential, signatureKeyPair: SignatureKeyPair, cipherSuite: CiphersuiteImpl): Promise<OwnKeyPackage> {
-  return generateKeyPackageWithKey({ credential, lifetime: OPEN_LIFETIME, signatureKeyPair, cipherSuite })
 }
 
 /** What every call into ts-mls needs: the suite, the credential check, and the retention and padding defaults. */
@@ -102,12 +87,8 @@ export function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
   return true
 }
 
-export function wipeBytes(bytes: Uint8Array | undefined) {
-  if (bytes) zeroOutUint8Array(bytes)
-}
-
 export function wipeConsumed(consumed: Uint8Array[]) {
-  for (const secret of consumed) wipeBytes(secret)
+  for (const secret of consumed) zeroOutUint8Array(secret)
 }
 
 export function treeMembers(state: ClientState): Map<string, number> {
@@ -118,6 +99,29 @@ export function treeMembers(state: ClientState): Map<string, number> {
     if (id) members.set(id, index / 2)
   })
   return members
+}
+
+/** What tells a leaf from another one (its signature key stays the same for as long as it lives), and its key now, which changes with every renewal. */
+export interface Leaf {
+  signer: string
+  key: string
+  /** It is still as its key package made it: not renewed since its member was let in. */
+  fresh?: boolean
+}
+
+/** The leaf of every member of the tree. */
+export function treeLeaves(state: ClientState): Map<string, Leaf> {
+  const leaves = new Map<string, Leaf>()
+  for (const [id, index] of treeMembers(state)) {
+    const node = state.ratchetTree[index * 2]
+    if (node?.nodeType === nodeTypes.leaf) leaves.set(id, { signer: node.leaf.signaturePublicKey.join(), key: node.leaf.hpkePublicKey.join(), fresh: node.leaf.leafNodeSource === leafNodeSources.key_package })
+  }
+  return leaves
+}
+
+/** The keys something is encrypted to: those of the leaves and of the nodes above them. */
+export function treeKeys(state: ClientState): Set<string> {
+  return new Set(state.ratchetTree.flatMap(node => node ? [(node.nodeType === nodeTypes.leaf ? node.leaf : node.parent).hpkePublicKey.join()] : []))
 }
 
 /** Every leaf's identity, in tree order: a repeated or unreadable one stays visible ('' for unreadable). */
@@ -159,85 +163,10 @@ export async function frameVerifiers(state: ClientState): Promise<Map<string, Cr
   return verifiers
 }
 
-/**
- * The signature key of a member's leaf. Unlike the leaf's HPKE key it stays the
- * same when that member commits, so it tells a fresh client (a reload) apart
- * from a member repeating the package it joined or founded the group with.
- */
-export function treeLeafSigner(state: ClientState, id: string): Uint8Array | null {
-  const index = treeMembers(state).get(id)
-  const node = index === undefined ? undefined : state.ratchetTree[index * 2]
-  return node && node.nodeType === nodeTypes.leaf ? node.leaf.signaturePublicKey : null
-}
-
-function shouldCheckLeaf(
-  node: unknown,
-  i: number,
-  removed: ReadonlySet<number>
-): node is { nodeType: typeof nodeTypes.leaf; leaf: { credential: Credential; signaturePublicKey: Uint8Array; hpkePublicKey: Uint8Array } } {
-  if (!node || i % 2 !== 0) return false
-  const leafNode = node as { nodeType: number }
-  if (leafNode.nodeType !== nodeTypes.leaf) return false
-  return !removed.has(i / 2)
-}
-
-function matchesRenewedLeaf(
-  node: { leaf: { credential: Credential; signaturePublicKey: Uint8Array; hpkePublicKey: Uint8Array } },
-  next: unknown,
-  i: number,
-  index: number
-): boolean {
-  if (!next) return false
-  const nextNode = next as { nodeType: number; leaf: { credential: Credential; signaturePublicKey: Uint8Array; hpkePublicKey: Uint8Array } }
-  if (nextNode.nodeType !== nodeTypes.leaf) return false
-  if (credentialIdentity(nextNode.leaf.credential) !== credentialIdentity(node.leaf.credential)) return false
-  if (!sameBytes(node.leaf.signaturePublicKey, nextNode.leaf.signaturePublicKey)) return false
-  return i === index * 2 || sameBytes(node.leaf.hpkePublicKey, nextNode.leaf.hpkePublicKey)
-}
-
-/**
- * What a commit may do to the leaves that are already there: every leaf of
- * `before` the commit does not remove (or replace) is still at its position
- * with its identity and signature key, and only the sender's own HPKE key (the
- * leaf at `index`) may have changed. The committer's path commit and a
- * member's renewal alike can change nothing else; leaves the commit adds are
- * checked against the roster and the relayed key packages separately.
- */
-export function onlyRenewsLeaf(before: ClientState, after: ClientState, index: number, removed: ReadonlySet<number> = new Set()): boolean {
-  return before.ratchetTree.every((node, i) => {
-    if (!shouldCheckLeaf(node, i, removed)) return true
-    return matchesRenewedLeaf(node, after.ratchetTree[i], i, index)
-  })
-}
-
-/**
- * No leaf of `before` is gone or swapped in `after` (same position, same
- * signature key): the commit removed nobody. A leaf replaced by a new one of
- * the same user id is a removal.
- */
-export function keepsEveryLeaf(before: ClientState, after: ClientState): boolean {
-  return before.ratchetTree.every((node, index) => {
-    if (!node || node.nodeType !== nodeTypes.leaf || index % 2 !== 0) return true
-    const next = after.ratchetTree[index]
-    return !!next && next.nodeType === nodeTypes.leaf && sameBytes(node.leaf.signaturePublicKey, next.leaf.signaturePublicKey)
-  })
-}
-
-export function lowest(ids: Iterable<string>): string | null {
-  let best: string | null = null
-  for (const id of ids) if (best === null || id < best) best = id
-  return best
-}
-
-/** The wire of a key package: the MLS message that offers it. */
+/** The wire of a key package: the MLS message that offers it. Null for one that the library reads but cannot write. */
 export function keyPackageWire(keyPackage: KeyPackage): Uint8Array | null {
-  return encodeWire({ version: protocolVersions.mls10, wireformat: wireformats.mls_key_package, keyPackage })
-}
-
-export function encodeWire(message: MlsMessage): Uint8Array | null {
   try {
-    const bytes = encode(mlsMessageEncoder, message)
-    return bytes.byteLength > 0 && bytes.byteLength <= HANDSHAKE_MAX_BYTES ? bytes : null
+    return encode(mlsMessageEncoder, { version: protocolVersions.mls10, wireformat: wireformats.mls_key_package, keyPackage })
   } catch {
     return null
   }

@@ -11,7 +11,7 @@ import { usePermissionsStore } from '../../stores/permissions'
 import { setLocale, t } from '../../i18n'
 import { installMediaCall } from '../../lib/media/api'
 import { recent } from '../lib/voiceSession'
-import { installHarness, permissiveMediaCall, type ClientSentEvent, FakeAudioContext, FakePC, SFU_OFFER, fakeStream, fakeTrack, grantMic, joined, micRequests, negotiate, remoteStreamFor, setup } from './useWebRTC.harness.fixture'
+import { installHarness, permissiveMediaCall, type ClientSentEvent, FakeAudioContext, FakePC, SFU_OFFER, fakeStream, fakeTrack, grantMic, joined, micRequests, negotiate, remoteStreamFor, setup, joinOf, comesBack } from './useWebRTC.harness.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
 vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
@@ -24,7 +24,7 @@ describe('useWebRTC join and leave', () => {
     const join = rtc.joinVoiceChannel('ch-1')
     await grantMic()
     await join
-    expect(sent.filter(e => e.type === 'voice_join')).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String), busy_reason: true } }])
+    expect(sent.filter(e => e.type === 'voice_join')).toEqual([joinOf('ch-1')])
     expect(voice.currentChannelId).toBe('ch-1')
     // We send on the SFU's own mic, screen and camera lines (never on lines
     // added locally, which a browser would not match to the offer); only
@@ -110,7 +110,7 @@ describe('kicked from voice', () => {
     expect(useToastStore().toasts.map(x => x.text)).toContain(t('voice.kicked'))
 
     const joins = sent.filter(e => e.type === 'voice_join').length
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     expect(sent.filter(e => e.type === 'voice_join').length).toBe(joins)
   })
 
@@ -138,7 +138,7 @@ describe('kicked from voice', () => {
       expect(t('voice.roomFull')).toBe(language === 'de'
         ? 'Dieser Talk ist voll. Versuche es erneut, sobald jemand den Talk verlässt.'
         : 'This Talk is full. Try again when someone leaves.')
-      rtc.rejoinAfterReconnect()
+      await comesBack(rtc)
       expect(sent.filter(event => event.type === 'voice_join')).toHaveLength(joins)
     } finally { setLocale('de') }
   })
@@ -320,7 +320,7 @@ describe('useWebRTC signaling', () => {
     })
     chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: SFU_OFFER } })
     await vi.waitFor(() => expect(release).toBeTypeOf('function'))
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const replacement = present(FakePC.instances.at(-1))
     present(release)()
     await new Promise(resolve => setTimeout(resolve, 0))
@@ -351,7 +351,7 @@ describe('useWebRTC signaling', () => {
   it('ignores ICE and media callbacks from a retired connection', async () => {
     const { rtc, voice, sent } = await joined()
     const old = present(FakePC.instances.at(-1))
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const before = sent.length
     present(old.onicecandidate)({ candidate: { toJSON: () => ({ candidate: 'retired' }) } })
     present(old.ontrack)({ track: fakeTrack('video'), streams: [remoteStreamFor('cam:retired')] })
@@ -365,7 +365,7 @@ describe('useWebRTC signaling', () => {
     present(stream.getVideoTracks()[0]).getSettings = () => ({ width: 1920, height: 1080 })
     navigator.mediaDevices.getDisplayMedia = vi.fn().mockResolvedValue(stream)
     await rtc.startScreenShare()
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     const replacement = await negotiate()
     const screen = present(replacement.senders[1])
     expect(screen.track).toBe(present(stream.getVideoTracks()[0]))
@@ -423,7 +423,7 @@ describe('useWebRTC signaling', () => {
     await grantMic()
     await join
     const oldPC = present(FakePC.instances.at(-1))
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     expect(oldPC.closed).toBe(true)
     expect(present(FakePC.instances.at(-1))).not.toBe(oldPC)
     expect(sent.filter(e => e.type === 'voice_join')).toHaveLength(2)
@@ -472,7 +472,7 @@ describe('video subscriptions', () => {
     // carol's share ended while the connection was down
     voice.mediaState = { bob: { channel_id: 'ch-1', screen: true, camera: false } }
     sent.length = 0
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     expect(subs(sent)).toEqual([
       { kind: 'camera', user_id: 'alice', on: false },
       { kind: 'screen', user_id: 'bob', on: true }
@@ -535,7 +535,7 @@ describe('negotiation retry, ordering and sender capabilities', () => {
     pc.addIceCandidate = vi.fn(() => new Promise<void>((_resolve, reject) => { fail = reject }))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     chat.handleWSEvent({ type: 'webrtc_candidate', payload: { candidate: 'pending' } })
-    rtc.rejoinAfterReconnect()
+    await comesBack(rtc)
     present(fail)(new Error('old connection'))
     await Promise.resolve()
     expect(warn).not.toHaveBeenCalled()

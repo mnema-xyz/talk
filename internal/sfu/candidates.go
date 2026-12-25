@@ -357,3 +357,37 @@ func (p *Peer) takeCandidateBudget(key string) error {
 	p.cands.seen[key] = struct{}{}
 	return nil
 }
+
+// Reattached says that the client can be reached again after it could not for
+// a while. An offer that is still unanswered may have been lost: it goes out
+// again at once. So does what is only announced when it changes, as the change
+// may have been lost: which layers of its own videos are wanted, which layer it
+// gets of each screen share, and whose cameras it does not get.
+func (p *Peer) Reattached() {
+	p.resendOfferAfter(0, p.offerGen.Load(), 1)
+	for _, source := range []Source{SourceScreen, SourceCamera} {
+		var g *layerGroup
+		safego.Locked(p.room.mu.RLocker(), func() { g = p.room.groupFor(p.ID, source) })
+		if g != nil {
+			g.announceWantedAgain()
+		}
+	}
+	for _, vt := range p.layeredTracks() {
+		vt.report(true)
+	}
+	safego.GoConn(p.panics(), "sfu_signal", p.room.dropOnPanic(p), func() {
+		p.signalingMu.Lock()
+		defer p.finishSignalingTask()
+		p.room.sayCapped(p)
+	})
+}
+
+func (p *Peer) resendOfferAfter(wait time.Duration, gen uint64, attempt int) {
+	safego.AfterFuncConn(p.panics(), "sfu_signal", wait, p.room.dropOnPanic(p), func() {
+		p.signalingMu.Lock()
+		// An answer may stabilize the peer while the resend callback is
+		// still running; finishing drains changes queued behind this task.
+		defer p.finishSignalingTask()
+		p.resendOffer(gen, attempt)
+	})
+}

@@ -12,7 +12,8 @@ export interface RememberedKey {
 /** What a port message may change on the worker that owns the call's keys. */
 export interface LineActions {
   drop(): void
-  stale(): void
+  /** The keys in use become those of a group that was left. */
+  leave(): void
   remember(item: RememberedKey): void
   noteSeq(seq: number | null): boolean
 }
@@ -75,9 +76,10 @@ function onDrop(data: CallMessage, actions: LineActions): boolean {
   return true
 }
 
-function onStale(data: CallMessage, actions: LineActions): boolean {
-  if (messageType(data) !== 'stale') return false
-  actions.stale()
+function onLeave(data: CallMessage, actions: LineActions): boolean {
+  if (messageType(data) !== 'leave') return false
+  // Every line delivers it. One that is late must not end the keys that came after it.
+  if (actions.noteSeq(optionalSeq(data))) actions.leave()
   return true
 }
 
@@ -91,11 +93,11 @@ function onSender(line: Line, data: CallMessage): boolean {
   return true
 }
 
-/** What the call tells a line over its port: drop, stale, who publishes, or a key. */
+/** What the call tells a line over its port: drop, leave, who publishes, or a key. */
 export function onLineMessage(line: Line, data: unknown, actions: LineActions) {
   if (!isCallMessage(data)) return
   if (onDrop(data, actions)) return
-  if (onStale(data, actions)) return
+  if (onLeave(data, actions)) return
   if (onSender(line, data)) return
   onKeyMessage(data, actions)
 }

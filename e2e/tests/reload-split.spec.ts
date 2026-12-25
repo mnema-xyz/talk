@@ -12,7 +12,7 @@ import { linesHeard, openPeople, record, serveOtherBuild, waitUntilHeard, type P
 //   RELOAD_LIMIT_S         how long to wait for everybody to hear everybody again (default 30)
 //   RELOAD_MAX_OFFSET_MS   the largest gap between the two reloads (default 400)
 //   RELOAD_OUT             JSON lines with who heard whom and when (default: none)
-//   RELOAD_TRACE_DIR       for a run that did not heal: the media handshakes of every member
+//   RELOAD_TRACE_DIR       for a run that did not heal: every member's messages about the media group
 //   RELOAD_JOIN            'stayer-first' (default), 'stayer-last' or 'ids': the order of the first joins
 //   RELOAD_STAYER_BUILD / RELOAD_RELOADERS_BUILD   'other' runs those members on the build in RELOAD_OTHER_DIST
 

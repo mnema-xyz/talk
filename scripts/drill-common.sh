@@ -84,6 +84,24 @@ drill_pull_image() {
   done
 }
 
+# drill_pull_needed_images [SCRIPT...]: pulls what a drill starts besides the
+# app, each image with the bounded retry above: the services of the compose
+# project in the current directory and the images the given scripts pin by
+# digest for `docker run`. Compose and `docker run` pull a missing image once,
+# so a single connection reset by the registry failed the drill. An image that
+# is on the machine already is left alone.
+drill_pull_needed_images() {
+  local image images
+  images="$(docker compose config --images)" || return 1
+  if [ $# -gt 0 ]; then
+    images+=$'\n'"$(grep -ohE '[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' "$@")" ||
+      { drill_fail "no image pinned by digest in $*"; return 1; }
+  fi
+  for image in $images; do
+    docker image inspect "$image" >/dev/null 2>&1 || drill_pull_image "$image" || return 1
+  done
+}
+
 # drill_health_features_ok JSON FEATURE [FEATURE...]
 # Reports whether a /api/health JSON payload lists all named features.
 drill_health_features_ok() {

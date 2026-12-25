@@ -195,6 +195,20 @@ func (g *layerGroup) refreshWanted() {
 	}
 }
 
+// announceWantedAgain repeats what the publisher was told last. A share that
+// was told nothing yet, or has stopped, is left alone: its start announces.
+func (g *layerGroup) announceWantedAgain() {
+	told := false
+	safego.Locked(&g.mu, func() {
+		if told = g.started; told {
+			g.resetAnnouncedLocked()
+		}
+	})
+	if told {
+		g.refreshWanted()
+	}
+}
+
 func (g *layerGroup) notifyWanted(mask uint8) {
 	if g.notifier == nil {
 		return

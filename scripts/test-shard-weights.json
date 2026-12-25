@@ -69,7 +69,8 @@
  "github.com/mnema-xyz/talk/v3/internal/wiki": 13,
  "github.com/mnema-xyz/talk/v3/internal/worker": 1,
  "github.com/mnema-xyz/talk/v3/internal/ws": 100,
- "github.com/mnema-xyz/talk/v3/internal/ws/mediaframe": 1,
+ "github.com/mnema-xyz/talk/v3/internal/ws/groupline": 1,
+ "github.com/mnema-xyz/talk/v3/internal/ws/grouproom": 8,
  "github.com/mnema-xyz/talk/v3/scripts/notices": 1,
  "github.com/mnema-xyz/talk/v3/web": 1
 }

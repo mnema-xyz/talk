@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useChatStore } from './chat'
 import { useAuthStore } from './auth'
 import { useServerFeaturesStore } from './serverFeatures'
-import { channelFixture, fixtureId, messageFixture, userFixture } from '../test-fixtures.fixture'
+import { channelFixture, fixtureId, messageFixture, userFixture, webRTCHandlers } from '../test-fixtures.fixture'
 import { dmFixture, dmMemberFixture } from '../dm.fixture'
 import { createChatState, type Cx } from './chat/state'
 import { useVoiceStore } from './voice'
@@ -234,12 +234,12 @@ describe('presence', () => {
 })
 
 describe('community reset', () => {
-  it('forgets the media handshake and forum tag handlers', () => {
+  it('forgets the handlers of the call', () => {
     const chat = setup()
-    const onMedia = vi.fn()
-    chat.setWebRTCHandlers({ onOffer: vi.fn(), onCandidate: vi.fn(), onMedia })
+    const handlers = webRTCHandlers()
+    chat.setWebRTCHandlers(handlers)
     chat.resetCommunityState()
-    chat.handleWSEvent({ type: 'media_handshake', payload: { channel_id: ch.id } as never })
-    expect(onMedia).not.toHaveBeenCalled()
+    chat.handleWSEvent({ type: 'media_lead', payload: { channel_id: ch.id, n: 1, body: { number: 1, lead: null } } })
+    expect(handlers.onMediaGroup).not.toHaveBeenCalled()
   })
 })

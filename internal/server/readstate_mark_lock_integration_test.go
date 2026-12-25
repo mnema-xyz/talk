@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/mnema-xyz/talk/v3/internal/testutil"
 )
 
 // A post that has drawn its number but not committed must keep a later post
@@ -37,7 +39,7 @@ func TestTheReadStateMarkHoldsWhileAnEarlierPostIsOpen(t *testing.T) {
 	go func() {
 		first <- alice.post("/api/channels/"+ch.String()+"/messages", map[string]any{"content": "@max first", "parent_id": root})
 	}()
-	waitForLockWaiters(t, a, 1)
+	testutil.WaitForLockWaiters(t, a.db, 1)
 	second := make(chan response, 1)
 	go func() {
 		second <- owner.post("/api/channels/"+ch.String()+"/messages", map[string]any{"content": "@max second"})
@@ -66,22 +68,4 @@ func TestTheReadStateMarkHoldsWhileAnEarlierPostIsOpen(t *testing.T) {
 	if s.MentionCount != below {
 		t.Fatalf("answer counts %d mentions but %d mentioning messages are numbered up to its mark %d (one was still open)", s.MentionCount, below, s.LastMessageNumber)
 	}
-}
-
-// waitForLockWaiters waits until n sessions of the test database wait for a lock.
-func waitForLockWaiters(t *testing.T, a *app, n int) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		var waiting int
-		if err := a.db.QueryRow(context.Background(), `
-			SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`).Scan(&waiting); err != nil {
-			t.Fatal(err)
-		}
-		if waiting >= n {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("no post waits for the held row")
 }

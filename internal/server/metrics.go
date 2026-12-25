@@ -82,6 +82,7 @@ func writeDependencyMetrics(b *strings.Builder, rd opsReading) {
 	metrics.WriteGauge(b, "mnema_ws_connections", "Open realtime connections", int64(rd.ws.Connections))
 	metrics.WriteGauge(b, "mnema_voice_rooms", "Voice channels with at least one member", int64(rd.ws.VoiceRooms))
 	metrics.WriteGauge(b, "mnema_voice_participants", "Members in voice channels", int64(rd.ws.VoiceParticipants))
+	metrics.WriteGauge(b, "mnema_talk_members_without_key", "Connected members of Talks who have had no key for more than 30 seconds: they hear nobody", int64(rd.withoutKey))
 	metrics.WriteGauge(b, "mnema_sfu_rooms", "Voice channels with at least one media connection", int64(rd.sfu.Rooms))
 	metrics.WriteGauge(b, "mnema_sfu_peers", "Media connections", int64(rd.sfu.Peers))
 	b.WriteString("# HELP mnema_sfu_tracks Published tracks by kind\n# TYPE mnema_sfu_tracks gauge\n")

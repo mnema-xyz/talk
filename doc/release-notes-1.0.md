@@ -51,7 +51,8 @@ surfaces in [api-stability.md](api-stability.md). Concretely, for every `1.x`:
   restrict do not change in a minor release.
 - **Security fixes ship as patch releases** for the latest minor and, once a
   newer minor exists, the previous one for 90 days. At 1.0.0, 0.9.x and older got
-  no fixes; the current list is in [SECURITY.md](../SECURITY.md#supported-versions).
+  no fixes. This no longer holds: today only the newest release gets fixes, see
+  [SECURITY.md](../SECURITY.md#supported-versions).
 
 Not covered by the promises: the database schema, `internal/...` Go packages,
 operator-only admin endpoints, log text and UI wording ([the full list](api-stability.md#what-is-not-public)).

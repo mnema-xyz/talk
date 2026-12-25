@@ -12,6 +12,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
 )
 
 const (
@@ -194,5 +197,43 @@ func TestATypeThatContainsItselfIsDescribedOnceAndThenReferred(t *testing.T) {
 	}
 	if len(d.open) != 0 {
 		t.Fatalf("open after describing: %v", d.open)
+	}
+}
+
+// The media group of a Talk sends its messages itself (internal/ws/grouproom),
+// and its rules know no realtime events. So its example files, which the server
+// writes and the web app reads, have to fit the shapes described here, and both
+// have to use the names of the registry.
+func TestTheExamplesOfTheMediaGroupFitTheirShapes(t *testing.T) {
+	for _, e := range mediaGroup() {
+		name := e.Event.EventName()
+		raw, err := os.ReadFile(repoRoot + "/internal/ws/groupline/testdata/messages/server-" + name + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var example struct {
+			Type    string          `json:"type"`
+			Payload json.RawMessage `json:"payload"`
+		}
+		if err := json.Unmarshal(raw, &example); err != nil || example.Type != name {
+			t.Fatalf("%s: %q, %v", name, example.Type, err)
+		}
+		dec := json.NewDecoder(bytes.NewReader(example.Payload))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(reflect.New(reflect.TypeOf(e.Payload)).Interface()); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestThePagesOfTheMediaGroupUseTheNamesOfTheRegistry(t *testing.T) {
+	for name, kind := range map[string]string{
+		events.ClientMediaProof: groupline.KindProof, events.ClientMediaOffer: groupline.KindOffer,
+		events.ClientMediaPropose: groupline.KindPropose, events.ClientMediaCommit: groupline.KindCommit,
+		events.ClientMediaComplain: groupline.KindComplain, events.ClientMediaBeat: groupline.KindBeat,
+	} {
+		if name != kind {
+			t.Errorf("%q is called %q by the rules", name, kind)
+		}
 	}
 }

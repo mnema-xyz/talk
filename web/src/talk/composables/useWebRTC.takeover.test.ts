@@ -6,8 +6,8 @@ import { useToastStore } from '../../stores/toast'
 import { pendingConfirm } from '../../shared/lib/confirm'
 import * as voiceSession from '../lib/voiceSession'
 import { t } from '../../i18n'
-import { tabId } from './webrtc/session'
-import { installHarness, grantMic, setup } from './useWebRTC.harness.fixture'
+import { tabId } from './webrtc/joinMessage'
+import { installHarness, grantMic, setup, joinOf, comesBack } from './useWebRTC.harness.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
 vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
@@ -46,7 +46,7 @@ describe('taking a call over from another device', () => {
     present(pendingConfirm.value).resolve(true)
     await grantMic()
     await join
-    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', takeover: true, tab: expect.any(String), busy_reason: true } }])
+    expect(voiceJoins(sent)).toEqual([joinOf('ch-1', { takeover: true })])
     expect(voice.currentChannelId).toBe('ch-1')
   })
 
@@ -70,7 +70,7 @@ describe('taking a call over from another device', () => {
     expect(pendingConfirm.value).toBeNull()
     await grantMic()
     await join
-    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-2', tab: expect.any(String), busy_reason: true } }])
+    expect(voiceJoins(sent)).toEqual([joinOf('ch-2')])
   })
 
   it('a rejoin after a reload never asks', async () => {
@@ -81,14 +81,14 @@ describe('taking a call over from another device', () => {
     expect(pendingConfirm.value).toBeNull()
     await grantMic()
     await resumed
-    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', tab: expect.any(String), busy_reason: true } }])
+    expect(voiceJoins(sent)).toEqual([joinOf('ch-1')])
   })
 
   it('a rejoin after a WebSocket reconnect says it resumes', async () => {
     const { rtc, sent, voice } = setup()
     voice.currentChannelId = 'ch-1'
-    rtc.rejoinAfterReconnect()
-    expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', resume: true, tab: expect.any(String) } }])
+    await comesBack(rtc)
+    expect(voiceJoins(sent)).toEqual([joinOf('ch-1', { resume: true })])
   })
 })
 
@@ -146,7 +146,7 @@ describe('the session whose call was taken over', () => {
     void present(present(useToastStore().toasts.at(-1)).action).onClick()
     expect(pendingConfirm.value).toBeNull()
     await grantMic()
-    await vi.waitFor(() => expect(voiceJoins(sent)).toEqual([{ type: 'voice_join', payload: { channel_id: 'ch-1', takeover: true, tab: expect.any(String), busy_reason: true } }]))
+    await vi.waitFor(() => expect(voiceJoins(sent)).toEqual([joinOf('ch-1', { takeover: true })]))
   })
 
   it('ignores a takeover notice for a Talk it is not in', async () => {

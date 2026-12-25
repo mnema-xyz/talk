@@ -47,9 +47,7 @@ describe('media frames', () => {
     await expect(open(keys, packet)).resolves.toEqual(Uint8Array.of(1, 2, 3))
     await expect(open(keys, packet, { channelId: 'other' })).resolves.toBeNull()
     await expect(open(await aliceKeys(8), packet)).resolves.toBeNull()
-    const missed: number[] = []
-    await expect(openFrame({ keys: new Map(), channelId: 'channel', senderId: 'alice', packet, replay: new ReplayWindow(), source: 0, onUnknownEpoch: epoch => missed.push(epoch) })).resolves.toBeNull()
-    expect(missed).toEqual([4])
+    await expect(openFrame({ keys: new Map(), channelId: 'channel', senderId: 'alice', packet, replay: new ReplayWindow(), source: 0 })).resolves.toBeNull()
     await expect(openFrame({ keys: new Map(), channelId: 'channel', senderId: 'alice', packet, replay: new ReplayWindow() })).resolves.toBeNull()
   })
 
