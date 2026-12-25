@@ -43,6 +43,19 @@ say(`C in the Talk: ${readings['C']?.at(-1)?.linked === true}`)
 const enter = Buffer.from(JSON.stringify({ username: p.name, password: p.password })).toString('base64')
 writeFileSync(join(out, 'enter.txt'), `${HOST}/__plain?who=P&${process.env['ENTER'] ?? 'hand'}&enter=${encodeURIComponent(enter)}`)
 
+/** When C saw P as muted, or not in the Talk, and what P's page said, in seconds after `from`. */
+function marksOf(from: number, to: number): string {
+  let was = ''
+  const turns: string[] = []
+  for (const reading of readings['C']?.filter(each => each.t >= from && each.t <= to && each.talk) ?? []) {
+    const now = !reading.listed?.includes(p.id) ? 'not in the Talk' : reading.mutes?.includes(p.id) ? 'muted' : 'open'
+    if (now !== was) turns.push(`${((reading.t - from) / 1000).toFixed(1)} s ${now}`)
+    was = now
+  }
+  const said = new Set(readings['P']?.filter(each => each.t >= from && each.t <= to).flatMap(each => (each.toasts ?? []).map(text => `${each.hidden ? 'hidden' : 'in front'}: ${text}`)))
+  return `C sees P: ${turns.join(', ')}; P's page said: ${JSON.stringify([...said])}`
+}
+
 async function end() {
   const marks = existsSync(join(out, 'fingers.txt')) ? readFileSync(join(out, 'fingers.txt'), 'utf8').trim().split('\n').map(line => /^(\d+) \S+ (.*)$/.exec(line)).filter(mark => mark !== null) : []
   for (const [i, mark] of marks.entries()) {
@@ -50,6 +63,7 @@ async function end() {
     if (to - from < 2500) continue
     const last = readings['P']?.filter(reading => reading.t <= to && reading.talk !== undefined).at(-1)
     say(`${mark[2]} (${Math.round((to - from) / 1000)} s): P hears C ${tell(heard(readings['P'] ?? [], c.id, from, to))}; C hears P ${tell(heard(readings['C'] ?? [], p.id, from, to))}; P last seen ${last ? ((to - last.t) / 1000).toFixed(1) : '-'} s before, talk ${last?.talk ? 'yes' : 'no'}, ${last?.conn?.join('/')}, blocked ${last?.blocked}, hidden ${last?.hidden}, contexts ${last?.contexts?.join('/')}, says ${JSON.stringify(last?.toasts ?? [])}`)
+    say(`   ${marksOf(from, to)}`)
   }
   await chromium.close()
   await server.stop()

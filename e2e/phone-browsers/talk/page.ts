@@ -49,6 +49,8 @@ export interface Look {
   /** Incoming video lines: codec, frames decoded, width. */
   videos: { codec: string, frames: number, width: number }[]
   linked: boolean
+  /** Who counts as muted, as the server says. */
+  mutes: string[]
   /** What the page said (console, errors, permission questions) since the last reading. */
   notes: string[]
   players: number
@@ -274,6 +276,7 @@ export function installProbe(): void {
       still: players.filter(player => player.paused || player.muted || player.volume === 0).map(nameOf),
       played: Object.fromEntries(players.map(player => [nameOf(player), Math.round(player.currentTime * 100) / 100])),
       hidden: document.visibilityState === 'hidden', focus: document.hasFocus(), linked: voice.mediaLinked === true,
+      mutes: Object.entries((talk && voice.channelUsers?.[talk]) || {}).filter(([, user]) => (user as { muted?: boolean }).muted === true).map(([id]) => id),
       contexts: (window.__contexts ?? []).filter(context => context.state !== 'closed').map(context => context.state), videos: [], notes: [],
       players: players.length, toasts: (all.toast?.toasts ?? []).map(toast => String(toast.text ?? '').slice(0, 120)),
     }
