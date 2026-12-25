@@ -55,8 +55,9 @@ const inFront = () => /mCurrentFocus=.*?\s(\S+\/\S+)\}/.exec(shell('dumpsys', 'w
 
 /** What the phone itself says about whoever records: an app in the background may go on and get silence. */
 function recorders(when) {
-  const lines = shell('dumpsys', 'audio').split('\n').filter(line => /silenced|session:\d+ -- source client/.test(line)).map(line => line.trim().slice(0, 260))
-  note(`${when}: records ${lines.length ? lines.slice(0, 4).join(' || ') : 'nobody'}`)
+  const lines = shell('dumpsys', 'audio').split('\n').filter(line => /source client=.*silenced:/.test(line)).map(line => `${/pack:(\S+)/.exec(line)?.[1]} silenced:${/silenced:(\w+)/.exec(line)?.[1]}`)
+  const services = shell('dumpsys', 'activity', 'services', 'com.android.chrome').split('\n').filter(line => /ServiceRecord|isForeground/.test(line)).map(line => line.trim().replace(/^\* ServiceRecord\{\S+ \S+ /, '').slice(0, 110)).filter(line => /Capture|Media|isForeground=true/.test(line))
+  note(`${when}: records ${lines.join(', ') || 'nobody'}; services ${services.join(' | ') || 'none'}`)
 }
 
 async function walk(ways) {
@@ -119,7 +120,11 @@ let open = async () => undefined
 let back = async () => undefined
 const start = (app, mode) => async () => { shell('am', 'force-stop', app); shell('am', 'start', '-n', `${app}/test.phone.Main`, '--es', 'mode', mode, '--es', 'url', url(name)) }
 const recent = async () => { shell('input', 'keyevent', 'KEYCODE_APP_SWITCH'); await pause(1500); shot('recents'); shell('input', 'tap', '540', '1100') }
+// Chrome may show notifications, or the person said no to them (what it asks at its first start).
+const notify = (yes) => { shell('pm', yes ? 'grant' : 'revoke', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS'); if (!yes) shell('pm', 'set-permission-flags', 'com.android.chrome', 'android.permission.POST_NOTIFICATIONS', 'user-fixed') }
 const cases = {
+  'chrome-notify': { before: () => notify(true), open: async () => { shell('am', 'start', '-a', 'android.intent.action.VIEW', '-p', 'com.android.chrome', '-d', url(name)) }, ways: [] },
+  'tab-notify': { before: () => notify(true), open: start('test.phone', 'tab'), ways: [] },
   chrome: { open: async () => { shell('am', 'start', '-a', 'android.intent.action.VIEW', '-p', 'com.android.chrome', '-d', url(name)) }, ways: [4, 5, 6, 7] },
   tab: { open: start('test.phone', 'tab'), ways: [1, 2, 3, 4, 5, 6, 7] },
   // The same, but the person comes back over the app's own icon instead of the list of open apps.
@@ -148,6 +153,7 @@ async function talk() {
   await answer(9, 'join')
   await pause(12_000)
   shot('in-talk')
+  recorders('in front')
   note('home')
   shell('input', 'keyevent', 'KEYCODE_HOME')
   await pause(20_000)
@@ -173,6 +179,7 @@ async function talk() {
   shot('reloaded')
   note('end')
 }
+if (process.env.NOTIFY === 'yes') notify(true)
 if (only.includes('talk')) await talk()
 for (const [each, how] of Object.entries(cases)) {
   if (only.length && !only.includes(each)) continue
