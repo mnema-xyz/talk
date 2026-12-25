@@ -1,6 +1,4 @@
-import { readdirSync } from 'node:fs'
-import { join } from 'node:path'
-import type { Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
 // The permission to send ends inside the frame worker (web/src/lib/media/sendPermit.ts), so a page that is frozen stops
@@ -10,10 +8,19 @@ import { test, expect } from './fixtures'
 const LEASE_MS = 1500
 const PLACE = '/frame-worker-permit/'
 
-const workerFile = () => {
-  const file = readdirSync(join(import.meta.dirname, '../../web/dist/assets')).find(name => /^mediaFrameWorker-.*\.js$/.test(name))
-  if (!file) throw new Error('web/dist has no frame worker: build the web app first')
-  return file
+// The name of the shipped worker, asked from the server: a script's name stands in the page or in a script that loads it.
+// CI's test machines have the binary only, no web/dist.
+async function workerFile(request: APIRequestContext) {
+  const seen = new Set<string>()
+  let open = ['/']
+  while (open.length > 0) {
+    const texts = await Promise.all(open.map(async path => (await request.get(path)).text()))
+    const names = texts.flatMap(text => text.match(/[\w.-]+-[\w-]{8}\.js(?![\w.])/g) ?? [])
+    const file = names.find(name => name.startsWith('mediaFrameWorker-'))
+    if (file) return file
+    open = [...new Set(names)].filter(name => !seen.has(name)).map((name) => { seen.add(name); return `/assets/${name}` })
+  }
+  throw new Error('no script of the web app names the frame worker')
 }
 
 // Loads the shipped worker into this one, arms a microphone line and hands it a frame every 20 ms. Keeps when each sealed frame came out.
@@ -39,8 +46,9 @@ const harness = (file: string) => `
 `
 
 async function openWorker(page: Page) {
+  const file = await workerFile(page.request)
   await page.route(`**${PLACE}*`, route => route.request().url().endsWith('.js')
-    ? route.fulfill({ contentType: 'text/javascript', body: harness(workerFile()) })
+    ? route.fulfill({ contentType: 'text/javascript', body: harness(file) })
     : route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>frame worker</title>' }))
   await page.goto(PLACE)
   await page.evaluate(async (url) => {
