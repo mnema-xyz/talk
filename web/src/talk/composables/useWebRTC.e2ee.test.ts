@@ -174,6 +174,21 @@ describe('protected media', () => {
     ])
   })
 
+  it('sends only the newest of the key packages it made while the join waited, and everything else', async () => {
+    const call = installRecordingCall()
+    const { rtc, sent } = setup()
+    const join = rtc.joinVoiceChannel('ch-1')
+    await vi.waitFor(() => expect(micRequests.length).toBeGreaterThan(0))
+    const keyPackage = (n: number) => btoa(String.fromCharCode(0, 1, 0, 5, 0, 1, n))
+    const heartbeat = btoa('MH heartbeat')
+    for (const wire of [keyPackage(1), heartbeat, keyPackage(2), keyPackage(3)]) call.fireWire('ch-1', wire)
+    await grantMic()
+    await join
+    call.fireWire('ch-1', keyPackage(4))
+    expect(sent.filter(event => event.type === 'media_handshake').map(event => event.payload)).toEqual(
+      [heartbeat, keyPackage(3), keyPackage(4)].map(wire => ({ channel_id: 'ch-1', wire })))
+  })
+
   it('drops a held handshake when the member has left the room', async () => {
     const call = installRecordingCall()
     const { rtc, sent, voice } = setup()

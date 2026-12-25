@@ -10,7 +10,7 @@
 import { webcrypto } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { fixtureId } from '../../test-fixtures.fixture'
-import { ReloadTalk } from './reloadTalk.fixture'
+import { PAGE_LOAD_MS, ReloadTalk } from './reloadTalk.fixture'
 
 const previous = globalThis.crypto
 beforeAll(() => { vi.stubGlobal('crypto', webcrypto) })
@@ -44,5 +44,18 @@ describe('two members of a Talk reload', () => {
     { name: 'together, in a Talk of four', members: 4, gap: 200, joinAfter: 300 },
   ])('$name', { timeout: 60_000 }, async ({ members, gap, joinAfter }) => {
     expect(await secondsUntilHealed(members, gap, joinAfter)).toBeLessThan(60)
+  })
+})
+
+describe('a member reloads and the join has to wait', () => {
+  // The call offers a new key package when the first got no answer for four seconds; a join waits up to five for the microphone.
+  it.each([1, 2])('member %i of three has the keys within a second of the join', { timeout: 60_000 }, async (index) => {
+    const ids = [1, 2, 3].map(fixtureId)
+    talk = new ReloadTalk(ids)
+    await talk.form()
+    talk.reload(ids[index] as string, 0, 5000)
+    await talk.run(PAGE_LOAD_MS + 5000, 50)
+    expect(talk.agreed()).toBe(false)
+    expect(await talk.until(() => (talk as ReloadTalk).agreed(), 30_000)).toBeLessThan(1000)
   })
 })

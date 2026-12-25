@@ -4,6 +4,8 @@ import { canSendH264 } from './h264Support'
 import { callDtx } from './dtx'
 import { enableMicDtx, publishMids, restrictVideoCodecs, tuneScreenLines } from './sdp'
 import { iceServers, relayOffered } from './iceServers'
+import { keepPlayersReady } from './audioPlayers'
+import { mediaFailedAway } from './awayCall'
 import { attachRemoteAudio, releaseRemoteAudio } from './remoteAudio'
 import { CAMERA_STREAM_PREFIX, SCREEN_AUDIO_STREAM_PREFIX, publisherId } from './streamIds'
 import { announceMediaUnprotected, announceNoMediaConnection } from './mediaRoom'
@@ -92,7 +94,7 @@ function wireIceDiagnostics(cx: Cx, conn: RTCPeerConnection) {
     const state = st.pc?.iceConnectionState
     if (st.pc === conn) cx.voice.mediaLinked = state === 'connected' || state === 'completed'
     if (state && REPORTABLE_ICE_STATES.has(state)) reportDiag('ice')
-    if (state === 'failed' && st.pc === conn) announceNoMediaConnection(relayOffered())
+    if (state === 'failed' && st.pc === conn && !mediaFailedAway(cx)) announceNoMediaConnection(relayOffered())
   }
 }
 
@@ -146,6 +148,7 @@ function handleRemoteTrack(cx: Cx, event: RTCTrackEvent) {
 export function setupPeerConnection(cx: Cx) {
   const { voice, chat, st } = cx
   cleanupPeerConnection(cx)
+  keepPlayersReady()
 
   const rtcConfig: RTCConfiguration = { iceServers: iceServers() }
   if (voice?.qosHighPriority) {

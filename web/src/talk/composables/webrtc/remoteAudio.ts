@@ -2,6 +2,7 @@
 // from the voice store, an optional gain stage above 100 %, the output device.
 import { applyOutputDevice, type AudioOutputTarget } from '../../lib/audioOutput'
 import type { useVoiceStore } from '../../../stores/voice'
+import { keepPlayersReady, putPlayerBack, takePlayer } from './audioPlayers'
 import { SCREEN_AUDIO_STREAM_PREFIX } from './streamIds'
 
 type VoiceStore = ReturnType<typeof useVoiceStore>
@@ -126,6 +127,7 @@ export function updateRemoteVolume(voiceStore: VoiceStore) {
 
 /** Plays what the browser paused while the page was hidden. */
 export function playPausedRemoteAudio() {
+  keepPlayersReady()
   remoteAudioElements.forEach(el => { if (el.paused) el.play().catch(() => { ignorePlaybackError() }) })
 }
 
@@ -135,14 +137,25 @@ export function resumeRemoteAudio(voiceStore: VoiceStore) {
   remoteAudioElements.forEach(el => el.play().catch(() => { voiceStore.audioBlocked = true }))
 }
 
+/**
+ * The microphone is open now, and with it most browsers play sound that no click asked for: tries what was blocked once
+ * more. The banner goes only when everything plays; where the browser still wants a click, it stays.
+ */
+export function retryBlockedAudio(voiceStore: VoiceStore) {
+  if (!voiceStore.audioBlocked) return
+  playbackContext?.resume().catch(() => { ignorePlaybackError() })
+  const attempts = [...remoteAudioElements.values()].map(el => el.play())
+  void Promise.all(attempts).then(() => {
+    if (playbackContext?.state !== 'suspended') voiceStore.audioBlocked = false
+  }).catch(() => { ignorePlaybackError() })
+}
+
 /** The call is over: every element and the playback context go. */
 export function releaseRemoteAudio() {
   remoteAudioElements.forEach(el => {
     releaseBoost(el)
     try {
-      el.pause()
-      el.srcObject = null
-      el.remove()
+      putPlayerBack(el)
     } catch {
       ignorePlaybackError()
     }
@@ -160,9 +173,7 @@ function removeRemoteAudio(trackId: string) {
   remoteAudioElements.delete(trackId)
   releaseBoost(el)
   try {
-    el.pause?.()
-    el.srcObject = null
-    el.remove()
+    putPlayerBack(el)
   } catch {
     ignorePlaybackError()
   }
@@ -249,7 +260,7 @@ function audioSink(): HTMLElement | null {
 }
 
 function startRemoteAudio(voiceStore: VoiceStore, track: MediaStreamTrack, streamId: string) {
-  const audioEl = new Audio() as RemoteAudioElement
+  const audioEl = takePlayer() as RemoteAudioElement
   audioEl.srcObject = new MediaStream([track])
   audioEl.autoplay = true
   tagRemoteAudio(audioEl, streamId)

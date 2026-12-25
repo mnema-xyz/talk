@@ -1,9 +1,11 @@
-import { effectScope, watch } from 'vue'
+import { effectScope, onScopeDispose, watch } from 'vue'
 import { mediaCall } from '../../../lib/media/api'
+import { onVisibilityChange } from '../../../shared/lib/pageVisibility'
 import { applyOutput, applyOutputToRemote, followOutputDevice, updateRemoteVolume } from './remoteAudio'
 import { announceMediaRekeyed, queueMediaWire } from './mediaRoom'
 import type { Cx } from './state'
 import { setNodeGain } from './audioMath'
+import { cameToFront } from './awayCall'
 import { applyAudioSettings } from './audioSettings'
 import { syncCameraLayers } from './cameraLayerSync'
 import { stopScreenLayerClones, syncLayers } from './layers'
@@ -32,6 +34,7 @@ export function installWatchers(cx: Cx) {
       installUnreadablePoll(cx)
       installMediaRightsWatchers(cx)
       installDeviceChangeWatcher(cx)
+      onScopeDispose(onVisibilityChange((hidden) => { if (!hidden) cameToFront(cx) }))
     })
   }
 }
@@ -82,8 +85,8 @@ function installAudioWatchers(cx: Cx) {
   // The same for the camera's layers.
   watch(() => voice.cameraLayersWanted, () => { void syncCameraLayers(cx) })
 
-  // Everyone sees whether I am muted or deafened.
-  watch(() => [voice.isMuted, voice.isDeafened], () => sendMuteState(cx))
+  // Everyone sees whether I am muted, deafened, or not heard while the page is not in front.
+  watch(() => [voice.isMuted, voice.isDeafened, st.awayMic.marked.value], () => sendMuteState(cx))
 }
 
 function installMediaCallWatchers(cx: Cx) {

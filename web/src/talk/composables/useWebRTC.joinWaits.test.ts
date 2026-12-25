@@ -9,7 +9,7 @@ import { useToastStore } from '../../stores/toast'
 import { pendingConfirm } from '../../shared/lib/confirm'
 import { channelFixture, userFixture, voiceUserFixture } from '../../test-fixtures.fixture'
 import * as voiceSession from '../lib/voiceSession'
-import { grantMic, installHarness, negotiate, permissiveMediaCall, setup } from './useWebRTC.harness.fixture'
+import { fakeTrack, grantMic, installHarness, negotiate, permissiveMediaCall, remoteStreamFor, setup } from './useWebRTC.harness.fixture'
 import { SEAL_WAIT_MS } from './webrtc/sealing'
 import { MIC_WAIT_MS } from './webrtc/session'
 
@@ -86,6 +86,29 @@ describe('a join while the browser holds the microphone back', () => {
     expect(waitingNotices()).toHaveLength(0)
     rtc.leaveVoiceChannel()
     expect(sent.stop).toHaveBeenCalled()
+  })
+
+  // After a reload nobody has clicked yet: the browser plays nothing until the microphone is open, and some not even then.
+  it.each([
+    { name: 'turns the sound on with it', stillWantsClick: false },
+    { name: 'keeps asking for a click where the browser still wants one', stillWantsClick: true },
+  ])('$name', async ({ stillWantsClick }) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { voice } = await joinedWithoutMicrophone()
+    vi.useRealTimers()
+    const pc = await negotiate()
+    let microphoneOpen = false
+    const PlainAudio = globalThis.Audio
+    const play = vi.fn(async () => { if (!microphoneOpen || stillWantsClick) throw new DOMException('gesture', 'NotAllowedError') })
+    vi.stubGlobal('Audio', function () { return Object.assign(new PlainAudio(), { play }) })
+    present(pc.ontrack)({ track: fakeTrack(), streams: [remoteStreamFor('alice')] })
+    await flushPromises()
+    expect(voice.audioBlocked).toBe(true)
+    microphoneOpen = true
+    await grantMic()
+    await flushPromises()
+    expect(play).toHaveBeenCalledTimes(2)
+    expect(voice.audioBlocked).toBe(stillWantsClick)
   })
 
   it('keeps a microphone that comes late closed for a muted member', async () => {

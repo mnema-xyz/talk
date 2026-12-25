@@ -114,4 +114,40 @@ describe('toast store', () => {
     vi.advanceTimersByTime(60000)
     expect(toasts.toasts).toHaveLength(1)
   })
+
+  describe('while nobody sees the page', () => {
+    const show = (state: DocumentVisibilityState) => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    afterEach(() => { show('visible') })
+
+    it('keeps what was said, and gives it its time when the page is seen', () => {
+      const toasts = useToastStore()
+      toasts.info('said before')
+      vi.advanceTimersByTime(3000)
+      show('hidden')
+      toasts.info('said meanwhile')
+      vi.advanceTimersByTime(3_600_000)
+      expect(toasts.toasts).toHaveLength(2)
+      show('visible')
+      vi.advanceTimersByTime(2001)
+      expect(toasts.toasts.map(toast => toast.text)).toEqual(['said meanwhile'])
+      vi.advanceTimersByTime(3000)
+      expect(toasts.toasts).toEqual([])
+    })
+
+    it('leaves a toast paused that the pointer still rests on', () => {
+      const toasts = useToastStore()
+      const id = required(toasts.info('being read'))
+      toasts.pause(id)
+      show('hidden')
+      show('visible')
+      vi.advanceTimersByTime(60_000)
+      expect(toasts.toasts).toHaveLength(1)
+      toasts.resume(id)
+      vi.advanceTimersByTime(5001)
+      expect(toasts.toasts).toEqual([])
+    })
+  })
 })

@@ -877,7 +877,7 @@
     "all": "All messages",
     "mentions": "Mentions only",
     "mute": "Mute",
-    "hintTitle": "Desktop notifications",
+    "hintTitle": "Notifications",
     "hintBody": "Get told about new messages while Mnema Talk runs in the background.",
     "enable": "Enable",
     "notNow": "Not now",
@@ -930,7 +930,7 @@
     },
     "notifications": {
       "title": "Stay in the loop",
-      "body": "Get a desktop notification for new messages while Mnema Talk runs in the background. You can change this per channel at any time."
+      "body": "Get a notification for new messages while Mnema Talk runs in the background. You can change this per channel at any time."
     }
   },
   "skip": {
@@ -1378,6 +1378,7 @@
     "memberDeafened": "Deafened",
     "kicked": "You were removed from the Talk.",
     "roomFull": "This Talk is full. Try again when someone leaves.",
+    "unheardAway": "While another app was in front or the screen was locked, the others couldn’t hear you.",
     "connectionLost": "The media connection to the Talk was lost. Join again to continue.",
     "noMediaConnection": "No media connection. Your network seems to block UDP to the server, or it is not reachable from outside. Try another network, or ask the server’s operator.",
     "noMediaConnectionRelay": "No media connection. Your network seems to block the relay as well. Try another network or turn off a VPN, or ask the server’s operator.",

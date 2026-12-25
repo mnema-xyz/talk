@@ -1,7 +1,9 @@
 import { t } from '../../../i18n'
+import { pageHidden } from '../../../shared/lib/pageVisibility'
 import { useToastStore } from '../../../stores/toast'
 import type { Cx, RtcState } from './state'
 import { withAudioSettings } from './audioNotice'
+import { resetAwayWatch, watchMicAway, type RawSound } from './awayMic'
 
 // Digital silence is all-zero samples. Anything above -100 dBFS is a live
 // capture, however quiet the room is.
@@ -14,6 +16,7 @@ const SUSTAINED_MS = 15_000
  * that sends it as it is gates it, and there the metering clone is the raw tap.
  */
 export function attachRawTap(st: RtcState, ctx: AudioContext, stream: MediaStream) {
+  resetAwayWatch(st.awayMic)
   try {
     const source = ctx.createMediaStreamSource(st.meteringTrack ? new MediaStream([st.meteringTrack]) : stream)
     st.rawAnalyser = ctx.createAnalyser()
@@ -34,26 +37,30 @@ export function resetNoAudioWatch(st: RtcState) {
   st.noAudioStart = 0
   st.noAudioDismissed = false
   st.noAudioWarned = false
+  st.awayMic.marked.value = false
 }
 
-type Cause = 'silence' | 'hardware'
-
-function rawCause(st: RtcState, buffer: Float32Array<ArrayBuffer>): Cause | null {
+function rawSound(st: RtcState, buffer: Float32Array<ArrayBuffer>): RawSound {
   const track = st.rawMicStream?.getAudioTracks()[0]
   if (track?.muted) return 'hardware'
   // A context that is not rendering reads zeros while the mic works (it is sent around the context).
   if (!st.rawAnalyser || st.contextStalled || st.audioContext?.state !== 'running') return null
   st.rawAnalyser.getFloatTimeDomainData(buffer)
-  for (const sample of buffer) if (Math.abs(sample) > DIGITAL_SILENCE_PEAK) return null
+  for (const sample of buffer) if (Math.abs(sample) > DIGITAL_SILENCE_PEAK) return 'sound'
   return 'silence'
 }
 
-function skips({ voice, st }: Cx): boolean {
-  if (!voice.warnNoAudioDetected || st.noAudioDismissed || voice.isMuted || voice.isMicTesting) return true
-  return voice.inputMode === 'ptt' && !voice.isPttPressed
+/** Nobody expects to hear the member now. */
+function silentByChoice({ voice }: Cx): boolean {
+  return voice.isMuted || voice.isMicTesting || (voice.inputMode === 'ptt' && !voice.isPttPressed)
 }
 
-function warn(cx: Cx, cause: Cause) {
+/** No warning is wanted; behind another app or tab silence has another reason, which awayMic.ts tells. */
+function unwarned({ voice, st }: Cx): boolean {
+  return !voice.warnNoAudioDetected || st.noAudioDismissed || pageHidden.value
+}
+
+function warn(cx: Cx, cause: RawSound) {
   const { st } = cx
   if (st.noAudioWarned) return
   st.noAudioWarned = true
@@ -67,11 +74,12 @@ const buffer = new Float32Array(512)
 /** Warns when the raw capture (not the processed signal) has been silent for a sustained time. */
 export function watchRawSilence(cx: Cx) {
   const { st } = cx
-  const cause = skips(cx) ? null : rawCause(st, buffer)
-  if (!cause) {
+  const sound = silentByChoice(cx) ? null : rawSound(st, buffer)
+  watchMicAway(cx, sound)
+  if (!sound || sound === 'sound' || unwarned(cx)) {
     st.noAudioStart = 0
     return
   }
   if (!st.noAudioStart) st.noAudioStart = Date.now()
-  if (Date.now() - st.noAudioStart > SUSTAINED_MS) warn(cx, cause)
+  if (Date.now() - st.noAudioStart > SUSTAINED_MS) warn(cx, sound)
 }
