@@ -220,11 +220,11 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   }
 }
 
-// Everyone sees whether I am muted or deafened (marks on my avatar).
+// Everyone sees whether I am muted or deafened (marks on my avatar), or not heard because the page is not in front.
 export function sendMuteState(cx: Cx) {
-  const { voice, chat } = cx
+  const { voice, chat, st } = cx
   if (!voice.currentChannelId) return
-  chat.sendWSEvent('voice_mute_state', { muted: !!voice.isMuted, deafened: !!voice.isDeafened })
+  chat.sendWSEvent('voice_mute_state', { muted: !!voice.isMuted || st.awayMic.marked.value, deafened: !!voice.isDeafened })
 }
 
 // How long the room state after a rejoin gets to arrive.
