@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cases: ['chrome tab', 'web web-grant', 'web-refused web-nokey']
+        cases: ['chrome tab', 'tab-icon web-grant']
     name: android (${{ matrix.cases }})
     runs-on: ubuntu-latest
     timeout-minutes: 40

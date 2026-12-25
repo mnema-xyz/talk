@@ -7,7 +7,7 @@ image="$1"; out="$2"
 mkdir -p "$out"
 sudo chmod 666 /dev/kvm
 sudo apt-get update -qq || true
-sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils sox >/dev/null
+sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils libpulse0 sox >/dev/null
 pulseaudio --start --exit-idle-time=-1
 pactl load-module module-null-sink sink_name=mouth >/dev/null
 pactl load-module module-null-sink sink_name=ear >/dev/null
@@ -29,6 +29,9 @@ sed -i 's/^hw.ramSize=.*/hw.ramSize=4096M/' "$ANDROID_AVD_HOME/phone.avd/config.
 # The key of this machine first: a phone that starts without it answers nobody.
 "$ANDROID_HOME/platform-tools/adb" start-server
 export ADB_VENDOR_KEYS="$HOME/.android/adbkey"
+server="$(pactl info | sed -n 's/^Server String: //p')"
+echo "sound over $server"
+export PULSE_SERVER="unix:$server" QEMU_PA_SERVER="unix:$server" QEMU_PA_SOURCE=mouth.monitor QEMU_PA_SINK=ear
 QEMU_AUDIO_DRV=pa nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -allow-host-audio -audio pa >"$out/emulator.log" 2>&1 &
 adb="$ANDROID_HOME/platform-tools/adb"
 timeout 300 "$adb" wait-for-device
@@ -39,6 +42,9 @@ for _ in $(seq 150); do [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null
 "$adb" shell svc power stayon false
 "$adb" shell settings put system screen_off_timeout 1800000
 "$adb" reverse tcp:8090 tcp:8090
+"$adb" emu avd hostmicon || true
+grep -iE "audio|microphone" "$out/emulator.log" | head -5 || true
+pactl list short clients | tail -4; pactl list short source-outputs; pactl list short sink-inputs
 "$adb" shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
 "$adb" shell am set-debug-app --persistent com.android.chrome
 { "$adb" shell getprop ro.build.fingerprint; for app in com.android.chrome com.google.android.webview; do echo "$app $("$adb" shell dumpsys package "$app" | grep -m1 versionName)"; done; "$adb" shell dumpsys webviewupdate | grep -i "current webview"; } | tee "$out/phone.txt"

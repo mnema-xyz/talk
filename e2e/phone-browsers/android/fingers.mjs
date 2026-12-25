@@ -77,6 +77,8 @@ async function walk(ways) {
   note('back')
   await back()
   await pause(6000)
+  shot('back')
+  note(`back: in front ${inFront()}`)
   note('lock')
   shell('input', 'keyevent', 'KEYCODE_SLEEP')
   await pause(12_000)
@@ -107,10 +109,12 @@ async function walk(ways) {
 let open = async () => undefined
 let back = async () => undefined
 const start = (app, mode) => async () => { shell('am', 'force-stop', app); shell('am', 'start', '-n', `${app}/test.phone.Main`, '--es', 'mode', mode, '--es', 'url', url(name)) }
-const recent = async () => { shell('input', 'keyevent', 'KEYCODE_APP_SWITCH'); await pause(1500); shell('input', 'tap', '540', '1100') }
+const recent = async () => { shell('input', 'keyevent', 'KEYCODE_APP_SWITCH'); await pause(1500); shot('recents'); shell('input', 'tap', '540', '1100') }
 const cases = {
   chrome: { open: async () => { shell('am', 'start', '-a', 'android.intent.action.VIEW', '-p', 'com.android.chrome', '-d', url(name)) }, ways: [4, 5, 6, 7] },
   tab: { open: start('test.phone', 'tab'), ways: [1, 2, 3, 4, 5, 6, 7] },
+  // The same, but the person comes back over the app's own icon instead of the list of open apps.
+  'tab-icon': { open: start('test.phone', 'tab'), back: async () => { shell('am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-f', '0x10200000', '-n', 'test.phone/test.phone.Main'); await pause(1500) }, ways: [] },
   web: { open: start('test.phone', 'web'), ways: [1, 2, 3, 4, 5, 6, 7] },
   'web-grant': { open: start('test.phone', 'web-grant'), ways: [1, 5] },
   'web-refused': { before: () => { shell('pm', 'revoke', 'test.phone', 'android.permission.RECORD_AUDIO'); shell('pm', 'set-permission-flags', 'test.phone', 'android.permission.RECORD_AUDIO', 'user-fixed') }, open: start('test.phone', 'web-grant'), ways: [1] },
@@ -162,7 +166,7 @@ for (const [each, how] of Object.entries(cases)) {
   name = each
   how.before?.()
   open = how.open
-  back = recent
+  back = how.back ?? recent
   try {
     await open()
     await walk(how.ways)
