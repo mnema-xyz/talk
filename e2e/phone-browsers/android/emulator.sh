@@ -7,7 +7,7 @@ image="$1"; out="$2"
 mkdir -p "$out"
 sudo chmod 666 /dev/kvm
 sudo apt-get update -qq || true
-sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils libpulse0 sox >/dev/null
+sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils libpulse0 sox xvfb >/dev/null
 pulseaudio --start --exit-idle-time=-1
 pactl load-module module-null-sink sink_name=mouth >/dev/null
 pactl load-module module-null-sink sink_name=ear >/dev/null
@@ -32,7 +32,8 @@ export ADB_VENDOR_KEYS="$HOME/.android/adbkey"
 server="$(pactl info | sed -n 's/^Server String: //p')"
 echo "sound over $server"
 export PULSE_SERVER="unix:$server" QEMU_PA_SERVER="unix:$server" QEMU_PA_SOURCE=mouth.monitor QEMU_PA_SINK=ear
-QEMU_AUDIO_DRV=pa nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -allow-host-audio -audio pa >"$out/emulator.log" 2>&1 &
+# The emulator without a window has no way to the sound at all: it gets a screen nobody sees.
+QEMU_AUDIO_DRV=pa nohup xvfb-run -a "$ANDROID_HOME/emulator/emulator" -avd phone -no-snapshot -no-boot-anim -gpu swiftshader_indirect -allow-host-audio -audio pa >"$out/emulator.log" 2>&1 &
 adb="$ANDROID_HOME/platform-tools/adb"
 timeout 300 "$adb" wait-for-device
 for _ in $(seq 150); do [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done

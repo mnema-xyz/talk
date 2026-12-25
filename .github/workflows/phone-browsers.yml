@@ -217,14 +217,3 @@ jobs:
           name: talk-iphone
           path: out/
           retention-days: 7
-
-  # Which way the emulator reaches the sound of this machine.
-  sound:
-    if: ${{ contains(github.event.head_commit.message, '[sound]') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: e2e/phone-browsers/android/sound.sh
