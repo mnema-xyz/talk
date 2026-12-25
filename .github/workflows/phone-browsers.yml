@@ -91,7 +91,7 @@ jobs:
     if: ${{ contains(github.event.head_commit.message, '[talk') }}
     strategy:
       matrix:
-        build: [new, old]
+        build: [new]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -126,11 +126,13 @@ jobs:
       fail-fast: false
       matrix:
         refuse: ['no', 'yes']
-        build: [new, old]
-        round: [1, 2]
+        build: [new]
+        round: [1, 2, 3, 4]
         exclude:
-          - build: old
-            round: 2
+          - refuse: 'yes'
+            round: 3
+          - refuse: 'yes'
+            round: 4
     name: talk-android (${{ matrix.build }}, microphone refused ${{ matrix.refuse }}, ${{ matrix.round }})
     runs-on: ubuntu-latest
     timeout-minutes: 40

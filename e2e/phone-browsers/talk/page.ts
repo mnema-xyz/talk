@@ -108,6 +108,23 @@ export function installDevices(): void {
       contexts.push(this)
     }
   }
+  // The app looks at the raw microphone with this: each stretch of nothing in it is told when it ends.
+  const reads = window.AnalyserNode?.prototype
+  if (reads) {
+    const raw = reads.getFloatTimeDomainData
+    let [since, last] = [0, 0]
+    reads.getFloatTimeDomainData = function (samples) {
+      raw.call(this, samples)
+      const now = performance.now()
+      if (samples.every(sample => Math.abs(sample) <= 1e-5)) since ||= now
+      else {
+        if (since && now - since > 300) note(`the microphone gave nothing for ${Math.round(now - since)} ms`)
+        since = 0
+      }
+      if (last && now - last > 700) note(`the app did not look for ${Math.round(now - last)} ms`)
+      last = now
+    }
+  }
   const media = window.MediaDevices?.prototype
   if (!media) return
   const getUserMedia = media.getUserMedia
