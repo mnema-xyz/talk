@@ -78,7 +78,7 @@ class Member {
 // --- The run -----------------------------------------------------------------
 
 const dir = mkdtempSync(join(tmpdir(), 'long-call-'))
-const server = LINUX ? new ComposeServer({ url: 'https://talk.test', address: GATE, dir, out, compose: resolve(HERE, '../../docker-compose.yml') }) : new LocalServer({ dir, out })
+const server = LINUX ? new ComposeServer({ url: 'https://talk.test:8443', address: GATE, dir, out, compose: resolve(HERE, '../../docker-compose.yml') }) : new LocalServer({ dir, out })
 let events = 0
 /** Notes when something that happens to the call began and when it was done. */
 async function event(who: string, what: string, act: () => Promise<unknown>): Promise<unknown> {

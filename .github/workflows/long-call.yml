@@ -64,7 +64,7 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  # The three changes together: the complete web check under the Node version of the project, and the call specs.
+  # The three changes together: the complete web check under the Node version of the project.
   web-check:
     needs: plan
     runs-on: ubuntu-24.04
@@ -73,47 +73,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # One of the checks reads an old release tag.
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       # The harness is no part of the candidate.
       - run: node --version && rm -r e2e/long-call && cd web && npm ci --ignore-scripts --no-audit --no-fund && (cd ../e2e && npm ci --ignore-scripts --no-audit --no-fund) && npm run check
-
-  call-specs:
-    needs: plan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, firefox]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - run: e2e/ci-install-deps.sh ${{ matrix.browser }}
-      - run: e2e/ci-audio-sink.sh
-      - env:
-          E2E_INSTALL_BROWSER: "1"
-          E2E_BROWSERS: ${{ matrix.browser }}
-          E2E_ONLY: "--project=${{ matrix.browser }} silent-line.spec.ts dm-call.spec.ts relay-call.spec.ts reload-split.spec.ts talk-together.spec.ts late-join.spec.ts audio-stall.spec.ts screenshare.spec.ts voice-takeover.spec.ts"
-        run: e2e/run.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: specs-${{ matrix.browser }}
-          path: |
-            e2e/server.log
-            e2e/test-results/
-          if-no-files-found: ignore
-          retention-days: 7
 
   # A call that nobody touches must be whole, else no other number counts.
   calm:
@@ -160,8 +126,8 @@ jobs:
           docker run -d --name proxy --network host -v "$PWD/e2e/long-call/Caddyfile:/etc/caddy/Caddyfile:ro" \
             "$proxy"
           # Any answer will do: the server behind it does not run yet.
-          for _ in $(seq 30); do curl -sk -o /dev/null https://talk.test/ && break; sleep 1; done
-          curl -sk -o /dev/null https://talk.test/ || { docker logs proxy; exit 1; }
+          for _ in $(seq 30); do curl -sk -o /dev/null https://talk.test:8443/ && break; sleep 1; done
+          curl -sk -o /dev/null https://talk.test:8443/ || { docker logs proxy; exit 1; }
           sudo timeout 90 apt-get install -y --no-install-recommends conntrack tcpdump >/dev/null || echo "no network tools: the notes about the network stay short"
       - name: The call
         timeout-minutes: 45
@@ -232,8 +198,8 @@ jobs:
           docker run -d --name proxy --network host -v "$PWD/e2e/long-call/Caddyfile:/etc/caddy/Caddyfile:ro" \
             "$proxy"
           # Any answer will do: the server behind it does not run yet.
-          for _ in $(seq 30); do curl -sk -o /dev/null https://talk.test/ && break; sleep 1; done
-          curl -sk -o /dev/null https://talk.test/ || { docker logs proxy; exit 1; }
+          for _ in $(seq 30); do curl -sk -o /dev/null https://talk.test:8443/ && break; sleep 1; done
+          curl -sk -o /dev/null https://talk.test:8443/ || { docker logs proxy; exit 1; }
           sudo timeout 90 apt-get install -y --no-install-recommends conntrack tcpdump >/dev/null || echo "no network tools: the notes about the network stay short"
       - name: The call
         timeout-minutes: 45

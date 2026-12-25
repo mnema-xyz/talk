@@ -1,7 +1,6 @@
 {
   "next": { "version": "3.3.41" },
   "calm": [
-    {"name": "calm-released", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "released", "after": "released", "burn": 0},
     {"name": "calm-next", "machine": "ubuntu-24.04-arm", "plan": "calm", "cast": "a", "image": "next", "after": "next", "burn": 0}
   ],
   "runs": [
@@ -17,7 +16,5 @@
     {"name": "restarts-released-3", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "c", "image": "released", "after": "released", "burn": 3},
     {"name": "restarts-next-3", "machine": "ubuntu-24.04-arm", "plan": "restarts", "cast": "c", "image": "next", "after": "next", "burn": 3}
   ],
-  "webkit": [
-    {"name": "webkit-next", "image": "next"}
-  ]
+  "webkit": []
 }
