@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ASK_EVERY_MS, ASK_LOST_MS, useGuestDoor } from './useGuestDoor'
+import { keepVisitInTab } from '../lib/guestTab'
+import { LAST_JOIN_KEY, STORAGE_KEY } from '../../talk/lib/voiceSession'
 import { GuestApiError, type GuestApi } from '../lib/guestApi'
 import { setGuestLocale } from '../lib/guestI18n'
 import type { GuestCheckAnswer, GuestMe } from '../../types/rest'
@@ -46,10 +48,15 @@ function makeApi(overrides: Partial<GuestApi> = {}): GuestApi {
   }
 }
 
-beforeEach(() => { setGuestLocale('en') })
+beforeEach(() => {
+  setGuestLocale('en')
+  sessionStorage.clear()
+  localStorage.clear()
+})
 
 describe('useGuestDoor', () => {
   it('resumes an active visit immediately on reload without running PoW', async () => {
+    keepVisitInTab(ME.id)
     const api = makeApi({ getMe: vi.fn().mockResolvedValue(ME) })
     const solve = vi.fn()
     const door = useGuestDoor({ code: 'x7Kp2mQa', api, solve })
@@ -57,6 +64,125 @@ describe('useGuestDoor', () => {
     expect(door.phase.value).toBe('inside')
     expect(door.me.value?.id).toBe(ME.id)
     expect(solve).not.toHaveBeenCalled()
+  })
+
+  it('asks in a tab that was not on the visit, goes on when told to, and then reloads without asking', async () => {
+    const api = makeApi({ getMe: vi.fn().mockResolvedValue(ME) })
+    const door = useGuestDoor({ code: 'x7Kp2mQa', api, solve: vi.fn() })
+    await door.start()
+    expect(door.phase.value).toBe('resume')
+    expect(door.me.value?.name).toBe('Max')
+    await door.continueVisit()
+    expect(door.phase.value).toBe('inside')
+
+    const reloaded = useGuestDoor({ code: 'x7Kp2mQa', api, solve: vi.fn() })
+    await reloaded.start()
+    expect(reloaded.phase.value).toBe('inside')
+  })
+
+  it('asks a tab that was on another visit', async () => {
+    keepVisitInTab('an earlier one')
+    const door = useGuestDoor({ code: 'x7Kp2mQa', api: makeApi({ getMe: vi.fn().mockResolvedValue(ME) }), solve: vi.fn() })
+    await door.start()
+    expect(door.phase.value).toBe('resume')
+  })
+
+  it('takes a visit that a person came in with as its tab\'s own', async () => {
+    const api = makeApi()
+    const door = useGuestDoor({ code: 'x7Kp2mQa', api, solve: vi.fn().mockResolvedValue([1, 2]) })
+    await door.start()
+    door.name.value = 'Max'
+    door.accepted.value = true
+    await door.submitEnter()
+    vi.mocked(api.getMe).mockResolvedValue(ME)
+    await door.start()
+    expect(door.phase.value).toBe('inside')
+  })
+
+  it('ends the old visit on the server before it starts anew, and keeps nothing of it', async () => {
+    let ended!: () => void
+    const getMe = vi.fn().mockResolvedValueOnce(ME).mockResolvedValue(null)
+    const api = makeApi({ getMe, leave: vi.fn(() => new Promise<void>(resolve => { ended = resolve })) })
+    sessionStorage.setItem(STORAGE_KEY, '{}')
+    localStorage.setItem(LAST_JOIN_KEY, 'join')
+    const door = useGuestDoor({ code: 'x7Kp2mQa', api, solve: vi.fn().mockResolvedValue([1, 2]) })
+    await door.start()
+    const anew = door.startNew()
+    expect(door.phase.value).toBe('resume')
+    ended()
+    await anew
+    expect(door.phase.value).toBe('door')
+    expect(door.me.value).toBeNull()
+    expect(door.name.value).toBe('')
+    expect([sessionStorage.length, localStorage.length]).toEqual([0, 0])
+  })
+
+  it('stays at the question and says why when the old visit cannot be ended', async () => {
+    const api = makeApi({ getMe: vi.fn().mockResolvedValue(ME), leave: vi.fn().mockRejectedValue(new GuestApiError(0, 'NETWORK', '', 'No connection.')) })
+    const door = useGuestDoor({ code: 'x7Kp2mQa', api, solve: vi.fn() })
+    await door.start()
+    await door.startNew()
+    expect(door.phase.value).toBe('resume')
+    expect(door.doorError.value).toBe('No connection.')
+    expect(door.entering.value).toBe(false)
+  })
+
+  it('opens the door when the old visit is over by the time of the answer', async () => {
+    for (const act of ['continueVisit', 'startNew'] as const) {
+      const getMe = vi.fn().mockResolvedValueOnce(ME).mockResolvedValue(null)
+      const api = makeApi({ getMe, leave: vi.fn().mockRejectedValue(new GuestApiError(401, 'UNAUTHORIZED', '', 'No visit.')) })
+      const door = useGuestDoor({ code: 'x7Kp2mQa', api, solve: vi.fn().mockResolvedValue([1, 2]) })
+      await door.start()
+      await door[act]()
+      expect(door.phase.value).toBe('door')
+    }
+  })
+
+  it('leaves no memory of the visit in the tab after Leave', async () => {
+    const door = useGuestDoor({ code: 'x7Kp2mQa', api: makeApi(), solve: vi.fn().mockResolvedValue([1, 2]) })
+    await door.start()
+    door.name.value = 'Max'
+    door.accepted.value = true
+    await door.submitEnter()
+    await door.leaveVisit()
+    expect([sessionStorage.length, localStorage.length]).toEqual([0, 0])
+  })
+
+  it('takes one press of either way at a time', async () => {
+    const api = makeApi({ getMe: vi.fn().mockResolvedValue(ME), leave: vi.fn(() => new Promise<void>(() => {})) })
+    const door = useGuestDoor({ code: 'x7Kp2mQa', api, solve: vi.fn() })
+    await door.start()
+    void door.startNew()
+    void door.startNew()
+    void door.continueVisit()
+    expect(api.leave).toHaveBeenCalledTimes(1)
+    expect(api.getMe).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    [new GuestApiError(429, 'RATE_LIMITED', '', 'Too many requests.'), 'Too many requests.'],
+    [new Error('offline'), 'Couldn’t reach the server. Check your connection and try again.']
+  ])('stays at the question when going on fails: %o', async (failure, said) => {
+    const api = makeApi({ getMe: vi.fn().mockResolvedValueOnce(ME).mockRejectedValue(failure) })
+    const door = useGuestDoor({ code: 'x7Kp2mQa', api, solve: vi.fn() })
+    await door.start()
+    await door.continueVisit()
+    expect([door.phase.value, door.doorError.value, door.entering.value]).toEqual(['resume', said, false])
+  })
+
+  it.each(['answers', 'fails'])('does nothing with an answer that comes after the page let go and %s', async way => {
+    let settle!: () => void
+    const late = new Promise<GuestMe>((resolve, reject) => {
+      settle = () => { if (way === 'answers') resolve(ME); else reject(Object.assign(new Error('gone'), { name: 'AbortError' })) }
+    })
+    const api = makeApi({ getMe: vi.fn().mockResolvedValueOnce(ME).mockReturnValue(late) })
+    const door = useGuestDoor({ code: 'x7Kp2mQa', api, solve: vi.fn() })
+    await door.start()
+    const going = door.continueVisit()
+    door.dispose()
+    settle()
+    await going
+    expect([door.phase.value, door.doorError.value]).toEqual(['resume', ''])
   })
 
   it('shows neutral EndLink when code is empty, guests are switched off (404), or link is invalid', async () => {

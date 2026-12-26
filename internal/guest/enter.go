@@ -48,6 +48,9 @@ func guestName(raw string) (string, error) {
 	if httpx.IsSystemName(name) {
 		return "", httpx.ErrSystemName
 	}
+	if httpx.IsReservedMention(name) {
+		return "", httpx.ErrInvalidInput("this name is reserved")
+	}
 	return name, nil
 }
 

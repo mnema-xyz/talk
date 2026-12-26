@@ -606,6 +606,7 @@
       "srvThisRoleIsManagedIt2": "Diese Rolle wird verwaltet und kann nicht umbenannt werden.",
       "srvThisRoleIsManagedOnly": "Diese Rolle wird verwaltet. Nur Bots haben sie.",
       "srvThisRoleNameIsReserved": "Dieser Rollenname ist reserviert.",
+      "srvThisNameIsReserved": "Dieser Name kann nicht verwendet werden.",
       "srvThisTemplateDoesNotExist": "Diese Vorlage gibt es nicht oder sie wird nicht mehr geteilt.",
       "srvTimeoutSecondsMustBe0": "„timeout_seconds“ muss 0 sein oder zwischen {a} und {b} liegen.",
       "srvTitleIsRequiredForForum": "Ein Forum-Beitrag braucht einen Titel.",
@@ -5852,6 +5853,9 @@
       "chatSubtitle": "Eingeladen zum Chat in „{place}“.",
       "postSubtitle": "Eingeladen zum Forum-Beitrag „{title}“.",
       "askSubtitle": "Jemand muss dich erst hereinlassen.",
+      "resumeSubtitle": "Dein Besuch in „{place}“ läuft noch.",
+      "continueAs": "Weiter als {name}",
+      "startNew": "Neu anfangen",
       "nameLabel": "Dein Name",
       "namePlaceholder": "Namen eingeben",
       "nameRequired": "Gib zuerst einen Namen ein.",
@@ -6015,8 +6019,7 @@
       "removed": {
         "headingTalk": "Du bist nicht mehr im Talk",
         "headingOther": "Dein Besuch wurde beendet",
-        "bodyTalk": "Jemand im Talk hat deinen Besuch beendet. Dieser Link funktioniert für dich nicht mehr.",
-        "bodyOther": "Jemand hat deinen Besuch beendet. Dieser Link funktioniert für dich nicht mehr."
+        "body": "Dein Besuch wurde beendet. Öffne den Link noch einmal, dann kann dich ein Mitglied wieder hereinlassen."
       },
       "link_closed": {
         "heading": "Dieser Link wurde geschlossen",

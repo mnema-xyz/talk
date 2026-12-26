@@ -12,7 +12,7 @@ import { within } from '../../../shared/lib/within'
 import type { ServerEventPayloads } from '../../../types/events'
 import { iceServersExpired, loadIceServersWithin } from './iceServers'
 import { withAudioSettings } from './audioNotice'
-import { attachLateMicrophone, closeMicrophone } from './audioSettings'
+import { attachLateMicrophone, closeMicrophone, closedFromHere } from './audioSettings'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
 import { mediaConnectionAnnounced, resetMediaAnnouncements } from './mediaRoom'
@@ -93,12 +93,14 @@ const CHANNELS_WAIT_MS = 10_000
 type Superseded = () => boolean
 
 /** `given`: a microphone the page asked for itself; null: this join listens only, and no microphone is opened. */
-async function prepareAudioPipeline(cx: Cx, superseded: Superseded, given?: MediaStream | null): Promise<MediaStream | null | false> {
+async function prepareAudioPipeline(cx: Cx, superseded: Superseded, closed: () => boolean, given?: MediaStream | null): Promise<MediaStream | null | false> {
   const stream = given === undefined ? await captureMicrophone(cx) : given
   if (superseded()) {
     stopStreams(stream)
     return false
   }
+  // Closed while the browser was still opening it: the join goes on without.
+  if (closed()) { stopStreams(stream); return null }
   const sendStream = stream ? await setupMicPipeline(cx, stream) : null
   if (superseded()) {
     stopStreams(sendStream, stream)
@@ -132,6 +134,7 @@ async function tryJoin(cx: Cx, channelId: string, opts: JoinOptions, handed: Han
   // Every wait below can outlast a sign-out, an account switch, a leave or a
   // newer join: after each, the join goes on only if none of them happened.
   const me = myUserId()
+  const micClosed = closedFromHere(cx)
   const attempt = ++cx.st.joinAttempt
   const ended = () => attempt !== cx.st.joinAttempt || myUserId() !== me || !usePermissionsStore().canIn(channelId, 'connect')
   let takeover = !!opts.takeover
@@ -163,15 +166,15 @@ async function tryJoin(cx: Cx, channelId: string, opts: JoinOptions, handed: Han
   st.joinPendingGen = gen
   try {
     // Once it is sent, only the end of this call counts: another join that comes to nothing must not take the microphone that is still on its way.
-    await runJoin(cx, channelId, { takeover, handed }, () => gen !== st.joinGeneration || (!st.joinSent && ended()))
+    await runJoin(cx, channelId, { takeover, handed, micClosed }, () => gen !== st.joinGeneration || (!st.joinSent && ended()))
   } finally {
     if (st.joinPendingGen === gen) st.joinPendingGen = null
   }
 }
 
-interface JoinRun { takeover: boolean, handed: Handed }
+interface JoinRun { takeover: boolean, handed: Handed, micClosed: () => boolean }
 
-async function runJoin(cx: Cx, channelId: string, { takeover, handed }: JoinRun, superseded: Superseded) {
+async function runJoin(cx: Cx, channelId: string, { takeover, handed, micClosed }: JoinRun, superseded: Superseded) {
   const { voice, st } = cx
   voice.setChannel(channelId)
   mediaCall().start(channelId, useAuthStore().user?.id ?? '')
@@ -180,7 +183,7 @@ async function runJoin(cx: Cx, channelId: string, { takeover, handed }: JoinRun,
   if (superseded()) return
 
   handed.taken = true
-  const capture = prepareAudioPipeline(cx, superseded, handed.microphone)
+  const capture = prepareAudioPipeline(cx, superseded, micClosed, handed.microphone)
   const ready = await within(capture, MIC_WAIT_MS, 'late' as const)
   if (ready === false) return
   if (ready === 'late') void attachLateMicrophone(cx, capture)
@@ -197,12 +200,14 @@ async function runJoin(cx: Cx, channelId: string, { takeover, handed }: JoinRun,
     return cannotTakePart(cx)
   }
 
-  // A microphone that came late is there already (attachLateMicrophone).
-  if (sendStream) {
+  // A microphone that came late is there already (attachLateMicrophone). One that was closed during the waits stays off.
+  const mic = micClosed() ? null : sendStream
+  if (!mic) stopStreams(sendStream)
+  if (mic) {
     // Closed for a muted member, or with push to talk, before anything can send it, not only with the first tick of the speaking detection.
-    setMicTrackEnabled(sendStream.getAudioTracks()[0], micWanted(voice), voice)
-    st.localAudioStream.value = sendStream
-    voice.localAudioStream = sendStream
+    setMicTrackEnabled(mic.getAudioTracks()[0], micWanted(voice), voice)
+    st.localAudioStream.value = mic
+    voice.localAudioStream = mic
   }
   setupPeerConnection(cx)
   st.joinPendingGen = null
@@ -210,7 +215,7 @@ async function runJoin(cx: Cx, channelId: string, { takeover, handed }: JoinRun,
   st.leaveUnsent = null
   sendJoin(cx, channelId, group, takeover ? { takeover: true } : {})
 
-  if (sendStream) {
+  if (mic) {
     startSpeakingDetection(cx)
     st.pushToTalk.attach(voice)
   }
@@ -219,10 +224,10 @@ async function runJoin(cx: Cx, channelId: string, { takeover, handed }: JoinRun,
 /** Puts a microphone the page asked for onto the running call, or takes the one it has away (null): it goes on listening. */
 export async function changeMicrophone(cx: Cx, microphone: MediaStream | null): Promise<void> {
   const { voice, st } = cx
+  if (!microphone) return closeMicrophone(cx) // first: a join that is not in the Talk yet must hear of it as well
   if (!voice.currentChannelId) return stopStreams(microphone)
-  if (!microphone) return closeMicrophone(cx)
   const gen = st.joinGeneration
-  await attachLateMicrophone(cx, prepareAudioPipeline(cx, () => gen !== st.joinGeneration, microphone))
+  await attachLateMicrophone(cx, prepareAudioPipeline(cx, () => gen !== st.joinGeneration, closedFromHere(cx), microphone))
 }
 
 // After the WebSocket reconnected the server holds my seat for its grace time: a join within it goes on with the call,

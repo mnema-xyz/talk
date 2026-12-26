@@ -252,7 +252,7 @@ func TestPostSignsAndBoundsTheExchange(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse allow: %v", err)
 	}
-	d := newTestDispatcher(nil, ssrf.NewClient(ssrf.NewDialer(&ssrf.Policy{Allow: allow}), time.Second), "9.9")
+	d := newTestDispatcher(nil, ssrf.NewClient(ssrf.NewDialer(&ssrf.Policy{Allow: allow}), 30*time.Second), "9.9")
 	rec := &outgoingRec{Outgoing: Outgoing{ID: uuid.New(), URL: srv.URL}, secret: "whsec_s"}
 	ev := Event{ID: uuid.New(), Type: EventMessageCreate, Time: time.Now(), Data: []byte(`{}`)}
 

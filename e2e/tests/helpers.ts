@@ -332,8 +332,10 @@ export async function leaveTalks(pages: Page[]) {
 export async function leaveAndClose(contexts: BrowserContext[]) {
   for (const ctx of contexts.splice(0)) {
     for (const page of ctx.pages()) {
-      const leave = page.getByRole('button', { name: 'Verlassen' }).first()
-      if (await leave.isVisible().catch(() => false)) await leave.click({ timeout: 2_000 }).catch(() => undefined)
+      // On a phone the first button sits in the closed side drawer, where a click never lands: go on to the next one.
+      for (const leave of await page.getByRole('button', { name: 'Verlassen' }).filter({ visible: true }).all().catch(() => [])) {
+        if (await leave.click({ timeout: 2_000 }).then(() => true, () => false)) break
+      }
     }
     await ctx.close().catch(() => undefined)
   }

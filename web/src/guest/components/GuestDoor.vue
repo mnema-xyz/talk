@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
 import { Hash, MessagesSquare, ShieldCheck, User, Volume2 } from '@lucide/vue'
-import type { GuestCheckAnswer } from '../../types/rest'
+import type { GuestCheckAnswer, GuestMe } from '../../types/rest'
 import type { CheckStatus } from '../composables/useGuestDoor'
 import { t } from '../lib/guestI18n'
 import { initialsOf, parseRuleItems } from '../lib/guestText'
@@ -15,12 +15,16 @@ const props = defineProps<{
   accepted: boolean
   entering: boolean
   errorMsg: string
+  /** A visit this browser still has, in a tab that was not on it: the door asks whether to go on with it. */
+  resume?: GuestMe | null
 }>()
 
 const emit = defineEmits<{
   'update:name': [value: string]
   'update:accepted': [value: boolean]
   submit: []
+  continue: []
+  startNew: []
   openPrivacy: []
   signIn: []
 }>()
@@ -28,15 +32,20 @@ const emit = defineEmits<{
 const nameInputId = useId()
 const errorId = useId()
 
-const scope = computed(() => props.checkAnswer?.place?.scope ?? 'talk')
+const scope = computed(() => props.resume?.place.scope ?? props.checkAnswer?.place?.scope ?? 'talk')
 const heading = computed(() => props.communityName || 'Mnema Talk')
 const ruleItems = computed(() => parseRuleItems(props.checkAnswer?.rules?.text ?? ''))
 const hasRules = computed(() => ruleItems.value.length > 0)
-const previewInitial = computed(() => (props.name.trim() ? initialsOf(props.name).slice(0, 1) : '?'))
+const previewInitial = computed(() => {
+  const name = props.resume?.name ?? props.name
+  return name.trim() ? initialsOf(name).slice(0, 1) : '?'
+})
 const peopleCount = computed(() => props.checkAnswer?.people ?? 0)
 const avatarSlots = computed(() => Math.min(Math.max(peopleCount.value, 0), 4))
 
 const subtitle = computed(() => {
+  const old = props.resume?.place
+  if (old) return t('guest.door.resumeSubtitle', { place: old.title || old.name })
   const ans = props.checkAnswer
   if (!ans) return t('guest.door.checking')
   if (ans.ask) return t('guest.door.askSubtitle')
@@ -50,6 +59,7 @@ const subtitle = computed(() => {
 })
 
 const ctaLabel = computed(() => {
+  if (props.resume) return t('guest.door.continueAs', { name: props.resume.name })
   if (props.entering) return t('guest.door.entering')
   if (scope.value === 'chat') return t('guest.door.enterChat')
   if (scope.value === 'post') return t('guest.door.enterPost')
@@ -119,9 +129,9 @@ const ctaLabel = computed(() => {
       </div>
 
       <!-- Right / Bottom form column -->
-      <form class="flex-1 flex flex-col justify-between gap-4 md:p-8" @submit.prevent="emit('submit')">
+      <form class="flex-1 flex flex-col justify-between gap-4 md:p-8" @submit.prevent="resume ? emit('continue') : emit('submit')">
         <div class="flex flex-col gap-4">
-          <div>
+          <div v-if="!resume">
             <label :for="nameInputId" class="block text-sm font-medium text-mnema-body-ink mb-1.5">
               {{ $t('guest.door.nameLabel') }}
             </label>
@@ -155,7 +165,7 @@ const ctaLabel = computed(() => {
             </ol>
           </section>
 
-          <label class="flex items-center gap-3 min-h-11 text-sm leading-snug text-mnema-text cursor-pointer">
+          <label v-if="!resume" class="flex items-center gap-3 min-h-11 text-sm leading-snug text-mnema-text cursor-pointer">
             <input
               type="checkbox"
               :checked="accepted"
@@ -190,16 +200,27 @@ const ctaLabel = computed(() => {
             type="submit"
             :disabled="entering"
             :aria-busy="entering ? 'true' : undefined"
-            class="btn btn-primary w-full min-h-13 text-base"
-            data-testid="guest-enter-button"
+            class="btn btn-primary w-full min-h-13 text-base whitespace-normal py-2"
+            :data-testid="resume ? 'guest-resume-continue' : 'guest-enter-button'"
           >
-            <Volume2 v-if="scope === 'talk' && !entering" class="w-5 h-5" aria-hidden="true" />
-            <Hash v-else-if="scope === 'chat' && !entering" class="w-5 h-5" aria-hidden="true" />
-            <MessagesSquare v-else-if="scope === 'post' && !entering" class="w-5 h-5" aria-hidden="true" />
-            <span>{{ ctaLabel }}</span>
+            <Volume2 v-if="scope === 'talk' && !entering && !resume" class="w-5 h-5" aria-hidden="true" />
+            <Hash v-else-if="scope === 'chat' && !entering && !resume" class="w-5 h-5" aria-hidden="true" />
+            <MessagesSquare v-else-if="scope === 'post' && !entering && !resume" class="w-5 h-5" aria-hidden="true" />
+            <span class="min-w-0 wrap-anywhere">{{ ctaLabel }}</span>
+          </button>
+          <button
+            v-if="resume"
+            type="button"
+            :disabled="entering"
+            class="btn btn-secondary w-full min-h-13 text-base whitespace-normal py-2"
+            data-testid="guest-resume-new"
+            @click="emit('startNew')"
+          >
+            {{ $t('guest.door.startNew') }}
           </button>
 
           <div
+            v-if="!resume"
             role="status"
             aria-live="polite"
             class="flex items-center justify-center gap-2 text-xs text-mnema-muted"

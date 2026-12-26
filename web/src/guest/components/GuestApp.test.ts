@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import GuestApp from './GuestApp.vue'
+import { keepVisitInTab } from '../lib/guestTab'
 import { GuestApiError, type GuestApi } from '../lib/guestApi'
 import { createFixtureGuestCall } from '../lib/guestCall'
 import { createFixtureGuestLive, type FixtureGuestLive } from '../lib/guestLive'
@@ -89,10 +90,38 @@ afterEach(() => {
 
 beforeEach(() => {
   setGuestLocale('en')
+  // The visits these tests find are those of this tab: a reload.
+  sessionStorage.clear()
+  keepVisitInTab(TALK_ME.id)
   document.title = 'Mnema Talk'
 })
 
 describe('GuestApp end-to-end flows and rules', () => {
+  it('asks a new tab before it takes up the visit, and starts anew when told to', async () => {
+    sessionStorage.clear()
+    const getMe = vi.fn().mockResolvedValueOnce(CHAT_ME).mockResolvedValue(null)
+    const api = makeApi({ getMe })
+    const liveFactory = vi.fn()
+    const w = mountGuest({ initialCode: 'x7Kp2mQa', apiClient: api, liveFactory, solveFn: vi.fn().mockResolvedValue([1, 2]) })
+    await flushPromises()
+    expect(w.get('[data-testid="guest-resume-continue"]').text()).toBe('Continue as Max')
+    expect(liveFactory).not.toHaveBeenCalled()
+    await w.get('[data-testid="guest-resume-new"]').trigger('click')
+    await flushPromises()
+    expect(api.leave).toHaveBeenCalled()
+    expect(w.get<HTMLInputElement>('[data-testid="guest-name-input"]').element.value).toBe('')
+  })
+
+  it('goes on with the earlier visit from the door', async () => {
+    sessionStorage.clear()
+    const liveFactory = vi.fn(() => createFixtureGuestLive())
+    const w = mountGuest({ initialCode: 'x7Kp2mQa', apiClient: makeApi({ getMe: vi.fn().mockResolvedValue(CHAT_ME) }), liveFactory })
+    await flushPromises()
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(liveFactory).toHaveBeenCalledWith(CHAT_ME)
+  })
+
   it('completes Door -> Mic -> seat-first Talk without leaking the code or loading chat before a seat', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const err = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -283,7 +312,7 @@ describe('GuestApp end-to-end flows and rules', () => {
   })
 
   it('supports leave, retry, privacy modal and chat/forum edits through GuestApp', async () => {
-    const api = makeApi({ getMe: vi.fn().mockResolvedValueOnce(CHAT_ME).mockResolvedValueOnce(FORUM_ME) })
+    const api = makeApi({ getMe: vi.fn().mockResolvedValueOnce(CHAT_ME).mockResolvedValue(FORUM_ME) })
     const chatApp = mountGuest({ initialCode: SECRET_CODE, apiClient: api, liveFactory: () => createFixtureGuestLive() })
     await flushPromises()
     await chatApp.find('[data-testid="guest-composer-input"]').setValue('Hello chat')
@@ -293,6 +322,9 @@ describe('GuestApp end-to-end flows and rules', () => {
     await flushPromises()
     expect(chatApp.find('[data-testid="guest-end-screen"]').attributes('data-end-kind')).toBe('left')
     await chatApp.find('[data-testid="guest-end-rejoin"]').trigger('click')
+    await flushPromises()
+    // Another tab came in meanwhile: that visit is not taken up without asking.
+    await chatApp.get('form').trigger('submit')
     await flushPromises()
     expect(chatApp.find('[data-testid="guest-forum-view"]').exists()).toBe(true)
     await chatApp.find('[data-testid="guest-composer-input"]').setValue('Hello forum')

@@ -1,4 +1,4 @@
-// Door workflow composable for /j/{code}: resumes an active visit on reload,
+// Door workflow composable for /j/{code}: resumes an active visit on reload, asks first in a tab that was not on it,
 // runs the proof-of-work challenge in the background while the person types,
 // handles rule changes and ticket refresh without losing their input.
 import { computed, ref, shallowRef, type Ref } from 'vue'
@@ -6,10 +6,11 @@ import type { GuestCheckAnswer, GuestMe, GuestWaitAnswer } from '../../types/res
 import { GuestApiError, type GuestApi } from '../lib/guestApi'
 import { solveProof, type SolveOptions } from '../lib/proof'
 import { within } from '../../shared/lib/within'
+import { forgetVisit, isThisTabsVisit, keepVisitInTab } from '../lib/guestTab'
 import { endKindFromCheck, endKindFromEnterError, endKindFromWait, type GuestEndKind } from '../lib/guestRules'
 import { t } from '../lib/guestI18n'
 
-export type DoorPhase = 'loading' | 'door' | 'waiting' | 'inside' | 'ended'
+export type DoorPhase = 'loading' | 'resume' | 'door' | 'waiting' | 'inside' | 'ended'
 export type CheckStatus = 'checking' | 'ready' | 'failed'
 export type SolveFn = (challenge: string, tasks: number, bits: number, opts?: SolveOptions) => Promise<number[]>
 
@@ -117,6 +118,7 @@ async function handleEnterFailure(ctx: DoorCtx, err: unknown, signal: AbortSigna
 const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
 
 function comeIn(ctx: DoorCtx, visit: GuestMe): void {
+  keepVisitInTab(visit.id)
   ctx.me.value = visit
   ctx.entering.value = false
   ctx.phase.value = 'inside'
@@ -181,7 +183,11 @@ async function startDoor(ctx: DoorCtx): Promise<void> {
   try {
     const active = await ctx.api.getMe(signal)
     if (signal.aborted) return
-    if (active) { ctx.me.value = active; ctx.phase.value = 'inside'; return }
+    if (active) {
+      ctx.me.value = active
+      ctx.phase.value = isThisTabsVisit(active.id) ? 'inside' : 'resume'
+      return
+    }
   } catch (err) {
     if (isAborted(err)) return
   }
@@ -210,6 +216,44 @@ async function submitDoor(ctx: DoorCtx, hasRules: boolean): Promise<void> {
   await completeEnter(ctx, signal)
 }
 
+/** "Continue as …": the visit may have ended while the question stood, then the door opens as for anybody. */
+async function continueVisit(ctx: DoorCtx): Promise<void> {
+  if (ctx.entering.value) return
+  ctx.doorError.value = ''
+  ctx.entering.value = true
+  const signal = resetAbort(ctx)
+  try {
+    const visit = await ctx.api.getMe(signal)
+    if (signal.aborted) return
+    if (visit) comeIn(ctx, visit)
+    else await startDoor(ctx)
+  } catch (err) {
+    if (isAborted(err)) return
+    ctx.doorError.value = err instanceof GuestApiError ? err.message : t('guest.errors.network')
+    ctx.entering.value = false
+  }
+}
+
+/** "Start new": the old visit ends on the server first. Until it has, the door stays shut. */
+async function startNew(ctx: DoorCtx): Promise<void> {
+  if (ctx.entering.value) return
+  ctx.doorError.value = ''
+  ctx.entering.value = true
+  try {
+    await ctx.api.leave()
+  } catch (err) {
+    // 401: it is over already.
+    if (!(err instanceof GuestApiError && err.status === 401)) {
+      ctx.doorError.value = err instanceof GuestApiError ? err.message : t('guest.errors.network')
+      ctx.entering.value = false
+      return
+    }
+  }
+  forgetVisit()
+  ctx.me.value = null
+  await startDoor(ctx)
+}
+
 export function useGuestDoor(options: UseGuestDoorOptions) {
   const ctx: DoorCtx = {
     code: options.code,
@@ -236,6 +280,7 @@ export function useGuestDoor(options: UseGuestDoorOptions) {
 
   async function leaveVisit(): Promise<void> {
     try { await ctx.api.leave() } catch { /* end locally even if offline */ }
+    forgetVisit()
     ctx.me.value = null
     endVisit(ctx, 'left')
   }
@@ -255,6 +300,8 @@ export function useGuestDoor(options: UseGuestDoorOptions) {
     hasRules,
     start: () => startDoor(ctx),
     submitEnter: () => submitDoor(ctx, hasRules.value),
+    continueVisit: () => continueVisit(ctx),
+    startNew: () => startNew(ctx),
     endVisit: (kind: GuestEndKind) => endVisit(ctx, kind),
     leaveVisit,
     updateRights: (patch: { can_write: boolean; can_react: boolean; can_speak: boolean }) => {

@@ -134,7 +134,40 @@ export async function waitUntilHeard(people: Person[], lines: number, limitS: nu
     for (const [name, n] of counts) heard[name] = n
     if (counts.every(([, n]) => n >= lines)) return { seconds: Math.round((Date.now() - from) / 100) / 10, heard }
   }
+  await reportSilence(people)
   return { seconds: null, heard }
+}
+
+/**
+ * For the log of a run where somebody is not heard: whether a new audio context of that page runs at all, whether audio
+ * packets still go out, and what its senders hold. It tells a stalled audio engine from a fault of the call.
+ */
+async function reportSilence(people: Person[]) {
+  for (const p of people) {
+    const found = await p.page.evaluate(async () => {
+      const wait = (ms: number) => new Promise(done => setTimeout(done, ms))
+      const open = () => window.__pcs.filter(pc => pc.connectionState !== 'closed')
+      const packetsSent = async () => {
+        let packets = 0
+        for (const pc of open()) (await pc.getStats()).forEach((s) => { if (s.type === 'outbound-rtp' && s.kind === 'audio') packets += s.packetsSent || 0 })
+        return packets
+      }
+      const fresh = new AudioContext()
+      void fresh.resume().catch(() => undefined)
+      await wait(1000)
+      const time = fresh.currentTime, packets = await packetsSent()
+      await wait(2000)
+      const report = {
+        freshContext: fresh.state,
+        freshContextMoved: fresh.currentTime - time,
+        audioPacketsSent: await packetsSent() - packets,
+        senders: open().flatMap(pc => pc.getSenders().map(({ track }) => [track?.kind, track?.enabled, track?.muted, track?.readyState]))
+      }
+      void fresh.close()
+      return report
+    }).catch((error: unknown) => String(error))
+    console.log(`[stall] ${p.name} ${JSON.stringify(found)}`)
+  }
 }
 
 /** One JSON line per run in RELOAD_OUT, and for a run that did not heal the group's messages of every member in RELOAD_TRACE_DIR. */

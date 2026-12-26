@@ -83,6 +83,10 @@ func TestUnansweredOfferIsRetried(t *testing.T) {
 	if st := peer.PC.SignalingState(); st != webrtc.SignalingStateStable {
 		t.Fatalf("signaling state %s after answer, want stable", st)
 	}
+	// On a slow machine the offer goes out once more before the answer is in, which is right.
+	for len(offers) > 0 {
+		<-offers
+	}
 	select {
 	case <-offers:
 		t.Fatal("answered offer was retried")

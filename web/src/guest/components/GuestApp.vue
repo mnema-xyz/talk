@@ -147,7 +147,8 @@ onBeforeUnmount(() => {
     />
 
     <GuestDoor
-      v-else-if="door.phase.value === 'door'"
+      v-else-if="door.phase.value === 'door' || door.phase.value === 'resume'"
+      :resume="door.phase.value === 'resume' ? door.me.value : null"
       :community-name="door.communityName.value"
       :check-status="door.checkStatus.value"
       :check-answer="door.checkAnswer.value"
@@ -158,6 +159,8 @@ onBeforeUnmount(() => {
       @update:name="door.name.value = $event"
       @update:accepted="door.accepted.value = $event"
       @submit="door.submitEnter()"
+      @continue="door.continueVisit()"
+      @start-new="door.startNew()"
       @open-privacy="showPrivacy = true"
       @sign-in="openMembersApp()"
     />

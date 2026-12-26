@@ -49,7 +49,8 @@ func newPushService(t *testing.T, status int) *pushService {
 		p.mu.Unlock()
 		if strings.HasPrefix(r.URL.Path, "/slow/") {
 			<-r.Context().Done()
-			return
+			// Returning would answer 200, and that can still reach a sender that is just giving up.
+			panic(http.ErrAbortHandler)
 		}
 		if v, _ := p.retryAfter.Load().(string); v != "" {
 			w.Header().Set("Retry-After", v)

@@ -140,11 +140,19 @@ function forgetMicrophone(cx: Cx) {
   st.audioSender?.replaceTrack(null).catch(() => {})
 }
 
+/** Answers from now on whether the microphone was closed since this was called. */
+export function closedFromHere({ st }: Cx): () => boolean {
+  const before = st.micClosings
+  return () => st.micClosings !== before
+}
+
 /** The call goes on without the microphone: it is closed, and nothing is sent any more. */
 export function closeMicrophone(cx: Cx) {
-  if (!cx.st.localAudioStream.value) return
+  cx.st.micClosings++
+  const onCall = cx.st.localAudioStream.value
+  // Also one that a join has set up and not yet put onto the call.
   teardownCurrentAudio(cx)
-  forgetMicrophone(cx)
+  if (onCall) forgetMicrophone(cx)
 }
 
 // The new pipeline could not be built after the old one was released: the

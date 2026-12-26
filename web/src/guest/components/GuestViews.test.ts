@@ -95,6 +95,35 @@ describe('GuestDoor, GuestEndScreen, GuestMicPrompt, GuestInAppHint and GuestLeg
     expect(w.emitted('openPrivacy')).toHaveLength(1)
   })
 
+  it.each(['talk', 'chat'] as const)('says after a removal that a member can let them in again, not that the link is dead (%s)', scope => {
+    setGuestLocale('en')
+    const text = track(mount(GuestEndScreen, { props: { kind: 'removed', scope }, global: globalOpts })).text()
+    expect(text).toContain('If you open the link again, a member can let you back in.')
+    expect(text).not.toContain('Someone')
+  })
+
+  it('asks at the door with the earlier name and two ways, by click or Enter', async () => {
+    setGuestLocale('en')
+    const w = track(mount(GuestDoor, {
+      props: { communityName: 'Fox', checkStatus: 'checking', checkAnswer: null, name: '', accepted: false, entering: false, errorMsg: '', resume: CHAT_ME },
+      global: globalOpts
+    }))
+    expect(w.text()).toContain('Your visit to “playtests” is still running.')
+    expect(w.find('[data-testid="guest-name-input"]').exists()).toBe(false)
+    expect(w.find('[data-testid="guest-accept-checkbox"]').exists()).toBe(false)
+    expect(w.find('[data-testid="guest-pow-status"]').exists()).toBe(false)
+    const goOn = w.get('[data-testid="guest-resume-continue"]')
+    expect(goOn.text()).toBe('Continue as Max')
+    expect(goOn.attributes('type')).toBe('submit')
+    await w.get('form').trigger('submit')
+    expect(w.emitted('continue')).toHaveLength(1)
+    expect(w.emitted('submit')).toBeUndefined()
+    const anew = w.get('[data-testid="guest-resume-new"]')
+    expect(anew.text()).toBe('Start new')
+    await anew.trigger('click')
+    expect(w.emitted('startNew')).toHaveLength(1)
+  })
+
   it('handles all GuestEndScreen variants, GuestMicPrompt and GuestInAppHint copy failure', async () => {
     for (const kind of ['link', 'full', 'empty', 'removed', 'link_closed', 'left', 'time_over', 'nobody_here', 'over'] as const) {
       const w = track(mount(GuestEndScreen, { props: { kind, scope: 'chat' }, global: globalOpts }))

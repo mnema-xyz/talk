@@ -606,6 +606,7 @@
       "srvThisRoleIsManagedIt2": "This role is managed and can’t be renamed.",
       "srvThisRoleIsManagedOnly": "This role is managed. Only bots hold it.",
       "srvThisRoleNameIsReserved": "This role name is reserved.",
+      "srvThisNameIsReserved": "This name can’t be used.",
       "srvThisTemplateDoesNotExist": "This template doesn’t exist or is no longer shared.",
       "srvTimeoutSecondsMustBe0": "“timeout_seconds” must be 0 or between {a} and {b}.",
       "srvTitleIsRequiredForForum": "A forum post needs a title.",
@@ -5852,6 +5853,9 @@
       "chatSubtitle": "Invited to chat in “{place}”.",
       "postSubtitle": "Invited to the forum post “{title}”.",
       "askSubtitle": "Someone has to let you in before you join.",
+      "resumeSubtitle": "Your visit to “{place}” is still running.",
+      "continueAs": "Continue as {name}",
+      "startNew": "Start new",
       "nameLabel": "Your name",
       "namePlaceholder": "Enter a name",
       "nameRequired": "Enter a name first.",
@@ -6015,8 +6019,7 @@
       "removed": {
         "headingTalk": "You are out of the Talk",
         "headingOther": "Your visit ended",
-        "bodyTalk": "Someone in the Talk ended your visit. This link no longer works for you.",
-        "bodyOther": "Someone ended your visit. This link no longer works for you."
+        "body": "Your visit was ended. If you open the link again, a member can let you back in."
       },
       "link_closed": {
         "heading": "This link was closed",
