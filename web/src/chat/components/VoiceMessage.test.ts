@@ -56,6 +56,15 @@ describe('a voice message in a message', () => {
     expect(w.get('[data-voice-message]').attributes('aria-label')).toBe('Voice message, 42 seconds')
   })
 
+  it('never turns an image or video into a voice player even with voice fields', () => {
+    const image = voiceAttachment({ id: fixtureId(61), mime_type: 'image/png', original_filename: 'pic.png' })
+    const video = voiceAttachment({ id: fixtureId(62), mime_type: 'video/mp4', original_filename: 'clip.mp4' })
+    const w = show(image, video)
+    expect(w.findAll('[data-voice-message]')).toHaveLength(0)
+    expect(w.find('[data-attachment="image"]').exists()).toBe(true)
+    expect(w.find('[data-attachment="video"]').exists()).toBe(true)
+  })
+
   it('asks for the file on the first tap and not before', async () => {
     const w = show(voiceAttachment())
     await slider(w).trigger('keydown', { key: 'ArrowRight' })
@@ -82,15 +91,35 @@ describe('a voice message in a message', () => {
     expect(time(w)).toBe('0:17')
   })
 
-  it('starts over after it ended', async () => {
+  it('starts over after it ended, lets go of the file, and ignores a late ended tick', async () => {
     const w = show(voiceAttachment())
     await start(w)
     audio().at(42)
+    audio().ended = true
+    audio().at(3.6)
+    await flushPromises()
+    expect(time(w)).toBe('0:42')
     audio().finish()
     await flushPromises()
     expect(label(w)).toBe('Play voice message')
     expect(time(w)).toBe('0:42')
     expect(w.findAll('[data-played]')).toHaveLength(0)
+    expect(audio().src).toBe('')
+    await start(w, 0, 0)
+    expect(label(w)).toBe('Pause voice message')
+  })
+
+  it('follows the real file length when it is longer than voice_ms', async () => {
+    const w = show(voiceAttachment({ voice_ms: 2_000 }))
+    expect(time(w)).toBe('0:02')
+    await playButton(w).trigger('click')
+    audio().duration = 8
+    audio().arrive()
+    audio().at(5)
+    await flushPromises()
+    expect(time(w)).toBe('0:05')
+    await slider(w).trigger('keydown', { key: 'ArrowRight' })
+    expect(Number(slider(w).element.value)).toBe(8)
   })
 
   it('is one slider that steps 5 seconds and says the place', async () => {
@@ -334,6 +363,56 @@ describe('loading', () => {
     expect(w.find('[data-voice-retry]').exists()).toBe(false)
   })
 
+  it('ignores a late AbortError from an earlier start when switched A, B, A', async () => {
+    let rejectFirst: ((err: unknown) => void) | undefined
+    vi.stubGlobal('Audio', class extends FakeAudio {
+      override play() {
+        if (this === FakeAudio.made[0] && !rejectFirst) {
+          this.paused = false
+          return new Promise<void>((_, reject) => { rejectFirst = reject })
+        }
+        return super.play()
+      }
+    })
+    const w = show(voiceAttachment(), voiceAttachment({ id: fixtureId(62) }))
+    await playButton(w, 0).trigger('click')
+    await playButton(w, 1).trigger('click')
+    await playButton(w, 0).trigger('click')
+    rejectFirst?.(new DOMException('', 'AbortError'))
+    await flushPromises()
+    expect(audio(0).paused).toBe(false)
+    expect(audio(0).src).toBe(`/api/media/${fixtureId(60)}`)
+    expect(playButton(w, 0).attributes('aria-busy')).toBe('true')
+  })
+
+  it('ignores an error event on a player that is already paused', async () => {
+    const w = show(voiceAttachment())
+    await start(w)
+    await playButton(w).trigger('click')
+    expect(audio().src).not.toBe('')
+    audio().fire('error')
+    await flushPromises()
+    expect(w.text()).not.toContain('Couldn’t load')
+    expect(w.find('[data-voice-retry]').exists()).toBe(false)
+    expect(label(w)).toBe('Play voice message')
+  })
+
+  it('does not overwrite a running retry when an older 410 check finishes late', async () => {
+    let resolveCheck: ((r: Response) => void) | undefined
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { resolveCheck = resolve })))
+    const w = show(voiceAttachment())
+    await playButton(w).trigger('click')
+    audio().fire('error')
+    await flushPromises()
+    expect(w.find('[data-voice-retry]').exists()).toBe(true)
+    await w.get('[data-voice-retry]').trigger('click')
+    audio().arrive()
+    resolveCheck?.(new Response('', { status: 410 }))
+    await flushPromises()
+    expect(label(w)).toBe('Pause voice message')
+    expect(w.text()).not.toContain('was deleted')
+  })
+
   it('does not start again from a waiting event after it was stopped', async () => {
     const w = show(voiceAttachment())
     await playButton(w).trigger('click')
@@ -363,25 +442,48 @@ describe('loading', () => {
     expect(w.findAll('[data-voice-retry]')).toHaveLength(1)
   })
 
-  it('says that a file is gone, and can be tried again', async () => {
-    vi.stubGlobal('fetch', answer(410))
-    const w = show(voiceAttachment())
-    await playButton(w).trigger('click')
-    audio().fire('error')
+  it.each([404, 410])('stands alone without play, bars or retry when loading gets HTTP %i', async (code) => {
+    vi.stubGlobal('fetch', answer(code))
+    const w = show(voiceAttachment(), voiceAttachment({ id: fixtureId(62), url: `/api/media/${fixtureId(60)}` }))
+    await playButton(w, 0).trigger('click')
+    audio(0).fire('error')
     await flushPromises()
-    expect(w.get('[role="status"]').text()).toBe('This voice message was deleted.')
-    await w.get('[data-voice-retry]').trigger('click')
-    expect(audio().src).not.toBe('')
+    const first = w.findAll('[data-voice-message]')[0]!
+    expect(first.get('[role="status"]').text()).toBe('This voice message was deleted.')
+    expect(first.findAll('button')).toHaveLength(0)
+    expect(first.find('input[type="range"]').exists()).toBe(false)
+
+    // Another already-mounted copy skips making an Audio element once known gone.
+    await playButton(w, 0).trigger('click')
+    await flushPromises()
+    expect(FakeAudio.made).toHaveLength(1)
+    expect(w.findAll('button')).toHaveLength(0)
+
+    // Remounting the same URL starts gone right away with no controls.
+    const remounted = show(voiceAttachment())
+    expect(remounted.get('[role="status"]').text()).toBe('This voice message was deleted.')
+    expect(remounted.findAll('button')).toHaveLength(0)
+    expect(remounted.find('input[type="range"]').exists()).toBe(false)
   })
 
-  it('says so for a file the server marks as deleted, with no button, and falls silent', async () => {
+  it('says so for a file the server marks as deleted, drops it, and cannot be resumed by headset keys', async () => {
     const attachment = voiceAttachment()
-    const w = show(attachment)
-    await start(w)
-    await w.setProps({ attachments: [{ ...attachment, is_deleted: true }] })
-    expect(audio().paused).toBe(true)
-    expect(w.get('[role="status"]').text()).toBe('This voice message was deleted.')
-    expect(w.findAll('button')).toHaveLength(0)
+    const second = voiceAttachment({ id: fixtureId(62) })
+    const w = show(attachment, second)
+    await start(w, 0)
+    await w.setProps({ attachments: [{ ...attachment, is_deleted: true }, second] })
+    expect(audio(0).paused).toBe(true)
+    expect(audio(0).src).toBe('')
+    const first = w.findAll('[data-voice-message]')[0]!
+    expect(first.get('[role="status"]').text()).toBe('This voice message was deleted.')
+    expect(first.findAll('button')).toHaveLength(0)
+    expect(first.find('input[type="range"]').exists()).toBe(false)
+
+    await start(w, 0, 1)
+    await audio(0).play()
+    audio(0).fire('play')
+    expect(audio(0).paused).toBe(true)
+    expect(audio(1).paused).toBe(false)
   })
 })
 

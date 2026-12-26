@@ -22,6 +22,7 @@ export class FakeAudio extends EventTarget {
   ended = false
   readyState = 0
   currentTime = 0
+  duration = Number.NaN
   playbackRate = 1
   defaultPlaybackRate = 1
   loads = 0
@@ -59,6 +60,8 @@ export class FakeAudio extends EventTarget {
   /** The file arrived and sounds. */
   arrive() {
     this.readyState = 4
+    // Browsers apply defaultPlaybackRate when a new media resource loads.
+    this.playbackRate = this.defaultPlaybackRate
     this.fire('loadedmetadata')
     this.fire('play')
     this.fire('playing')

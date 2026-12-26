@@ -17,18 +17,18 @@ const props = defineProps({
   voice: { type: Object as PropType<VoiceFile>, required: true }
 })
 
-const { status, position, speed, toggle, seek, pause, nextSpeed } = useVoicePlayer(() => props.attachment.url, () => props.voice.seconds)
+const { status, position, duration, speed, toggle, seek, release, nextSpeed } = useVoicePlayer(() => props.attachment.url, () => props.voice.seconds)
 
-// Deleted while it plays: it falls silent.
-watch(() => props.attachment.is_deleted, deleted => { if (deleted) pause() })
+// Deleted while it plays: it falls silent and lets go of the file.
+watch(() => props.attachment.is_deleted, deleted => { if (deleted) release() })
 
 const gone = computed(() => props.attachment.is_deleted || status.value === 'gone')
 const busy = computed(() => status.value === 'loading')
 const running = computed(() => status.value === 'playing' || status.value === 'loading')
-const played = computed(() => Math.round(position.value / props.voice.seconds * props.voice.bars.length))
+const played = computed(() => Math.round(position.value / duration.value * props.voice.bars.length))
 // The length at rest, the place once it was started or jumped into.
-const clock = computed(() => formatClock(status.value === 'playing' || position.value > 0 ? position.value : props.voice.seconds))
-const spoken = computed(() => t('voiceMessage.positionText', { current: spokenLength(position.value), total: spokenLength(props.voice.seconds) }))
+const clock = computed(() => formatClock(status.value === 'playing' || position.value > 0 ? position.value : duration.value))
+const spoken = computed(() => t('voiceMessage.positionText', { current: spokenLength(position.value), total: spokenLength(duration.value) }))
 const rate = computed(() => new Intl.NumberFormat(locale.value).format(speed.value))
 
 function onKey(e: KeyboardEvent) {
@@ -41,7 +41,7 @@ function onKey(e: KeyboardEvent) {
     PageDown: position.value - STEP_SECONDS,
     PageUp: position.value + STEP_SECONDS,
     Home: 0,
-    End: props.voice.seconds
+    End: duration.value
   }
   const next = to[e.key]
   if (next === undefined) return
@@ -56,14 +56,14 @@ const onInput = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
   <div
     class="@container w-full max-w-80 rounded-xl border border-mnema-border bg-mnema-raised py-2.5 pl-2.5 pr-3"
     role="group"
-    :aria-label="$t('voiceMessage.label', { length: spokenLength(voice.seconds) })"
+    :aria-label="$t('voiceMessage.label', { length: spokenLength(duration) })"
     data-voice-message
   >
     <!-- Too narrow for one line (a small phone, large text): the bars go above and get the whole width. -->
-    <div v-if="!attachment.is_deleted" class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+    <div v-if="!gone" class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <button
         type="button"
-        class="flex h-11 w-11 items-center justify-center rounded-full bg-mnema-accent text-mnema-black hover:bg-mnema-accent-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-text"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mnema-accent text-mnema-black hover:bg-mnema-accent-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-text"
         :aria-label="running ? $t('voiceMessage.pause') : $t('voiceMessage.play')"
         :aria-busy="busy || undefined"
         data-voice-play
@@ -87,7 +87,7 @@ const onInput = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
         <input
           type="range"
           min="0"
-          :max="voice.seconds"
+          :max="duration"
           step="any"
           :value="position"
           class="absolute inset-0 m-0 h-full! w-full touch-pan-y opacity-0 [&::-moz-range-thumb]:w-px! [&::-webkit-slider-thumb]:w-px!"
@@ -97,10 +97,10 @@ const onInput = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
           @keydown="onKey"
         >
       </div>
-      <span class="font-mono text-[13px] tabular-nums text-mnema-muted" data-voice-time>{{ clock }}</span>
+      <span class="font-mono text-[0.8125rem] tabular-nums text-mnema-muted" data-voice-time>{{ clock }}</span>
       <button
         type="button"
-        class="h-9 min-w-10 @max-[17rem]:ml-auto rounded-lg border border-mnema-border bg-mnema-surface px-1 font-mono text-[13px] text-mnema-text hover:bg-mnema-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-accent"
+        class="h-9 min-w-10 @max-[17rem]:ml-auto rounded-lg border border-mnema-border bg-mnema-surface px-1 font-mono text-[0.8125rem] text-mnema-text hover:bg-mnema-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-accent"
         :aria-label="$t('voiceMessage.speed', { rate })"
         data-voice-speed
         @click="nextSpeed"
@@ -108,21 +108,21 @@ const onInput = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
     </div>
     <!-- Always there, so that a screen reader hears what appears in it. -->
     <div role="status">
-      <p v-if="gone" class="flex items-center gap-2 text-sm text-mnema-muted" :class="attachment.is_deleted ? 'py-1' : 'mt-2'">
+      <p v-if="gone" class="flex items-center gap-2 py-1 text-sm text-mnema-muted">
         <FileX class="h-4 w-4 shrink-0 text-mnema-tertiary" aria-hidden="true" />
         <span class="min-w-0 wrap-break-word hyphens-auto">{{ $t('voiceMessage.gone') }}</span>
       </p>
       <p v-else-if="status === 'failed'" class="mt-2 wrap-break-word hyphens-auto text-sm text-mnema-muted">{{ $t('voiceMessage.failed') }}</p>
     </div>
-    <!-- A file the server marks as deleted cannot come back: no button then. -->
+    <!-- A deleted file (marked or 404/410) stands alone without play or retry. -->
     <button
-      v-if="!attachment.is_deleted && (status === 'failed' || status === 'gone')"
+      v-if="!gone && status === 'failed'"
       type="button"
-      class="mt-1 flex items-center gap-1.5 rounded-sm py-1 text-left text-sm text-mnema-accent hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-accent"
+      class="mt-1 flex max-w-full items-center gap-1.5 rounded-sm py-1 text-left text-sm text-mnema-accent hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-accent"
       data-voice-retry
       @click="toggle"
     >
-      <RotateCw class="h-4 w-4 shrink-0" aria-hidden="true" />{{ $t('media.retry') }}
+      <RotateCw class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="min-w-0 wrap-break-word hyphens-auto">{{ $t('media.retry') }}</span>
     </button>
     <slot />
   </div>

@@ -2,8 +2,8 @@
 // and not before; one message plays at a time; joining a Talk pauses it, and
 // nothing here ever starts it by itself.
 
-import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { classifyMediaFailure } from '../../shared/lib/mediaStatus'
+import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { classifyMediaFailure, knownGone } from '../../shared/lib/mediaStatus'
 import { useVoiceStore } from '../../stores/voice'
 
 export const SPEEDS = [1, 1.5, 2] as const
@@ -21,12 +21,16 @@ type Player = {
   inTalk: () => boolean
   status: Ref<VoiceStatus>
   position: Ref<number>
+  measured: Ref<number>
   speed: Ref<Speed>
   audio: HTMLAudioElement | null
   // Whether a tap asked for sound that has not been stopped since.
   wanted: boolean
+  attempt: number
   stall: ReturnType<typeof setTimeout> | undefined
 }
+
+const total = (player: Player) => Math.max(player.seconds(), player.measured.value)
 
 // The player that may be heard; starting another stops it.
 let active: Player | null = null
@@ -44,6 +48,7 @@ function drop(player: Player) {
 
 function pause(player: Player) {
   player.wanted = false
+  player.attempt++
   clearTimeout(player.stall)
   const audio = player.audio
   if (!audio) return
@@ -54,9 +59,8 @@ function pause(player: Player) {
 }
 
 function fail(player: Player) {
-  if (!player.wanted && player.status.value !== 'idle') return
-  pause(player)
-  drop(player)
+  if (!player.wanted) return
+  release(player)
   player.status.value = 'failed'
   void classifyMediaFailure(player.url()).then(why => {
     if (why === 'gone' && player.status.value === 'failed') player.status.value = 'gone'
@@ -84,12 +88,12 @@ function onWaiting(player: Player) {
 }
 
 // A headset or lock screen key can start the element too. In a Talk only a
-// tap on the player does.
+// tap on the player does, and a released element cannot resume.
 function onPlay(player: Player) {
   const audio = player.audio
   // The element says "play" late as well; a tap that stopped it since counts.
   if (player.wanted || audio?.paused) return
-  if (player.inTalk()) audio?.pause()
+  if (player.inTalk() || !audio?.getAttribute('src')) audio?.pause()
   else claim(player)
 }
 
@@ -108,11 +112,13 @@ function onEnded(player: Player) {
   clearTimeout(player.stall)
   player.position.value = 0
   player.status.value = 'idle'
+  drop(player)
+  if (active === player) active = null
 }
 
 function onTime(player: Player) {
   const audio = player.audio
-  if (audio && audio.readyState > 0) player.position.value = Math.min(audio.currentTime, player.seconds())
+  if (audio && audio.readyState > 0 && !audio.ended) player.position.value = Math.min(audio.currentTime, total(player))
 }
 
 function applySpeed(player: Player) {
@@ -134,23 +140,32 @@ function element(player: Player): HTMLAudioElement {
   audio.addEventListener('ended', () => onEnded(player))
   audio.addEventListener('timeupdate', () => onTime(player))
   audio.addEventListener('error', () => { if (audio.getAttribute('src')) fail(player) })
-  // A jump made before the file was there.
-  audio.addEventListener('loadedmetadata', () => { if (player.position.value > 0) audio.currentTime = player.position.value })
+  // A jump made before the file was there, and the file's real length if longer.
+  audio.addEventListener('loadedmetadata', () => {
+    if (Number.isFinite(audio.duration) && audio.duration > 0) player.measured.value = audio.duration
+    if (player.position.value > 0) audio.currentTime = player.position.value
+  })
   return audio
 }
 
 // Called from a tap, and play() in the same turn: an iPhone refuses it later.
 function play(player: Player) {
+  if (knownGone(player.url())) {
+    player.status.value = 'gone'
+    return
+  }
   const el = element(player)
   claim(player)
   player.status.value = 'loading'
   armStall(player)
   if (!el.getAttribute('src')) el.src = player.url()
   applySpeed(player)
-  el.play().catch((error: unknown) => onPlayRefused(player, error))
+  const attempt = ++player.attempt
+  el.play().catch((error: unknown) => onPlayRefused(player, attempt, error))
 }
 
-function onPlayRefused(player: Player, error: unknown) {
+function onPlayRefused(player: Player, attempt: number, error: unknown) {
+  if (attempt !== player.attempt) return
   const name = error instanceof DOMException ? error.name : ''
   // Paused again before it started, or the browser wants another tap.
   if (name === 'AbortError' || name === 'NotAllowedError') pause(player)
@@ -158,7 +173,7 @@ function onPlayRefused(player: Player, error: unknown) {
 }
 
 function seek(player: Player, to: number) {
-  player.position.value = Math.min(Math.max(to, 0), player.seconds())
+  player.position.value = Math.min(Math.max(to, 0), total(player))
   if (player.audio && player.audio.readyState > 0) player.audio.currentTime = player.position.value
 }
 
@@ -183,18 +198,21 @@ export function useVoicePlayer(url: () => string, seconds: () => number) {
   const voice = useVoiceStore()
   const player: Player = {
     url, seconds, inTalk: () => Boolean(voice.currentChannelId),
-    status: ref<VoiceStatus>('idle'), position: ref(0), speed: ref<Speed>(SPEEDS[0]),
-    audio: null, wanted: false, stall: undefined
+    status: ref<VoiceStatus>(knownGone(url()) ? 'gone' : 'idle'),
+    position: ref(0), measured: ref(0), speed: ref<Speed>(SPEEDS[0]),
+    audio: null, wanted: false, attempt: 0, stall: undefined
   }
+  const duration = computed(() => total(player))
   watch(() => voice.currentChannelId, channel => { if (channel) pause(player) })
   onBeforeUnmount(() => release(player))
   return {
     status: player.status,
     position: player.position,
+    duration,
     speed: player.speed,
     toggle: () => toggle(player),
     seek: (to: number) => seek(player, to),
-    pause: () => pause(player),
+    release: () => release(player),
     nextSpeed: () => nextSpeed(player)
   }
 }
