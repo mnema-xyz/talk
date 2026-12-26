@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.0](https://github.com/mnema-xyz/talk/compare/v3.4.1...v4.0.0) (2026-12-26)
+
+
+### Features
+
+* guests hop in by a link, you decide who sees your activity, and a bell for Talks ([#1079](https://github.com/mnema-xyz/talk/issues/1079)) ([6c461fd](https://github.com/mnema-xyz/talk/commit/6c461fda21cacf5ffc67c6c653bfc94cc44b2b07))
+
 ## [3.4.1](https://github.com/mnema-xyz/talk/compare/v3.4.0...v3.4.1) (2026-12-26)
 
 
