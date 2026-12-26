@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 // Questions that queued behind a load which found no free connection share

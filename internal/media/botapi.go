@@ -8,9 +8,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // MountBot registers the bot API's file upload and download routes (the bot

@@ -15,7 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/mnema-xyz/talk/v3/internal/textcut"
+	"github.com/mnema-xyz/talk/v4/internal/textcut"
 )
 
 // DefaultMaxBody is the global request body ceiling; upload routes override it.

@@ -89,6 +89,8 @@ tag instead.
   other runs as `_` (`Mnema Bot` is `@mnema_bot`), numbered on a collision with
   any account (`@mnema_bot_2`); a name with nothing usable, or a reserved word,
   gets `@bot-` and 12 hex digits. Bots created earlier keep the name they have.
+  "Mnema Talk" and "System", also in look-alike spellings, are reserved for
+  messages from the system: no bot can newly take one of them (`400`).
   The stored message text keeps `@username`, so a rename of the display name
   never breaks a mention; readers see the display name in the pill (the
   username on hover), in previews and in push text. The message's `mentions` list then contains the bot's user

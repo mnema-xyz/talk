@@ -5,13 +5,13 @@ package server
 import (
 	"context"
 	"fmt"
-	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/config"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v4/internal/chat/dm"
 )
 
 type dmMember struct {

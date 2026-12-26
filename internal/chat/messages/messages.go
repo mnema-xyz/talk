@@ -9,10 +9,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // MessageSelect loads messages with author, reply count and the quoted reply
@@ -36,7 +36,8 @@ const MessageSelect = `
 	       CASE WHEN rm.id IS NULL THEN FALSE ELSE NOT COALESCE((SELECT TRUE FROM media md WHERE md.message_id = rm.id AND NOT md.is_deleted LIMIT 1), FALSE) END,
 	       u.is_bot, (u.is_bot AND u.username LIKE 'wh-%'), m.embeds, ru.is_bot, (ru.is_bot AND ru.username LIKE 'wh-%'),
 	       m.pinned_at, pu.id, pu.username, pu.display_name, pu.avatar_s3_key,
-	       m.forwarded, m.expires_at
+	       m.forwarded, m.expires_at,
+	       u.is_guest, ru.is_guest, pu.is_guest
 	FROM ` + core.LiveMessages + ` m
 	JOIN users u ON u.id = m.user_id
 	LEFT JOIN ` + core.LiveMessages + ` rm ON rm.id = m.reply_to_id
@@ -57,7 +58,7 @@ func ScanMessages(rows pgx.Rows) ([]core.Message, error) {
 			&m.Content, &m.IsPinned, &m.IsEdited, &m.ReplyCount, &m.CreatedAt, &m.UpdatedAt,
 			&m.ReplyToID, &r.id, &r.user, &r.username, &r.displayName, &r.avatar, &r.content, &r.hasMedia, &r.allRemoved, &m.IsBot, &m.IsWebhook, &embeds, &r.isBot, &r.isWebhook,
 			&m.PinnedAt, &pin.id, &pin.username, &pin.displayName, &pin.avatar,
-			&fwd.forwarded, &m.ExpiresAt); err != nil {
+			&fwd.forwarded, &m.ExpiresAt, &m.IsGuest, &r.isGuest, &pin.isGuest); err != nil {
 			return nil, err
 		}
 		var err error

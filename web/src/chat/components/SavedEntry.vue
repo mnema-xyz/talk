@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { ChatSavedMessage } from '../../types/rest'
 import type { SavedContext } from '../lib/savedGroups'
@@ -83,6 +84,7 @@ const when = (iso: string) => dateTime(iso, locale.value)
           <span class="min-w-0 flex-1">
             <span class="mb-0.5 flex items-center gap-2">
               <span v-full-text class="min-w-[3em] truncate text-sm font-medium text-mnema-text">{{ shownName(entry.message) }}</span>
+              <GuestMark v-if="entry.message.is_guest" />
               <span v-if="context" data-testid="saved-context" class="flex min-w-0 max-w-[45%] items-center gap-1 rounded-sm border border-mnema-border bg-mnema-surface px-1.5 py-0.5 text-xs text-mnema-muted">
                 <MessageCircle v-if="context.dm" class="h-2.5 w-2.5 shrink-0 text-mnema-tertiary" aria-hidden="true" />
                 <Volume2 v-else-if="context.voice" class="h-2.5 w-2.5 shrink-0 text-mnema-tertiary" aria-hidden="true" />

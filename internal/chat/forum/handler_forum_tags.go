@@ -5,14 +5,14 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/automod"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/automod"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // ServeListForumTags handles GET /api/channels/{channelID}/tags.

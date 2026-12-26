@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // Deep reports whether the deep sweep was asked for.

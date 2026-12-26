@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import { talkTileProps, type TalkTileEmits } from './talkTileProps'
 import { computed } from 'vue'
 import { Hand, HandMetal, MicOff, UserMinus, UserPlus } from '@lucide/vue'
@@ -120,6 +121,7 @@ const name = (user: { display_name?: string | undefined; username?: string | und
           <TalkReactionFloat :reactions="reactionsOf(user.id)" compact />
           <UserAvatar :user="user" size="xs" />
           <span class="min-w-0 flex-1 truncate text-sm text-mnema-text">{{ name(user) }}</span>
+          <GuestMark v-if="user.is_guest" />
           <span v-if="user.hand_raised_at" class="inline-flex shrink-0 items-center text-mnema-accent" data-testid="stage-listener-hand" v-tooltip="$t('stage.handRaised')">
             <Hand class="h-4 w-4" aria-hidden="true" />
             <span class="sr-only">{{ $t('stage.handRaised') }}</span>

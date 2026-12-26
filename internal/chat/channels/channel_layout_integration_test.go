@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
-	"github.com/mnema-xyz/talk/v3/internal/testutil/stmtcount"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/stmtcount"
 )
 
 type layoutRow struct {

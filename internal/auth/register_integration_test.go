@@ -6,7 +6,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 func TestAuthRegistrationConcurrentChanges(t *testing.T) {

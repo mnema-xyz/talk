@@ -18,7 +18,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/mnema-xyz/talk/v3/internal/emojitext"
+	"github.com/mnema-xyz/talk/v4/internal/emojitext"
 )
 
 // maxMarkdownUnits mirrors MAX_MARKDOWN_CHARS: longer text is not parsed.

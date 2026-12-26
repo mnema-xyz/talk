@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // memberLimits wires the members' limiters the way mountAuthenticated does,

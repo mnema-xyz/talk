@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { TalkParticipant } from '../../shared/components/presentationTypes'
 // The raised hands of a Stage, the one waiting longest first. Only shown to
@@ -7,13 +8,14 @@ import type { TalkParticipant } from '../../shared/components/presentationTypes'
 import { Check, Hand, X } from '@lucide/vue'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
 import { focusRing } from './talkButtons'
+import { guestFacingName } from '../../shared/lib/guestName'
 
 defineProps({
   hands: { type: Array as PropType<TalkParticipant[]>, required: true }
 })
 const emit = defineEmits<{ accept: [userId: string]; dismiss: [userId: string] }>()
 
-const name = (user: TalkParticipant) => user.display_name || user.username
+const name = (user: TalkParticipant) => guestFacingName(user)
 </script>
 
 <template>
@@ -28,6 +30,7 @@ const name = (user: TalkParticipant) => user.display_name || user.username
       <li v-for="user in hands" :key="user.id" data-testid="stage-hand" class="flex items-center gap-2">
         <UserAvatar :user="user" size="xs" />
         <span class="min-w-0 flex-1 truncate text-sm font-medium text-mnema-text">{{ name(user) }}</span>
+        <GuestMark v-if="user.is_guest" />
         <button
           type="button"
           data-testid="stage-accept"

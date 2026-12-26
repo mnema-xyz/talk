@@ -4,6 +4,7 @@
 // canSeal(), which every join awaits first, fetches it, and the app fetches it
 // once the page is idle so that a join does not wait for the download.
 import type { CallListener, MediaCall } from './api'
+import { loadFrameWorker, retryFrameWorker } from './frameWorkerKeep'
 
 /** How many calls may wait for an engine that has not loaded. */
 export const MAX_QUEUED = 256
@@ -72,6 +73,7 @@ export function lazyBrowserMediaCall(load: () => Promise<Engine> = () => import(
     // An engine that cannot be fetched cannot seal: the join is refused (never unsealed) with a rejection, so
     // the caller can tell it from a browser that cannot seal; the next join fetches again.
     async canSeal() {
+      retryFrameWorker()
       const call = await withinLimit(ready()).catch((error: unknown) => {
         console.error('call media: could not load', error)
         if (!real) loading = undefined // a download that never settled is asked for again
@@ -91,8 +93,13 @@ function withinLimit<T>(promise: Promise<T>): Promise<T> {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer))
 }
 
-/** Fetches the engine once the page is idle, so a later join does not wait for the download. */
+/**
+ * Fetches the engine once the page is idle, so a later join does not wait for the download.
+ * The frame worker is fetched now and kept: its file name changes when it changes, and an open
+ * page would otherwise ask for a name the next version no longer has.
+ */
 export function preloadCallMedia(): void {
+  void loadFrameWorker()
   const fetchEngine = () => { void import('./lineCall').catch(() => undefined) }
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fetchEngine, { timeout: 10_000 })
   else setTimeout(fetchEngine, 3000)

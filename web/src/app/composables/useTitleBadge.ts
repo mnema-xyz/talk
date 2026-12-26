@@ -2,11 +2,13 @@
 // "• Name" when only other channels have news.
 import { computed, onScopeDispose, ref, watch, watchEffect } from 'vue'
 import { useChatStore } from '../../stores/chat'
+import { useSystemNoticesStore } from '../../stores/systemNotices'
 import { aggregateActivity, titlePrefix } from '../lib/channelActivity'
 import { useCommunityName } from '../../shared/composables/useCommunityName'
 
 export function useTitleBadge() {
   const chatStore = useChatStore()
+  const notices = useSystemNoticesStore()
   // The server already put the community's name into the page; a rename while the tab is open follows.
   const original = document.title
   const base = ref(original)
@@ -14,7 +16,9 @@ export function useTitleBadge() {
   watch(name, next => { base.value = next })
   const prefix = computed(() => {
     const states = chatStore.readStates
-    return titlePrefix(aggregateActivity(Object.keys(states).map(id => ({ id })), states))
+    const activity = aggregateActivity(Object.keys(states).map(id => ({ id })), states)
+    // What the system told the member is addressed to them, like a mention.
+    return titlePrefix({ ...activity, mentions: activity.mentions + notices.unread })
   })
   watchEffect(() => { document.title = prefix.value + base.value })
   onScopeDispose(() => { document.title = original })

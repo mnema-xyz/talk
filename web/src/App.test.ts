@@ -521,4 +521,13 @@ describe('App routing and session lifecycle: mount, unmount and stale loads', ()
     await flushPromises()
     expect(window.location.pathname).toBe('/c/ch1')
   })
+
+  it('renders zero guest UI for a member when guests are switched off on the server', async () => {
+    const features = useServerFeaturesStore()
+    features.list = ['blocks', 'dm']
+    features.loaded = true
+    const { w } = await mountApp({ authenticated: true, path: '/c/ch1' })
+    expect(w.find('[data-testid^="guest-"]').exists()).toBe(false)
+    expect(w.find('.guest-surface').exists()).toBe(false)
+  })
 })

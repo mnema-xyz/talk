@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline/grouplinetest"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline/grouplinetest"
 )
 
 // The example files are the contract between the server and the web app

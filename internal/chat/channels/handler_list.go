@@ -3,7 +3,7 @@ package channels
 import (
 	"net/http"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // ListChannels handles GET /api/channels.

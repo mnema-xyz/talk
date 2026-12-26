@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { AvatarUser } from '../../shared/components/presentationTypes'
 // One participant of the Talk, like a Discord voice tile: their camera when it
@@ -14,6 +15,7 @@ import MediaImage from '../../shared/components/MediaImage.vue'
 import MuteMarks from '../../shared/components/MuteMarks.vue'
 import TalkReactionFloat from './TalkReactionFloat.vue'
 import { initialOf } from '../../shared/lib/initial'
+import { guestFacingName } from '../../shared/lib/guestName'
 import { useCameraFit } from '../composables/useCameraFit'
 
 const props = defineProps({
@@ -54,7 +56,7 @@ const props = defineProps({
 const emit = defineEmits<{ 'open-profile': [user: { id: string }]; 'toggle-camera': []; 'focus-camera': [id: string]; 'fullscreen-camera': [id: string]; 'watch-stream': [id: string]; 'stop-watching': [id: string]; menu: [event: MouseEvent | KeyboardEvent] }>()
 
 const focusable = computed(() => !!props.stream && (props.cameraFocusable || props.cameraFocused))
-const name = computed(() => props.user.display_name || props.user.username)
+const name = computed(() => guestFacingName(props.user))
 const initial = computed(() => initialOf(name.value))
 
 // Shown on hover / keyboard focus of the tile (or of a button on it).
@@ -273,6 +275,7 @@ watch(() => props.stream, (stream) => {
           compact ? 'h-[18px] px-1.5' : 'h-6 px-2'
         ]"
       >
+        <GuestMark v-if="user.is_guest" :size="compact ? 12 : 14" />
         <span :class="['truncate font-semibold', compact ? 'text-xs' : 'text-sm']">{{ name }}</span>
         <span
           v-if="user.role === 'admin'"

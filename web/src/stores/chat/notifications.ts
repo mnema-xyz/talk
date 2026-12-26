@@ -1,4 +1,5 @@
 import type { Message } from '../../types/domain'
+import { nameWithGuest } from '../../shared/lib/guestName'
 import { t } from '../../i18n'
 import { previewText, replySnippet } from '../../chat/lib/replies'
 import { mentionsUser, shouldNotify } from '../../shared/lib/chatLogic'
@@ -51,7 +52,7 @@ export function messageMentionsMeDirectly(cx: Cx, msg: Message): boolean {
 function buildNotificationTitle(cx: Cx, msg: Message): string {
   const channel = cx.cs.allChannels.value.find(c => c.id === msg.channel_id)
   const channelName = channel ? `#${channel.name}` : ''
-  const sender = msg.display_name || msg.username || ''
+  const sender = nameWithGuest(msg.display_name || msg.username || '', msg.is_guest)
   // A reply in a thread says so, like the push does.
   const place = [channelName, msg.parent_id ? t('chat.notifyThread') : ''].filter(Boolean).join(', ')
   return place ? `${sender} (${place})` : sender
@@ -100,7 +101,7 @@ export function triggerBrowserNotification(cx: Cx, msg: Message, isMention: bool
     return false
   }
   if (!canShowBrowserNotification(cx, msg, isMention)) return false
-  const sender = msg.display_name || msg.username || ''
+  const sender = nameWithGuest(msg.display_name || msg.username || '', msg.is_guest)
   platform.notify({
     title: call === 'missed' ? t('call.missedTitle', { name: sender }) : buildNotificationTitle(cx, msg),
     // Like a push: with the text off (the member's choice, or the operator's), only who wrote and where.

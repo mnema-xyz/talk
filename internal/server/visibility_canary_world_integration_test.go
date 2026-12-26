@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/gateway"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/gateway"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // The canary world: every object carries a word of its own in every text
@@ -32,9 +32,10 @@ const (
 	clsOwner                       // the Owner alone
 	clsReporter                    // carol's report note: carol and Manage reports
 	clsEnded                       // a message whose lifetime ended, not swept yet: nobody
+	clsTotals                      // the activity totals insider hides: insider alone
 )
 
-var classNames = []string{"open", "staff", "dm", "insider", "exstaff-own", "report", "owner", "reporter", "ended"}
+var classNames = []string{"open", "staff", "dm", "insider", "exstaff-own", "report", "owner", "reporter", "ended", "hidden totals"}
 
 func (c canaryClass) String() string { return classNames[c] }
 
@@ -47,7 +48,7 @@ var canaryMay = map[string][]canaryClass{
 	"exstaff":  {clsOpen, clsExOwn},
 	"anon":     {},
 	"bot":      {clsOpen},
-	"insider":  {clsOpen, clsStaff, clsDM, clsInsider, clsExOwn},
+	"insider":  {clsOpen, clsStaff, clsDM, clsInsider, clsExOwn, clsTotals},
 	// Administrators and the Owner see every channel, but no conversation
 	// they are not in and nobody's pending things (SECURITY.md, "Who can read").
 	"admin": {clsOpen, clsStaff, clsExOwn, clsReport, clsOwner, clsReporter},
@@ -358,6 +359,7 @@ func (w *canaryWorld) build(t *testing.T) {
 	w.pending(t, reported)
 	w.demote(t)
 	w.ended(t)
+	w.hiddenTotals(t)
 	botRole := createRole(t, w.owner, "Reader bot", perm.SendMessages)
 	b := createBot(t, w.owner, "reader")
 	wantStatus(t, "bot role", w.owner.put("/api/admin/bots/"+b.ID.String()+"/roles", map[string]any{"role_ids": []uuid.UUID{botRole}}), http.StatusOK)

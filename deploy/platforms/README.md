@@ -6,13 +6,13 @@ templates (`github.com/mnema-xyz/unraid-templates`).
 
 Every container image used here publishes native `linux/amd64` and `linux/arm64`
 manifests:
-- `ghcr.io/mnema-xyz/mnema-talk:3.4`
+- `ghcr.io/mnema-xyz/mnema-talk:4.0`
 - `postgres:18-alpine`
 - `chrislusf/seaweedfs:4.57`
 
 ## Image tags and digests
 
-The templates pin a minor version tag (`mnema-talk:3.4`, `postgres:18-alpine`,
+The templates pin a minor version tag (`mnema-talk:4.0`, `postgres:18-alpine`,
 `caddy:2-alpine`, `seaweedfs:4.57`), which moves when a patch release is
 published. Run `docker compose pull && docker compose up -d` to update. To
 freeze an image, pin it by digest: `docker buildx imagetools inspect <image>`

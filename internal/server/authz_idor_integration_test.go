@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // TestEveryChannelScopedRouteHidesAPrivateChannelFromOutsiders probes every
@@ -23,11 +23,14 @@ import (
 // "not found" as for an id that does not exist, never a validation error or a
 // success, so the response tells an outsider nothing about the channel.
 func TestEveryChannelScopedRouteHidesAPrivateChannelFromOutsiders(t *testing.T) {
+	openEverything(t) // or the list of guests hides itself
 	f := newAccessFixture(t, false)
 	text := f.privateChannel(t, "staff-text", "text")
 	forum := f.privateChannel(t, "staff-forum", "forum")
+	voice := f.privateChannel(t, "staff-voice", "voice")
 	tb := "/api/channels/" + text.String()
 	fb := "/api/channels/" + forum.String()
+	vb := "/api/channels/" + voice.String()
 
 	msg := postMessage(t, f.owner, text, map[string]any{"content": "root"})
 	wantStatus(t, "pin", f.owner.put(tb+"/messages/"+msg.String()+"/pin", nil), http.StatusOK)
@@ -60,6 +63,7 @@ func TestEveryChannelScopedRouteHidesAPrivateChannelFromOutsiders(t *testing.T) 
 		{"notifications", "PUT", tb + "/notifications", map[string]any{"level": "mentions"}},
 		{"commands", "GET", tb + "/commands", nil},
 		{"first unread", "GET", tb + "/first-unread", nil},
+		{"guests", "GET", tb + "/guests", nil},
 		{"edit history", "GET", tb + "/messages/" + m + "/edits", nil},
 		{"poll", "GET", tb + "/messages/" + poll.ID.String() + "/poll", nil},
 		{"poll vote", "PUT", tb + "/messages/" + poll.ID.String() + "/poll/votes", map[string]any{"options": []int{0}}},
@@ -95,6 +99,8 @@ func TestEveryChannelScopedRouteHidesAPrivateChannelFromOutsiders(t *testing.T) 
 		{"delete tag", "DELETE", fb + "/tags/" + tag.ID.String(), nil},
 		{"order tags", "PUT", fb + "/tags/order", map[string]any{"tag_ids": []uuid.UUID{tag.ID}}},
 		{"voice disconnect", "POST", "/api/channels/" + text.String() + "/voice/" + f.insider.user.ID.String() + "/disconnect", nil},
+		{"talk bell on", "PUT", vb + "/talk-notice", map[string]any{"time_zone": "UTC"}},
+		{"talk bell off", "DELETE", vb + "/talk-notice", nil},
 	}
 	// A member who manages channels and roles, but is not let into these two.
 	mod := f.a.register(f.owner, "moderator")
@@ -110,7 +116,7 @@ func TestEveryChannelScopedRouteHidesAPrivateChannelFromOutsiders(t *testing.T) 
 		{"set overwrites", "PUT", ab + "/overwrites", map[string]any{"overwrites": []any{}}},
 	}
 
-	hidden := []string{text.String(), forum.String()}
+	hidden := []string{text.String(), forum.String(), voice.String()}
 	for _, p := range probes {
 		p.mustLookNonexistent(t, f.outsider, hidden)
 	}

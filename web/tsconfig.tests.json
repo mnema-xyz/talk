@@ -15,6 +15,7 @@
     "src/test-setup.ts",
     "src/env.d.ts",
     "src/types/audio-worklet.d.ts",
+    "src/types/guest-locales.d.ts",
     "src/types/swagger-ui.d.ts"
   ]
 }

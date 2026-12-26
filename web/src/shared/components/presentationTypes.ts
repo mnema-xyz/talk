@@ -2,6 +2,7 @@
 export interface AvatarUser {
   display_name?: string | undefined
   username?: string | undefined
+  is_guest?: boolean | undefined
   avatar_url?: string | undefined
 }
 

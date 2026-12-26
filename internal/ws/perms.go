@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
 )
 
 // permTimeout bounds one permission-state load made on behalf of an event.
@@ -53,8 +53,8 @@ func (c *Client) can(snap *perm.Snapshot, ch uuid.UUID, need perm.Set) bool {
 // BroadcastChannel sends an event to every connection whose user may view the
 // channel.
 func (h *Hub) BroadcastChannel(channelID uuid.UUID, ev events.Event) {
-	data := encode(ev)
-	if data == nil {
+	f, ok := newFrame(ev)
+	if !ok {
 		return
 	}
 	snap, ok := h.permSnapshot(channelID)
@@ -73,7 +73,7 @@ func (h *Hub) BroadcastChannel(channelID uuid.UUID, ev events.Event) {
 	defer h.mu.RUnlock()
 	for c := range h.clients {
 		if (!dm || c.dmAware) && c.can(snap, channelID, perm.ViewChannel) {
-			c.deliver(data)
+			c.deliver(f)
 		}
 	}
 }
@@ -174,6 +174,7 @@ func (h *Hub) enforcePermissions(userIDs []uuid.UUID) {
 	want := wantUserIDs(userIDs)
 	h.sweepStages(snap, want)
 	h.enforceVoiceAccess(snap, want)
+	h.checkGuests()
 }
 
 func (h *Hub) enforcePendingPermissions() {
@@ -287,8 +288,8 @@ func (h *Hub) enforceVoiceAccess(snap *perm.Snapshot, want map[uuid.UUID]bool) {
 	h.mu.RLock()
 	var seats []seat
 	for ch, users := range h.voice {
-		for id := range users {
-			if want == nil || want[id] {
+		for id, u := range users {
+			if want == nil || want[id] || u.IsGuest { // what a guest holds hangs on others
 				seats = append(seats, seat{id, ch})
 			}
 		}
@@ -310,13 +311,14 @@ func (h *Hub) enforceVoiceAccess(snap *perm.Snapshot, want map[uuid.UUID]bool) {
 	h.applyKeptPolicy(want, snap)
 }
 
-// clientsMatching lists the connections of the wanted users (nil: all).
+// clientsMatching lists the connections of the wanted users (nil: all), and
+// those of all guests: any change can concern them.
 func (h *Hub) clientsMatching(want map[uuid.UUID]bool) []*Client {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	var out []*Client
 	for c := range h.clients {
-		if want == nil || want[c.User.ID] {
+		if want == nil || want[c.User.ID] || c.visit != nil {
 			out = append(out, c)
 		}
 	}

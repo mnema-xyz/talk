@@ -12,10 +12,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // servedMedia is the media row a download is answered from.
@@ -124,6 +124,32 @@ func (h *Handler) lookupBotServed(r *http.Request, id uuid.UUID) (*servedMedia, 
 		return nil, err
 	}
 	return m, nil
+}
+
+// GuestFile is what decides whether a guest may load a file: the message it is
+// attached to, or none for a profile picture.
+type GuestFile struct {
+	ID      uuid.UUID
+	Message *uuid.UUID
+}
+
+// ServeGuest answers a guest's request for the file id when may allows it. For
+// everything else, a file that was removed included, it does not exist.
+func (h *Handler) ServeGuest(w http.ResponseWriter, r *http.Request, id uuid.UUID, may func(context.Context, GuestFile) (bool, error)) error {
+	m, err := h.queryMedia(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	ok := !m.staged && !m.deleted && !m.wiki && (m.messageID != nil || m.channelID == nil)
+	if ok {
+		if ok, err = may(r.Context(), GuestFile{ID: id, Message: m.messageID}); err != nil {
+			return err
+		}
+	}
+	if !ok {
+		return httpx.ErrNotFound("media not found")
+	}
+	return h.serveMedia(w, r, m, false)
 }
 
 // prefetchObject opens the stored object before any header is written: once

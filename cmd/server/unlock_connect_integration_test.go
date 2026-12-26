@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
 )
 
 func TestUnlockCommandReportsUnreachableDatabase(t *testing.T) {

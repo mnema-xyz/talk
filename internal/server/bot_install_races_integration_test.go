@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/testutil/racetest"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/racetest"
 )
 
 // deleteInstalled removes every bot added from a manifest (they have a

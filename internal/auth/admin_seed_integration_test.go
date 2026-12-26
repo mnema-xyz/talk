@@ -72,3 +72,27 @@ func TestAdminSeedDatabaseFailuresAndGeneratedPassword(t *testing.T) {
 		t.Fatal("seed emitted credentials again after administrator existed")
 	}
 }
+
+// A new installation cannot name its Owner like the system; one that did so
+// before the names were reserved goes on starting with them.
+func TestTheOwnerOfANewInstallationTakesNoNameOfTheSystem(t *testing.T) {
+	p, admin, _ := authFixture(t)
+	ctx := context.Background()
+	if _, err := p.Exec(ctx, `UPDATE users SET username = 'system', display_name = 'System' WHERE id = $1`, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureAdminUser(ctx, p, "system", testPassword, true); err != nil {
+		t.Fatalf("an installation from before: %v", err)
+	}
+	if _, err := p.Exec(ctx, `DELETE FROM users WHERE id = $1`, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"system", "Mnema-Talk"} {
+		if err := EnsureAdminUser(ctx, p, name, testPassword, true); err == nil || !strings.Contains(err.Error(), "reserved for messages from the system") {
+			t.Errorf("ADMIN_USERNAME %q on a new installation: %v", name, err)
+		}
+	}
+	if err := EnsureAdminUser(ctx, p, "nora", testPassword, true); err != nil {
+		t.Fatal(err)
+	}
+}

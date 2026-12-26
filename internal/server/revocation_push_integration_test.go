@@ -9,14 +9,17 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // A push held in the coalescing window when the member loses the channel or
-// the account: the window's end re-checks access (internal/push/service.go:
-// 263-302), so nothing more is sent. The window is 400 ms here (5 s by
-// default).
+// the account: the window's end re-checks access (Service.flush in
+// internal/push/service.go), so nothing more is sent. The test ends the window
+// itself, after the push is held and the right is gone: with a short window
+// (400 ms) a busy machine took longer than that to take the right away, and
+// the push went out as it should have.
 func TestAHeldPushIsDroppedWhenTheRightGoesInsideTheWindow(t *testing.T) {
 	rows := []struct {
 		name   string
@@ -39,7 +42,7 @@ func TestAHeldPushIsDroppedWhenTheRightGoesInsideTheWindow(t *testing.T) {
 			fake := newFakePushService(t)
 			a := newAppWithDeps(t, true, func(*config.Config) {}, func(d *Deps) {
 				d.PushClient = fake
-				d.PushBurst = 400 * time.Millisecond
+				d.PushBurst = time.Hour // ended by EndWindows below
 			})
 			owner := a.seedAdmin()
 			bob := a.register(owner, "bob")
@@ -53,20 +56,20 @@ func TestAHeldPushIsDroppedWhenTheRightGoesInsideTheWindow(t *testing.T) {
 			a.send(owner, ch, "first")
 			fake.waitFor(t, "/bob-phone")
 			a.send(owner, ch, "second, held for the window")
-			want := 2
-			if row.revoke != nil {
-				row.revoke(t, owner, bob, ch)
-				want = 1
+			waitFor(t, "the second push is held", func() bool { return a.router.Push.HeldPushes() == 1 })
+			dropped := metrics.PushDeliveries.With("dropped")
+			before := dropped.Load()
+			if row.revoke == nil {
+				a.router.Push.EndWindows()
+				waitFor(t, "the held push arrives", func() bool { return len(fake.received()) == 2 })
+				return
 			}
-			time.Sleep(time.Second)
-			n := 0
-			for _, p := range fake.received() {
-				if p == "/bob-phone" {
-					n++
-				}
-			}
-			if n != want {
-				t.Fatalf("%s: %d pushes reached the member's device, want %d", row.name, n, want)
+			row.revoke(t, owner, bob, ch)
+			a.router.Push.EndWindows()
+			// The end of the window has decided by now: one push dropped is the
+			// one that was held, and nothing was handed to the senders.
+			if n := dropped.Load() - before; n != 1 || len(fake.received()) != 1 {
+				t.Fatalf("%s: %d pushes dropped and %d sent, want the held one dropped and the first one sent", row.name, n, len(fake.received()))
 			}
 		})
 	}

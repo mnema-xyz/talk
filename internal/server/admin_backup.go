@@ -3,7 +3,7 @@ package server
 import (
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/backupstatus"
+	"github.com/mnema-xyz/talk/v4/internal/backupstatus"
 )
 
 // backupHint is the operations guide section on backups.

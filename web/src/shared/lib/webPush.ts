@@ -246,6 +246,27 @@ export function parseOpenRequest(data: unknown): OpenRequest | null {
   return { channel_id: channel, message_id: message, parent_id: uuidOrNull(d['parent_id']) }
 }
 
+/** What the service worker posts after a click on a Talk waiting notice. */
+export interface OpenChannelRequest {
+  channel_id: string
+  channel_slug: string | null
+}
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+function slugOrNull(value: unknown): string | null {
+  return typeof value === 'string' && value.length <= 60 && SLUG.test(value) ? value : null
+}
+
+/** Reads the worker's message about a clicked Talk notice; anything else is ignored. */
+export function parseOpenChannel(data: unknown): OpenChannelRequest | null {
+  if (typeof data !== 'object' || data === null) return null
+  const d = data as Record<string, unknown>
+  const channel = uuidOrNull(d['channel_id'])
+  if (d['type'] !== 'mnema:open-channel' || !channel) return null
+  return { channel_id: channel, channel_slug: slugOrNull(d['channel_slug']) }
+}
+
 /** Reads the worker's message about a clicked event reminder; anything else is ignored. */
 export function parseOpenEvent(data: unknown): string | null {
   if (typeof data !== 'object' || data === null) return null
@@ -253,8 +274,12 @@ export function parseOpenEvent(data: unknown): string | null {
   return d['type'] === 'mnema:open-event' ? uuidOrNull(d['event_id']) : null
 }
 
-/** Calls open for every click the service worker reports (openEvent for an event reminder); returns a function that stops listening. */
-export function listenForOpenRequests(open: (request: OpenRequest) => void, openEvent?: (eventId: string) => void): () => void {
+/** Calls open for every click the service worker reports (openEvent for an event reminder, openChannel for a Talk notice); returns a function that stops listening. */
+export function listenForOpenRequests(
+  open: (request: OpenRequest) => void,
+  openEvent?: (eventId: string) => void,
+  openChannel?: (request: OpenChannelRequest) => void,
+): () => void {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return () => {}
   const handler = (event: MessageEvent) => {
     const request = parseOpenRequest(event.data)
@@ -263,7 +288,12 @@ export function listenForOpenRequests(open: (request: OpenRequest) => void, open
       return
     }
     const eventId = parseOpenEvent(event.data)
-    if (eventId) openEvent?.(eventId)
+    if (eventId) {
+      openEvent?.(eventId)
+      return
+    }
+    const channel = parseOpenChannel(event.data)
+    if (channel) openChannel?.(channel)
   }
   navigator.serviceWorker.addEventListener('message', handler)
   return () => navigator.serviceWorker.removeEventListener('message', handler)

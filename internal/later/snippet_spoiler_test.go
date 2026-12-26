@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/mdplain"
+	"github.com/mnema-xyz/talk/v4/internal/mdplain"
 )
 
 // A reminder's push and the reminders list show the message's snippet

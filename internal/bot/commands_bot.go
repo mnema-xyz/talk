@@ -3,8 +3,8 @@ package bot
 import (
 	"net/http"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // BotCommands is a list of definitions.

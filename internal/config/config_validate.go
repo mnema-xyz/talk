@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/debugsrv"
+	"github.com/mnema-xyz/talk/v4/internal/debugsrv"
 )
 
 // maxSessionExpiryHours caps SESSION_EXPIRY_HOURS at one year.
@@ -184,6 +184,12 @@ func validateLANIPs(ips []string) error {
 func (c *Config) validateRetention() error {
 	if c.AuditRetentionDays < 0 {
 		return fmt.Errorf("AUDIT_RETENTION_DAYS must be 0 (keep forever) or a positive number of days")
+	}
+	if c.GuestRetentionDays < 0 {
+		return fmt.Errorf("GUEST_RETENTION_DAYS must be 0 (keep) or a positive number of days")
+	}
+	if c.GuestAddressDays < 0 || c.GuestAddressDays > 30 {
+		return fmt.Errorf("GUEST_ADDRESS_DAYS must be between 0 (never store) and 30")
 	}
 	if c.EditHistoryRetentionDays < 0 {
 		return fmt.Errorf("EDIT_HISTORY_RETENTION_DAYS must be 0 (keep up to 50 versions per message) or a positive number of days")

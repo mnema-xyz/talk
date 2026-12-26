@@ -1,4 +1,5 @@
 // Global plugins every component test needs: $t, v-tooltip, v-max-chars, v-full-text and v-entering.
+import './i18n/messages'
 import { config } from '@vue/test-utils'
 import { beforeEach } from 'vitest'
 import { clearAllDrafts } from './chat/lib/drafts'

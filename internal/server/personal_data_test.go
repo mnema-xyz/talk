@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/auth/account"
-	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
-	"github.com/mnema-xyz/talk/v3/internal/userdata"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/auth/account"
+	"github.com/mnema-xyz/talk/v4/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/userdata"
 )
 
 // previousEraseSteps is the eraseSteps list from internal/auth/account_erase.go
@@ -105,6 +105,15 @@ var eraseStatementsAfter = []string{
 	`DELETE FROM login_unlock_requests WHERE LOWER(username) = LOWER($1)`,
 	`DELETE FROM message_nonces WHERE user_id = $1`,
 	`DELETE FROM upload_usage WHERE user_id = $1`,
+	`DELETE FROM system_notices WHERE user_id = $1`,
+	`UPDATE system_notices SET actor_id = NULL, actor_name = '' WHERE actor_id = $1`,
+	`DELETE FROM guests WHERE user_id = $1`,
+	`UPDATE guests SET signup_by = NULL WHERE signup_by = $1`,
+	`DELETE FROM guest_links WHERE created_by = $1 AND NOT EXISTS (SELECT 1 FROM guests v WHERE v.link_id = guest_links.id)`,
+	`UPDATE guest_links SET closed_at = COALESCE(closed_at, NOW()) WHERE created_by = $1`,
+	`UPDATE users SET taken_in_by = NULL WHERE taken_in_by = $1`,
+	`DELETE FROM talk_notices WHERE user_id = $1`,
+	`DELETE FROM talk_notice_prefs WHERE user_id = $1`,
 	`SELECT set_config('mnema.audit_scrub', 'on', true)`,
 	`UPDATE audit_log SET
 	actor_name  = CASE WHEN actor_id = $1 THEN '' ELSE actor_name END,
@@ -172,6 +181,8 @@ func TestArchiveFilesStayInTheOriginalOrder(t *testing.T) {
 		"event_comments.json",
 		"event_comment_mutes.json",
 		"wiki_revisions.json",
+		"system_notices.json",
+		"talk_notices.json",
 		"messages.json",
 	}
 	if len(names) != len(want) {

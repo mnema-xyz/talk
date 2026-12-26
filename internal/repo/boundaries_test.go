@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	modulePath = "github.com/mnema-xyz/talk/v3/"
+	modulePath = "github.com/mnema-xyz/talk/v4/"
 	chatRoot   = "internal/chat"
 	authRoot   = "internal/auth"
 )

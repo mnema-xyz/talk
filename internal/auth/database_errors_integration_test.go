@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 func TestAuthDatabaseCancellationPropagates(t *testing.T) {
@@ -86,7 +86,7 @@ func TestAuthListRejectsIncompatibleDatabaseColumnTypes(t *testing.T) {
 		'invalid-uuid'::text AS id, 'testuser'::text AS username, 'testuser'::text AS display_name,
 		''::text AS bio, 'user'::text AS role, NULL::text AS avatar_s3_key, ''::text AS status_text, NULL::timestamptz AS status_expires_at,
 		'online'::text AS presence, ''::text AS locale, NOW() AS created_at,
-		NULL::timestamptz AS disabled_at, NULL::timestamptz AS banned_at, NULL::timestamptz AS banned_until, NULL::timestamptz AS timeout_until, NULL::timestamptz AS last_seen_at, FALSE AS is_bot`)
+		NULL::timestamptz AS disabled_at, NULL::timestamptz AS banned_at, NULL::timestamptz AS banned_until, NULL::timestamptz AS timeout_until, NULL::timestamptz AS last_seen_at, FALSE AS is_bot, FALSE AS is_guest`)
 	if err != nil {
 		t.Fatal(err)
 	}

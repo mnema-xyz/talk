@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v4/internal/setupcheck"
 )
 
 // startCommand is what starts the stack and waits until it is healthy.

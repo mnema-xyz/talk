@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/opwarn"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/opwarn"
 )
 
 func prodConfig(t *testing.T, extra map[string]string) *config.Config {

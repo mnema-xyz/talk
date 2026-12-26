@@ -5,6 +5,8 @@ import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { listenForOpenRequests } from '../../shared/lib/webPush'
 import { forgetPushSession, keepPush } from '../../shared/lib/pushKeep'
+import { navigate } from '../../shared/lib/router'
+import { talkPath } from '../../shared/lib/routePaths'
 import { openEvents } from '../../events/lib/eventsDialog'
 import type { Message } from '../../types/domain'
 
@@ -24,11 +26,18 @@ export function usePushBridge() {
   let stop: () => void = () => {}
 
   onMounted(() => {
-    stop = listenForOpenRequests(request => {
-      // goToMessage needs only where the message lives; a thread reply opens at its root.
-      const target = { id: request.message_id, channel_id: request.channel_id, ...(request.parent_id ? { parent_id: request.parent_id } : {}) }
-      chat.goToMessage(target as Message)
-    }, openEvents)
+    stop = listenForOpenRequests(
+      request => {
+        // goToMessage needs only where the message lives; a thread reply opens at its root.
+        const target = { id: request.message_id, channel_id: request.channel_id, ...(request.parent_id ? { parent_id: request.parent_id } : {}) }
+        chat.goToMessage(target as Message)
+      },
+      openEvents,
+      request => {
+        const ch = chat.allChannels.find(c => c.id === request.channel_id)
+        navigate(ch ? talkPath(ch) : `/v/${request.channel_slug ?? request.channel_id}`)
+      },
+    )
     openEventFromAddress()
   })
   onBeforeUnmount(() => stop())

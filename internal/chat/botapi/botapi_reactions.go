@@ -5,10 +5,10 @@ import (
 	"net/url"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 func extractEmojiParam(r *http.Request) (string, error) {
@@ -43,7 +43,7 @@ func (a *API) setBotReaction(w http.ResponseWriter, r *http.Request, want bool) 
 	}
 	if changed {
 		a.Events.BroadcastChannel(ref.ChannelID, messages.ReactionResult{
-			MessageID: msgID, ChannelID: ref.ChannelID, Reactions: reactions,
+			MessageID: msgID, ChannelID: ref.ChannelID, Reactions: reactions, ParentID: ref.ParentID, CreatedAt: ref.CreatedAt,
 		})
 	}
 	w.WriteHeader(http.StatusNoContent)

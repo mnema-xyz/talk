@@ -7,31 +7,31 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
-	"github.com/mnema-xyz/talk/v3/internal/automod"
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	"github.com/mnema-xyz/talk/v3/internal/chat"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/chat/talks"
-	"github.com/mnema-xyz/talk/v3/internal/communityevents"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/discordimport"
-	"github.com/mnema-xyz/talk/v3/internal/emoji"
-	"github.com/mnema-xyz/talk/v3/internal/gateway"
-	"github.com/mnema-xyz/talk/v3/internal/later"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/moderation"
-	"github.com/mnema-xyz/talk/v3/internal/onboarding"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
-	"github.com/mnema-xyz/talk/v3/internal/poll"
-	"github.com/mnema-xyz/talk/v3/internal/roles"
-	"github.com/mnema-xyz/talk/v3/internal/slashcmd"
-	"github.com/mnema-xyz/talk/v3/internal/webhook"
-	"github.com/mnema-xyz/talk/v3/internal/wiki"
-	"github.com/mnema-xyz/talk/v3/internal/ws"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v4/internal/automod"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/chat"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/chat/talks"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/discordimport"
+	"github.com/mnema-xyz/talk/v4/internal/emoji"
+	"github.com/mnema-xyz/talk/v4/internal/gateway"
+	"github.com/mnema-xyz/talk/v4/internal/later"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/moderation"
+	"github.com/mnema-xyz/talk/v4/internal/onboarding"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/poll"
+	"github.com/mnema-xyz/talk/v4/internal/roles"
+	"github.com/mnema-xyz/talk/v4/internal/slashcmd"
+	"github.com/mnema-xyz/talk/v4/internal/webhook"
+	"github.com/mnema-xyz/talk/v4/internal/wiki"
+	"github.com/mnema-xyz/talk/v4/internal/ws"
 )
 
 // Everything that asks the permission model is built through a constructor
@@ -101,7 +101,7 @@ func TestTheRouterWiresThePermissionServiceIntoEveryComponent(t *testing.T) {
 			}
 			v = v.Elem()
 		}
-		if v.Kind() != reflect.Struct || depth > 3 || !strings.Contains(v.Type().PkgPath(), "/talk/v3/internal/") {
+		if v.Kind() != reflect.Struct || depth > 3 || !strings.HasPrefix(v.Type().PkgPath(), "github.com/mnema-xyz/talk/") {
 			return
 		}
 		for i := range v.NumField() {

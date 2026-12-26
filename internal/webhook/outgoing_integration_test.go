@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
-	"github.com/mnema-xyz/talk/v3/internal/ssrf"
-	"github.com/mnema-xyz/talk/v3/internal/testutil/pgfault"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/ssrf"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/pgfault"
 )
 
 // loopbackClient reaches the test receivers on the loopback interface.

@@ -3,14 +3,15 @@ package messages
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // ToggleReaction handles POST /api/messages/{messageID}/reactions.
@@ -64,7 +65,7 @@ func (a *API) ToggleReaction(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return a.Guard.RefusalFor(r, err, perm.AddReactions)
 	}
-	payload := ReactionResult{MessageID: msgID, ChannelID: ref.ChannelID, Reactions: reactions}
+	payload := ReactionResult{MessageID: msgID, ChannelID: ref.ChannelID, Reactions: reactions, ParentID: ref.ParentID, CreatedAt: ref.CreatedAt}
 	a.Events.BroadcastChannel(ref.ChannelID, payload)
 	httpx.WriteJSON(w, http.StatusOK, payload)
 	return nil
@@ -181,6 +182,10 @@ type ReactionResult struct {
 	// ChannelID is the channel of the message.
 	ChannelID uuid.UUID              `json:"channel_id" format:"uuid"`
 	Reactions []core.ReactionSummary `json:"reactions"`
+	// ParentID and CreatedAt are those of the message. They are not sent: they
+	// decide which guests see it (perm.GuestVisit.Sees).
+	ParentID  *uuid.UUID `json:"-"`
+	CreatedAt time.Time  `json:"-"`
 }
 
 func (ReactionResult) EventName() string { return events.MessageReaction }

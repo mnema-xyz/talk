@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // AdminUser is a user as the admin panel lists it, without the account's
@@ -30,11 +30,12 @@ type AdminUser struct {
 	LoginLocked bool `json:"login_locked" binding:"optional"`
 }
 
-// ListUsersForAdmin returns every account, admins first, then by name.
+// ListUsersForAdmin returns every account, admins first, then by name. Guests
+// have none.
 func ListUsersForAdmin(ctx context.Context, p *db.Pool) ([]AdminUser, error) {
 	rows, err := p.Query(ctx, `SELECT `+UserColumns+`, disabled_at IS NOT NULL, last_seen_at, banned_at IS NOT NULL,
 		       CASE WHEN timeout_until > NOW() THEN timeout_until END
-		FROM users WHERE NOT is_bot ORDER BY role = 'admin' DESC, LOWER(username)`)
+		FROM users WHERE NOT is_bot AND NOT is_guest ORDER BY role = 'admin' DESC, LOWER(username)`)
 	if err != nil {
 		return nil, fmt.Errorf("list users: %w", err)
 	}
@@ -104,13 +105,14 @@ func ResetPassword(ctx context.Context, p *db.Pool, id uuid.UUID) (string, error
 	return password, nil
 }
 
-// storePassword replaces the hash of an active account, ends its sessions and
+// storePassword replaces the hash of an active account (never a guest's, who
+// has no sign-in: 404 like a missing one), ends its sessions and
 // drops its pending reset links in one transaction, so the change is never
 // reported as failed after it took effect.
 func storePassword(ctx context.Context, p *db.Pool, id uuid.UUID, hash string) error {
 	return pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $1, token_version = token_version + 1,
-			updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL`, hash, id)
+			updated_at = NOW() WHERE id = $2 AND deleted_at IS NULL AND NOT is_guest`, hash, id)
 		if err != nil {
 			return err
 		}

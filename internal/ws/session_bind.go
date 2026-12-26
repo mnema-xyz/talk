@@ -23,7 +23,7 @@ type SessionClaimer interface {
 // bindSession ties a browser connection to the session it was opened with. An
 // authenticator without claims (in-memory test doubles) binds nothing.
 func (h *Hub) bindSession(c *Client, r *http.Request) {
-	if sc, ok := h.Sessions.(SessionClaimer); ok {
+	if sc, ok := c.door.(SessionClaimer); ok {
 		c.sessionID, c.sessionExp = sc.SessionClaims(r)
 	}
 }

@@ -15,8 +15,8 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/testutil/pgfault"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/pgfault"
 )
 
 // Every database statement of the management API can fail; the answer is a

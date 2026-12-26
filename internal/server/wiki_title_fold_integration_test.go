@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/wiki"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/wiki"
 )
 
 // One rule, two implementations (2026-11 defect hunt, lane 3, pair 5): a wiki

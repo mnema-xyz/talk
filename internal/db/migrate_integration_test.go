@@ -16,8 +16,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mnema-xyz/talk/v3/internal/testutil/pgfault"
-	"github.com/mnema-xyz/talk/v3/internal/testutil/pgtest"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/pgfault"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/pgtest"
 )
 
 // TestMain removes the Postgres container pgtest may have started.

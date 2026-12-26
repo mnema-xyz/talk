@@ -1,0 +1,154 @@
+# SQL statements about users that do not mention is_guest, and why that is right
+# (TestEverySQLStatementAboutUsersDecidesAboutGuests). One line per function:
+#
+#   file function number-of-statements reason
+# Better than a line here is a statement that says what happens to a guest.
+# "1c:" marks what still has to change before the first link opens: a name that
+# needs the mark of a guest beside it. Whoever changes the statement removes the
+# line.
+cmd/server/reset2fa.go resetTwoFactorFor 1 an operator's command for one name; a guest has no second factor to reset
+internal/activity/activity.go Hidden 1 the caller's own row behind a member's session, which refuses guests
+internal/activity/activity.go Load 1 totals by id for the profile of a member; a guest's shows none
+internal/activity/activity.go SetHidden 1 the caller's own row behind a member's session, which refuses guests
+internal/audit/snapshot.go snapshotSQL 1 the audit log itself puts in the name a guest came in with
+internal/auth/account/account_erase.go anonymise 1 the erasure covers guests; the tombstone stays marked as one
+internal/auth/account/account_erase.go eraseWith 1 the erasure covers guests
+internal/auth/account/account_erase_steps.go authEraseSteps 3 clears who banned, silenced or took in somebody: always a member
+internal/auth/account/account_export_banner.go exportProfileImage 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/account/account_export_build.go exportProfile 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/account_admin.go SetDisabled 2 by id, and meant for guests too: moderation works on them
+internal/auth/account_state.go RefuseDeleted 1 by id: whether the account was erased
+internal/auth/account_state.go bannedError 1 by id: why an account is banned
+internal/auth/account_token.go liveTokenSQL 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/account_token.go replaceToken 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/admin_seed.go checkAdminUsernameAvailable 1 whether a name is taken; a guest's name has a form nobody chooses
+internal/auth/admin_seed.go hasAdminUser 1 the Owner's row only, and a guest is never the Owner (users_guest_is_plain)
+internal/auth/admin_seed.go insertAdminUser 1 the Owner's row only, and a guest is never the Owner (users_guest_is_plain)
+internal/auth/authn/audit.go auditLoginFailure 1 a failed sign-in under a name that exists; for a guest's it says so too and names nobody
+internal/auth/authn/email.go confirmEmail 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/authn/email.go loadEmailState 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/authn/email.go removeEmail 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/authn/email.go storeEmail 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/authn/email.go userByVerifiedEmail 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/authn/knowndevice.go accountGeneration 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/authn/lockout.go ClearUserLockout 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/authn/lockout.go RequestUnlock 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/authn/lockout.go applyUnlockRequest 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/authn/password_reset.go applyReset 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/authn/password_reset.go checkResetPassword 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/authn/status_expiry.go ExpireStatuses 1 clears status lines whose time is over; a guest has none
+internal/auth/authn/two_factor_login.go activeUserAtVersion 1 part of signing in, which a guest cannot do (no password, no e-mail: users_guest_is_plain)
+internal/auth/authn/user_sessions_handler.go endableSession 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/authn/user_sessions_handler.go liveSession 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/invites.go insertInvite 1 names the creator, always a member
+internal/auth/invites.go inviteFrom 1 names the creator, always a member
+internal/auth/key_rotation.go resealAll 1 rows of user_totp, which a guest never has
+internal/auth/member_invites.go DeleteOwnInvite 1 names the creator, always a member
+internal/auth/memberadmin/moderation.go TimeoutMember 1 by id, and meant for guests too: moderation works on them
+internal/auth/memberadmin/moderation.go untimeoutUser 1 by id, and meant for guests too: moderation works on them
+internal/auth/memberadmin/moderation_bans.go ExpireBans 1 the audit log itself puts in the name a guest came in with
+internal/auth/memberadmin/moderation_bans.go clearBanSQL 1 by id, and meant for guests too: moderation works on them
+internal/auth/memberadmin/moderation_bans.go setBan 2 by id, and meant for guests too: moderation works on them
+internal/auth/service.go GetUser 1 by id, for moderation too; the profile route decides about guests (checkGuestProfile)
+internal/auth/service.go LoadBanner 1 by id for a profile; a guest has no banner
+internal/auth/service.go SetLocale 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/service_accounts.go ChangePassword 3 the caller's own row behind a member's session, which refuses guests
+internal/auth/service_accounts.go RevokeSessions 1 by id: ends sessions, a guest's as well
+internal/auth/service_accounts.go SetPresence 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/service_accounts.go UpdateProfile 1 the caller's own row behind a member's session, which refuses guests
+internal/auth/service_accounts.go checkSystemName 1 the names of the account that is being changed
+internal/auth/service_accounts.go claimInvite 1 names the creator, always a member
+internal/auth/service_accounts.go insertInvitedUser 2 creates a member; the name must be free among all rows, guests included
+internal/auth/session_sweep.go sweepInTx 1 rows of user_sessions whose token version is over, whoever they belong to
+internal/automod/hits.go createdAt 1 by id: the age of the author's account, for a guest since they came in
+internal/automod/hits.go setTimeout 1 by id, and meant for guests too: moderation works on them
+internal/bot/authn.go Lookup 1 reads or writes bot accounts only
+internal/bot/authn_legacy.go owner 1 the Owner's row only, and a guest is never the Owner (users_guest_is_plain)
+internal/bot/components.go loadComponentMessage 1 reads or writes bot accounts only
+internal/bot/components.go usableBot 1 reads or writes bot accounts only
+internal/bot/interactions.go listForChannel 1 reads or writes bot accounts only
+internal/bot/interactions.go loadBotProfile 1 reads or writes bot accounts only
+internal/bot/store.go Delete 1 reads or writes bot accounts only
+internal/bot/store.go Get 1 reads or writes bot accounts only
+internal/bot/store.go List 1 reads or writes bot accounts only
+internal/bot/store.go Update 1 reads or writes bot accounts only
+internal/bot/store.go tryInsertUser 1 reads or writes bot accounts only
+internal/chat/blocks/blocks.go AddBlock 2 by id: a member can block a guest
+internal/chat/channels/channels.go DeleteChannelsTx 1 reads or writes bot accounts only
+internal/chat/channels/webhook_bots.go deleteOrphanBotAccounts 2 reads or writes bot accounts only
+internal/chat/chattest/member.go NewMember 1 a test helper that makes members
+internal/chat/dm/dm.go DmSelect 1 people of a conversation, where a guest is never one
+internal/chat/dm/dm.go LockUsers 1 people of a conversation, where a guest is never one
+internal/chat/dm/dm.go withDMMembers 1 people of a conversation, where a guest is never one
+internal/chat/dm/dm_prefs.go GetDMSettings 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/dm/dm_prefs.go SetDMFavourites 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/dm/dm_prefs.go SetDMSettings 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/dm/privacy.go GetDMPolicy 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/dm/privacy.go SetDMPolicy 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/forum/forum_reads.go MarkPostRead 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/forum/forum_reads.go UnreadPostsSQL 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/mentions/mentions_roles.go takenByUsers 1 whether a role is called like an account; a guest's name has a form nobody chooses
+internal/chat/messages/delete.go lockMessageForDelete 1 locks the author's row, whoever it is
+internal/chat/messages/moderation.go dropOwnerThreads 1 the Owner's row only, and a guest is never the Owner (users_guest_is_plain)
+internal/chat/messages/moderation.go ownerWords 1 the Owner's row only, and a guest is never the Owner (users_guest_is_plain)
+internal/chat/messages/moderation.go queryLatestMessages 1 the Owner's row only, and a guest is never the Owner (users_guest_is_plain)
+internal/chat/messages/moderation.go verifyBulkDeleteTarget 1 the audit log itself puts in the name a guest came in with
+internal/chat/readstate/readstate.go MarkReadTo 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/readstate/readstate.go ReadStateSQL 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/readstate/recount.go channelReadStatesSQL 1 counts for the members it is given; read states are not among a guest's events
+internal/chat/reports/reports.go storeReport 1 the caller's own row behind a member's session, which refuses guests
+internal/chat/reports/reports_view.go reportFrom 1 the joins only; reportSelect takes is_guest of all three people with their names
+internal/chat/saved/saved.go SaveMessage 1 the caller's own row behind a member's session, which refuses guests
+internal/communityevents/store.go ListRSVPs 1 people of an event, whose routes refuse guests
+internal/communityevents/store_comments.go CommentRecipients 1 people of an event, whose routes refuse guests
+internal/communityevents/store_comments.go commentSelect 1 people of an event, whose routes refuse guests
+internal/communityevents/store_list.go batchGoing 1 people of an event, whose routes refuse guests
+internal/communityevents/store_roster_read.go fillSignups 1 people of an event, whose routes refuse guests
+internal/gateway/gateway_tokens.go validTokens 1 reads or writes bot accounts only
+internal/guest/signup.go makeMember 1 the name must be free among all rows, guests included
+internal/later/reminders.go AddReminder 1 the caller's own row behind a member's session, which refuses guests
+internal/later/scheduled.go AddScheduled 1 the caller's own row behind a member's session, which refuses guests
+internal/media/admin.go ListMedia 1 who uploaded a file; guests upload none
+internal/media/avatar_reencode.go pendingAvatars 1 accounts with a picture of their own; a guest has none
+internal/media/avatar_reencode.go removeUnreadableAvatar 1 accounts with a picture of their own; a guest has none
+internal/media/profile_image.go clearProfileImage 2 the caller's own row behind a member's session, which refuses guests; a moderator's removal finds no picture on a guest
+internal/media/profile_image.go recordProfileImageTx 2 the caller's own row behind a member's session, which refuses guests, or a bot's picture
+internal/moderation/history.go subject 1 by id, and meant for guests too: moderation works on them
+internal/moderation/notes.go addNote 1 locks the author of the note, a member
+internal/moderation/notes.go listNotes 1 names the author of a note, a member
+internal/moderation/notes.go loadNote 1 names the author of a note, a member
+internal/onboarding/firstrun.go firstRun 2 the caller's own row behind a member's session, which refuses guests
+internal/onboarding/firstrun.go putFirstRun 2 the caller's own row behind a member's session, which refuses guests
+internal/onboarding/invite.go lookupInvite 1 names the creator, always a member
+internal/onboarding/member.go accept 1 the caller's own row behind a member's session, which refuses guests
+internal/onboarding/member.go putTips 2 the caller's own row behind a member's session, which refuses guests
+internal/onboarding/member.go state 1 the caller's own row behind a member's session, which refuses guests
+internal/perm/snapshot_load.go read 4 owners (never a guest); timeouts and waits of new members, which hold for guests; accepted rules, which RulesPending does not ask of a guest
+internal/poll/handler.go auditEnd 1 the author of a poll; guests post none
+internal/push/account_data.go exportPush 1 the caller's own row behind a member's session, which refuses guests
+internal/push/direct.go noticeQuiet 1 the member a push is for; guests have no subscription
+internal/push/event_reminder.go eventQuiet 1 the member a push is for; guests have no subscription
+internal/push/handler.go SendTest 1 the caller's own row behind a member's session, which refuses guests
+internal/push/recipients.go loadCandidates 1 accounts with a push subscription; guests have none
+internal/push/recipients.go subscriberIDs 1 accounts with a push subscription; guests have none
+internal/push/store.go list 1 the caller's own row behind a member's session, which refuses guests
+internal/push/store.go loadPushPrefs 1 the member a push is for; guests have no subscription
+internal/push/store.go preview 1 the caller's own row behind a member's session, which refuses guests
+internal/push/store.go pruneEnded 1 accounts with a push subscription; guests have none
+internal/push/store.go setPreview 1 the caller's own row behind a member's session, which refuses guests
+internal/push/store.go targetsFor 1 accounts with a push subscription; guests have none
+internal/push/store.go upsertTx 1 the caller's own row behind a member's session, which refuses guests
+internal/server/audit_presence.go writePresence 1 the audit log itself puts in the name a guest came in with
+internal/server/system_mail.go testMailRecipient 1 the Owner's row only, and a guest is never the Owner (users_guest_is_plain)
+internal/server/turn_session.go currentTokenVersion 1 by id: ends relay credentials, a guest's as well
+internal/server/turn_session.go mayJoinVoice 1 by id: whether the account is active; what a guest may join is the snapshot's answer
+internal/slashcmd/moderation.go targetName 1 the audit log itself puts in the name a guest came in with
+internal/webhook/store.go deleteWebhookRecords 2 reads or writes bot accounts only
+internal/webhook/store.go insertWebhook 1 reads or writes bot accounts only
+internal/webhook/store.go recordSelect 1 reads or writes bot accounts only
+internal/webhook/store.go update 1 reads or writes bot accounts only
+internal/wiki/store.go pageFrom 1 authors of the wiki, whose routes refuse guests
+internal/wiki/store_revisions.go Revisions 1 authors of the wiki, whose routes refuse guests
+internal/wiki/store_revisions.go loadRevision 1 authors of the wiki, whose routes refuse guests
+internal/ws/presence.go recordLastSeen 1 by id: when somebody was last connected
+internal/ws/session_bind.go sessionState 1 by id: whether an open socket's session still counts; ending a guest raises the token version

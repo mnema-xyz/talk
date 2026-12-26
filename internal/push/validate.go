@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/ssrf"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/ssrf"
 )
 
 // maxEndpointLen is the longest endpoint the database stores.

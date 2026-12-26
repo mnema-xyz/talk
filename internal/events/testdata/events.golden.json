@@ -31,6 +31,8 @@
     "WebrtcMediaState": "webrtc_media_state",
     "PresenceUpdate": "presence_update",
     "UserStats": "user_stats",
+    "MemberStatsChanged": "member_stats_changed",
+    "SystemNoticesChanged": "system_notices_changed",
     "VoiceStateUpdate": "voice_state_update",
     "ScreenViewers": "screen_viewers",
     "ScreenLayers": "screen_layers",
@@ -74,7 +76,16 @@
     "EventComment": "event_comment",
     "EventCommentNotice": "event_comment_notice",
     "CommunityUpdated": "community_updated",
-    "ReportsOpen": "reports_open"
+    "ReportsOpen": "reports_open",
+    "GuestRequest": "guest_request",
+    "GuestRequestDone": "guest_request_done",
+    "GuestArrived": "guest_arrived",
+    "GuestPause": "guest_pause",
+    "GuestState": "guest_state",
+    "GuestMessageCreate": "guest_message_create",
+    "GuestMessageUpdate": "guest_message_update",
+    "GuestMessageDelete": "guest_message_delete",
+    "GuestMessageReaction": "guest_message_reaction"
   },
   "client": {
     "ClientPing": "ping",

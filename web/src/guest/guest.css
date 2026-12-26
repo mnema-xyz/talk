@@ -1,0 +1,101 @@
+/* Guest page surface styling and light-mode tokens.
+   Scoped strictly to .guest-surface so the members' app stays untouched. */
+
+.guest-surface {
+  color: var(--color-mnema-text);
+  background-color: var(--color-mnema-canvas);
+}
+
+/* Warm forest-tinted member avatar circles matching the approved boards. */
+.guest-avatar-tone-0 {
+  background: linear-gradient(160deg, #1c7a55, #14523b);
+  color: #ffffff;
+}
+.guest-avatar-tone-1 {
+  background: linear-gradient(160deg, #8a5a1e, #5e4a17);
+  color: #ffffff;
+}
+.guest-avatar-tone-2 {
+  background: linear-gradient(160deg, #20777a, #1b4c6b);
+  color: #ffffff;
+}
+.guest-avatar-tone-3 {
+  background: linear-gradient(160deg, #5a4b8a, #3e3263);
+  color: #ffffff;
+}
+
+.guest-name-tone-0 { color: #8ccbaa; }
+.guest-name-tone-1 { color: #d9a85a; }
+.guest-name-tone-2 { color: #6fb7d6; }
+.guest-name-tone-3 { color: #b7a8e8; }
+
+@media (prefers-color-scheme: light) {
+  .guest-surface:not([data-guest-theme='dark']) {
+    color-scheme: light;
+    --color-mnema-canvas: #f6f8f7;
+    --color-mnema-raised: #eef2f0;
+    --color-mnema-surface: #e6ece9;
+    --color-mnema-elevated: #ffffff;
+    --color-mnema-hover: #dde5e1;
+    --color-mnema-hairline: #d4ddd8;
+    --color-mnema-border: #c5d1cb;
+    --color-mnema-border-strong: #9fb0a7;
+    --color-mnema-border-field: #7a8d83;
+    --color-mnema-text: #111915;
+    --color-mnema-muted: #384940;
+    --color-mnema-tertiary: #45564d;
+    --color-mnema-body-ink: #25332c;
+    --color-mnema-accent: #146641;
+    --color-mnema-accent-hover: #105536;
+    --color-mnema-accent-subtle: #e0f2e9;
+    --color-mnema-accent-ink: #ffffff;
+    --color-mnema-band: #d7eee2;
+    --color-mnema-band-mark: #146641;
+    --color-mnema-mint: #146641;
+    --color-mnema-danger: #c73228;
+    --color-mnema-scrim: rgb(17 25 21 / 0.45);
+  }
+  .guest-surface:not([data-guest-theme='dark']) .guest-name-tone-0 { color: #166544; }
+  .guest-surface:not([data-guest-theme='dark']) .guest-name-tone-1 { color: #8a5614; }
+  .guest-surface:not([data-guest-theme='dark']) .guest-name-tone-2 { color: #155c78; }
+  .guest-surface:not([data-guest-theme='dark']) .guest-name-tone-3 { color: #523e8c; }
+}
+
+.guest-surface[data-guest-theme='light'] {
+  color-scheme: light;
+  --color-mnema-canvas: #f6f8f7;
+  --color-mnema-raised: #eef2f0;
+  --color-mnema-surface: #e6ece9;
+  --color-mnema-elevated: #ffffff;
+  --color-mnema-hover: #dde5e1;
+  --color-mnema-hairline: #d4ddd8;
+  --color-mnema-border: #c5d1cb;
+  --color-mnema-border-strong: #9fb0a7;
+  --color-mnema-border-field: #7a8d83;
+  --color-mnema-text: #111915;
+  --color-mnema-muted: #384940;
+  --color-mnema-tertiary: #45564d;
+  --color-mnema-body-ink: #25332c;
+  --color-mnema-accent: #146641;
+  --color-mnema-accent-hover: #105536;
+  --color-mnema-accent-subtle: #e0f2e9;
+  --color-mnema-accent-ink: #ffffff;
+  --color-mnema-band: #d7eee2;
+  --color-mnema-band-mark: #146641;
+  --color-mnema-mint: #146641;
+  --color-mnema-danger: #c73228;
+  --color-mnema-scrim: rgb(17 25 21 / 0.45);
+}
+.guest-surface[data-guest-theme='light'] .guest-name-tone-0 { color: #166544; }
+.guest-surface[data-guest-theme='light'] .guest-name-tone-1 { color: #8a5614; }
+.guest-surface[data-guest-theme='light'] .guest-name-tone-2 { color: #155c78; }
+.guest-surface[data-guest-theme='light'] .guest-name-tone-3 { color: #523e8c; }
+
+@media (prefers-reduced-motion: reduce) {
+  .guest-surface *,
+  .guest-surface *::before,
+  .guest-surface *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

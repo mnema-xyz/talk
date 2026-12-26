@@ -10,29 +10,56 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // applyNext applies the oldest pending event; it reports false when there is
 // none. The event leaves the queue and takes effect under one lock, so the
 // countdown of an empty Talk never sees a join that is neither pending nor applied.
+// A guest never counts: they lead no Talk and keep none open.
 func (m *TalkManager) applyNext() bool {
-	m.mu.Lock()
-	if len(m.pending) == 0 {
-		m.mu.Unlock()
+	ev, ok := m.nextPending()
+	if !ok {
 		return false
 	}
-	ev := m.pending[0]
+	guest := m.isGuest(ev.user) // not under the lock: it can ask the database
+	m.mu.Lock()
 	m.pending = m.pending[1:]
-	change := m.applyLocked(ev)
+	var change leaderChange
+	if !guest {
+		change = m.applyLocked(ev)
+	}
 	m.mu.Unlock()
 	if change.changed {
 		m.persistLeader(ev.channel, change.leader)
 	}
 	return true
+}
+
+// nextPending returns the oldest event without taking it: only applyNext does.
+func (m *TalkManager) nextPending() (presenceEvent, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.pending) == 0 {
+		return presenceEvent{}, false
+	}
+	return m.pending[0], true
+}
+
+// isGuest reports whether user is a guest. One with the mark of a guest counts
+// as one while the permissions cannot be read.
+func (m *TalkManager) isGuest(user uuid.UUID) bool {
+	if !perm.WasGuest(user) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	snap, err := m.Perms.Snapshot(ctx)
+	return err != nil || snap.IsGuest(user)
 }
 
 func (m *TalkManager) applyLocked(ev presenceEvent) leaderChange {

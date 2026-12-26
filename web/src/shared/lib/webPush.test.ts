@@ -28,7 +28,7 @@ vi.mock('./pwa', () => ({
 }))
 
 import {
-  closeShownPushes, currentSubscription, deviceLabel, enablePush, endpointFingerprint, listenForOpenRequests, loadConfig, parseOpenEvent, parseOpenRequest,
+  closeShownPushes, currentSubscription, deviceLabel, enablePush, endpointFingerprint, listenForOpenRequests, loadConfig, parseOpenChannel, parseOpenEvent, parseOpenRequest,
   pushAvailability, pushOnThisDevice, refreshPushState, releaseThisDevice, removeDevice, sendTestPush, setPreview, thisDevice,
 } from './webPush'
 
@@ -333,6 +333,24 @@ describe('a click on a notification reaches the page', () => {
     handler(new MessageEvent('message', { data: { type: 'mnema:open-event', event_id: event } }))
     expect(openEvent).toHaveBeenCalledWith(event)
     expect(open).not.toHaveBeenCalled()
+  })
+
+  it('reads a clicked Talk notice, and passes it on separately from messages', () => {
+    expect(parseOpenChannel({ type: 'mnema:open-channel', channel_id: channel, channel_slug: 'lounge' })).toEqual({ channel_id: channel, channel_slug: 'lounge' })
+    expect(parseOpenChannel({ type: 'mnema:open-channel', channel_id: channel, channel_slug: '../bad' })).toEqual({ channel_id: channel, channel_slug: null })
+    for (const bad of [null, 'x', {}, { type: 'mnema:open-channel', channel_id: '../x' }, { type: 'mnema:open-message', channel_id: channel }]) {
+      expect(parseOpenChannel(bad)).toBeNull()
+    }
+    const open = vi.fn()
+    const openEvent = vi.fn()
+    const openChannel = vi.fn()
+    listenForOpenRequests(open, openEvent, openChannel)
+    const add = vi.mocked(navigator.serviceWorker.addEventListener)
+    const handler = add.mock.calls.at(-1)![1] as (e: MessageEvent) => void
+    handler(new MessageEvent('message', { data: { type: 'mnema:open-channel', channel_id: channel, channel_slug: 'lounge' } }))
+    expect(openChannel).toHaveBeenCalledWith({ channel_id: channel, channel_slug: 'lounge' })
+    expect(open).not.toHaveBeenCalled()
+    expect(openEvent).not.toHaveBeenCalled()
   })
 
   it('is a no-op in a browser without service workers', () => {

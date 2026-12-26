@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/config"
 )
 
 // smtpServer is a small SMTP server for tests: it speaks just enough of the

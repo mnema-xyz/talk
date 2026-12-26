@@ -9,6 +9,118 @@ Database migrations are embedded in the binary and run automatically at
 startup, in order, and are **forward-only**: an older version cannot use a
 schema a newer one migrated. Take a backup before every update.
 
+## New docker-compose.yml: time to stop, storage check (4.0.0)
+
+4.0.0 changes `docker-compose.yml` (and the files in `deploy/platforms/`).
+`docker compose pull` does not: the app also runs with your old file, but only the
+new one brings the following. Save the old file, take the new one, keep your own
+changes, then run `docker compose up -d`; your settings stay in `.env`.
+
+- **The app gets 60 s to stop** (`stop_grace_period`) instead of Docker's 10 s. It
+  stops in a few seconds when nothing is open; with an upload or a download in
+  progress it needs more than 10 s, and Docker then killed it before it had
+  written voice times and last-seen.
+- **The storage gets 60 s to stop** as well. It needs 12 to 31 s, so Docker's
+  10 s killed it at every restart.
+- **The storage is "healthy" only once it can read files.** Before, it counted as
+  healthy after about 5 s, while files did not load for another 10 to 15 s.
+- **The app no longer waits for the storage.** Chat is back sooner after an
+  update, and a broken storage no longer keeps the app from starting. Until the
+  storage is ready, files do not load, uploads are refused, and `/api/health`
+  answers `503`; the app picks the storage up by itself.
+
+## HSTS no longer covers the subdomains by default
+
+The `Strict-Transport-Security` header now says `max-age=63072000` (two years,
+this host only). Earlier versions, 3.3.32 included, added `includeSubDomains` without a setting,
+which made every browser that visited the app use HTTPS for all names below its
+host, so an app on `example.com` broke plain-HTTP services on `nas.example.com`
+and the like. `HSTS_INCLUDE_SUBDOMAINS=true` brings the old header back, but
+only if your compose file passes it on: `docker compose pull` leaves an older
+`docker-compose.yml` as it is, so add `- HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-false}`
+to the app's `environment:` list first (see the operations page below). After
+the update each browser drops the subdomain rule at its next visit to the app;
+one that does not come back keeps it for up to two years. Nothing to do unless
+you rely on the old behaviour or a service on a name below the app's host needs plain HTTP;
+see [HSTS and other services on your domain](operations.md#hsts-and-other-services-on-your-domain).
+
+## Who sees the activity of members (migration 0115)
+
+The time in Talks and the number of messages in the member list and on profiles
+now have two switches: one for the community (*Admin* > *Sign-in & messages*,
+on, as before; only the Owner can change it) and one for every member
+(*Settings* > *Privacy*, visible, as before). Nothing changes until somebody
+uses one, except that a member who has no activity yet shows no numbers instead
+of a 0: a member who hides theirs looks exactly the same. The Owner may look at
+the hidden totals of one member on purpose, and the member is told by a notice
+from the system ([activity totals](roles-and-permissions.md#activity-totals)).
+Members with an older app read that notice once their app is updated.
+
+**Please tell your members two things after the update.** First, where the switch
+is: *Settings* > *Privacy* > *Hide my activity*. The app does not announce it by
+itself. Second, to **reload every open window once**. A window that stays open
+across the update runs the older app until then: it keeps the numbers it already
+shows, also of a member who hides theirs meanwhile, and after a reconnect it can
+show wrong ones, counted from 0.
+
+Erasing an account now also sets its number of messages to 0. Migration 0115
+adds two columns with constant defaults and a new, empty table: no row is
+rewritten (1.4 ms for the column on 1,000,000 accounts). It waits, without a
+limit, for whoever is reading the accounts at that moment, and the server does
+not answer until it is through: let a backup finish before you update.
+
+**Reserved names.** Nobody can newly take "Mnema Talk" or "System" as a username
+or display name, whatever the case, the spaces, the look-alike letters we know of
+or a sign beside it ("System™"): these are the names the notices from the system
+carry. Names that only resemble them ("Systern", "Mnema Talk Support") stay
+possible; a real notice is recognised by its place above the direct messages and
+by having no field to answer. That covers members, bots, webhooks
+and `ADMIN_USERNAME` of a new installation. Who has such a name keeps it. A
+message sent to a webhook with such a `username` is posted under the webhook's
+own name.
+
+**Going back.** An older release refuses to start on a database that 0115 has
+migrated ("the database was migrated by a newer version"). The way back is the
+backup from before the update ([Rollback](#rollback)). It knows no switches:
+everybody's totals show again, what members chose to hide and all system notices
+are lost, and members have to hide their totals again after the next update.
+
+**Going back without the backup** means a newer 4.0.x release with the repair. For
+whoever builds it: it keeps `0115_activity_stats_privacy.sql` and
+`internal/activity`, which leaves hidden totals out of every answer. Never undo
+the whole change: a release with the older code and the file 0115 starts, and
+shows everybody every total that members have hidden (imitated with 3.3.31). If only
+the Owner's look has to go, take its one route out of
+`internal/server/router_routes.go` (`c.noticeH.MountAdmin(adm)`); hiding and the
+notices already written stay.
+
+## Guests and Talk notices (4.0.0, migrations 0116 and 0117)
+
+**Guests are on after the update.** A member who may create invites can make a
+short link that brings somebody without an account into one Talk, one text
+channel or one forum post, for at most 24 hours ([guests.md](guests.md)). Nobody
+gets a new permission: where only some roles may invite today, only they can make
+such links. The Owner and Administrators can switch guest links off for the
+community, pause them, or keep them to *Manage invites*, under *Admin*.
+
+What guests leave behind is kept like what members write. `GUEST_RETENTION_DAYS`
+erases visits after so many days (default `0`: keep). Only the Owner sees the
+network address of a guest, for `GUEST_ADDRESS_DAYS` after the visit (default 7,
+`0`: never stored, at most 30). Both need the new `docker-compose.yml`: with an
+older file the defaults hold. The built-in privacy page describes guests and
+names the days you set; if you publish your own privacy policy, add them there.
+
+**The bell of a Talk** tells a member who switched it on when somebody waits
+there. Nobody gets such a notice without switching it on, and every member
+can say in *Settings* > *Talk notices* that others are not told about them. It
+needs [Web Push](operations.md#web-push-and-the-installable-app).
+
+The migrations add tables and columns with constant defaults; no row is
+rewritten. **There is no way back with the old image alone**: an older release
+refuses the database. The way back is the backup from before the update
+([Rollback](#rollback)); links, visits and what was written since are lost with
+it, and so is the account of a guest who became a member meanwhile.
+
 ## Talks: reload every open window (3.4.0)
 
 The keys that protect the sound and pictures of a Talk are now put in order by the
@@ -389,6 +501,22 @@ this order when the new version does not become healthy:
 
 ## Version notes
 
+### Upgrading to 4.0.0
+
+4.0.0 adds guests, statistics that members can hide, and the bell of a Talk; it
+removes nothing from the public API. Update as usual, backup first, and
+
+1. take the new `docker-compose.yml`
+   ([what it brings](#new-docker-composeyml-time-to-stop-storage-check-400)),
+2. change `MNEMA_IMAGE` in `.env` from `:3.4` to `:4.0`,
+3. ask everybody to reload every open window once.
+
+It applies migrations 0115 to 0117
+([activity](#who-sees-the-activity-of-members-migration-0115),
+[guests and Talk notices](#guests-and-talk-notices-400-migrations-0116-and-0117)).
+Coming from a version before 3.4, read
+[Talks: reload every open window](#talks-reload-every-open-window-340) as well.
+
 ### 3.0.x to 3.4.x
 
 Each 3.x release after 3.0.0 is an ordinary update (procedure above, backup
@@ -756,6 +884,9 @@ An older release does not start once any of these has run (see [Rollback](#rollb
 | 0112 | `messages_channel_unread_id_idx`: covering index on `messages (channel_id, created_at) INCLUDE (user_id, parent_id, reply_to_id, id, counted)`, so `GET /api/read-state` and the member list's totals run from the index alone; it replaces `messages_channel_unread_idx` (0076). Adds and drops an index only; building it took about 0.5 s on a million messages and blocks message writes while it runs (at startup, before the server listens). |
 | 0113 | `messages_user_channel_idx` on `messages (user_id, channel_id)`, replacing `messages_user_idx` (0093): serves every lookup by author as before and the lookup "has this member written in this conversation" that a group direct message send runs under the conversation's row lock. Builds the new index, then drops the old one; building takes about 0.5 s per million messages and blocks message writes while it runs (at startup, before the server listens). An older release refuses to start after it ([Rollback](#rollback)). |
 | 0114 | `revoked_sessions.idle`: marks a session ended by inactivity alone (the sweep sets it), so a 401 can say `Mnema-Session-State: expired` for it and nothing for a sign-out. Adds a column with a default to a small table. An older release refuses to start after it ([Rollback](#rollback)). |
+| 0115 | `instance_settings.activity_stats_enabled` (default on) and `users.activity_hidden` (default off): who sees the activity totals. `system_notices`: what the server tells a member itself, with the guard of 0103 for erased accounts. Adds columns with constant defaults and an empty table; no row is rewritten. An older release refuses to start after it ([Rollback](#rollback)). |
+| 0116 | Prepares guests, people who come in through a short link without an account; guest links are switched on with it (administrators can switch them off). `users.is_guest` and `users.taken_in_by`, the tables `guest_links` and `guests`, and three settings in `instance_settings`. Adds columns with constant defaults and empty tables; no row is rewritten (0.1 s with 100,000 accounts and a million messages). An older release refuses to start after it ([Rollback](#rollback)). |
+| 0117 | `talk_notices`, `talk_notice_prefs` and `talk_occupied`, for a notice that somebody is waiting in a Talk. Nothing is sent until a member switches on a bell. New, empty tables only; `users` and `channels` are locked against writes for well under a second with 100,000 accounts. An older release refuses to start after it ([Rollback](#rollback)). |
 
 The numbers 0046, 0053, 0055 and 0060 are unused: they were skipped while the releases 1.0, 1.1 and 1.2 were planned (0046 in 1.0, 0053 and 0055 in 1.1, 0060 in 1.2) and no change took them. Migrations are applied in order and nothing depends on the missing numbers, so no file is lost.
 

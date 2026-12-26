@@ -103,7 +103,7 @@ func (s *Sessions) refusal(ctx context.Context, claims *Claims, tokenExpired boo
 	}
 	var ended bool
 	err := s.DB.QueryRow(ctx, `SELECT EXISTS (
-			SELECT 1 FROM users WHERE id = $1 AND `+ActiveSQL("")+` AND NOT is_bot AND token_version = $3)
+			SELECT 1 FROM users WHERE id = $1 AND `+ActiveSQL("")+` AND NOT is_bot AND NOT is_guest AND token_version = $3)
 		AND NOT EXISTS (SELECT 1 FROM revoked_sessions WHERE jti = $2 AND NOT idle)
 		AND ($4 OR EXISTS (SELECT 1 FROM user_sessions WHERE jti = $2 AND `+InactiveSessionSQL+`)
 			OR EXISTS (SELECT 1 FROM revoked_sessions WHERE jti = $2 AND idle))`,

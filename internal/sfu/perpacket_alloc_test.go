@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
 	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
 )

@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // ChannelInfo is what request handling needs to know about a channel. All
@@ -47,6 +48,7 @@ type MessageRef struct {
 	ChannelID uuid.UUID
 	AuthorID  uuid.UUID
 	ParentID  *uuid.UUID
+	CreatedAt time.Time
 }
 
 // ErrCategoryNotFound answers a request for a category that does not exist or
@@ -96,8 +98,8 @@ func LoadMessageRef(ctx context.Context, p *db.Pool, messageID uuid.UUID) (*Mess
 	var ref MessageRef
 	// A message whose lifetime ended is gone for every route that names it,
 	// even before the sweeper removed it.
-	err := p.QueryRow(ctx, `SELECT channel_id, user_id, parent_id FROM messages m WHERE id = $1 AND `+LiveSQL("m"), messageID).
-		Scan(&ref.ChannelID, &ref.AuthorID, &ref.ParentID)
+	err := p.QueryRow(ctx, `SELECT channel_id, user_id, parent_id, created_at FROM messages m WHERE id = $1 AND `+LiveSQL("m"), messageID).
+		Scan(&ref.ChannelID, &ref.AuthorID, &ref.ParentID, &ref.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrMessageNotFound
 	}

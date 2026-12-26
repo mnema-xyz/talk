@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
 )
 
 // claimGate makes the claim statement wait at an advisory lock inside the

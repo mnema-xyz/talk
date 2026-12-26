@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/push"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/push"
 )
 
 var errTooManyReminders = httpx.ErrConflict(fmt.Sprintf("you can have at most %d reminders; remove one first", MaxReminders))
@@ -198,6 +198,10 @@ func (s *Service) deliverOne(ctx context.Context, d dueReminder) {
 		if ref != nil {
 			n.Gone, n.ChannelID, n.MessageID, n.ParentID = false, &ref.ChannelID, &ref.ID, ref.ParentID
 			n.Sender, n.Content = ref.Author, ref.Snippet
+			if n.SenderGuest, err = s.isGuest(ctx, ref.AuthorID); err != nil {
+				slog.Warn("reminders: check author", "err", err)
+				return
+			}
 		}
 	}
 	s.Push.Direct(ctx, n)

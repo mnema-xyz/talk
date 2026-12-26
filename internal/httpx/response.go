@@ -19,7 +19,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 // Stable machine-readable error codes. Clients branch on these strings, so

@@ -9,10 +9,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 var errDMWait = httpx.NewAPIError(http.StatusTooManyRequests, httpx.CodeRateLimited,
@@ -97,6 +97,9 @@ func gateCommunityPost(ctx context.Context, tx pgx.Tx, nm NewMessage, rules send
 		return core.ErrPostTitleRequired
 	}
 	if nm.WebhookID == nil && !rules.SlowModeExempt {
+		if err := enforceSlowModeOfLink(ctx, tx, nm.ChannelID, rules.GuestLink, seconds); err != nil {
+			return err
+		}
 		return enforceSlowMode(ctx, tx, nm.ChannelID, nm.UserID, seconds)
 	}
 	return nil
@@ -206,7 +209,7 @@ func dmReach(ctx context.Context, tx pgx.Tx, sender uuid.UUID, others []uuid.UUI
 		SELECT (SELECT direct_messages_enabled FROM instance_settings),
 		       COUNT(*), COUNT(*) FILTER (WHERE EXISTS (
 		           SELECT 1 FROM user_blocks b WHERE (b.blocker_id = u.id AND b.blocked_id = $1) OR (b.blocker_id = $1 AND b.blocked_id = u.id)))
-		FROM users u WHERE u.id = ANY($2::uuid[]) AND `+auth.ActiveSQL("u")+` AND NOT u.is_bot`, sender, others).Scan(&on, &active, &blocked)
+		FROM users u WHERE u.id = ANY($2::uuid[]) AND `+auth.ActiveSQL("u")+` AND NOT u.is_bot AND NOT u.is_guest`, sender, others).Scan(&on, &active, &blocked)
 	if err != nil {
 		err = fmt.Errorf("check direct message: %w", err)
 	}

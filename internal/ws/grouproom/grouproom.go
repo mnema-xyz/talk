@@ -19,9 +19,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
 
 // tickEvery is how often a Talk looks for what only time brings about.
@@ -29,9 +30,9 @@ const tickEvery = 500 * time.Millisecond
 
 // Conn is a member's connection.
 type Conn interface {
-	// Deliver hands a message over and never blocks. A connection that cannot
+	// Deliver hands over a message, which says ev, and never blocks. A connection that cannot
 	// take one is closed and gets nothing more: none is ever skipped.
-	Deliver(message []byte)
+	Deliver(ev events.Event, message []byte)
 	// Close ends the connection. It must not block.
 	Close()
 }
@@ -236,7 +237,7 @@ func (t *room) send(talk uuid.UUID, out []groupline.Out) {
 		for _, id := range o.To {
 			m := t.members[id]
 			m.n++
-			m.conn.Deliver(fmt.Appendf(nil, `%s%d,"body":%s}}`, head, m.n, body))
+			m.conn.Deliver(o.Message, fmt.Appendf(nil, `%s%d,"body":%s}}`, head, m.n, body))
 		}
 	}
 }

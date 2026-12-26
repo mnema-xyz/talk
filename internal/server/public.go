@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/api"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/turnrelay"
+	"github.com/mnema-xyz/talk/v4/api"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/turnrelay"
 )
 
 // turnCredentialTTL is how long a TURN credential handed to a client is valid.
@@ -21,7 +21,7 @@ const turnCredentialTTL = 12 * time.Hour
 
 // LegalVersion changes whenever recipients, retention or rights in the
 // privacy policy change.
-const LegalVersion = "1.10"
+const LegalVersion = "1.11"
 
 // Legal is the response of GET /api/legal: the operator details and the facts
 // the privacy policy must state.
@@ -31,8 +31,12 @@ type Legal struct {
 	OperatorCountry string `json:"operator_country"`
 	ProjectNotice   string `json:"project_notice"`
 	// MediaRetentionDays is 0 when media is kept until deleted manually.
-	MediaRetentionDays int      `json:"media_retention_days"`
-	SessionExpiryDays  int      `json:"session_expiry_days"`
+	MediaRetentionDays int `json:"media_retention_days"`
+	SessionExpiryDays  int `json:"session_expiry_days"`
+	// GuestRetentionDays is 0 when visits of guests are kept until deleted;
+	// GuestAddressDays is how long a guest's address is kept, 0: not stored.
+	GuestRetentionDays *int     `json:"guest_retention_days,omitempty" binding:"optional"`
+	GuestAddressDays   *int     `json:"guest_address_days,omitempty" binding:"optional"`
 	STUNServers        []string `json:"stun_servers"`
 	TURNServers        []string `json:"turn_servers"`
 	// UpdateCheck is true when the server asks GitHub for new releases
@@ -89,6 +93,8 @@ func LegalHandler(cfg *config.Config) http.HandlerFunc {
 		OperatorCountry:    cfg.LegalOperatorCountry,
 		ProjectNotice:      cfg.LegalProjectNotice,
 		MediaRetentionDays: cfg.MediaRetentionDays,
+		GuestRetentionDays: &cfg.GuestRetentionDays,
+		GuestAddressDays:   &cfg.GuestAddressDays,
 		SessionExpiryDays:  (cfg.SessionExpiryHours + 23) / 24,
 		STUNServers:        stun,
 		TURNServers:        httpx.NonNil(cfg.WebRTCTURNURLs),

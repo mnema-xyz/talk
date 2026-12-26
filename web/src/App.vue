@@ -51,6 +51,7 @@ import StorageBanner from './app/components/StorageBanner.vue'
 import SkipLinks from './app/components/SkipLinks.vue'
 import TimeoutBanner from './app/components/TimeoutBanner.vue'
 import UpdateBanner from './app/components/UpdateBanner.vue'
+import GuestDoorHost from './shared/components/GuestDoorHost.vue'
 import WikiDialog from './wiki/components/WikiDialog.vue'
 import { ModerationDialog, MessageModerationDialog, EditHistoryDialog, ReportDialog, ForwardDialog, LaterDialog, TalkSettingsHost, ChannelInviteHost } from './app/components/overlayHosts'
 import PipHost from './talk/components/PipHost.vue'
@@ -63,6 +64,7 @@ import { useCompactLayout } from './shared/composables/useCompactLayout'
 import { useSideColumns } from './app/composables/useSideColumns'
 import { usePushBridge } from './app/composables/usePushBridge'
 import { usePttHint } from './talk/composables/usePttHint'
+import { useTalkAloneOffer } from './talk/composables/useTalkAloneOffer'
 import { useTitleBadge } from './app/composables/useTitleBadge'
 import { useSessionCheck } from './app/composables/useSessionCheck'
 import ServerUnreachable from './app/components/ServerUnreachable.vue'
@@ -133,6 +135,8 @@ usePushBridge()
 usePttHint()
 useShortcutsKey(() => !!authStore.user)
 const { showAdminModal, adminTab, voiceShowChat, voiceChannelId, applyRoute, syncCurrentStateToRoute, openAdmin, closeAdmin, onVoiceJoin } = routing
+// Leaving an empty Talk offers its bell there.
+useTalkAloneOffer(routing.showLeftTalk)
 
 // Avoids flashing the login dialog while the session cookie is being checked.
 const authChecked = ref(false)
@@ -281,6 +285,7 @@ onMounted(async () => {
         <StorageBanner />
         <TimeoutBanner />
         <UpdateBanner />
+        <GuestDoorHost />
         <template v-if="voiceStore.activeView === 'voice'">
           <VoiceStage
             :channel-id="voiceChannelId"

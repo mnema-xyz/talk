@@ -8,6 +8,9 @@ func (sc *scope) apply(p Set, s *Snapshot, user uuid.UUID) Set {
 	if sc == nil {
 		return p
 	}
+	if s.isGuest(Subject{ID: user}) {
+		return 0 // no overwrite gives a guest anything
+	}
 	if ow, ok := sc.roles[s.everyoneID]; ok && !s.bots[user] {
 		p = p&^ow.deny | ow.allow
 	}
@@ -74,6 +77,9 @@ func (s *Snapshot) KnowsCategory(cat uuid.UUID) bool { return s.categories[cat] 
 // Channel is what sub may do in a channel. A channel the snapshot does not
 // know gives a non-owner nothing.
 func (s *Snapshot) Channel(sub Subject, ch uuid.UUID) Set {
+	if s.isGuest(sub) {
+		return s.guestIn(sub.ID, ch)
+	}
 	if members, ok := s.dms[ch]; ok {
 		return s.dmPerms(sub, members) // membership only: not even the Owner gets in
 	}
@@ -134,13 +140,19 @@ func (s *Snapshot) channelPerms(sub Subject, ch uuid.UUID) Set {
 // shown to the whole community. A conversation or its call never is, and a
 // channel the snapshot does not know counts as not visible.
 func (s *Snapshot) EveryoneCanView(ch uuid.UUID) bool {
+	return s.everyoneIn(ch).Has(ViewChannel)
+}
+
+// everyoneIn is what @everyone alone gives in ch, with no role and no member
+// overwrite; nothing in a conversation, its call or an unknown channel.
+func (s *Snapshot) everyoneIn(ch uuid.UUID) Set {
 	cat, ok := s.channelCat[ch]
 	if !ok || s.IsPrivate(ch) {
-		return false
+		return 0
 	}
 	p := s.everyone
 	if p.Has(Administrator) {
-		return true
+		return All
 	}
 	apply := func(sc *scope) {
 		if sc == nil {
@@ -154,7 +166,7 @@ func (s *Snapshot) EveryoneCanView(ch uuid.UUID) bool {
 		apply(s.categoryOv[cat])
 	}
 	apply(s.channelOv[ch])
-	return p.Has(ViewChannel)
+	return p
 }
 
 // CategoryPerms is what sub holds under a category's own overwrites: the

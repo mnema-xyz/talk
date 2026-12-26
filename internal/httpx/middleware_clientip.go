@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/opwarn"
+	"github.com/mnema-xyz/talk/v4/internal/opwarn"
 )
 
 func normalizeCIDR(v string) string {

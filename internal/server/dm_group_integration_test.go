@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	chatdm "github.com/mnema-xyz/talk/v3/internal/chat/dm"
-	"github.com/mnema-xyz/talk/v3/internal/events"
+	chatdm "github.com/mnema-xyz/talk/v4/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v4/internal/events"
 )
 
 func TestAGroupTakesMembersUpToTenAndEveryoneLeavesIt(t *testing.T) {

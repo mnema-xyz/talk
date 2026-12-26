@@ -6,14 +6,16 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
 )
 
 func TestAuthHandlersPropagateDatabaseCancellation(t *testing.T) {
@@ -77,5 +79,44 @@ func TestUpdateDisplayNameKeepsTheStoredBio(t *testing.T) {
 	}
 	if _, err := auth.UpdateDisplayName(ctx, p, uuid.New(), "x"); err == nil {
 		t.Fatal("unknown user accepted")
+	}
+}
+
+// What a profile costs must not tell who hides their activity: the messages in
+// channels the viewer cannot see are counted for a total that is shown only.
+// A member who hides many and one who has none yet cost the same.
+func TestAProfileCountsUnseenMessagesOnlyForATotalItShows(t *testing.T) {
+	p, viewer, member := authFixture(t)
+	counted := 0
+	h := NewHandler(&auth.Sessions{DB: p, Secret: secret, TTL: time.Hour}, permtest.NewFixture().Service(), &events.Recorder{})
+	h.HiddenMessages = func(context.Context, perm.Subject, uuid.UUID) (int64, error) {
+		counted++
+		return 19_998, nil
+	}
+	for _, tc := range []struct {
+		name     string
+		messages int
+		hidden   bool
+		viewer   *auth.User
+		counts   int
+		shown    bool
+	}{
+		{"none yet", 0, false, viewer, 0, false},
+		{"hidden, many messages", 20_000, true, viewer, 0, false},
+		{"hidden, none", 0, true, viewer, 0, false},
+		{"shown", 20_000, false, viewer, 1, true},
+		{"their own, hidden", 20_000, true, member, 1, true},
+	} {
+		if _, err := p.Exec(context.Background(), `UPDATE users SET message_count = $2, activity_hidden = $3 WHERE id = $1`, member.ID, tc.messages, tc.hidden); err != nil {
+			t.Fatal(err)
+		}
+		counted = 0
+		w := authRequest(t, h.getUser, tc.viewer, "", member.ID)
+		if w.Code != http.StatusOK || counted != tc.counts {
+			t.Errorf("%s: %d, counted %d times, want %d", tc.name, w.Code, counted, tc.counts)
+		}
+		if shown := strings.Contains(w.Body.String(), `"message_count":2`); shown != tc.shown {
+			t.Errorf("%s: %s", tc.name, w.Body.String())
+		}
 	}
 }

@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/raid"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/raid"
 )
 
 // What a member's invite is when the request leaves it open: a day, ten uses,
@@ -164,8 +164,8 @@ func CreateMemberInvite(ctx context.Context, p *db.Pool, member uuid.UUID, req C
 // admitMemberInvite takes the member's lock, then checks the request against
 // the limits, a lockdown that pauses invites and, unless unlimited, the caps.
 func admitMemberInvite(ctx context.Context, tx pgx.Tx, member uuid.UUID, req CreateMemberInviteRequest, unlimited bool) (int, time.Time, error) {
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('member-invite:' || $1::text, 0))`, member); err != nil {
-		return 0, time.Time{}, fmt.Errorf("lock member invites: %w", err)
+	if err := lockMemberInvites(ctx, tx, member); err != nil {
+		return 0, time.Time{}, err
 	}
 	limits, err := LoadMemberInviteLimits(ctx, tx)
 	if err != nil {
@@ -186,6 +186,31 @@ func admitMemberInvite(ctx context.Context, tx pgx.Tx, member uuid.UUID, req Cre
 	return uses, expires, nil
 }
 
+func lockMemberInvites(ctx context.Context, tx pgx.Tx, member uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('member-invite:' || $1::text, 0))`, member); err != nil {
+		return fmt.Errorf("lock member invites: %w", err)
+	}
+	return nil
+}
+
+// CheckMemberInviteCaps refuses a member who wants to take a guest in and has
+// used up their invites: it counts like one invite. unlimited is as for
+// CreateMemberInvite. The caller stores it, with the audit entry
+// guest.take_in, in the same transaction.
+func CheckMemberInviteCaps(ctx context.Context, tx pgx.Tx, member uuid.UUID, unlimited bool) error {
+	if unlimited {
+		return nil
+	}
+	if err := lockMemberInvites(ctx, tx, member); err != nil {
+		return err
+	}
+	limits, err := LoadMemberInviteLimits(ctx, tx)
+	if err != nil {
+		return err
+	}
+	return checkMemberInviteCaps(ctx, tx, member, limits)
+}
+
 // storeMemberInvite inserts the invite with a fresh code. The caller's audit
 // entry, written in the same transaction, is what the per-hour limit counts.
 func storeMemberInvite(ctx context.Context, tx pgx.Tx, member uuid.UUID, channel *uuid.UUID, uses int, expires time.Time) (*Invite, error) {
@@ -201,14 +226,15 @@ func storeMemberInvite(ctx context.Context, tx pgx.Tx, member uuid.UUID, channel
 }
 
 // checkMemberInviteCaps refuses a new invite past the active cap or the
-// hourly limit.
+// hourly limit. A guest whom the member allows to sign up counts as an invite.
 func checkMemberInviteCaps(ctx context.Context, tx pgx.Tx, member uuid.UUID, l MemberInviteLimits) error {
 	var active, lastHour int
 	err := tx.QueryRow(ctx, `
 		SELECT
 			(SELECT COUNT(*) FROM invites WHERE created_by = $1
-				AND (expires_at IS NULL OR expires_at > NOW()) AND (max_uses IS NULL OR uses_count < max_uses)),
-			(SELECT COUNT(*) FROM audit_log WHERE actor_id = $1 AND action = 'invite.member_create' AND created_at > NOW() - INTERVAL '1 hour')`,
+				AND (expires_at IS NULL OR expires_at > NOW()) AND (max_uses IS NULL OR uses_count < max_uses))
+				+ (SELECT COUNT(*) FROM guests WHERE signup_by = $1 AND ended_at IS NULL),
+			(SELECT COUNT(*) FROM audit_log WHERE actor_id = $1 AND action IN ('invite.member_create', 'guest.take_in') AND created_at > NOW() - INTERVAL '1 hour')`,
 		member).Scan(&active, &lastHour)
 	if err != nil {
 		return fmt.Errorf("count member invites: %w", err)

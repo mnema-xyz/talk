@@ -2,10 +2,11 @@
 
 Mnema Talk follows [semantic versioning](https://semver.org) for the surfaces
 listed here. A client, bot, webhook consumer, dashboard or alert that works
-against `3.x` keeps working against every later `3.y` and `3.y.z`. Only a new
-major version (`4.0.0`) may remove or change them incompatibly, and it says so
-in the changelog. The same promise held for `1.x` and `2.x`; `3.0.0` is the
-major release that carries the changes listed in [3.0.0 changes](#300-changes).
+against `4.x` keeps working against every later `4.y` and `4.y.z`. Only a new
+major version (`5.0.0`) may remove or change them incompatibly, and it says so
+in the changelog. The same promise held for `1.x` to `3.x`; `3.0.0`
+carried the changes listed in [3.0.0 changes](#300-changes), and `4.0.0` only adds:
+what works against `3.4` works against it.
 
 This page is the contract. If something is not on the public list, it can change
 in any release.
@@ -59,6 +60,16 @@ bit never changes ([roles and permissions](roles-and-permissions.md)).
 Documented behaviour is part of the contract, such as permission checks, limits
 that the OpenAPI document or the docs state, and the default of
 `MEDIA_RETENTION_DAYS=0`.
+
+## Activity totals that are not shown
+
+`voice_seconds` and `message_count` in `GET /api/members` and
+`GET /api/users/{id}` are left out when they are 0, as before. A server that
+lists `profile.activity_privacy` in its `features` also leaves them out when the
+caller is not shown them, so there a missing total is "none, or not shown", and
+the answer does not say which. A client that reads a missing total as `0` goes on
+working. `user_stats` is not sent about a total the receiver is not shown, and
+`member_stats_changed` (no payload) asks to read both again.
 
 ## 3.0.0 changes
 

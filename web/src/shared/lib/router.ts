@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { isRecord } from '../../types/validation'
 import { isInvitePath } from './inviteLink'
+import { isGuestPath } from './guestPath'
 import { dmPath, talkPath, textPath, type PathChannel, type PathDm } from './routePaths'
 import { parseWikiLocation, type WikiLocation } from '../../wiki/lib/wikiPaths'
 
@@ -205,7 +206,7 @@ export function targetOf(route: Route, { channels = [], dms = [] }: Pick<RouteOp
 export function savePendingRoute() {
   if (typeof window === 'undefined') return
   const path = window.location.pathname
-  if (path && path !== '/' && !path.startsWith('//') && path !== '/login' && !isInvitePath(path)) {
+  if (path && path !== '/' && !path.startsWith('//') && path !== '/login' && !isInvitePath(path) && !isGuestPath(path)) {
     try {
       sessionStorage.setItem(PENDING_ROUTE_KEY, path)
     } catch { /* storage is blocked: the link is simply not remembered */ }

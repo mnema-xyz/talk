@@ -18,13 +18,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline/grouplinetest"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline/grouplinetest"
 )
 
 // groupTalk is a server with a Talk and pages that sit in it, each over a real
@@ -38,6 +38,7 @@ type groupTalk struct {
 	h    *Hub
 	srv  *httptest.Server
 	size int // of a commit; its welcome has twice as much
+	door *doorBook
 
 	mu     sync.Mutex
 	states map[string]*groupState // by the text of the commit
@@ -56,7 +57,7 @@ func newGroupTalk(t *testing.T, media bool) *groupTalk {
 	t.Helper()
 	p := testutil.DB(t)
 	testutil.Reset(t, p)
-	k := &groupTalk{t: t, p: p, size: 1 << 10, states: map[string]*groupState{}, names: map[groupline.Name]string{}}
+	k := &groupTalk{t: t, p: p, size: 1 << 10, door: &doorBook{noise: 1000, moves: 1000, ended: map[uuid.UUID]string{}}, states: map[string]*groupState{}, names: map[groupline.Name]string{}}
 	k.ch = k.newTalk()
 	if media {
 		s, err := sfu.NewSFU(0, 0, []string{"127.0.0.1"}, nil)
@@ -86,7 +87,11 @@ func (k *groupTalk) newTalk() (id uuid.UUID) {
 
 func (k *groupTalk) start() {
 	k.h = NewHub(k.p, uuidAuth{}, k.sfu, nil, perm.NewService(k.p))
-	k.srv = httptest.NewServer(http.HandlerFunc(k.h.HandleWebSocket))
+	k.h.Guests = k.door
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", k.h.HandleWebSocket)
+	mux.HandleFunc("/guest", k.h.HandleGuestWebSocket)
+	k.srv = httptest.NewServer(mux)
 	k.h.Origins = []string{k.srv.URL}
 }
 
@@ -121,6 +126,7 @@ type groupPage struct {
 	inAfter time.Duration        // how long it took then until it had the state
 	frozen  bool                 // no script runs; the browser goes on answering pings
 	idle    bool                 // leads without doing anything
+	guest   bool                 // came over a link
 	kicked  string               // why the server ended the call
 	seen    []string             // the other events it got
 	refused []groupline.Reason
@@ -159,7 +165,11 @@ func (k *groupTalk) members(n int) []*groupPage {
 func (p *groupPage) join(more map[string]any) {
 	p.k.t.Helper()
 	header := http.Header{"Origin": []string{p.k.srv.URL}, "X-Test-User": []string{p.user.String()}}
-	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(p.k.srv.URL, "http"), header)
+	address := "ws" + strings.TrimPrefix(p.k.srv.URL, "http")
+	if p.guest {
+		address += "/guest"
+	}
+	conn, _, err := websocket.DefaultDialer.Dial(address, header)
 	if err != nil {
 		p.k.t.Fatal(err)
 	}
@@ -435,11 +445,18 @@ func (p *groupPage) act() {
 // isLate reports whether work has waited so long that anybody may do it.
 func (p *groupPage) isLate() bool {
 	for _, since := range p.work {
-		if time.Since(since) > groupline.TurnAfter+200*time.Millisecond && !p.idle {
+		if time.Since(since) > p.turnAfter()+200*time.Millisecond && !p.idle {
 			return true
 		}
 	}
 	return false
+}
+
+func (p *groupPage) turnAfter() time.Duration {
+	if p.guest {
+		return 2 * groupline.TurnAfter
+	}
+	return groupline.TurnAfter
 }
 
 // plan is all the work there is, as one commit without its content.

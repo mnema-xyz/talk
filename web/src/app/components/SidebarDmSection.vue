@@ -15,6 +15,7 @@ import { useVoiceStore } from '../../stores/voice'
 import { usePermissionsStore } from '../../stores/permissions'
 import { waitSentence } from '../../shared/lib/newMember'
 import { useDmCallsStore } from '../../stores/dmCalls'
+import { useSystemNoticesStore } from '../../stores/systemNotices'
 import { useCompactLayout } from '../../shared/composables/useCompactLayout'
 import { useDmActions } from '../../dm/composables/useDmActions'
 import { useDmListActions } from '../../dm/composables/useDmListActions'
@@ -23,6 +24,8 @@ import { t } from '../../i18n'
 import DmCreateDialog from '../../dm/components/DmCreateDialog.vue'
 import DmFindBox from '../../dm/components/DmFindBox.vue'
 import DmListRow from '../../dm/components/DmListRow.vue'
+import SystemNoticesDialog from '../../dm/components/SystemNoticesDialog.vue'
+import SystemNoticesRow from '../../dm/components/SystemNoticesRow.vue'
 import Badge from '../../shared/components/Badge.vue'
 import CallMark from '../../dm/components/CallMark.vue'
 import ContextMenu from '../../shared/components/ContextMenu.vue'
@@ -38,6 +41,10 @@ const features = useServerFeaturesStore()
 const toasts = useToastStore()
 const voiceStore = useVoiceStore()
 const calls = useDmCallsStore()
+// What the system told the member: shown even where the member can neither read nor start conversations.
+const notices = useSystemNoticesStore()
+const hasNotices = computed(() => notices.items.length > 0)
+const readingNotices = ref(false)
 const { closeNav } = useCompactLayout()
 const { canStart } = useDmActions()
 // A new member who may not start conversations yet sees the button held back, with the time.
@@ -85,14 +92,14 @@ function toggle() {
 const showAll = ref(false)
 const creating = ref(false)
 
-const visible = computed(() => features.dm && (chatStore.dms.length > 0 || canStart.value || !!startWait.value))
+const visible = computed(() => hasNotices.value || (features.dm && (chatStore.dms.length > 0 || canStart.value || !!startWait.value)))
 const unreadOf = (id: string) => chatStore.readStates[id]?.unread_count || 0
 const mentionsOf = (id: string) => chatStore.readStates[id]?.mention_count || 0
 const isMuted = (id: string) => chatStore.notificationLevel(id) === 'mute'
 const isOpen = (id: string) => chatStore.activeChannel?.id === id && voiceStore.activeView === 'chat'
 const callOf = (id: string) => calls.markOf(id)
 const callTotal = computed(() => chatStore.dms.filter(dm => calls.markOf(dm.id) !== null).length)
-const unreadTotal = computed(() => chatStore.dms.reduce((sum, dm) => sum + unreadOf(dm.id), 0))
+const unreadTotal = computed(() => chatStore.dms.reduce((sum, dm) => sum + unreadOf(dm.id), notices.unread))
 
 const lists = computed(() => {
   if (!enhanced.value) return { favourites: [], recent: chatStore.dms }
@@ -100,7 +107,7 @@ const lists = computed(() => {
 })
 const recentShown = computed(() => (showAll.value ? lists.value.recent : lists.value.recent.slice(0, SHOWN)))
 const hiddenCount = computed(() => (showAll.value ? 0 : Math.max(0, lists.value.recent.length - SHOWN)))
-const isEmpty = computed(() => lists.value.favourites.length + lists.value.recent.length === 0)
+const isEmpty = computed(() => !hasNotices.value && lists.value.favourites.length + lists.value.recent.length === 0)
 
 function open(id: string) {
   closeNav()
@@ -192,6 +199,8 @@ function onDragEnd() {
     <div v-if="!collapsed" class="mt-0.5" data-testid="dm-body">
       <DmFindBox v-if="enhanced && (canStart || chatStore.dms.length > 0)" @done="closeNav()" />
 
+      <SystemNoticesRow v-if="hasNotices" @open="readingNotices = true" />
+
       <template v-if="lists.favourites.length">
         <p class="px-2 pb-0.5 pt-1 text-xs font-medium text-mnema-tertiary" data-testid="dm-favourites-label">{{ $t('dm.favourites') }}</p>
         <div data-testid="dm-favourites" @drop="onDrop">
@@ -251,5 +260,6 @@ function onDragEnd() {
 
     <ContextMenu v-if="enhanced" v-model="menu.open" :x="menu.x" :y="menu.y" :items="menu.items" />
     <DmCreateDialog v-if="creating" @close="creating = false" />
+    <SystemNoticesDialog v-if="readingNotices" @close="readingNotices = false" />
   </section>
 </template>

@@ -5,7 +5,7 @@ package main
 import (
 	"os"
 
-	"github.com/mnema-xyz/talk/v3/internal/webbundle"
+	"github.com/mnema-xyz/talk/v4/internal/webbundle"
 )
 
 func main() {

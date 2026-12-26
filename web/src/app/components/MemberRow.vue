@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { Member } from '../../types/domain'
 // One member in the member list: avatar with live status, display name and
@@ -6,10 +7,12 @@ import type { Member } from '../../types/domain'
 import { computed } from 'vue'
 import { Clock, Crown, Volume2 } from '@lucide/vue'
 import { useChatStore } from '../../stores/chat'
+import { showsTotals } from '../../stores/chat/members'
 import { useVoiceStore } from '../../stores/voice'
 import { usePermissionsStore } from '../../stores/permissions'
 import { t, locale } from '../../i18n'
 import { activityText } from '../../shared/lib/presence'
+import { guestFacingName } from '../../shared/lib/guestName'
 import { now, useServerClock } from '../../shared/lib/clock'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
 import ActivityStats from './ActivityStats.vue'
@@ -46,6 +49,9 @@ const timedOutText = computed(() => {
   if (!until || Date.parse(until) <= now.value || !permissions.can('timeout_members')) return ''
   return t('admin.userTimedOut', { time: new Date(until).toLocaleString(locale.value) })
 })
+
+// Bots do not sit in Talks or chat like members: no totals for them. A member's are left out where this viewer is not shown them.
+const hasStats = computed(() => !props.member.is_bot && permissions.activityStatsEnabled && showsTotals(props.member))
 
 // The name keeps at least 3em (in its own size) beside the marks after it, each
 // 14px with a 4px gap; below that the totals wrap under the row.
@@ -89,8 +95,9 @@ const nameMinWidth = computed(() => {
             member.role === 'admin' && !offline ? 'font-semibold' : ''
           ]"
           :style="nameColor && !offline ? { color: nameColor } : undefined"
-        >{{ member.display_name || member.username }}</span>
+        >{{ guestFacingName(member) }}</span>
         <BotBadge v-if="member.is_bot" />
+        <GuestMark v-if="member.is_guest" :size="14" />
         <Clock v-if="timedOutText" class="h-3.5 w-3.5 shrink-0 text-mnema-warning" data-testid="member-timed-out" role="img" v-tooltip="timedOutText" :aria-label="timedOutText" />
         <Crown v-if="member.role === 'admin'" class="h-3.5 w-3.5 shrink-0 text-mnema-amber" />
       </div>
@@ -102,8 +109,8 @@ const nameMinWidth = computed(() => {
       <span v-else-if="subline" v-full-text class="truncate text-xs text-mnema-tertiary" :data-testid="activity ? 'member-activity' : undefined">{{ subline }}</span>
     </div>
 
-    <!-- Bots do not sit in Talks or chat like members: no totals for them. Where
+    <!-- Where
          the name would get less than its minimum beside them, they wrap below. -->
-    <ActivityStats v-if="!member.is_bot" class="ml-auto" :user="member" />
+    <ActivityStats v-if="hasStats" class="ml-auto" :user="member" />
   </div>
 </template>

@@ -6,14 +6,14 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // Handler serves the bot management API under /api/admin/bots.
@@ -131,8 +131,6 @@ type UpdateRequest struct {
 	Disabled       *bool   `json:"disabled,omitempty" binding:"optional"`
 }
 
-func cleanName(s string) (string, error) { return httpx.CleanName("name", s, MaxNameLen, true) }
-
 func checkIntents(v int64) error {
 	if v < 0 || v&^AllIntents != 0 {
 		return httpx.ErrInvalidInput("unknown intent bits")
@@ -193,7 +191,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		return err
 	}
-	name, err := cleanName(req.Name)
+	name, err := newName(req.Name, "")
 	if err != nil {
 		return err
 	}
@@ -247,9 +245,9 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func validateUpdateRequest(req *UpdateRequest) error {
+func validateUpdateRequest(req *UpdateRequest, current string) error {
 	if req.Name != nil {
-		n, err := cleanName(*req.Name)
+		n, err := newName(*req.Name, current)
 		if err != nil {
 			return err
 		}
@@ -296,7 +294,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		return err
 	}
-	if err := validateUpdateRequest(&req); err != nil {
+	if err := validateUpdateRequest(&req, b.Name); err != nil {
 		return err
 	}
 	if err := Update(r.Context(), h.DB, b.ID, req.Name, req.AllowedIntents, req.Disabled); err != nil {

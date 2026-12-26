@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // notifiers tells several parties about permission changes.
@@ -28,7 +28,8 @@ func auditActor(ctx context.Context) (uuid.UUID, string, bool) {
 }
 
 // auditViewer says what the signed-in user may read in the audit log: the
-// Owner and Administrators everything, others the entries of the channels
+// Owner everything, Administrators everything but what is the Owner's alone,
+// others the entries of the channels
 // they can view (audit.Classes).
 func auditViewer(svc *perm.Service) func(context.Context) (audit.Viewer, error) {
 	return func(ctx context.Context) (audit.Viewer, error) {
@@ -42,7 +43,7 @@ func auditViewer(svc *perm.Service) func(context.Context) (audit.Viewer, error) 
 		}
 		sub := u.Subject()
 		if snap.Global(sub).Has(perm.Administrator) {
-			return audit.Viewer{Privileged: true}, nil
+			return audit.Viewer{Owner: u.IsAdmin(), Privileged: true}, nil
 		}
 		return audit.Viewer{Channels: snap.ViewableChannels(sub)}, nil
 	}

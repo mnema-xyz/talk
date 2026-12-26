@@ -7,8 +7,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/emojitext"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/emojitext"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 const (
@@ -46,12 +46,14 @@ type ReactionSummary struct {
 type Message struct {
 	ID uuid.UUID `json:"id" format:"uuid"`
 	// Number is the message's short, stable link number (/m/4821).
-	Number      int64             `json:"number"`
-	ChannelID   uuid.UUID         `json:"channel_id" format:"uuid"`
-	UserID      uuid.UUID         `json:"user_id" format:"uuid"`
-	ParentID    *uuid.UUID        `json:"parent_id,omitempty" binding:"optional" format:"uuid"`
-	Username    string            `json:"username"`
-	DisplayName string            `json:"display_name"`
+	Number      int64      `json:"number"`
+	ChannelID   uuid.UUID  `json:"channel_id" format:"uuid"`
+	UserID      uuid.UUID  `json:"user_id" format:"uuid"`
+	ParentID    *uuid.UUID `json:"parent_id,omitempty" binding:"optional" format:"uuid"`
+	Username    string     `json:"username"`
+	DisplayName string     `json:"display_name"`
+	// IsGuest marks an author who came in through a guest link.
+	IsGuest     bool              `json:"is_guest,omitempty" binding:"optional"`
 	AvatarURL   string            `json:"avatar_url,omitempty" binding:"optional"`
 	Content     string            `json:"content" maxLength:"4000"`
 	IsPinned    bool              `json:"is_pinned"`
@@ -130,6 +132,7 @@ type UserRef struct {
 	ID          uuid.UUID `json:"id" format:"uuid"`
 	Username    string    `json:"username"`
 	DisplayName string    `json:"display_name"`
+	IsGuest     bool      `json:"is_guest,omitempty" binding:"optional"`
 	AvatarURL   string    `json:"avatar_url,omitempty" binding:"optional"`
 }
 
@@ -188,6 +191,7 @@ type ReplyPreview struct {
 	UserID      uuid.UUID `json:"user_id,omitempty" binding:"optional" format:"uuid"`
 	Username    string    `json:"username,omitempty" binding:"optional"`
 	DisplayName string    `json:"display_name,omitempty" binding:"optional"`
+	IsGuest     bool      `json:"is_guest,omitempty" binding:"optional"`
 	AvatarURL   string    `json:"avatar_url,omitempty" binding:"optional"`
 	// Content is the start of the quoted message (the whole text when it has
 	// at most 200 characters, else the first 200 characters of its plain text

@@ -2,13 +2,16 @@ package ws
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/jackc/pgx/v5"
+	"github.com/mnema-xyz/talk/v4/internal/activity"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 const (
@@ -198,9 +201,14 @@ func (h *Hub) flushVoiceTime(userID uuid.UUID) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	var total int64
+	var totals activity.Totals
 	err := h.DB.QueryRow(ctx, `UPDATE users SET voice_seconds = voice_seconds + $1, public_voice_seconds = public_voice_seconds + $3
-		WHERE id = $2 RETURNING public_voice_seconds`, secs, userID, public).Scan(&total)
+		WHERE id = $2 AND NOT is_guest RETURNING `+activity.SQLFor(""), secs, userID, public).Scan(totals.Targets()...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		written = true // a guest's time is not counted: nothing to keep for a retry
+		h.pruneWhenIdle(userID)
+		return
+	}
 	if err != nil {
 		slog.Warn("record voice time", "user", userID, "err", err)
 		return
@@ -210,7 +218,21 @@ func (h *Hub) flushVoiceTime(userID uuid.UUID) {
 	// Only the public total is shown, and it only grew by a stay in a Talk
 	// everyone can see; time in other Talks announces nothing.
 	if public > 0 {
-		h.BroadcastChannel(chID, wire.UserStats{UserID: userID, VoiceSeconds: total})
+		h.announceVoiceTime(userID, chID, totals)
+	}
+}
+
+// announceVoiceTime tells who may see the member's new total: those who can see
+// the Talk, only the member while they hide their totals, and nobody while the
+// community shows none.
+func (h *Hub) announceVoiceTime(userID, chID uuid.UUID, totals activity.Totals) {
+	ev := wire.UserStats{UserID: userID, VoiceSeconds: totals.VoiceSeconds}
+	switch {
+	case !totals.Enabled:
+	case totals.Hidden:
+		h.SendToUsers([]uuid.UUID{userID}, ev)
+	default:
+		h.BroadcastChannel(chID, ev)
 	}
 }
 

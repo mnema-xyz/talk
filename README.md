@@ -80,6 +80,10 @@ no accounts on someone else's platform.
   suppression and the Talk's own chat as a resizable panel. If your microphone
   is on but its raw signal stays completely silent, you get a notice once per
   call; you can dismiss it, or turn it off in the audio settings.
+- **Guests without an account.** A short link brings somebody into one Talk,
+  chat or forum post; everybody sees who invited them ([doc/guests.md](doc/guests.md)).
+- **Talk notices.** Switch on the bell of a Talk and you are told when somebody
+  waits there.
 - **No transcoding.** A Pion-based forwarding unit (SFU) copies RTP packets;
   see [doc/architecture.md](doc/architecture.md).
 
@@ -473,6 +477,7 @@ and the threat model: [doc/desktop-trusted-client.md](doc/desktop-trusted-client
 | Product vocabulary (en/de) used in the UI and docs, and voice and network terms | [doc/glossary.md](doc/glossary.md) |
 | Moderation and the audit log | [doc/moderation.md](doc/moderation.md) |
 | Invites, and members creating them | [doc/invites.md](doc/invites.md) |
+| Guests without an account | [doc/guests.md](doc/guests.md) |
 | Messages with a lifetime, auto-delete, removed files | [doc/timed-messages.md](doc/timed-messages.md) |
 | Talks and Stages, forums, events, the wiki and the layout import from a template | [doc/talks.md](doc/talks.md), [doc/forums.md](doc/forums.md), [doc/events.md](doc/events.md), [doc/wiki.md](doc/wiki.md), [doc/import.md](doc/import.md) |
 | Webhooks (incoming and outgoing) | [doc/webhooks.md](doc/webhooks.md) |

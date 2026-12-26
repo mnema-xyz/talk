@@ -22,7 +22,12 @@ type Config struct {
 	PublicURL      string
 	AllowedOrigins []string
 	TrustedProxies []string
-	JWTSecret      string
+	// HSTSIncludeSubdomains (HSTS_INCLUDE_SUBDOMAINS, default false) adds
+	// includeSubDomains to the Strict-Transport-Security header, which makes
+	// browsers use HTTPS for every name below this host's domain, not only
+	// for this host (httpx.SecurityHeaders).
+	HSTSIncludeSubdomains bool
+	JWTSecret             string
 	// JWTSecretPrevious (JWT_SECRET_PREVIOUS) still verifies sessions signed
 	// before JWT_SECRET was rotated; nothing is signed with it.
 	JWTSecretPrevious string
@@ -52,6 +57,11 @@ type Config struct {
 	// AuditRetentionDays > 0 deletes audit log entries older than that many
 	// days; 0 (default) keeps them forever.
 	AuditRetentionDays int
+	// GuestRetentionDays > 0 erases visits of guests that ended that many days
+	// ago; 0 (default) keeps them. GuestAddressDays is how long the address of a
+	// guest is kept after the visit (default 7, 0 = never stored, at most 30).
+	GuestRetentionDays int
+	GuestAddressDays   int
 	// EditHistoryRetentionDays > 0 deletes kept earlier versions of edited
 	// messages that were replaced longer ago; 0 (default) keeps them.
 	EditHistoryRetentionDays int

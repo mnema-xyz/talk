@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"github.com/aws/smithy-go"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/media"
 )
 
 // fakeS3 is a minimal path-style S3 endpoint: buckets, objects, ranged GETs

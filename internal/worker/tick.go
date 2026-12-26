@@ -9,7 +9,7 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
 )
 
 // Job label values for the maintenance metrics. Each is one periodic sweep.
@@ -29,6 +29,7 @@ const (
 	JobCommunityEvents = "community_events"
 	JobPushSweep       = "push_sweep"
 	JobAvatarReencode  = "avatar_reencode"
+	JobGuestCleanUp    = "guest_clean_up"
 )
 
 // Tick runs fn and always records its duration under job.

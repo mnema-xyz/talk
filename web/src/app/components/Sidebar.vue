@@ -24,7 +24,7 @@ import { locateCategory, moveCategory } from '../../shared/lib/channelLayout'
 import { currentRoute, navigate } from '../../shared/lib/router'
 import { talkPath, textPath } from '../../shared/lib/routePaths'
 import {
-  useMenuState, buildChannelItems, buildCategoryItems, buildMemberItems, buildSidebarItems
+  useMenuState, buildChannelItems, buildCategoryItems, showMemberMenu, buildSidebarItems
 } from '../../chat/composables/useNavMenus'
 import { useCompactLayout } from '../../shared/composables/useCompactLayout'
 import { useChannelAdminActions } from '../composables/useChannelAdminActions'
@@ -110,7 +110,7 @@ function openListMenu(e: MouseEvent) {
 }
 
 function openMemberMenu(e: MouseEvent | KeyboardEvent, user: VoiceUser) {
-  menu.show(e, refresh => buildMemberItems(user, { refresh }))
+  showMemberMenu(menu, e, user)
 }
 
 // ---- Channel tree (uncategorized first, then categories in sort order) ----

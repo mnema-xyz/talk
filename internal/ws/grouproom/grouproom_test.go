@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline/grouplinetest"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline/grouplinetest"
 )
 
 // inbox is a connection that keeps what it is sent.
@@ -27,7 +28,7 @@ type message struct {
 	Payload groupline.ToPage `json:"payload"`
 }
 
-func (b *inbox) Deliver(frame []byte) {
+func (b *inbox) Deliver(_ events.Event, frame []byte) {
 	var m message
 	if err := json.Unmarshal(frame, &m); err != nil {
 		panic(err)

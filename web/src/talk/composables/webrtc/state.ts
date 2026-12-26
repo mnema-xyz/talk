@@ -14,7 +14,12 @@ export interface LayerClone { source: MediaStreamTrack; clone: MediaStreamTrack 
 import type { PendingLobby } from './lobby'
 
 type VoiceStore = ReturnType<typeof useVoiceStore>
-type ChatStore = ReturnType<typeof useChatStore>
+/**
+ * What a call needs of the page around it: its socket and its channels. For a member that is the chat store, for a
+ * guest a small stand-in (guest/call), so that the guests' page runs the same call without the members' app.
+ */
+export type CallChat = Pick<ReturnType<typeof useChatStore>,
+  'isConnected' | 'reconnectCount' | 'renewConnection' | 'sendWSEvent' | 'setWebRTCHandlers' | 'allChannels' | 'isVoiceChannel' | 'fetchChannels' | 'selectChannel'>
 
 /** Everything one call keeps while it runs; the modules in this folder read and write it through Cx. */
 export interface RtcState {
@@ -151,7 +156,7 @@ interface Hooks {
 /** The context every function of the call modules receives. */
 export interface Cx {
   voice: VoiceStore
-  chat: ChatStore
+  chat: CallChat
   st: RtcState
   hooks: Hooks
 }

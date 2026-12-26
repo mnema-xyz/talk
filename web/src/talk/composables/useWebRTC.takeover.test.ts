@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { present } from '../../media-test.fixture'
-import { userFixture, voiceUserFixture } from '../../test-fixtures.fixture'
+import { channelFixture, userFixture, voiceUserFixture } from '../../test-fixtures.fixture'
+import { effectScope, nextTick } from 'vue'
 import { useAuthStore } from '../../stores/auth'
+import { usePermissionsStore } from '../../stores/permissions'
+import { useServerFeaturesStore } from '../../stores/serverFeatures'
+import { useTalkNoticesStore } from '../../stores/talkNotices'
+import { useTalkAloneOffer } from './useTalkAloneOffer'
 import { useToastStore } from '../../stores/toast'
 import { pendingConfirm } from '../../shared/lib/confirm'
 import * as voiceSession from '../lib/voiceSession'
@@ -166,5 +171,46 @@ describe('the page id', () => {
     expect(id).not.toBe('')
     expect(tabId()).toBe(id)
     vi.unstubAllGlobals()
+  })
+})
+
+describe('the bell offer and a call the server ends', () => {
+  // Alone in a Talk whose bell is off, with the settings loaded.
+  async function aloneInATalk() {
+    const { rtc, chat, voice } = setup()
+    useAuthStore().user = userFixture()
+    useServerFeaturesStore().list = ['talks.notice']
+    vi.spyOn(usePermissionsStore(), 'canIn').mockReturnValue(true)
+    chat.categories = [{ id: 'cat', name: 'Talks', sort_order: 0, created_at: '2026-01-01T00:00:00Z', channels: [channelFixture({ id: 'ch-1', type: 'voice' })] }]
+    const notices = useTalkNoticesStore()
+    notices.loaded = true
+    const show = vi.fn()
+    const scope = effectScope()
+    scope.run(() => useTalkAloneOffer(show))
+    const join = rtc.joinVoiceChannel('ch-1')
+    await grantMic()
+    await join
+    voice.activeView = 'voice'
+    return { rtc, chat, voice, notices, show, scope }
+  }
+
+  it.each(['voice_taken_over', 'joined_elsewhere', 'connection_lost', undefined] as const)(
+    'makes no offer when the call ends with %s', async reason => {
+      const { chat, voice, notices, show, scope } = await aloneInATalk()
+      chat.handleWSEvent({ type: 'voice_kicked', payload: { channel_id: 'ch-1', ...(reason && { reason }) } })
+      await nextTick()
+      expect(voice.currentChannelId).toBeNull()
+      expect(notices.offerChannelId).toBeNull()
+      expect(show).not.toHaveBeenCalled()
+      scope.stop()
+    })
+
+  it('still makes the offer when the member leaves', async () => {
+    const { rtc, notices, show, scope } = await aloneInATalk()
+    rtc.leaveVoiceChannel()
+    await nextTick()
+    expect(notices.offerChannelId).toBe('ch-1')
+    expect(show).toHaveBeenCalledWith('ch-1')
+    scope.stop()
   })
 })

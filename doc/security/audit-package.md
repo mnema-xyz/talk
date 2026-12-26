@@ -25,8 +25,8 @@ Contents:
 | Item | Value |
 |---|---|
 | Product | Mnema Talk, a self-hosted, invite-only chat and voice server for small communities |
-| Audit target | The latest release of the current line, **3.4.x** (at the time of writing v3.4.0); the tag is the reference |
-| Previous releases | 3.3 (members create invites; until then the pages of a Talk agreed on the order of its keys among themselves), 3.0 to 3.2 (bot platform with manifests and interactions, timed messages, finer auto-delete), 2.x (built-in TURN relay, wiki, events, raid protection), 1.2 (the large feature release described below), 1.1.0 (direct messages, blocks, reports, forwarding), 1.0.x (first stable line) |
+| Audit target | The latest release of the current line, **4.0.x** (at the time of writing v4.0.0); the tag is the reference |
+| Previous releases | 3.4 (the server orders the keys of a Talk), 3.3 (members create invites; until then the pages of a Talk agreed on the order of its keys among themselves), 3.0 to 3.2 (bot platform with manifests and interactions, timed messages, finer auto-delete), 2.x (built-in TURN relay, wiki, events, raid protection), 1.2 (the large feature release described below), 1.1.0 (direct messages, blocks, reports, forwarding), 1.0.x (first stable line) |
 | Repository | <https://github.com/mnema-xyz/talk> (public, source available to the reviewers) |
 | Server | Go (module `go 1.27`), chi 5.5, pgx 5.13, Pion WebRTC 4.2, `golang.org/x/crypto`, `webpush-go` 1.4 |
 | Web app | Vue 3 single-page app (TypeScript), `ts-mls` 2.0.0 for MLS, Vite build, embedded in the server binary |
@@ -259,10 +259,10 @@ permission check on the channel.
 
 ### REST routes
 
-340 operations on 269 paths, grouped by API tag.
+373 operations on 298 paths, grouped by API tag.
 
 
-#### Admin (61)
+#### Admin (62)
 
 | Method | Path | Authentication | Summary |
 |---|---|---|---|
@@ -309,6 +309,7 @@ permission check on the channel.
 | GET | `/api/admin/system/update` | Session + admin-area permission | Update status |
 | POST | `/api/admin/system/update` | Session + admin-area permission | Update the server now |
 | GET | `/api/admin/users` | Session + admin-area permission | List all accounts |
+| POST | `/api/admin/users/{id}/activity-view` | Session + admin-area permission | Look at the activity totals a member hides |
 | POST | `/api/admin/users/{id}/ban` | Session + admin-area permission | Ban a member |
 | DELETE | `/api/admin/users/{id}/ban` | Session + admin-area permission | Lift a ban |
 | POST | `/api/admin/users/{id}/disable` | Session + admin-area permission | Disable an account |
@@ -487,6 +488,41 @@ permission check on the channel.
 | DELETE | `/api/events/{id}/signup` | Session | Leave the role of an event |
 | DELETE | `/api/events/{id}/signup/{userID}` | Session | Remove a member from the roster of an event |
 
+#### Guests (30)
+
+| Method | Path | Authentication | Summary |
+|---|---|---|---|
+| GET | `/api/admin/guests` | Session + admin-area permission | Read the guest settings and all guest links |
+| PUT | `/api/admin/guests/settings` | Session + admin-area permission | Set who may make guest links, or switch them off |
+| DELETE | `/api/admin/guests/{userID}` | Session + admin-area permission | Delete a guest now |
+| PUT | `/api/admin/raid/guests` | Session + admin-area permission | Pause guest links, or send all guests away |
+| GET | `/api/channels/{channelID}/guests` | Session | List the guests of a chat or a forum |
+| POST | `/api/guest-links` | Session | Make a guest link |
+| DELETE | `/api/guest-links/{id}` | Session | Close a guest link |
+| POST | `/api/guest-requests/{id}` | Session | Let somebody in, or not |
+| POST | `/api/guest/challenge` | None (public) | Get a proof of work for the door |
+| POST | `/api/guest/check` | None (public) | Ask what a guest link opens |
+| GET | `/api/guest/emoji/{id}` | None (public) | Load the image of a custom emoji |
+| POST | `/api/guest/enter` | None (public) | Come in as a guest |
+| POST | `/api/guest/leave` | None (public) | End my visit |
+| GET | `/api/guest/me` | None (public) | Read my visit |
+| GET | `/api/guest/media/{id}` | None (public) | Load a file or a picture |
+| POST | `/api/guest/membership` | None (public) | Ask to become a member |
+| GET | `/api/guest/messages` | None (public) | Read the messages of my place |
+| POST | `/api/guest/messages` | None (public) | Write a message |
+| PUT | `/api/guest/messages/{id}` | None (public) | Change my message |
+| DELETE | `/api/guest/messages/{id}` | None (public) | Delete my message |
+| POST | `/api/guest/messages/{id}/reactions` | None (public) | Give or take back a reaction |
+| POST | `/api/guest/signup` | None (public) | Become a member |
+| POST | `/api/guest/wait` | None (public) | Ask whether somebody lets me in |
+| GET | `/api/guest/webrtc/config` | None (public) | ICE servers for a guest in a Talk |
+| GET | `/api/guest/ws` | None (public) | Connect to the realtime gateway as a guest |
+| DELETE | `/api/guests/{userID}` | Session | Send a guest away |
+| GET | `/api/guests/{userID}/membership` | Session | Read what taking a guest in means |
+| PUT | `/api/guests/{userID}/membership` | Session | Allow a guest to become a member |
+| DELETE | `/api/guests/{userID}/membership` | Session | Take the permission to become a member back |
+| GET | `/api/me/guest-links` | Session | List my guest links |
+
 #### Invites (3)
 
 | Method | Path | Authentication | Summary |
@@ -644,13 +680,15 @@ permission check on the channel.
 | GET | `/api/metrics` | Bearer METRICS_TOKEN | Prometheus metrics |
 | GET | `/api/openapi.json` | Session | This API description |
 
-#### Users (27)
+#### Users (29)
 
 | Method | Path | Authentication | Summary |
 |---|---|---|---|
 | GET | `/api/me/blocks` | Session | List blocked members |
 | PUT | `/api/me/blocks/{userID}` | Session | Block a member |
 | DELETE | `/api/me/blocks/{userID}` | Session | Unblock a member |
+| GET | `/api/me/system-notices` | Session | List what the system told the caller |
+| POST | `/api/me/system-notices/read` | Session | Mark the system's notices as read |
 | GET | `/api/members` | Session | List members |
 | POST | `/api/users/me/2fa/disable` | Session | Turn off two-factor sign-in |
 | POST | `/api/users/me/2fa/enable` | Session | Turn on two-factor sign-in |
@@ -714,7 +752,7 @@ permission check on the channel.
 
 ### WebSocket events
 
-**Server to client (75):** `block_updated`, `cameras_capped`, `channels_changed`, `community_updated`, `dm_call_end`, `dm_call_ring`, `dm_created`, `dm_member_added`, `dm_member_removed`, `dm_prefs_updated`, `emoji_changed`, `event_comment`, `event_comment_notice`, `event_delete`, `event_reminder`, `event_signup_notice`, `event_update`, `forum_tags_changed`, `interaction_deferred`, `interaction_modal`, `interaction_response`, `kicked`, `media_beat`, `media_commit`, `media_later`, `media_lead`, `media_proposal`, `media_refused`, `media_room`, `media_seat`, `member_joined`, `member_roles_changed`, `member_timeout`, `message_create`, `message_delete`, `message_reaction`, `message_update`, `moderation_notice`, `permissions_changed`, `pins_changed`, `poll_update`, `pong`, `presence_snapshot`, `presence_update`, `read_state`, `reminder_update`, `reports_open`, `roles_changed`, `saved_updated`, `scheduled_message_update`, `screen_layers`, `screen_layers_wanted`, `screen_quality`, `screen_viewers`, `server_info`, `stage_hand`, `stage_talk_power`, `system_update`, `talk_leader`, `talk_moved`, `talk_reaction`, `thread_follow_updated`, `typing`, `user_stats`, `user_update`, `voice_kicked`, `voice_mute_state`, `voice_rooms`, `voice_snapshot`, `voice_speaking`, `voice_state_update`, `webrtc_candidate`, `webrtc_kept`, `webrtc_media_state`, `webrtc_offer`
+**Server to client (86):** `block_updated`, `cameras_capped`, `channels_changed`, `community_updated`, `dm_call_end`, `dm_call_ring`, `dm_created`, `dm_member_added`, `dm_member_removed`, `dm_prefs_updated`, `emoji_changed`, `event_comment`, `event_comment_notice`, `event_delete`, `event_reminder`, `event_signup_notice`, `event_update`, `forum_tags_changed`, `guest_arrived`, `guest_message_create`, `guest_message_delete`, `guest_message_reaction`, `guest_message_update`, `guest_pause`, `guest_request`, `guest_request_done`, `guest_state`, `interaction_deferred`, `interaction_modal`, `interaction_response`, `kicked`, `media_beat`, `media_commit`, `media_later`, `media_lead`, `media_proposal`, `media_refused`, `media_room`, `media_seat`, `member_joined`, `member_roles_changed`, `member_stats_changed`, `member_timeout`, `message_create`, `message_delete`, `message_reaction`, `message_update`, `moderation_notice`, `permissions_changed`, `pins_changed`, `poll_update`, `pong`, `presence_snapshot`, `presence_update`, `read_state`, `reminder_update`, `reports_open`, `roles_changed`, `saved_updated`, `scheduled_message_update`, `screen_layers`, `screen_layers_wanted`, `screen_quality`, `screen_viewers`, `server_info`, `stage_hand`, `stage_talk_power`, `system_notices_changed`, `system_update`, `talk_leader`, `talk_moved`, `talk_reaction`, `thread_follow_updated`, `typing`, `user_stats`, `user_update`, `voice_kicked`, `voice_mute_state`, `voice_rooms`, `voice_snapshot`, `voice_speaking`, `voice_state_update`, `webrtc_candidate`, `webrtc_kept`, `webrtc_media_state`, `webrtc_offer`
 
 
 **Client to server (25):** `media_beat`, `media_commit`, `media_complain`, `media_offer`, `media_proof`, `media_propose`, `ping`, `presence_idle`, `stage_hand`, `stage_talk_power`, `talk_reaction`, `typing`, `voice_join`, `voice_leave`, `voice_mute_state`, `voice_speaking`, `webrtc_answer`, `webrtc_camera_stop`, `webrtc_candidate`, `webrtc_diag`, `webrtc_layers`, `webrtc_request_keyframe`, `webrtc_screenshare_start`, `webrtc_screenshare_stop`, `webrtc_subscribe`

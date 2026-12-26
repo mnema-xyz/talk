@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events"
 )
 
 const (
@@ -67,35 +67,35 @@ func (u *userBudgets) windowLocked(userID uuid.UUID, now time.Time) *userWindow 
 }
 
 // allowFrame counts a raw frame of the account against the overall cap.
-func (u *userBudgets) allowFrame(userID uuid.UUID, now time.Time) bool {
+func (u *userBudgets) allowFrame(userID uuid.UUID, weight int, now time.Time) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	w := u.windowLocked(userID, now)
-	w.frames++
+	w.frames += weight
 	return w.frames <= maxUserFramesPerSec
 }
 
 // allowEvent counts a parsed event of the account. Candidates are metered per
 // connection only (they belong to one media session and are small); answers
 // are also metered here by count and bytes, because each one is parsed twice.
-func (u *userBudgets) allowEvent(userID uuid.UUID, eventType string, payloadLen int, now time.Time) bool {
+func (u *userBudgets) allowEvent(userID uuid.UUID, eventType string, payloadLen, weight int, now time.Time) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	w := u.windowLocked(userID, now)
 	if isGroupEvent(eventType) {
-		w.group++
-		w.groupBytes += payloadLen
+		w.group += weight
+		w.groupBytes += payloadLen * weight
 		return w.group <= maxGroupPerSec && w.groupBytes <= maxGroupBytesPerSec
 	}
 	if eventType == events.ClientWebrtcAnswer {
-		w.answers++
-		w.answerBytes += payloadLen
+		w.answers += weight
+		w.answerBytes += payloadLen * weight
 		return w.answers <= maxUserAnswersPerSec && w.answerBytes <= maxUserAnswerBytesPerSec
 	}
 	if _, signaling := signalingEvents[eventType]; signaling {
 		return true
 	}
-	w.events++
+	w.events += weight
 	return w.events <= maxUserEventsPerSec
 }
 

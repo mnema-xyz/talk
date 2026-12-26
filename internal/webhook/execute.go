@@ -12,11 +12,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/mentions"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/mentions"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Discord error codes the execute endpoint answers with.
@@ -129,7 +129,8 @@ type AllowedMentions struct {
 type ExecutePayload struct {
 	// Content is the message text (Markdown), at most 4000 characters.
 	Content string `json:"content" maxLength:"4000"`
-	// Username overrides the webhook's name for this message.
+	// Username overrides the webhook's name for this message. A name reserved
+	// for messages from the system ("Mnema Talk", "System") is ignored.
 	Username string `json:"username" maxLength:"80"`
 	// AvatarURL is accepted and ignored: Mnema Talk never loads pictures from
 	// other hosts. Set the avatar on the webhook instead.
@@ -345,7 +346,8 @@ func isEmptyPayload(content string, embeds []core.Embed, filesCount int) bool {
 
 // senderName is the webhook's name, or the request's username when the
 // webhook allows overriding it. Without the setting the username is ignored,
-// like avatar_url.
+// like avatar_url. So is one that reads as the system's: the message goes out
+// under the webhook's own name instead of being lost.
 func senderName(rec *record, p rawPayload) (string, error) {
 	if !rec.AllowIdentityOverride || strings.TrimSpace(p.Username) == "" {
 		return rec.Name, nil
@@ -353,6 +355,9 @@ func senderName(rec *record, p rawPayload) (string, error) {
 	name, err := cleanName("username", p.Username)
 	if err != nil {
 		return "", formError(err.Error())
+	}
+	if readsAsSystem(name) {
+		return rec.Name, nil
 	}
 	return name, nil
 }

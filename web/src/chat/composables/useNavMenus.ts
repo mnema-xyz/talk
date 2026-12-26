@@ -32,6 +32,8 @@ import { moderationOffer, openTimeout, openBan, liftTimeout } from '../../shared
 import { t } from '../../i18n'
 import { memberRelationItems } from '../../dm/composables/dmMenuItems'
 import { notifyMenuItems } from './useMuteMenu'
+import { shareGuestItems } from '../../shared/lib/guestMenu'
+import { guestHeadItems, guestSection, guestTakeInItems, lookAtGuest } from '../../shared/lib/guestMembershipMenu'
 
 /** Open/close state plus the items for one ContextMenu instance. */
 export function useMenuState() {
@@ -135,6 +137,7 @@ function channelManagementItems(channel: Channel, handlers: ChannelHandlers): Co
 export function buildChannelItems(channel: Channel, handlers: ChannelHandlers = {}): ContextMenuItem[] {
   return [
     ...basicChannelItems(channel),
+    ...shareGuestItems(channel),
     { type: 'separator' },
     ...notifyMenuItems({ kind: 'channel', id: channel.id, inCategory: !!channel.category_id }),
     ...talkSettingsItems(channel),
@@ -371,16 +374,24 @@ export function buildAuthorModerationItems(member: MenuMember): ContextMenuItem[
   return [...(kickTalk ? kickItems(member, kickTalk) : []), ...timeoutAndBanItems(member, moderationOffer(member), false)]
 }
 
+/** Opens the menu of one person; what only the server knows about a guest is asked now. */
+export function showMemberMenu(menu: ReturnType<typeof useMenuState>, e: MouseEvent | KeyboardEvent, member: MenuMember) {
+  lookAtGuest(member)
+  menu.show(e, refresh => buildMemberItems(member, { refresh }))
+}
+
 /** ctx: { refresh } so the volume slider re-renders its value. */
 export function buildMemberItems(member: MenuMember, ctx: { refresh?: () => void } = {}): ContextMenuItem[] {
   const chatStore = useChatStore()
   const isSelf = useAuthStore().user?.id === member.id
   const items: ContextMenuItem[] = [
-    { id: 'profile', label: t('profile.viewProfile'), icon: User, action: () => chatStore.openUserProfile(member) },
-    { id: 'mention', label: t('profile.mention'), icon: AtSign, disabled: !member.username, action: () => mentionMember(member) }
+    ...guestHeadItems(member),
+    { id: 'profile', label: t('profile.viewProfile'), icon: User, action: () => chatStore.openUserProfile(member) }
   ]
+  // A mention is written with the sign-in name, and a guest's is shown to nobody.
+  if (!member.is_guest) items.push({ id: 'mention', label: t('profile.mention'), icon: AtSign, disabled: !member.username, action: () => mentionMember(member) })
   // Local audio controls only make sense for someone I'm in a call with.
   if (!isSelf && isInVoiceWithMe(member.id)) items.push(...localCallItems(member, ctx))
-  items.push(...memberRelationItems(member), ...moderationItems(member, isSelf))
+  items.push(...guestTakeInItems(member), ...memberRelationItems(member), ...(member.is_guest ? guestSection(member) : moderationItems(member, isSelf)))
   return items
 }

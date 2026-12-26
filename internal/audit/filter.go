@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // filter builds the WHERE clause of an audit log listing; every value is
@@ -85,12 +85,16 @@ func (f *filter) parseRange(q url.Values) error {
 // restrictTo hides what the reader may not see. An entry gets the class of the
 // first row of Classes its action matches, the rule of ClassOf except for the
 // stored rows legacyTalkRemoval classes first (ClassOf sees the action only): class
-// VisPrivileged is hidden, VisChannel shown only for channels the reader may
+// VisPrivileged (or VisOwner) is hidden, VisChannel shown only for channels the reader may
 // view right now (an entry without a channel is hidden), VisAuditors shown.
 // The catch-all row is VisPrivileged, so an action without a row is hidden.
 // One kind of stored row is classed before the table: see legacyTalkRemoval.
 func (f *filter) restrictTo(viewer Viewer) {
+	if viewer.Owner {
+		return
+	}
 	if viewer.Privileged {
+		f.withoutOwnerOnly()
 		return
 	}
 	f.args = append(f.args, viewer.Channels)
@@ -102,6 +106,15 @@ func (f *filter) restrictTo(viewer Viewer) {
 	}
 	b.WriteString(" ELSE FALSE END")
 	f.where = append(f.where, b.String())
+}
+
+// withoutOwnerOnly hides the entries of class VisOwner from an Administrator.
+func (f *filter) withoutOwnerOnly() {
+	for _, c := range Classes {
+		if c.Vis == VisOwner {
+			f.where = append(f.where, "NOT ("+f.matches(c.Pattern)+")")
+		}
+	}
 }
 
 // legacyTalkRemoval classes the rows the per-Talk removal wrote before it

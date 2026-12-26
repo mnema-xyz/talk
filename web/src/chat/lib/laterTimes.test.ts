@@ -30,6 +30,22 @@ describe('the times of Remind me and Send later', () => {
     expect(fromLocalInputValue('2026-02-31T10:00')).toBeNull()
   })
 
+  it('refuses a clock time that the change to summer time skips, and takes the first of one that comes twice', () => {
+    const zone = process.env.TZ
+    process.env.TZ = 'Europe/Berlin'
+    try {
+      expect(fromLocalInputValue('2026-03-29T02:00')).toBeNull()
+      expect(fromLocalInputValue('2026-03-29T02:30')).toBeNull()
+      expect(fromLocalInputValue('2026-03-29T03:00')?.toISOString()).toBe('2026-03-29T01:00:00.000Z')
+      expect(fromLocalInputValue('2026-10-25T02:30')?.toISOString()).toBe('2026-10-25T00:30:00.000Z')
+      // A zone whose clock moves by half an hour skips minutes, not the hour.
+      process.env.TZ = 'Australia/Lord_Howe'
+      expect(fromLocalInputValue('2026-10-04T02:15')).toBeNull()
+    } finally {
+      if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone
+    }
+  })
+
   it('accepts a time between ten seconds and a year ahead, as the server does', () => {
     expect(isAcceptableTime(new Date(now.getTime() + 5_000), now)).toBe(false)
     expect(isAcceptableTime(new Date(now.getTime() - 60_000), now)).toBe(false)

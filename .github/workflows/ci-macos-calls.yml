@@ -4,9 +4,9 @@ name: CI (macOS calls)
 # flaky on hosted macOS runners and not a required check, and release.yml
 # releases on the completion of the "CI" workflow, so a timeout here must not
 # hold back a release.
+# Only on pull requests: main gets the same tree a second time, and a job that
+# GitHub has no machine for turns the run red without a test having run.
 on:
-  push:
-    branches: [main]
   # A pull request runs the call specs only when it can change what they
   # exercise. Hosted macOS runners are scarce: a Dependabot wave of compose,
   # Dockerfile or workflow bumps queued 54 of these jobs for over two hours and
@@ -47,6 +47,7 @@ jobs:
     # runner.
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         group:
           - name: sealing

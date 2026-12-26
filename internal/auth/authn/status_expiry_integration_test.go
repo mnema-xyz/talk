@@ -7,8 +7,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
 )
 
 // A sweep that cannot read the database reports that, and does not pretend
