@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.1](https://github.com/mnema-xyz/talk/compare/v4.0.0...v4.0.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* guests are asked before a visit goes on in a new tab, and a closed microphone stays closed ([#1081](https://github.com/mnema-xyz/talk/issues/1081)) ([28e9810](https://github.com/mnema-xyz/talk/commit/28e98109b329d275fb6d6fd63e3c11f4f65d689c))
+
 ## [4.0.0](https://github.com/mnema-xyz/talk/compare/v3.4.1...v4.0.0) (2026-12-26)
 
 
