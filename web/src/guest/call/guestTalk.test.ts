@@ -269,6 +269,23 @@ describe('a guest in a Talk', () => {
     await vi.waitFor(() => expect(present(left.getAudioTracks()[0]).stop).toHaveBeenCalled())
   })
 
+  it.each([
+    { name: 'the right to speak is taken away', act: (talk: ReturnType<typeof visit>) => talk.call.chooseListenOnly(), joins: 1 },
+    { name: 'the guest leaves', act: (talk: ReturnType<typeof visit>) => talk.call.leave(), joins: 0 }
+  ])('stops a microphone at once that the join was still opening when $name', async ({ act, joins }) => {
+    saveNote(TALK, { user: ME.id, muted: false, deafened: false })
+    const talk = visit()
+    talk.call.detectEnvironment()
+    talk.live.joinTalk()
+    await vi.waitFor(() => expect(micRequests).toHaveLength(1))
+    act(talk)
+    const late = await grantMic()
+    await vi.waitFor(() => expect(present(late.getAudioTracks()[0]).stop).toHaveBeenCalled())
+    await settled()
+    expect(socket().types().filter(type => type === 'voice_join')).toHaveLength(joins)
+    expect(talk.call.state.muted).toBe(true)
+  })
+
   it('leaves the way back into the Talk for the page after a sign-up', () => {
     handOver(ME.id, TALK, { muted: true, deafened: false })
     window.dispatchEvent(new Event('pagehide'))

@@ -108,6 +108,8 @@ export interface RtcState {
   pendingCandidates: RTCIceCandidateInit[]
   /** Bumped by every join and leave: an older join that is still awaiting the microphone sees the change and backs out instead of finishing. */
   joinGeneration: number
+  /** Counts closeMicrophone: a capture asked for before one is not opened any more. */
+  micClosings: number
   /**
    * Bumped by every call to join and by ending a call, before the join's first
    * wait (a take-over question, the check that call media can be sealed): a
@@ -206,7 +208,7 @@ export function createRtcState(): RtcState {
     audioSettingsBusy: 0,
     signalingChain: Promise.resolve(),
     pendingCandidates: [],
-    joinGeneration: 0, joinAttempt: 0, joinPendingGen: null, joinSent: false, leaveUnsent: null, renewals: { count: 0, at: 0 }, dtx: null,
+    joinGeneration: 0, micClosings: 0, joinAttempt: 0, joinPendingGen: null, joinSent: false, leaveUnsent: null, renewals: { count: 0, at: 0 }, dtx: null,
     pendingLobby: null,
     screenAudioGuard: null,
     warnedScreenAudioTracks: new WeakSet(),

@@ -140,8 +140,15 @@ function forgetMicrophone(cx: Cx) {
   st.audioSender?.replaceTrack(null).catch(() => {})
 }
 
+/** Answers from now on whether the microphone was closed since this was called. */
+export function closedFromHere({ st }: Cx): () => boolean {
+  const before = st.micClosings
+  return () => st.micClosings !== before
+}
+
 /** The call goes on without the microphone: it is closed, and nothing is sent any more. */
 export function closeMicrophone(cx: Cx) {
+  cx.st.micClosings++
   if (!cx.st.localAudioStream.value) return
   teardownCurrentAudio(cx)
   forgetMicrophone(cx)
