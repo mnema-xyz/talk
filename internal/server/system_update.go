@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/update"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/update"
 )
 
 // UpdateStatus is what the server knows about newer releases.

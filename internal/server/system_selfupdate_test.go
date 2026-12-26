@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/update"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/update"
 )
 
 func selfUpdateRequest() *http.Request {

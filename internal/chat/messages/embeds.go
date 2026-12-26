@@ -8,7 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 )
 
 // Discord's embed limits, which Mnema Talk applies as well.

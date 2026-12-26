@@ -22,10 +22,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/textcut"
-	"github.com/mnema-xyz/talk/v3/internal/worker"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/textcut"
+	"github.com/mnema-xyz/talk/v4/internal/worker"
 )
 
 // Entry is one thing that happened.
@@ -59,7 +59,10 @@ type Log struct {
 
 // Viewer is what one reader of the log may see.
 type Viewer struct {
-	// Privileged: the Owner or an Administrator, who see every entry.
+	// Owner sees every entry.
+	Owner bool
+	// Privileged: an Administrator, who sees every entry but those of class
+	// VisOwner.
 	Privileged bool
 	// Channels are the channels the reader may view; used when not
 	// Privileged, for the entries of class VisChannel.
@@ -88,6 +91,9 @@ func (l *Log) RecordTx(ctx context.Context, q db.Querier, e Entry) error {
 	}
 	if e.RequestID == "" {
 		e.RequestID = httpx.RequestIDFromContext(ctx)
+	}
+	if err := e.nameGuests(ctx, q); err != nil {
+		return err
 	}
 	// SanitizeDetails returns only JSON-safe values, so this cannot fail.
 	details, err := json.Marshal(SanitizeDetails(e.Details))

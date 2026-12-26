@@ -5,10 +5,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/mentions"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/mentions"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 // handlerStore is what the handlers need from the database to load a webhook

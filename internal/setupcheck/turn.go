@@ -3,7 +3,7 @@ package setupcheck
 import (
 	"fmt"
 
-	"github.com/mnema-xyz/talk/v3/internal/opwarn"
+	"github.com/mnema-xyz/talk/v4/internal/opwarn"
 )
 
 func turnCheck(in Input, has map[string]bool) Check {

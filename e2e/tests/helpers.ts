@@ -205,6 +205,23 @@ export function trackPeerConnections(): void {
       this.addEventListener('connectionstatechange', () => { if (this.connectionState === 'connected') mark('connected') })
       this.addEventListener('icegatheringstatechange', () => { if (this.iceGatheringState === 'complete') mark('gatheringComplete') })
     }
+
+    // Firefox never answers a getStats() during which the connection is closed, and a test that
+    // measures while the page renews its call would wait for ever. A closed connection does answer.
+    #askAgain = new Set<() => void>()
+
+    override getStats(selector?: MediaStreamTrack | null): Promise<RTCStatsReport> {
+      return new Promise<RTCStatsReport>((resolve, reject) => {
+        const ask = () => super.getStats(selector).then(resolve, reject)
+        this.#askAgain.add(ask)
+        void ask().finally(() => this.#askAgain.delete(ask))
+      })
+    }
+
+    override close(): void {
+      super.close()
+      for (const ask of this.#askAgain) void ask()
+    }
   }
 }
 

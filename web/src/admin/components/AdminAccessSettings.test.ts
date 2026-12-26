@@ -5,6 +5,9 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import AdminAccessSettings from './AdminAccessSettings.vue'
 import { setLocale } from '../../i18n'
+import { useAuthStore } from '../../stores/auth'
+import { useServerFeaturesStore } from '../../stores/serverFeatures'
+import { userFixture } from '../../test-fixtures.fixture'
 
 const apiMock = vi.fn<(path: string, options?: ApiOptions) => Promise<unknown>>()
 vi.mock('../../shared/lib/api', async (importOriginal) => ({
@@ -12,7 +15,7 @@ vi.mock('../../shared/lib/api', async (importOriginal) => ({
   api: (...args: [path: string, options?: ApiOptions]) => apiMock(...args)
 }))
 
-const settings = { community_name: 'Home', welcome_text: 'Hi', rules_text: '', rules_version: 0, start_channel_id: null, direct_messages_enabled: true, session_inactivity_days: 7 }
+const settings = { community_name: 'Home', welcome_text: 'Hi', rules_text: '', rules_version: 0, start_channel_id: null, direct_messages_enabled: true, session_inactivity_days: 7, activity_stats_enabled: true }
 
 const raid = { join_limit: 0, join_window_minutes: 10, joined_in_window: 0, min_age_write_minutes: 0, min_age_react_minutes: 0, min_age_speak_minutes: 0, lockdown: { active: false, pause_invites: false } }
 
@@ -47,6 +50,51 @@ describe('AdminAccessSettings', () => {
       json: expect.objectContaining({ welcome_text: 'Hi, edited elsewhere', session_inactivity_days: 30, require_reacceptance: false })
     }))
     expect(w.get<HTMLInputElement>('[data-testid="inactivity-days"]').element.value).toBe('30')
+  })
+
+  it('lets the Owner switch the activity totals of the community with the same Save', async () => {
+    useAuthStore().user = userFixture({ role: 'admin' })
+    useServerFeaturesStore().list = ['profile.activity_privacy']
+    const w = mount(AdminAccessSettings)
+    await flushPromises()
+    const box = w.get<HTMLInputElement>('[data-testid="activity-enabled"]')
+    expect(box.element.checked).toBe(true)
+    expect(w.get(`#${box.attributes('aria-describedby')}`).text()).toContain('not even you')
+    await box.setValue(false)
+    expect(apiMock.mock.calls.filter(([, options]) => options?.method === 'PUT')).toHaveLength(0)
+    apiMock.mockImplementation(() => Promise.resolve({ ...settings, activity_stats_enabled: false }))
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(apiMock).toHaveBeenLastCalledWith('/api/admin/onboarding', expect.objectContaining({ json: expect.objectContaining({ activity_stats_enabled: false }) }))
+  })
+
+  it('shows an Administrator how that switch stands, but neither lets them move it nor sends it with their save', async () => {
+    useAuthStore().user = userFixture({ role: 'user' })
+    useServerFeaturesStore().list = ['profile.activity_privacy']
+    apiMock.mockImplementation(path => Promise.resolve(path === '/api/admin/raid' ? raid : { ...settings, activity_stats_enabled: false }))
+    const w = mount(AdminAccessSettings)
+    await flushPromises()
+    const box = w.get<HTMLInputElement>('[data-testid="activity-enabled"]')
+    expect([box.element.checked, box.element.disabled]).toEqual([false, true])
+    const told = (box.attributes('aria-describedby') ?? '').split(' ').map(id => w.get(`#${id}`).text())
+    expect(told.at(-1)).toBe('Only the Owner can change this.')
+    await w.get('[data-testid="inactivity-days"]').setValue('30')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    const put = apiMock.mock.calls.find(([, options]) => options?.method === 'PUT')
+    expect(put?.[1]?.json).toMatchObject({ session_inactivity_days: 30 })
+    expect(put?.[1]?.json).not.toHaveProperty('activity_stats_enabled')
+  })
+
+  it('neither shows nor sends that switch on a server without it', async () => {
+    const w = mount(AdminAccessSettings)
+    await flushPromises()
+    expect(w.find('[data-testid="activity-switch"]').exists()).toBe(false)
+    await w.get('[data-testid="inactivity-days"]').setValue('30')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    const put = apiMock.mock.calls.find(([, options]) => options?.method === 'PUT')
+    expect(put?.[1]?.json).not.toHaveProperty('activity_stats_enabled')
   })
 
   it('keeps one sticky bar on the screen: the sign-up limits save from their own card', async () => {

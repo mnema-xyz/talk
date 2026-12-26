@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 // MentionRole is a role the author may mention: it is mentionable, or the
@@ -120,13 +121,13 @@ func takenByUsers(ctx context.Context, q db.Querier, roles []MentionRole) (map[s
 	return taken, nil
 }
 
-// activeHumans keeps the active, non-bot accounts among ids: a role mention
-// never notifies a bot, only a direct @name does.
+// activeHumans keeps the active members among ids: a role mention never
+// notifies a bot or a guest, only a direct @name does.
 func activeHumans(ctx context.Context, q db.Querier, ids []uuid.UUID) ([]uuid.UUID, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	rows, err := q.Query(ctx, `SELECT id FROM users WHERE `+auth.ActiveSQL("")+` AND NOT is_bot AND id = ANY($1::uuid[])`, ids)
+	rows, err := q.Query(ctx, `SELECT id FROM users WHERE `+auth.ActiveSQL("")+` AND NOT is_bot AND NOT is_guest AND id = ANY($1::uuid[])`, ids)
 	if err != nil {
 		return nil, fmt.Errorf("resolve role mentions: %w", err)
 	}
@@ -169,6 +170,30 @@ func roleHits(content string, roles []MentionRole) []roleHit {
 		}
 	}
 	return keptHits(hits)
+}
+
+// ReplaceRoles returns content with each mention of one of the named roles
+// written as label, and what is between them as between returns it. What counts
+// as a mention of a role is the same as when the message was sent.
+func ReplaceRoles(content string, names []string, label string, between func(string) string) string {
+	roles := make([]MentionRole, len(names))
+	for i, n := range names {
+		roles[i].Name = n
+	}
+	hits := roleHits(content, roles)
+	slices.SortFunc(hits, func(a, b roleHit) int { return a.start - b.start })
+	var b strings.Builder
+	last := 0
+	for _, h := range hits {
+		if h.start < last {
+			continue // two roles of one name
+		}
+		b.WriteString(between(content[last:h.start]))
+		b.WriteString(label)
+		last = h.end
+	}
+	b.WriteString(between(content[last:]))
+	return b.String()
 }
 
 // maskPhraseRoles blanks the spans of matched multi-word roles so the user

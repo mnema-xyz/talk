@@ -10,13 +10,13 @@ import { syncCameraLayers } from './cameraLayerSync'
 import { stopScreenLayerClones, syncLayers } from './layers'
 import { applyScreenQuality, liveScreenAudioTrack } from './senders'
 import { installDeviceChangeWatcher } from './deviceChange'
-import { installMediaRightsWatchers } from './mediaRights'
 import { sendMuteState } from './joinMessage'
 import { cannotTakePart } from './session'
 import { installUnreadablePoll } from './unreadablePoll'
 import { setGamingPttLease } from './voiceAudio'
 
-export function installWatchers(cx: Cx) {
+/** `more`: what only the members' page watches; it lives as long as the rest. */
+export function installWatchers(cx: Cx, more: () => void = () => {}) {
   const { voice, st } = cx
   // These watchers exist once per voice store, however many components call
   // useWebRTC(): one per caller would send the mute state and rebuild the
@@ -32,8 +32,8 @@ export function installWatchers(cx: Cx) {
       installAudioWatchers(cx)
       installMediaCallWatchers(cx)
       installUnreadablePoll(cx)
-      installMediaRightsWatchers(cx)
       installDeviceChangeWatcher(cx)
+      more()
     })
   }
 }

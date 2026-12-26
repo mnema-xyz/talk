@@ -234,6 +234,27 @@ describe('a notification is clicked', () => {
     expect(closed.scope.clients.openWindow).toHaveBeenCalledWith(`/?event=${EVENT}`)
   })
 
+  it('a Talk waiting notice (channel without message_id) opens the Talk', async () => {
+    const withSlug = { channel_id: CHANNEL, channel_slug: 'lounge', message_id: null, parent_id: null }
+    expect(openTarget(withSlug)).toEqual({
+      url: '/v/lounge',
+      message: { type: 'mnema:open-channel', channel_id: CHANNEL, channel_slug: 'lounge' },
+    })
+    const noSlug = { channel_id: CHANNEL, channel_slug: null, message_id: null }
+    expect(openTarget(noSlug)).toEqual({
+      url: `/v/${CHANNEL}`,
+      message: { type: 'mnema:open-channel', channel_id: CHANNEL, channel_slug: null },
+    })
+    const open = client('visible')
+    const { scope: s } = scope({ windows: [open], waiting: 0 })
+    await onNotificationClick(s, click(withSlug))
+    expect(open.focus).toHaveBeenCalled()
+    expect(open.postMessage).toHaveBeenCalledWith({ type: 'mnema:open-channel', channel_id: CHANNEL, channel_slug: 'lounge' })
+    const closed = scope({ windows: [], waiting: 0 })
+    await onNotificationClick(closed.scope, click(withSlug))
+    expect(closed.scope.clients.openWindow).toHaveBeenCalledWith('/v/lounge')
+  })
+
   it('focuses the app on screen and tells it which message to show', async () => {
     const hidden = client('hidden')
     const shown = client('visible')

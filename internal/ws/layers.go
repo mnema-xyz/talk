@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
 )
 
 // announceScreenLayers tells the members of a voice room which layers a
@@ -51,15 +51,15 @@ func (h *Hub) announceCameraLayersWanted(roomID, sharer uuid.UUID, layers []int)
 
 // sendToVoiceUser sends to the connections of userID that are in chID's room.
 func (h *Hub) sendToVoiceUser(chID, userID uuid.UUID, ev events.Event) {
-	data := encode(ev)
-	if data == nil {
+	f, ok := newFrame(ev)
+	if !ok {
 		return
 	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for c := range h.rooms[chID] {
 		if c.User.ID == userID {
-			c.deliver(data)
+			c.deliver(f)
 		}
 	}
 }
@@ -103,4 +103,56 @@ func parseQuality(raw json.RawMessage) (layer int, present, ok bool) {
 		return 0, true, false
 	}
 	return index, true, true
+}
+
+// maxCameraBatch is how many cameras one webrtc_subscribe may name. It keeps
+// the payload under the cap for client events (about 40 characters an ID).
+const maxCameraBatch = 16
+
+// announceCamerasCapped tells a viewer whose cameras the server does not
+// forward because the viewer asked for more than sfu.MaxViewerCameras.
+func (h *Hub) announceCamerasCapped(roomID, viewer uuid.UUID, publishers []uuid.UUID) {
+	if publishers == nil {
+		publishers = []uuid.UUID{} // [] rather than null on the wire
+	}
+	h.sendToVoiceUser(roomID, viewer, wire.CamerasCapped{ChannelID: roomID, UserIDs: publishers})
+}
+
+type cameraBatchWire struct {
+	Kind    string   `json:"kind"`
+	UserIDs []string `json:"user_ids"`
+	On      bool     `json:"on"`
+}
+
+// parseCameraBatch reads a webrtc_subscribe that names several cameras:
+// {kind: "camera", user_ids: [...], on}. batch is false for any other
+// payload (the single-publisher forms); ok is false for a malformed batch,
+// which is dropped whole.
+func parseCameraBatch(payload json.RawMessage, viewer uuid.UUID) (ids []uuid.UUID, on, batch, ok bool) {
+	var wire cameraBatchWire
+	if json.Unmarshal(payload, &wire) != nil || wire.UserIDs == nil {
+		return nil, false, false, false
+	}
+	if wire.Kind != string(sfu.SourceCamera) || len(wire.UserIDs) == 0 || len(wire.UserIDs) > maxCameraBatch {
+		return nil, false, true, false
+	}
+	for _, raw := range wire.UserIDs {
+		id, valid := parsePublisher(false, raw, viewer)
+		if !valid {
+			return nil, false, true, false
+		}
+		ids = append(ids, id)
+	}
+	return ids, wire.On, true, true
+}
+
+// handleCameraBatch applies a batch of camera choices with one renegotiation.
+func (c *Client) handleCameraBatch(ids []uuid.UUID, on bool) {
+	room := c.activeVoiceRoom()
+	if room == nil {
+		return
+	}
+	if err := room.SubscribeCameras(c.User.ID, ids, on); err != nil {
+		c.logger().Debug("sfu camera batch rejected", "user", c.User.ID, "err", err)
+	}
 }

@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
 )
 
 // Lane 7 of the defect hunt. An add that waits for the lock of a member's

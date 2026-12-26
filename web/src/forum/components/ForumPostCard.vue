@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import { computed } from 'vue'
 import { Lock, MessageSquare, Pin, CircleCheck } from '@lucide/vue'
 import type { Message } from '../../types/domain'
@@ -86,6 +87,7 @@ const created = computed(() => relative(props.post.created_at, locale.value))
       <div class="mt-auto flex min-w-0 items-center gap-2 text-xs text-mnema-tertiary">
         <UserAvatar :user="{ username: post.username, display_name: post.display_name, avatar_url: post.avatar_url }" size="sm" class="shrink-0" />
         <span v-full-text class="truncate font-medium text-mnema-muted">{{ authorName }}</span>
+        <GuestMark v-if="post.is_guest" :size="12" />
         <span class="shrink-0">{{ created }}</span>
         <span class="ml-auto flex shrink-0 items-center gap-3">
           <span v-if="replyCount > 0 && active" class="hidden sm:inline">{{ $t('forum.lastActivity', { when: active }) }}</span>

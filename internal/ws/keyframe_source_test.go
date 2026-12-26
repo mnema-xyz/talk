@@ -3,7 +3,7 @@ package ws
 import (
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
 )
 
 // A keyframe request names the sender's own source after it changed (a new

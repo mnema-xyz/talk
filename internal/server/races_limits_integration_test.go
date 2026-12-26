@@ -9,11 +9,11 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/chat/saved"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/testutil/racetest"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/chat/saved"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/racetest"
 )
 
 // Lane 7 of the defect hunt: limits and "only one" through the real routes,

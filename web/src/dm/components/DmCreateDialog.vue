@@ -13,6 +13,7 @@ import { useBlocksStore } from '../../stores/blocks'
 import { useChatStore } from '../../stores/chat'
 import { DM_MAX_MEMBERS, dmErrorText, dmTitle } from '../lib/dm'
 import { t } from '../../i18n'
+import { guestFacingName } from '../../shared/lib/guestName'
 import BaseDialog from '../../shared/components/BaseDialog.vue'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
 
@@ -113,8 +114,8 @@ async function submit() {
           >
             <UserAvatar :user="member" size="sm" />
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm font-medium">{{ member.display_name || member.username }}</span>
-              <span class="block truncate font-mono text-xs text-mnema-tertiary">@{{ member.username }}</span>
+              <span class="block truncate text-sm font-medium">{{ guestFacingName(member) }}</span>
+              <span v-if="!member.is_guest" class="block truncate font-mono text-xs text-mnema-tertiary">@{{ member.username }}</span>
             </span>
             <Check v-if="picked.includes(member.id)" class="h-4 w-4 shrink-0 text-mnema-accent" aria-hidden="true" />
           </button>

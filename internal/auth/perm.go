@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // Subject is u for permission questions: the Owner is the account with the

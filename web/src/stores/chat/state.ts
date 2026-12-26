@@ -88,6 +88,9 @@ function memberState() {
     // The latest click a bot deferred (interaction_deferred), by its interaction id.
     botDeferral: ref<BotDeferral | null>(null),
     membersFetchSeq: 0,
+    profileFetchSeq: 0,
+    /** Members without totals whose totals were asked for once after they were active. */
+    askedTotals: new Set<string>(),
     memberRevision: 0,
     // A disable event wins over requests already in flight. A later active-only
     // roster may restore someone re-enabled while this client was disconnected.

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
 )
 
 func TestNewRouterRejectsInvalidDependencies(t *testing.T) {
@@ -58,5 +58,31 @@ func TestProductionRouterHasNoNativeRoute(t *testing.T) {
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/native/v1/", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("GET /api/native/v1/ = %d, want 404", rec.Code)
+	}
+}
+
+// The setting reaches the header of the real router: a switch that is read but
+// never passed on would ship dead.
+func TestRouterSendsIncludeSubDomainsOnlyWhenTheSettingAsksForIt(t *testing.T) {
+	for _, tc := range []struct {
+		include bool
+		want    string
+	}{
+		{false, "max-age=63072000"},
+		{true, "max-age=63072000; includeSubDomains"},
+	} {
+		router, err := NewRouter(Deps{Config: &config.Config{AppEnv: "production", HSTSIncludeSubdomains: tc.include,
+			AllowedOrigins: []string{"http://example.test"}, JWTSecret: "router-test-secret-router-test-secret"}, Perms: permtest.NewFixture().Service()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"/api/health", "/"} {
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			if got := rec.Header().Get("Strict-Transport-Security"); got != tc.want {
+				t.Errorf("include=%v GET %s: Strict-Transport-Security = %q, want %q", tc.include, path, got, tc.want)
+			}
+		}
+		router.Close()
 	}
 }

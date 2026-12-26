@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline/grouplinetest"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline/grouplinetest"
 )
 
 // talk is a Line with pages around it, on a clock of its own. A page is known

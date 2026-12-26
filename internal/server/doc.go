@@ -81,5 +81,8 @@ package server
 // @tag.name			Onboarding
 // @tag.description	The community's name, welcome text and rules, and a member's acceptance of them.
 
+// @tag.name			Guests
+// @tag.description	Guest links: people without an account come into one Talk, chat or forum post. Not released yet: every route answers 404.
+
 // @tag.name			Admin
 // @tag.description	Management endpoints. Each operation names the permission it needs: Owner only, a permission such as Manage members, Ban members or Manage channels, or the Administrator permission.

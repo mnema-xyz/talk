@@ -9,10 +9,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Blocking is private to the blocker. Nothing the blocked member can read
@@ -40,6 +40,7 @@ type BlockedMember struct {
 	UserID      uuid.UUID `json:"user_id" format:"uuid"`
 	Username    string    `json:"username"`
 	DisplayName string    `json:"display_name"`
+	IsGuest     bool      `json:"is_guest,omitempty" binding:"optional"`
 	AvatarURL   string    `json:"avatar_url,omitempty" binding:"optional"`
 	BlockedAt   time.Time `json:"blocked_at" format:"date-time"`
 }
@@ -56,7 +57,7 @@ func (BlockUpdated) EventName() string { return events.BlockUpdated }
 // ListBlocks returns the members blocker has blocked, newest first.
 func ListBlocks(ctx context.Context, q db.Querier, blocker uuid.UUID) ([]BlockedMember, error) {
 	rows, err := q.Query(ctx, `
-		SELECT u.id, u.username, u.display_name, u.avatar_s3_key, b.created_at
+		SELECT u.id, u.username, u.display_name, u.is_guest, u.avatar_s3_key, b.created_at
 		FROM user_blocks b JOIN users u ON u.id = b.blocked_id
 		WHERE b.blocker_id = $1 ORDER BY b.created_at DESC, u.id`, blocker)
 	if err != nil {
@@ -65,7 +66,7 @@ func ListBlocks(ctx context.Context, q db.Querier, blocker uuid.UUID) ([]Blocked
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (BlockedMember, error) {
 		var m BlockedMember
 		var avatar *string
-		err := row.Scan(&m.UserID, &m.Username, &m.DisplayName, &avatar, &m.BlockedAt)
+		err := row.Scan(&m.UserID, &m.Username, &m.DisplayName, &m.IsGuest, &avatar, &m.BlockedAt)
 		m.AvatarURL = auth.AvatarURL(avatar)
 		return m, err
 	})

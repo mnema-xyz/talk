@@ -10,9 +10,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
 )
 
 // talkRow answers the dm_id lookup: a public Talk, a call Talk, or an error.

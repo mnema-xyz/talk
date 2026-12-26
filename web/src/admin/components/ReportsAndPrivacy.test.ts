@@ -263,6 +263,27 @@ describe('report detail layout', () => {
     expect(w.get('[data-testid="report-actions"]').find('[data-testid="report-resolve"]').exists()).toBe(true)
   })
 
+  it('marks a guest at the quote, as the reported person and in the conversation around it, and nobody else', async () => {
+    const plain = detail(10, { kind: 'channel', channel_name: 'general' })
+    const byGuest = <T extends object>(m: T) => ({ ...m, is_guest: true as const })
+    const { message, context } = plain.snapshot
+    const reported = {
+      ...plain,
+      reported: byGuest(plain.reported),
+      snapshot: { ...plain.snapshot, message: byGuest(message), context: context.map(m => m.id === message.id ? byGuest(m) : m) }
+    }
+    http.handle = url => url === `/api/admin/reports/${fixtureId(10)}` ? reported : { has_more: false, reports: [report(10, { kind: 'channel', channel_name: 'general' })] }
+    const w = mount(AdminReportsTab, { global })
+    await flushPromises()
+    await w.get(`[data-report="${fixtureId(10)}"]`).trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="report-quote"]').findAll('[data-testid="guest-mark"]')).toHaveLength(1)
+    expect(w.findAll('dd [data-testid="guest-mark"]')).toHaveLength(1)
+    const around = w.get('[data-testid="report-context"]')
+    expect(around.findAll('[data-testid="guest-mark"]')).toHaveLength(1)
+    expect(around.find('[data-reported="true"] [data-testid="guest-mark"]').exists()).toBe(true)
+  })
+
   it('offers no sanction to someone without timeout or ban rights', async () => {
     usePermissionsStore().info = { owner: false, permissions: PERMISSION_BITS.manage_reports, max_upload_mb: 50, role_ids: [], top_position: 0, catalog: [], channels: [] }
     http.handle = url => (url === `/api/admin/reports/${fixtureId(10)}` ? detail(10) : { has_more: false, reports: [report(10)] })

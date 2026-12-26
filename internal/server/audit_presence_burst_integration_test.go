@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
 )
 
 // Lane 8, inventory I6 row 47: the audit log's Talk presence queue against a
@@ -47,7 +47,7 @@ func TestAuditPresenceBurstLosesJoinsPastTheQueue(t *testing.T) {
 
 	start := time.Now()
 	for _, u := range users {
-		record(u, channel, true)
+		record(u, channel, true, false)
 	}
 	fired := time.Since(start)
 

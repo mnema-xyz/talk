@@ -43,7 +43,7 @@ func TestServerVersionIsAnnounced(t *testing.T) {
 		t.Fatalf("health = %v, want status, version, public web-client compatibility, the community name and the feature list only", health)
 	}
 	features, _ := health["features"].([]any)
-	if len(features) != len(Features) || features[0] != "blocks" {
+	if len(features) != len(Features)+1 || features[0] != "blocks" || features[len(Features)] != "talks.notice" {
 		t.Fatalf("health features = %v, want %v", health["features"], Features)
 	}
 }

@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events/eventstest"
 )
 
 // Events reach a client from goroutines other than its read loop (SFU
@@ -201,12 +201,12 @@ func TestHubCloseDuringAuthenticationRejectsUpgrade(t *testing.T) {
 func TestSlowClientClosesOnce(t *testing.T) {
 	c := newClient(nil, nil, auth.User{}, 0)
 	c.send = make(chan []byte, 1)
-	c.deliver([]byte("a"))
+	c.queue([]byte("a"))
 	if c.closing.Load() {
 		t.Fatal("client with room in its buffer marked closing")
 	}
 	for range 100 {
-		c.deliver([]byte("b"))
+		c.queue([]byte("b"))
 	}
 	if !c.closing.Load() {
 		t.Fatal("slow client not closed")
@@ -218,11 +218,11 @@ func TestSlowClientClosesOnce(t *testing.T) {
 func TestNothingIsDeliveredAfterAMessageThatDidNotFit(t *testing.T) {
 	c := newClient(nil, nil, auth.User{}, 0)
 	c.send = make(chan []byte, 1)
-	c.deliver([]byte("first"))
-	c.deliver([]byte("does not fit"))
+	c.queue([]byte("first"))
+	c.queue([]byte("does not fit"))
 	<-c.send
 
-	c.deliver([]byte("later"))
+	c.queue([]byte("later"))
 
 	if len(c.send) != 0 {
 		t.Fatalf("%q was delivered after a gap", <-c.send)

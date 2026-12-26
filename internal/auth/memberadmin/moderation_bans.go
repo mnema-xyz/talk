@@ -8,17 +8,17 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/worker"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/worker"
 )
 
 func parseBanDuration(durationSeconds *int) (*time.Time, error) {
@@ -33,6 +33,7 @@ func parseBanDuration(durationSeconds *int) (*time.Time, error) {
 }
 
 func (h *API) postBanCleanup(id uuid.UUID, until *time.Time, reason string) {
+	h.Perms.Invalidate() // guests of their links go with them
 	// Tell them first; the connection closes a moment later so the notice
 	// is written. Their sessions are already dead, but an open socket could
 	// still send frames (a voice join would re-seat them), so it stops acting
@@ -199,7 +200,7 @@ const clearBanSQL = `UPDATE users SET ` + clearBanColumns + ` WHERE id = $1`
 // @Router /api/admin/bans [get]
 func (h *API) listBans(w http.ResponseWriter, r *http.Request) error {
 	rows, err := h.Sessions.DB.Query(r.Context(), `
-		SELECT u.id, u.username, u.display_name, u.ban_reason, u.banned_at, u.banned_until, COALESCE(b.username, '')
+		SELECT u.id, u.username, u.display_name, u.is_guest, u.ban_reason, u.banned_at, u.banned_until, COALESCE(b.username, '')
 		FROM users u LEFT JOIN users b ON b.id = u.banned_by
 		WHERE u.banned_at IS NOT NULL ORDER BY u.banned_at DESC`)
 	if err != nil {

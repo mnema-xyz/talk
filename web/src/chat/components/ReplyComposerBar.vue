@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import { X } from '@lucide/vue'
 
 // "Replying to <name>" strip that sits on top of a composer while replying.
 defineProps({
-  target: { type: Object as PropType<{ display_name?: string | undefined; username?: string | undefined }>, required: true }
+  target: { type: Object as PropType<{ display_name?: string | undefined; username?: string | undefined; is_guest?: boolean | undefined }>, required: true }
 })
 
 defineEmits<{ cancel: [] }>()
@@ -16,6 +17,7 @@ defineEmits<{ cancel: [] }>()
       {{ $t('chat.replyingTo') }}
       <span class="font-semibold text-mnema-text">{{ target.display_name || target.username }}</span>
     </span>
+    <GuestMark v-if="target.is_guest" class="-ml-1 mr-auto" />
     <button
       type="button"
       class="w-6 h-6 flex items-center justify-center shrink-0 rounded-full text-mnema-tertiary hover:text-mnema-text hover:bg-mnema-surface transition"

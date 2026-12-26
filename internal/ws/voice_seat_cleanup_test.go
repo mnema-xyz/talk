@@ -4,9 +4,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -69,7 +69,7 @@ func TestSeatGivenUpDuringAResumeIsTakenAsANewJoin(t *testing.T) {
 func TestPanickingConnectionOfAClosedHubReportsNoLeave(t *testing.T) {
 	h := NewHub(nil, nil, nil, nil, openPerms())
 	leaves := 0
-	h.Presence = func(_, _ uuid.UUID, joined bool) {
+	h.Presence = func(_, _ uuid.UUID, joined, _ bool) {
 		if !joined {
 			leaves++
 		}
@@ -163,7 +163,7 @@ func TestPanickingPresenceListenerStillTellsTheOthersOfTheLeave(t *testing.T) {
 	ch := voiceCh()
 	h.joinVoice(alice, ch)
 	sentEvents(t, bob, events.VoiceStateUpdate)
-	h.Presence = func(uuid.UUID, uuid.UUID, bool) { panic("presence hook bug") }
+	h.Presence = func(uuid.UUID, uuid.UUID, bool, bool) { panic("presence hook bug") }
 
 	func() {
 		defer func() { _ = recover() }()

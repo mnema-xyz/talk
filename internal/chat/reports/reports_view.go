@@ -13,6 +13,7 @@ import (
 type ReportParty struct {
 	ID       uuid.UUID `json:"id" format:"uuid"`
 	Username string    `json:"username"`
+	IsGuest  bool      `json:"is_guest,omitempty" binding:"optional"`
 }
 
 // Report is one entry of the moderation queue.
@@ -66,7 +67,8 @@ const reportSelect = `
 	SELECT r.id, r.kind, r.category, r.status, r.note, r.message_id, r.channel_id, r.channel_name,
 	       r.reporter_id, rp.username, r.reported_user_id, ru.username, r.created_at,
 	       r.resolved_at, r.resolved_by, rb.username, r.resolution_note,
-	       r.source, r.automod_rule, r.automod_outcome, r.hit_count`
+	       r.source, r.automod_rule, r.automod_outcome, r.hit_count,
+	       COALESCE(rp.is_guest, FALSE), COALESCE(ru.is_guest, FALSE), COALESCE(rb.is_guest, FALSE)`
 
 const reportFrom = `
 	FROM message_reports r
@@ -74,11 +76,11 @@ const reportFrom = `
 	LEFT JOIN users ru ON ru.id = r.reported_user_id
 	LEFT JOIN users rb ON rb.id = r.resolved_by`
 
-func party(id *uuid.UUID, name *string) *ReportParty {
+func party(id *uuid.UUID, name *string, guest bool) *ReportParty {
 	if id == nil || name == nil {
 		return nil
 	}
-	return &ReportParty{ID: *id, Username: *name}
+	return &ReportParty{ID: *id, Username: *name, IsGuest: guest}
 }
 
 func scanReport(row pgx.CollectableRow) (Report, error) { return scanReportWith(row) }
@@ -89,13 +91,16 @@ func scanReportWith(row pgx.CollectableRow, extra ...any) (Report, error) {
 	var channel *uuid.UUID
 	var reporterID, reportedID, resolverID *uuid.UUID
 	var reporter, reported, resolver *string
+	var reporterGuest, reportedGuest, resolverGuest bool
 	dest := append([]any{&rep.ID, &rep.Kind, &rep.Category, &rep.Status, &rep.Note, &rep.MessageID, &channel, &rep.ChannelName,
 		&reporterID, &reporter, &reportedID, &reported, &rep.CreatedAt, &rep.ResolvedAt, &resolverID, &resolver, &rep.ResolutionNote,
-		&rep.Source, &rep.AutomodRule, &rep.AutomodOutcome, &rep.HitCount}, extra...)
+		&rep.Source, &rep.AutomodRule, &rep.AutomodOutcome, &rep.HitCount,
+		&reporterGuest, &reportedGuest, &resolverGuest}, extra...)
 	err := row.Scan(dest...)
 	if rep.Kind == ReportKindChannel {
 		rep.ChannelID = channel
 	}
-	rep.Reporter, rep.Reported, rep.ResolvedBy = party(reporterID, reporter), party(reportedID, reported), party(resolverID, resolver)
+	rep.Reporter, rep.Reported = party(reporterID, reporter, reporterGuest), party(reportedID, reported, reportedGuest)
+	rep.ResolvedBy = party(resolverID, resolver, resolverGuest)
 	return rep, err
 }

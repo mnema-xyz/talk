@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/forum"
+	"github.com/mnema-xyz/talk/v4/internal/chat/forum"
 )
 
 // A file uploaded with a title and tag ids starts a forum post, by the rules of

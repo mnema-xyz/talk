@@ -41,6 +41,14 @@ type State struct {
 	// NewMember are the minimum membership ages; Joined when members joined.
 	NewMember NewMemberRules
 	Joined    map[uuid.UUID]time.Time
+	// Guests are the running visits, FormerGuests the members who once were
+	// guests; LinkKinds says what a guest link to a channel would be.
+	Guests                                map[uuid.UUID]GuestVisit
+	FormerGuests                          map[uuid.UUID]bool
+	LinkKinds                             map[uuid.UUID]GuestKind
+	GuestsOpen                            GuestsOpen
+	GuestLinksOff, GuestLinksManagersOnly bool
+	Inactive                              map[uuid.UUID]bool // creators of links who may not act
 }
 
 // NewSnapshot builds the Snapshot of st as loaded at the given time. The
@@ -70,6 +78,8 @@ func NewSnapshot(st State, loaded time.Time) *Snapshot {
 	if st.Joined != nil {
 		s.joined = st.Joined
 	}
+	s.guests, s.formerGuests, s.linkKinds, s.guestsOpen = st.Guests, st.FormerGuests, st.LinkKinds, st.GuestsOpen
+	s.guestLinksOff, s.guestLinksManagersOnly, s.inactive = st.GuestLinksOff, st.GuestLinksManagersOnly, st.Inactive
 	return s
 }
 

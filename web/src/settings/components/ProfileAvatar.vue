@@ -14,6 +14,7 @@ import { IMAGE_UPLOAD_MAX_MB, pickImage } from '../../shared/lib/pickImage'
 import PresenceDot from '../../shared/components/PresenceDot.vue'
 import MediaImage from '../../shared/components/MediaImage.vue'
 import { initialOf } from '../../shared/lib/initial'
+import { guestFacingName } from '../../shared/lib/guestName'
 
 // The top of a profile: the large avatar (changeable on one's own profile),
 // the live status dot and the buttons next to it.
@@ -91,11 +92,11 @@ async function removeAvatar() {
           class="w-full h-full object-cover"
         >
           <template #fallback>
-            <span class="text-2xl font-bold text-mnema-mint">{{ initialOf(profileUser.display_name || profileUser.username) }}</span>
+            <span class="text-2xl font-bold text-mnema-mint">{{ initialOf(guestFacingName(profileUser)) }}</span>
           </template>
         </MediaImage>
         <span v-else class="text-2xl font-bold text-mnema-mint">
-          {{ initialOf(profileUser.display_name || profileUser.username) }}
+          {{ initialOf(guestFacingName(profileUser)) }}
         </span>
 
         <!-- Hover overlay for own profile -->
@@ -118,6 +119,7 @@ async function removeAvatar() {
 
       <!-- Live status -->
       <span
+        v-if="!profileUser.is_guest"
         class="absolute bottom-0.5 right-0.5"
         v-tooltip.visual="$t(`presence.${liveStatus}`)"
         role="img"
@@ -140,7 +142,7 @@ async function removeAvatar() {
     <!-- Action Buttons in Top Right -->
     <div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
       <button
-        v-if="!isSelf"
+        v-if="!isSelf && !profileUser.is_guest"
         @click="emit('mention')"
         class="btn btn-secondary btn-sm max-md:min-h-11"
         v-tooltip.visual="$t('profile.mentionHint')"

@@ -42,20 +42,26 @@ func Names(content string) []string {
 // never for what is stored: the stored text keeps the username, so a rename
 // leaves every mention correct. Names without a label stay as they are.
 func Rewrite(content string, labels map[string]string) string {
-	if len(labels) == 0 {
-		return content
-	}
+	return RewriteEach(content, func(name string) string { return labels[name] })
+}
+
+// RewriteEach is Rewrite asking label for every "@name", lower-cased. An empty
+// label leaves the name as it is.
+func RewriteEach(content string, label func(name string) string) string {
 	var b strings.Builder
 	last := 0
 	for _, loc := range token.FindAllStringSubmatchIndex(content, -1) {
 		start, end := loc[2], loc[3] // the name, after the "@"
 		name := strings.TrimRight(content[start:end], ".-")
-		label, ok := labels[strings.ToLower(name)]
-		if !ok || label == "" || len(name) < MinNameLen || len(name) > MaxNameLen {
+		if len(name) < MinNameLen || len(name) > MaxNameLen {
+			continue
+		}
+		written := label(strings.ToLower(name))
+		if written == "" {
 			continue
 		}
 		b.WriteString(content[last:start])
-		b.WriteString(label)
+		b.WriteString(written)
 		last = start + len(name)
 	}
 	b.WriteString(content[last:])

@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/testutil/pgfault"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/pgfault"
 )
 
 // faultPool opens a pool whose statements fail from the skip-th on... exactly
@@ -66,11 +66,16 @@ func adminRoutes(e *env) []route {
 	}
 }
 
+// maxStatements ends the search for a call's last statement. It is no budget:
+// a change of a bot's roles reads the whole permission state several times,
+// about twenty statements each.
+const maxStatements = 90
+
 func testRouteStatementFailures(t *testing.T, e *env, rt route, guarded bool) {
 	t.Helper()
 	for n := 0; ; n++ {
-		if n > 60 {
-			t.Fatal("more than 60 statements")
+		if n > maxStatements {
+			t.Fatalf("still failing after %d statements: does the call ever end?", maxStatements)
 		}
 		f := e.newBot()
 		tr := &pgfault.Tracer{Skip: n}

@@ -5,11 +5,11 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/opwarn"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
-	"github.com/mnema-xyz/talk/v3/internal/turnrelay"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/opwarn"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v4/internal/turnrelay"
 )
 
 // setupLogDelay is how long after the start the setup checks are logged:

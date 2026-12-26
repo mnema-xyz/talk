@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/automod"
-	"github.com/mnema-xyz/talk/v3/internal/chat/blocks"
-	"github.com/mnema-xyz/talk/v3/internal/later"
-	"github.com/mnema-xyz/talk/v3/internal/testutil/racetest"
+	"github.com/mnema-xyz/talk/v4/internal/automod"
+	"github.com/mnema-xyz/talk/v4/internal/chat/blocks"
+	"github.com/mnema-xyz/talk/v4/internal/later"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/racetest"
 )
 
 // Lane 7 of the defect hunt, second batch: per-member and per-channel caps

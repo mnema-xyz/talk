@@ -9,9 +9,10 @@ export function isDeletedUsername(username: string | undefined): boolean {
   return typeof username === 'string' && username.startsWith(DELETED_PREFIX)
 }
 
-/** The name to show for an author: "Deleted member" in the member's language for a deleted account. */
-export function shownName(user: { display_name?: string | undefined; username?: string | undefined }): string {
+/** The name to show for an author: "Deleted member" for a deleted account, never a guest's sign-in name. */
+export function shownName(user: { display_name?: string | undefined; username?: string | undefined; is_guest?: boolean | undefined }): string {
   if (isDeletedUsername(user.username)) return t('user.deleted')
+  if (user.is_guest) return user.display_name?.trim() || t('chat.guest')
   return user.display_name || user.username || ''
 }
 

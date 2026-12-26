@@ -107,7 +107,9 @@ drill_online() {
   [ -z "$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name '.restore-*')" ] || { echo "restore left a decrypted copy behind" >&2; return 1; }
   docker compose up -d --no-build --wait --wait-timeout 180
   login
-  messages | grep -qx "$BEFORE" || { echo "seeded message missing after the online restore" >&2; return 1; }
+  # Not a pipe: grep -q ends it at the first match, and pipefail then reports
+  # the message it found as missing.
+  grep -qx "$BEFORE" <<<"$(messages)" || { echo "seeded message missing after the online restore" >&2; return 1; }
   # Everything acknowledged before the backup began is in it.
   messages_all="$(drill_all_messages | jq -r '.[].content')"
   for i in $(seq 1 "$sent_before"); do

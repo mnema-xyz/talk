@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/mentions"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/worker"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/mentions"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/worker"
 )
 
 // sendRules is what the author's permissions mean for one new message. The
@@ -29,6 +29,9 @@ type sendRules struct {
 	NewMemberWait time.Duration
 	// Mentions limits whom the message notifies.
 	Mentions mentions.MentionPolicy
+	// GuestLink is the link of an author who is a guest: slow mode counts its
+	// guests as one author, or ten of them would have ten turns.
+	GuestLink uuid.UUID
 }
 
 // rulesFrom reads the rules from the context values that the entry points
@@ -92,11 +95,35 @@ func enforceSlowMode(ctx context.Context, tx pgx.Tx, channelID, userID uuid.UUID
 		FROM slow_mode_posts WHERE channel_id = $1 AND user_id = $2`, channelID, userID, float64(seconds)).Scan(&wait); err != nil {
 		return fmt.Errorf("check slow mode: %w", err)
 	}
+	return slowModeError(wait)
+}
+
+func slowModeError(wait float64) error {
 	wait = math.Max(wait, 0.001)
 	return &httpx.APIError{
 		Status: http.StatusTooManyRequests, Code: httpx.CodeRateLimited, RetryAfter: time.Duration(wait * float64(time.Second)),
 		Message: fmt.Sprintf("slow mode: wait %d s before posting again", int(math.Ceil(wait))),
 	}
+}
+
+// enforceSlowModeOfLink refuses a guest while another guest of the same link
+// has posted within the channel's slow mode. The channel row is locked, so the
+// posts of one channel come here one after the other.
+func enforceSlowModeOfLink(ctx context.Context, tx pgx.Tx, channelID, link uuid.UUID, seconds int) error {
+	if seconds == 0 || link == uuid.Nil {
+		return nil
+	}
+	var wait float64
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE(EXTRACT(EPOCH FROM (MAX(s.last_post_at) + make_interval(secs => $3) - clock_timestamp())), 0)
+		FROM slow_mode_posts s JOIN guests g ON g.user_id = s.user_id
+		WHERE s.channel_id = $1 AND g.link_id = $2`, channelID, link, float64(seconds)).Scan(&wait); err != nil {
+		return fmt.Errorf("check slow mode of a guest link: %w", err)
+	}
+	if wait <= 0 {
+		return nil
+	}
+	return slowModeError(wait)
 }
 
 // PruneSlowMode forgets post times older than the longest slow mode: they can

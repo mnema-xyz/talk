@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 func TestLoginAnswers503WithRetryAfterWhenBusy(t *testing.T) {

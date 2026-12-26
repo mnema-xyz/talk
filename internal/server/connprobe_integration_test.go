@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
 	"github.com/pion/webrtc/v4"
 )
 

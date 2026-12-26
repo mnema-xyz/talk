@@ -6,10 +6,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // grant is a passed permission check: what the actor may do in the channel
@@ -17,6 +17,7 @@ import (
 type grant struct {
 	snap  *perm.Snapshot
 	perms perm.Set
+	link  uuid.UUID // the link of a guest
 }
 
 // decide checks need for actor in ch against the permissions as they are now.
@@ -29,6 +30,9 @@ func decide(ctx context.Context, perms *perm.Service, actor Actor, ch uuid.UUID,
 	if err != nil {
 		return grant{}, err
 	}
+	if actor.Guest {
+		return decideGuest(snap, actor, ch, need)
+	}
 	sub := actor.subject()
 	g := grant{snap: snap, perms: snap.Channel(sub, ch)}
 	if actor.Bot {
@@ -39,12 +43,25 @@ func decide(ctx context.Context, perms *perm.Service, actor Actor, ch uuid.UUID,
 	return g, snap.Deny(sub, g.perms, need)
 }
 
+// decideGuest is decide for a guest: only the place of their link, with what
+// the link gives. Channel answers nothing for a guest of a chat or a post.
+func decideGuest(snap *perm.Snapshot, actor Actor, ch uuid.UUID, need perm.Set) (grant, error) {
+	v, p, ok := snap.Guest(actor.ID)
+	if !ok || v.Link.Channel != ch {
+		return grant{}, perm.ErrChannelHidden
+	}
+	return grant{snap: snap, perms: p, link: v.Link.ID}, snap.Deny(actor.subject(), p, need)
+}
+
 // rules turns the grant into the rules of the insert.
 func (g grant) rules(actor Actor, ch uuid.UUID, am *AllowedMentions) sendRules {
 	rules := g.gateRules(actor)
-	if actor.Bot {
+	switch {
+	case actor.Guest:
+		rules.Mentions, rules.GuestLink = mentionsNobody, g.link
+	case actor.Bot:
 		rules.Mentions = BotMentionPolicy(g.snap, ch, g.perms, am)
-	} else {
+	default:
 		rules.Mentions = memberMentionPolicy(g.snap, ch, g.perms)
 	}
 	return rules
@@ -94,7 +111,11 @@ func (s *Service) prepare(ctx context.Context, actor Actor, cmd PostCommand) (Ne
 	if err != nil {
 		return NewMessage{}, sendRules{}, err
 	}
-	if err := ValidateTarget(ctx, s.DB, s.Perms, actor.subject(), cmd.ChannelID, cmd.ParentID, cmd.ReplyToID); err != nil {
+	view := viewerOf(s.Perms, actor.subject())
+	if actor.Guest {
+		view = nil // the caller checked what the guest sees, which is less than a channel
+	}
+	if err := validateTarget(ctx, s.DB, view, cmd.ChannelID, cmd.ParentID, cmd.ReplyToID); err != nil {
 		return NewMessage{}, sendRules{}, err
 	}
 	nm := NewMessage{

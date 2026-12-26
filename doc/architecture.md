@@ -54,6 +54,7 @@ in PostgreSQL; uploads, avatars and profile banners live in S3-compatible object
 | [`internal/linkpreview`](../internal/linkpreview/linkpreview.go) | Link cards: fetches title, description and image of public pages with an SSRF guard (http(s) on 80/443 only, every resolved address checked, also on redirects) and a cache. |
 | [`internal/imageverify`](../internal/imageverify/verifier.go), [`internal/updaterd`](../internal/updaterd/server.go) | The self-update sidecar ([`cmd/updater`](../cmd/updater/main.go)): checks the cosign signature and SLSA provenance of a new release image against the pinned release workflow identity, then pulls that digest and has the recreator restart the app. |
 | [`internal/update`](../internal/update/checker.go) | Release check against GitHub every 30 minutes (ETag, backoff on 403/429), image-tag reach analysis ([`image.go`](../internal/update/image.go)) and the client for the optional updater sidecar ([`updater.go`](../internal/update/updater.go)).|
+| [`internal/guest`](../internal/guest/guest.go), [`internal/guestchat`](../internal/guestchat/message.go) | Guest links, through which people without an account will come into one Talk, chat or forum post: make, list, close, the community's settings; the door under `/api/guest/` with its own cookie, which no route for members takes; the waiting place of links that ask, whose questions go to the members who could make the link themselves; the messages in a form of their own; how a guest becomes a member on a member's word, in one transaction; and the one way a visit ends. Not released: its routes answer 404 until [`internal/perm/guest.go`](../internal/perm/guest.go) opens a kind of link. |
 | [`internal/raid`](../internal/raid/), [`internal/mention`](../internal/mention/), [`internal/worker`](../internal/worker/), [`internal/userdata`](../internal/userdata/) | Raid protection (sign-up throttle, lockdown, minimum membership age; [moderation.md](moderation.md#raid-protection)); the one definition of an `@name` mention that chat and automod share; one panic-safe iteration of a periodic maintenance job with its `mnema_job_*` metrics; and the registry in which each domain contributes its part of a member's data export and account erasure. |
 | [`internal/safego`](../internal/safego/safego.go) | Starts every goroutine, timer and callback of the server. A panic is logged and counted (`mnema_goroutine_panics_total`); work that belongs to one connection or one call participant then closes only that, and a process-wide loop lets the process exit. |
 | [`internal/capacity`](../internal/capacity/), [`internal/community`](../internal/community/) | The planning estimate of how many people one Talk of each kind can hold (the cost model of [benchmark.md](benchmark.md), shown in Admin > Status) and the community's display name. |
@@ -208,6 +209,20 @@ administrative channel routes (they answer 404 for a conversation id).
 **Moderation.** The only way a moderator reads anything of a conversation is a
 *report* by a member (`POST /api/messages/{id}/report`): it keeps its own copy
 of the message and up to 20 around it ([moderation](moderation.md#blocking-and-reports)).
+
+**System notices are not messages.** What the server itself tells a member is a
+row of `system_notices` (migration 0115), written only by `internal/sysnotice`:
+no row of `channels`, `messages` or `dm_members`, so no way into a conversation
+comes with it. The client shows them as a fixed, read-only entry above the
+direct messages (`GET /api/me/system-notices`, the event `system_notices_changed`
+to the member's own sessions, a push without content unless the member wants
+quiet) and writes the sentence
+for the notice's kind in the member's language. There is no route that creates,
+edits or deletes one; the member can mark them as read. The names it carries, "Mnema Talk" and
+"System", are reserved (`httpx.IsSystemName`): no member, bot or webhook can
+newly take one. The one kind,
+`activity_viewed`, comes from the Owner's look at hidden activity totals (see
+[roles and permissions](roles-and-permissions.md#activity-totals)).
 
 **Privacy model.** Messages are readable by the server and by whoever holds
 the database or backups, like channel messages: there is **no end-to-end

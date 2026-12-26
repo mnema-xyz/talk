@@ -5,12 +5,12 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/chat/talks"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/chat/talks"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
 )
 
 // presenceEvent is one join or leave of a Talk, waiting to be written.
@@ -23,7 +23,7 @@ type presenceEvent struct {
 // which Talk. The hub must not wait for the database, so events go through a
 // bounded queue and a single writer; when it is full the event is dropped and
 // logged, which beats stalling voice.
-func auditPresence(ctx context.Context, l *audit.Log, q db.Querier) func(user, channel uuid.UUID, joined bool) {
+func auditPresence(ctx context.Context, l *audit.Log, q db.Querier) func(user, channel uuid.UUID, joined, resumed bool) {
 	queue := make(chan presenceEvent, 1024)
 	safego.Go("audit_presence", safego.Crash, func() {
 		for {
@@ -35,7 +35,7 @@ func auditPresence(ctx context.Context, l *audit.Log, q db.Querier) func(user, c
 			}
 		}
 	})
-	return func(user, channel uuid.UUID, joined bool) {
+	return func(user, channel uuid.UUID, joined, _ bool) {
 		select {
 		case queue <- presenceEvent{user, channel, joined}:
 		default:

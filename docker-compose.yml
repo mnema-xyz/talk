@@ -44,6 +44,10 @@ services:
     image: ${MNEMA_IMAGE:-mnema-talk:local}
     container_name: mnema-talk
     restart: unless-stopped
+    # A clean stop writes voice times and last-seen and lets transfers and jobs
+    # end; its limits add up to about 50 s (internal/server). Docker's default of
+    # 10 s would kill the server in the middle of that.
+    stop_grace_period: 60s
     labels:
       # Only containers with BOTH labels may be touched by the optional
       # updater sidecar (profile autoupdate): it runs with --label-enable and
@@ -83,6 +87,7 @@ services:
       # a whole private range: any host in a trusted range can forge its IP and
       # evade rate limits and the login lockout.
       - TRUSTED_PROXY_CIDRS=${TRUSTED_PROXY_CIDRS:-}
+      - HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-false}
       - JWT_SECRET=${JWT_SECRET}
       # Only while a secret is being replaced, and DATA_KEY to keep the second
       # factor's data under a key of its own: doc/operations.md "Rotating keys".
@@ -128,6 +133,8 @@ services:
       - MEDIA_RETENTION_DAYS=${MEDIA_RETENTION_DAYS:-0}
       # 0 = keep audit log entries forever.
       - AUDIT_RETENTION_DAYS=${AUDIT_RETENTION_DAYS:-0}
+      - GUEST_RETENTION_DAYS=${GUEST_RETENTION_DAYS:-0}
+      - GUEST_ADDRESS_DAYS=${GUEST_ADDRESS_DAYS:-7}
       # 0 = keep the earlier versions of edited messages (moderator edit history).
       - EDIT_HISTORY_RETENTION_DAYS=${EDIT_HISTORY_RETENTION_DAYS:-0}
       - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
@@ -195,8 +202,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # Started, not healthy: chat works without the storage and the app finds it
+      # by itself, so a storage that is slow or broken must not keep chat down.
       seaweedfs:
-        condition: service_healthy
+        condition: service_started
     networks:
       - mnema-network
       # Only the app and the updater sidecar are on this internal network.
@@ -270,6 +279,9 @@ services:
     image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     container_name: mnema-seaweedfs
     restart: unless-stopped
+    # The storage takes 12 to 31 s to stop cleanly (it signs its volumes off
+    # first); Docker's default of 10 s killed it every time.
+    stop_grace_period: 60s
     environment:
       # The S3 gateway only accepts these credentials (the same ones the app
       # uses). Without an identity config SeaweedFS would allow anonymous
@@ -322,12 +334,16 @@ services:
     pids_limit: 256
     logging: *default-logging
     healthcheck:
-      # Master and S3 gateway (the port the app talks to) must both answer.
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9333/cluster/status >/dev/null && wget -qO- http://127.0.0.1:8333/healthz >/dev/null || exit 1"]
+      # The master must have a leader (/readyz; without one no file is read or
+      # stored, which lasts 10 to 20 s after a start) and the S3 gateway, the port
+      # the app talks to, must answer. Neither depends on free disk space, and
+      # Compose never restarts a container for being unhealthy. The start period
+      # only delays "unhealthy": the first good answer counts at once.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9333/readyz >/dev/null && wget -qO- http://127.0.0.1:8333/healthz >/dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 15s
+      start_period: 120s
     networks:
       - mnema-network
 

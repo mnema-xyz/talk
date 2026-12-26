@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { effectScope, ref } from 'vue'
+import { defineComponent, effectScope, ref } from 'vue'
+import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { useVoiceStore } from '../../stores/voice'
 import { statePath, syncSettings, useAppRouting } from './useAppRouting'
 import { currentRoute, navigate, parseRoute } from '../../shared/lib/router'
 import { settingsTab } from '../../shared/lib/settingsDialog'
@@ -91,6 +93,30 @@ describe('the address of the settings dialog', () => {
   it('does nothing for a closed dialog away from its address', () => {
     expect(syncSettings(dialog(false))).toBe(false)
     expect(window.location.pathname).toBe('/c/general')
+  })
+})
+
+describe('the Talk just left, for the offer of its bell', () => {
+  function routing() {
+    setActivePinia(createPinia())
+    let made!: ReturnType<typeof useAppRouting>
+    mount(defineComponent({ setup() { made = useAppRouting(() => true); return () => null } }))
+    return { made, voice: useVoiceStore() }
+  }
+
+  it('comes back on screen', () => {
+    const { made, voice } = routing()
+    made.showLeftTalk('v1')
+    expect(made.voiceChannelId.value).toBe('v1')
+    expect(voice.activeView).toBe('voice')
+  })
+
+  it('leaves another Talk that is being read where it is', () => {
+    const { made, voice } = routing()
+    made.onVoiceJoin('v2')
+    made.showLeftTalk('v1')
+    expect(made.voiceChannelId.value).toBe('v2')
+    expect(voice.activeView).toBe('chat')
   })
 })
 

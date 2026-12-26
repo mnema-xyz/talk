@@ -8,14 +8,14 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // deleteCleanupTimeout bounds what follows the commit of an account deletion:
@@ -92,20 +92,59 @@ const eraseAttempts = 3
 // transaction, and nothing outside it happens before the commit (files,
 // events and sign-outs follow in the caller). After the last attempt the
 // member is asked to try again (503).
-func (h *API) eraseInTransaction(rctx context.Context, id uuid.UUID) (*erased, error) {
+func (h *API) eraseInTransaction(ctx context.Context, id uuid.UUID) (*erased, error) {
+	return h.eraseRetrying(ctx, func(ctx context.Context, tx pgx.Tx) (*erased, error) {
+		gone, err := h.eraseOwnAccount(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		// In the erasure's transaction: an erased account always has its entry.
+		return gone, h.Audit.RecordTx(ctx, tx, audit.Entry{
+			ActorID: &id, ActorName: "", Action: "auth.account_delete",
+			TargetType: "user", TargetID: id.String(), TargetName: "",
+		})
+	})
+}
+
+// EraseGuest erases somebody who came in through a guest link, some time after
+// their visit (guest.RunCleanUp) or because an administrator wants it. It writes
+// no audit entry of its own; before may, and what it writes loses the name with
+// the rest. before runs first, so that it may lock links and end the visit. A
+// guest who is a member by now, is inside or is gone already is left alone:
+// erased is false and what before did is taken back.
+func (h *API) EraseGuest(ctx context.Context, id uuid.UUID, before func(context.Context, pgx.Tx) error) (bool, error) {
+	gone, err := h.eraseRetrying(ctx, func(ctx context.Context, tx pgx.Tx) (*erased, error) {
+		if before != nil {
+			if err := before(ctx, tx); err != nil {
+				return nil, err
+			}
+		}
+		var one int
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM users u JOIN guests g ON g.user_id = u.id AND g.ended_at IS NOT NULL
+			WHERE u.id = $1 AND u.is_guest FOR UPDATE OF u`, id).Scan(&one); err != nil {
+			return nil, err
+		}
+		return h.eraseOwnAccount(ctx, tx, id)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	h.removeObjects(ctx, gone.keys)
+	h.announceUnpins(&auth.User{ID: id}, gone.unpins)
+	return true, nil
+}
+
+func (h *API) eraseRetrying(rctx context.Context, erase func(context.Context, pgx.Tx) (*erased, error)) (*erased, error) {
 	// Erasing touches every row the member ever wrote.
 	ctx := db.WithStatementTimeout(rctx, db.BulkStatementTimeout)
 	for attempt := 1; ; attempt++ {
 		var gone *erased
 		err := pgx.BeginFunc(ctx, h.Sessions.DB, func(tx pgx.Tx) (err error) {
-			if gone, err = h.eraseOwnAccount(ctx, tx, id); err != nil {
-				return err
-			}
-			// In the erasure's transaction: an erased account always has its entry.
-			return h.Audit.RecordTx(ctx, tx, audit.Entry{
-				ActorID: &id, ActorName: "", Action: "auth.account_delete",
-				TargetType: "user", TargetID: id.String(), TargetName: "",
-			})
+			gone, err = erase(ctx, tx)
+			return err
 		})
 		if !db.IsDeadlock(err) {
 			return gone, err
@@ -149,6 +188,7 @@ func (h *API) announceUnpins(u *auth.User, unpins []pinRef) {
 // endDeletedAccount ends what is live for the account. (Its audit entry,
 // which names the account by its id only, was written with the erasure.)
 func (h *API) endDeletedAccount(ctx context.Context, u *auth.User) {
+	h.Perms.Invalidate() // guests of their links go with them
 	if h.Live != nil {
 		h.Live.KickFromVoice(u.ID)
 		h.Live.DisconnectUser(u.ID)

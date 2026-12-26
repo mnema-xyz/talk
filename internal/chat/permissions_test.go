@@ -1,14 +1,17 @@
 package chat
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/activity"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 )
 
 // A handler built without a permission service must not come up: every way
@@ -45,17 +48,61 @@ func TestChannelListFailsWithoutPermissions(t *testing.T) {
 	}
 }
 
+// listed is a member with 60 seconds and the given number of messages, shown
+// by the community unless the test says otherwise.
+func listed(id uuid.UUID, messages int64, change ...func(*activity.Totals)) core.Member {
+	m := core.Member{User: auth.User{ID: id}, Activity: activity.Totals{VoiceSeconds: 60, MessageCount: messages, Enabled: true}}
+	for _, f := range change {
+		f(&m.Activity)
+	}
+	return m
+}
+
+// totals renders what a member's entry holds, "60/6"; 0 is left out of the
+// answer.
+func totals(m core.Member) string {
+	return fmt.Sprintf("%d/%d", m.VoiceSeconds, m.MessageCount)
+}
+
 // A member's total shown to a caller drops the messages in channels the
 // caller cannot view; callers who see everything get the stored total.
 func TestEnrichMembersSubtractsHiddenMessages(t *testing.T) {
 	a, b := uuid.New(), uuid.New()
-	members := []core.Member{{ID: a, MessageCount: 10}, {ID: b, MessageCount: 3}}
-	got := enrichMembers(members, nil, nil, map[uuid.UUID]int64{a: 4, b: 5})
-	if got[0].MessageCount != 6 || got[1].MessageCount != 0 {
-		t.Fatalf("counts: %d %d", got[0].MessageCount, got[1].MessageCount)
+	members := []core.Member{listed(a, 10), listed(b, 3)}
+	got := enrichMembers(members, uuid.New(), nil, nil, map[uuid.UUID]int64{a: 4, b: 5})
+	if totals(got[0]) != "60/6" || totals(got[1]) != "60/0" {
+		t.Fatalf("counts: %s %s", totals(got[0]), totals(got[1]))
 	}
-	got = enrichMembers(members, nil, nil, nil)
-	if got[0].MessageCount != 10 || got[1].MessageCount != 3 {
-		t.Fatalf("stored totals: %d %d", got[0].MessageCount, got[1].MessageCount)
+	got = enrichMembers(members, uuid.New(), nil, nil, nil)
+	if totals(got[0]) != "60/10" || totals(got[1]) != "60/3" {
+		t.Fatalf("stored totals: %s %s", totals(got[0]), totals(got[1]))
+	}
+}
+
+// The list is read once for everybody, so who may see which total is decided
+// per viewer: a hidden member's only by themselves, nobody's while the
+// community shows none.
+func TestEnrichMembersShowsTotalsOnlyToWhoMaySeeThem(t *testing.T) {
+	hidden, open := uuid.New(), uuid.New()
+	hide := func(a *activity.Totals) { a.Hidden = true }
+	off := func(a *activity.Totals) { a.Enabled = false }
+	on := []core.Member{listed(hidden, 10, hide), listed(open, 3)}
+	for _, tc := range []struct {
+		name    string
+		members []core.Member
+		viewer  uuid.UUID
+		want    [2]string
+	}{
+		{"another member", on, open, [2]string{"0/0", "60/3"}},
+		{"the member who hides theirs", on, hidden, [2]string{"60/10", "60/3"}},
+		{"the community switch off", []core.Member{listed(hidden, 10, off, hide), listed(open, 3, off)}, hidden, [2]string{"0/0", "0/0"}},
+	} {
+		got := enrichMembers(tc.members, tc.viewer, nil, nil, map[uuid.UUID]int64{})
+		if totals(got[0]) != tc.want[0] || totals(got[1]) != tc.want[1] {
+			t.Errorf("%s: %s %s, want %v", tc.name, totals(got[0]), totals(got[1]), tc.want)
+		}
+	}
+	if totals(on[0]) != "0/0" {
+		t.Fatal("the shared list was changed for one viewer")
 	}
 }

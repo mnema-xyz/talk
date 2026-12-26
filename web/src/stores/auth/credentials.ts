@@ -3,6 +3,7 @@ import { api, ApiError } from '../../shared/lib/api'
 import { releaseThisDevice } from '../../shared/lib/webPush'
 import { within } from '../../shared/lib/within'
 import { resetNotifyPreview } from '../../shared/lib/notifyPreview'
+import { clearBellOffers } from '../talkNoticeMemory'
 import { clearAllDrafts, beginDraftSession } from '../../chat/lib/drafts'
 import { clearStoredOutbox } from '../chat/outboxStorage'
 import { decodeUser, decodeUserEnvelope, type User } from '../../types/domain'
@@ -182,6 +183,7 @@ async function logout({ core }: AuthDeps) {
   // Unsent messages stay on this device only while the account is signed in.
   clearAllDrafts()
   clearStoredOutbox()
+  clearBellOffers()
   const session = sessionSnapshot()
   // This browser must not keep receiving the account's messages once someone else may sign in here, whatever the server answers.
   const released = releaseThisDevice()
@@ -217,6 +219,7 @@ export function createAuthActions(deps: AuthDeps) {
       resetNotifyPreview()
       clearAllDrafts()
       clearStoredOutbox()
+      clearBellOffers()
       core.s.cookieAccountId = undefined
     }
   }

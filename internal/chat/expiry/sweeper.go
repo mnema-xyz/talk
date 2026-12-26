@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/worker"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/worker"
 )
 
 const (
@@ -212,7 +212,7 @@ func (s *Sweeper) remove(ctx context.Context, id uuid.UUID) error {
 	}
 	core.DeleteObjects(ctx, s.Objects, d.Keys)
 	if s.Events != nil {
-		s.Events.BroadcastChannel(d.Channel, wire.MessageDelete{ID: id, ChannelID: d.Channel, ParentID: d.Parent})
+		s.Events.BroadcastChannel(d.Channel, wire.MessageDelete{ID: id, ChannelID: d.Channel, ParentID: d.Parent, CreatedAt: d.CreatedAt})
 	}
 	s.Recount.Tell(d.Channel, &d.Newest, nil)
 	return nil

@@ -43,12 +43,127 @@ export function createTrustedTypePolicy<Args extends unknown[] = []>(name: strin
 const OWN_SCRIPT_PREFIXES = import.meta.env.DEV ? [__ASSETS_PREFIX__, '/src/'] : [__ASSETS_PREFIX__]
 const SERVICE_WORKER = '/sw.js'
 
+/** Time limit for fetching an own-origin worker script and reading its bytes. */
+export const WORKER_FETCH_TIMEOUT_MS = 10_000
+
+const JAVASCRIPT_TYPES = new Set([
+  'text/javascript',
+  'application/javascript',
+  'application/x-javascript',
+  'text/x-javascript',
+  'text/ecmascript',
+  'application/ecmascript',
+])
+
+// The single worker blob this module itself created from bytes it fetched from
+// an own-origin asset under OWN_SCRIPT_PREFIXES. No caller can register an
+// address; replacing or dropping it revokes and forgets the previous blob.
+let keptWorkerBlob: string | null = null
+let blobGeneration = 0
+
+function sameSchemeAndHost(a: URL, b: { protocol: string, host: string }): boolean {
+  return a.protocol === b.protocol && a.host === b.host
+}
+
 // Scheme and host, not `origin`: under the desktop client's custom scheme every
 // origin reads "null", which a data: address would match. The path is checked
 // after the URL parser resolved it, so `/assets/../api/x` counts as `/api/x`.
+function ownAssetUrl(input: string): URL | null {
+  let url: URL
+  try {
+    url = new URL(input, window.location.href)
+  } catch {
+    return null
+  }
+  if (!sameSchemeAndHost(url, window.location)) return null
+  if (!OWN_SCRIPT_PREFIXES.some(prefix => url.pathname.startsWith(prefix))) return null
+  return url
+}
+
+function isJavaScriptContentType(header: string | null): boolean {
+  if (!header) return false
+  const semi = header.indexOf(';')
+  const essence = (semi === -1 ? header : header.slice(0, semi)).trim().toLowerCase()
+  return JAVASCRIPT_TYPES.has(essence)
+}
+
+function isExpectedScriptResponse(res: Response, expected: URL): boolean {
+  if (res.status !== 200 || res.redirected) return false
+  if (res.type === 'opaque' || res.type === 'opaqueredirect') return false
+  if (!isJavaScriptContentType(res.headers.get('content-type'))) return false
+  if (!res.url) return true
+  try {
+    const actual = new URL(res.url, window.location.href)
+    return sameSchemeAndHost(actual, expected) && actual.href === expected.href
+  } catch {
+    return false
+  }
+}
+
+function readBytesWithin(res: Response, signal: AbortSignal): Promise<ArrayBuffer> {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason)
+    signal.addEventListener('abort', onAbort, { once: true })
+    res.arrayBuffer().then(
+      bytes => { signal.removeEventListener('abort', onAbort); resolve(bytes) },
+      error => { signal.removeEventListener('abort', onAbort); reject(error) },
+    )
+  })
+}
+
+function replaceKeptWorkerBlob(next: string | null): void {
+  const prev = keptWorkerBlob
+  keptWorkerBlob = next
+  if (prev !== null && prev !== next) URL.revokeObjectURL(prev)
+}
+
+/**
+ * Fetches one of the app's own built worker scripts (same origin, no redirect,
+ * status 200, JavaScript content type, bounded by a timeout) and keeps its
+ * bytes as the single `blob:` URL this policy accepts. Replacing an earlier
+ * copy revokes and forgets the previous blob. Returns null on any refusal or
+ * error.
+ */
+export async function keepOwnWorkerScript(assetUrl: string): Promise<string | null> {
+  const expected = ownAssetUrl(assetUrl)
+  if (!expected) return null
+  const gen = ++blobGeneration
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), WORKER_FETCH_TIMEOUT_MS)
+  try {
+    const res = await fetch(expected.href, {
+      redirect: 'error',
+      credentials: 'same-origin',
+      signal: controller.signal,
+    })
+    if (controller.signal.aborted || !isExpectedScriptResponse(res, expected)) return null
+    const bytes = await readBytesWithin(res, controller.signal)
+    if (bytes.byteLength === 0 || gen !== blobGeneration) return null
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }))
+    replaceKeptWorkerBlob(url)
+    return url
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Revokes and forgets the kept worker blob. When `used` is given, only that
+ * exact blob is dropped; omitting it drops any kept blob and cancels in-flight
+ * fetches.
+ */
+export function forgetOwnWorkerBlob(used?: string): void {
+  if (used !== undefined && keptWorkerBlob !== used) return
+  blobGeneration++
+  replaceKeptWorkerBlob(null)
+}
+
 function ownScript(input: string): string {
+  if (keptWorkerBlob !== null && input === keptWorkerBlob) return keptWorkerBlob
   const url = new URL(input, window.location.href)
-  if (url.protocol !== window.location.protocol || url.host !== window.location.host) {
+  if (!sameSchemeAndHost(url, window.location)) {
     throw new TypeError(`Refused to load a script from another origin: ${url.protocol}//${url.host}`)
   }
   if (url.pathname !== SERVICE_WORKER && !OWN_SCRIPT_PREFIXES.some(prefix => url.pathname.startsWith(prefix))) {
@@ -66,10 +181,11 @@ const pickerTemplates = createTrustedTypePolicy('mnema-emoji-picker', { createHT
 
 /**
  * The address of one of the app's own worker scripts, for `new Worker` and
- * `serviceWorker.register`: `/sw.js` or a file the build wrote under its
- * asset prefix. Another origin and every other path (the API, uploads) are
- * refused. The DOM types do not know Trusted Types yet, so the value is typed
- * as the string it stands for.
+ * `serviceWorker.register`: `/sw.js`, a file the build wrote under its asset
+ * prefix, or the one blob of the frame worker this page kept from that file.
+ * Another origin, every other blob and every other path (the API, uploads)
+ * are refused. The DOM types do not know Trusted Types yet, so the value is
+ * typed as the string it stands for.
  */
 export function ownScriptUrl(url: string): string {
   return scriptUrls ? scriptUrls.createScriptURL(url) as string : url

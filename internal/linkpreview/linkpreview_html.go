@@ -15,7 +15,7 @@ import (
 	"golang.org/x/net/html/charset"
 	"golang.org/x/text/transform"
 
-	"github.com/mnema-xyz/talk/v3/internal/textcut"
+	"github.com/mnema-xyz/talk/v4/internal/textcut"
 )
 
 // utf8Reader decodes body to UTF-8 using the charset of the Content-Type

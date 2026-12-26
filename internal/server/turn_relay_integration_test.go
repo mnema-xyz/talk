@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/config"
 )
 
 // A banned or disabled member loses the built-in relay at once, not when their

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import type { PropType } from 'vue'
+import type { Channel } from '../../types/domain'
 import { Volume2, VideoOff } from '@lucide/vue'
 import { useVoiceStore } from '../../stores/voice'
+import TalkNoticeOffer from './TalkNoticeOffer.vue'
 import { focusRing } from './talkButtons'
 
 // What the Talk area says when there is no stage and no grid to show:
@@ -8,7 +11,8 @@ import { focusRing } from './talkButtons'
 defineProps({
   variant: { type: String as () => 'no-video' | 'empty', required: true },
   connected: { type: Boolean, default: false },
-  canJoin: { type: Boolean, default: false }
+  canJoin: { type: Boolean, default: false },
+  channel: { type: Object as PropType<Channel | null>, default: null }
 })
 const emit = defineEmits<{ join: [] }>()
 
@@ -47,6 +51,7 @@ const voiceStore = useVoiceStore()
     </div>
     <p class="font-semibold text-base text-mnema-text">{{ $t('voice.noOneInVoice') }}</p>
     <p class="text-sm text-mnema-tertiary">{{ $t('voice.joinToTalk') }}</p>
+    <TalkNoticeOffer :channel="channel" class="mt-4" />
     <button
       v-if="!connected"
       type="button"

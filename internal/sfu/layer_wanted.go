@@ -3,7 +3,7 @@ package sfu
 import (
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 	"github.com/pion/rtp"
 )
 

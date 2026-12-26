@@ -16,7 +16,7 @@ import { clearOtherAccountsOutbox } from '../../stores/chat/outboxStorage'
 // back after sign-out.
 
 /** Who a draft replies to: just enough to show the "Replying to" strip and send the id. */
-export interface DraftReply { id: string; display_name?: string | undefined; username?: string | undefined }
+export interface DraftReply { id: string; display_name?: string | undefined; username?: string | undefined; is_guest?: boolean | undefined }
 export interface Draft { text: string; reply: DraftReply | null }
 
 export const DRAFT_KEY_PREFIX = 'mnema.drafts.'
@@ -145,12 +145,13 @@ function storageKey(uid: string) { return DRAFT_KEY_PREFIX + uid }
 
 function asReply(value: unknown): DraftReply | null {
   if (!value || typeof value !== 'object') return null
-  const { id, display_name, username } = value as Record<string, unknown>
+  const { id, display_name, username, is_guest } = value as Record<string, unknown>
   if (typeof id !== 'string' || !id) return null
   return {
     id,
     ...(typeof display_name === 'string' ? { display_name: display_name.slice(0, 100) } : {}),
-    ...(typeof username === 'string' ? { username: username.slice(0, 100) } : {})
+    ...(typeof username === 'string' ? { username: username.slice(0, 100) } : {}),
+    ...(is_guest === true ? { is_guest } : {})
   }
 }
 

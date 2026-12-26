@@ -105,6 +105,24 @@ that fails without the fix. Deliberately accepted:
   commands and reactions start over when a member's last connection closes.
   They are bounded by the connection rate limit, like the voice gate.
 
+## Activity totals (privacy model)
+
+A member's time in Talks and number of messages reach others only while the
+community shows them and the member has not hidden theirs. The server enforces
+it where the totals leave it (`internal/activity`): the member list, the profile
+and the `user_stats` event; a sweep over every GET route and all sockets checks
+that a hidden total reaches nobody but its member. For everybody else the answer
+is, byte for byte, that of a member who has none yet. The Owner may look at hidden
+totals of one member at a time; the member is told, and the notice is written in
+the same transaction before the totals go out. No role gets that. **Limits:** the
+totals go on counting while hidden, and whoever operates the server or holds a
+backup can read them in the database without a notice. The Owner can also set a
+member's password, sign in as that member and read them there without a notice;
+the member can then no longer sign in, and the audit log records the password
+change. Who writes and who is in
+a Talk stays visible to those who can see the channel, so a patient observer can
+count for themselves. Design: [doc/roles-and-permissions.md](doc/roles-and-permissions.md#activity-totals).
+
 ## Direct messages (privacy model)
 
 Direct messages (1.1) are conversations of two to ten members. Their privacy
@@ -679,11 +697,28 @@ details and the limits.
   signing secret is not copied into the queue), bounded per webhook and in
   total, and expire after 2 hours; a retry is signed with the time of the
   attempt actually made, so receivers' replay windows stay valid.
+- **Guests** ([doc/guests.md](doc/guests.md)). Somebody who comes
+  in through a guest link has no account and is no member: every route, socket
+  and relay session of members refuses them, and they have a door, a cookie and
+  a form of the messages of their own. What they see hangs on one link to one
+  place, and the link counts only while its maker could make it again; this is
+  asked every time, not when the link is made. Name and time are the server's;
+  a guest is marked in every payload with a person's name.
+  *Limits.* A link lets in whoever has it, as long as it lives: *Ask me* puts a
+  member in between. Nothing proves that a guest is a human or who they are, and
+  the interface never says so. A removed or banned person is not recognised in a
+  private window. A guest can write down or record what they see and hear.
+  *Kept*: name, times and messages until deleted or for `GUEST_RETENTION_DAYS`;
+  the address for `GUEST_ADDRESS_DAYS` (7, at most 30) after the visit, up to 30
+  while a report is open, told to the Owner alone and in no log, event, audit
+  entry or export; a keyed hash of it until a day after the link ended.
 - **Security headers.** Strict Content-Security-Policy (no inline scripts or
   JS eval; `'wasm-unsafe-eval'` only so the bundled noise filter can compile
   its WebAssembly),
   `frame-ancestors 'none'`, `nosniff`, a restrictive referrer policy and related
-  headers on every response. Styles are as strict as scripts: `style-src 'self'`
+  headers on every response. HSTS (`max-age` two years, this host only) is sent in
+  production and over TLS; `includeSubDomains`, which reaches every name below the host that sent
+  the header, only with `HSTS_INCLUDE_SUBDOMAINS=true`. Styles are as strict as scripts: `style-src 'self'`
   and `style-src-attr 'none'`, so there is no `'unsafe-inline'` and no
   `'unsafe-hashes'`; injected markup cannot add a `<style>` element or a
   `style=""` attribute. The desktop shells apply this strict policy only for
@@ -719,8 +754,14 @@ details and the limits.
   - `mnema-script-url` makes the addresses of the app's own worker scripts
     (the media frame worker, the noise filter worker, `/sw.js`): it accepts
     only `/sw.js` and files under the build's asset prefix (`/assets/`) on the
-    app's own origin, and refuses another origin, `data:`, `blob:` and every
-    other path, the API and uploads included.
+    app's own origin, and refuses another origin, `data:` and every other
+    path, the API and uploads included. The one `blob:` it accepts is the
+    single copy `trustedTypes.ts` itself builds from the bytes it fetched for
+    an own-origin asset under `/assets/` (status 200, no redirect, JavaScript
+    content type, bounded by a timeout), so a later deploy cannot take the
+    media frame worker away from a page that is still open; no caller can
+    register an address, and replacing or failing that copy revokes and
+    forgets the previous blob. Every other blob is refused.
   - `mnema-emoji-picker` covers the static templates of `emoji-picker-element`
     (a third build patch); what the picker shows is bound through the DOM, never
     as markup. The app creates it at start-up and the patched picker, which is

@@ -8,9 +8,22 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
+
+// GuestInvite is how somebody came in as a guest: through whose link, and when.
+type GuestInvite struct {
+	At time.Time `json:"at" format:"date-time"`
+	// By is the member who made the link; omitted once their account is deleted.
+	By *TakenInBy `json:"by,omitempty" binding:"optional"`
+}
+
+// TakenInBy names a member who took a guest in, or invited one.
+type TakenInBy struct {
+	ID          uuid.UUID `json:"id" format:"uuid"`
+	DisplayName string    `json:"display_name"`
+}
 
 // What makes an account unusable: inactive (disabled or banned), banned, or
 // deleted.

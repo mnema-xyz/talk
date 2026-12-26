@@ -10,7 +10,7 @@
 // Registration is per guard (types/validation.ts): decoders, array decoders and the WebSocket message events
 // all go through the same hook, so call sites do not change. Importing this module registers everything.
 import {
-  isChatForumTag, isChatMentionsPage, isChatMessage, isChatNotificationSettings, isChatSavedMessage, isChatSavedPage,
+  isChatForumTag, isChatMentionsPage, isChatMessage, isChatNotificationSettings, isChatPrivacy, isChatSavedMessage, isChatSavedPage,
   isChatSearchResult, isChatStartTalkResponse, isChatThread, isDiscordimportPlan, isDiscordimportPlanChannel, isDiscordimportPlanRole,
   isOnboardingSettings, isServerBackupStatus,
   isServerCapacityEstimate, isServerCapacityStatus, isServerLegal, isServerOperatorStatus, isServerOpsSample, isServerOpsStatus,
@@ -64,9 +64,12 @@ const discordPlan = (value: unknown): unknown => {
   return onKey(onKey(filled, 'roles', eachItem(planRole)), 'channels', eachItem(planChannel))
 }
 
-// onboarding.Settings: direct messages on and a 7-day inactivity sign-out are the server defaults.
+// onboarding.Settings: direct messages on, a 7-day inactivity sign-out and activity totals shown are the server defaults.
 const onboardingSettings = (value: unknown): unknown =>
-  fillMissing(value, () => ({ direct_messages_enabled: true, session_inactivity_days: 7 }))
+  fillMissing(value, () => ({ direct_messages_enabled: true, session_inactivity_days: 7, activity_stats_enabled: true }))
+
+// chat.Privacy: a server without the switch shows everybody's activity totals.
+const privacy = (value: unknown): unknown => fillMissing(value, () => ({ hide_activity: false }))
 
 // server.Legal: the checks are on by default (WEBRTC_AUTO_ANNOUNCE, CLOCK_CHECK_ENABLED); there was no built-in relay.
 const legal = (value: unknown): unknown => fillMissing(value, () => ({ address_detection: true, clock_check: true, builtin_turn: false }))
@@ -138,6 +141,7 @@ registerNormaliser(isDiscordimportPlan, discordPlan)
 registerNormaliser(isDiscordimportPlanRole, planRole)
 registerNormaliser(isDiscordimportPlanChannel, planChannel)
 registerNormaliser(isOnboardingSettings, onboardingSettings)
+registerNormaliser(isChatPrivacy, privacy)
 registerNormaliser(isServerLegal, legal)
 registerNormaliser(isServerOpsSample, opsSample)
 registerNormaliser(isServerOpsStatus, opsStatus)

@@ -4,21 +4,21 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // sendToVoiceRoom sends an event to the connections currently in chID's room.
 func (h *Hub) sendToVoiceRoom(chID uuid.UUID, ev events.Event) {
-	data := encode(ev)
-	if data == nil {
+	f, ok := newFrame(ev)
+	if !ok {
 		return
 	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for c := range h.rooms[chID] {
-		c.deliver(data)
+		c.deliver(f)
 	}
 }
 

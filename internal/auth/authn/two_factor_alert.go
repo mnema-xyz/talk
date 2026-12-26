@@ -3,7 +3,7 @@ package authn
 import (
 	"context"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
 )
 
 // raiseAlert audits the failure streak and, when the account has a confirmed

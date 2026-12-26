@@ -14,6 +14,8 @@
 
 /web/src/lib/media/         @msch128
 /internal/perm/             @msch128
+/internal/guest/            @msch128
+/internal/guestchat/        @msch128
 /internal/sfu/              @msch128
 /internal/automod/          @msch128
 /web/src/shared/lib/markdown/ @msch128

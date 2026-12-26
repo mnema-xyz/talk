@@ -7,7 +7,7 @@ import (
 	_ "embed"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 //go:embed migrations/0097_starter_roles_reports_kick.sql

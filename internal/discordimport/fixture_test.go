@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/ssrf"
+	"github.com/mnema-xyz/talk/v4/internal/ssrf"
 )
 
 // sampleTemplate mimics Discord's template document: numeric ids, permission

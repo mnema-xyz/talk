@@ -152,6 +152,9 @@ func TestValidation(t *testing.T) {
 		"port too large":           {"DATABASE_URL": "x", "WEBRTC_UDP_PORT_MAX": "65536"},
 		"port zero":                {"DATABASE_URL": "x", "WEBRTC_UDP_PORT_MIN": "0"},
 		"negative retention":       {"DATABASE_URL": "x", "MEDIA_RETENTION_DAYS": "-1"},
+		"negative guest retention": {"DATABASE_URL": "x", "GUEST_RETENTION_DAYS": "-1"},
+		"guest address too long":   {"DATABASE_URL": "x", "GUEST_ADDRESS_DAYS": "31"},
+		"negative guest address":   {"DATABASE_URL": "x", "GUEST_ADDRESS_DAYS": "-1"},
 		"negative audit retention": {"DATABASE_URL": "x", "AUDIT_RETENTION_DAYS": "-1"},
 		"bad audit retention":      {"DATABASE_URL": "x", "AUDIT_RETENTION_DAYS": "forever"},
 		"negative edit history":    {"DATABASE_URL": "x", "EDIT_HISTORY_RETENTION_DAYS": "-1"},
@@ -160,6 +163,7 @@ func TestValidation(t *testing.T) {
 		"bad bool":                 {"DATABASE_URL": "x", "LINK_PREVIEWS_ENABLED": "yes please"},
 		"bad path style":           {"DATABASE_URL": "x", "S3_FORCE_PATH_STYLE": "maybe"},
 		"bad api docs":             {"DATABASE_URL": "x", "API_DOCS_ENABLED": "on"},
+		"bad hsts switch":          {"DATABASE_URL": "x", "HSTS_INCLUDE_SUBDOMAINS": "all"},
 		"unknown log level":        {"DATABASE_URL": "x", "LOG_LEVEL": "verbose"},
 		"expiry too long":          {"DATABASE_URL": "x", "SESSION_EXPIRY_HOURS": "8761"},
 		"expiry zero":              {"DATABASE_URL": "x", "SESSION_EXPIRY_HOURS": "0"},
@@ -311,6 +315,26 @@ func TestBooleansParse(t *testing.T) {
 	}
 	if cfg.LinkPreviews || !cfg.APIDocs || cfg.S3ForcePathStyle {
 		t.Fatalf("previews=%v docs=%v pathStyle=%v", cfg.LinkPreviews, cfg.APIDocs, cfg.S3ForcePathStyle)
+	}
+}
+
+// HSTS for the other names below the domain is an opt-in: off unless asked.
+func TestHSTSIncludeSubdomainsIsOffUnlessAsked(t *testing.T) {
+	cfg, err := FromEnv(lookup(base()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.HSTSIncludeSubdomains {
+		t.Fatal("includeSubDomains must be off by default")
+	}
+	env := base()
+	env["HSTS_INCLUDE_SUBDOMAINS"] = "true"
+	cfg, err = FromEnv(lookup(env))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.HSTSIncludeSubdomains {
+		t.Fatal("HSTS_INCLUDE_SUBDOMAINS=true was not read")
 	}
 }
 

@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/community"
-	"github.com/mnema-xyz/talk/v3/internal/onboarding"
-	"github.com/mnema-xyz/talk/v3/web"
+	"github.com/mnema-xyz/talk/v4/internal/community"
+	"github.com/mnema-xyz/talk/v4/internal/onboarding"
+	"github.com/mnema-xyz/talk/v4/web"
 )
 
 // Link previews of the instance root and of invite links. Messengers and
@@ -69,6 +69,8 @@ func (s *sharePages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case invitePagePath.MatchString(r.URL.Path):
 		code := invitePagePath.FindStringSubmatch(r.URL.Path)[1]
 		s.write(w, r, s.inviteTags(r, code))
+	case isGuestPage(r.URL.Path):
+		s.write(w, r, s.guestTags())
 	case joinPagePath.MatchString(r.URL.Path):
 		slug := joinPagePath.FindStringSubmatch(r.URL.Path)[1]
 		s.write(w, r, s.joinTags(r, slug))

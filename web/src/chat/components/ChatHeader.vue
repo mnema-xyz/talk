@@ -26,6 +26,8 @@ import { openSearch } from '../lib/globalSearch'
 import { inviteMenuItems } from '../lib/channelInvite'
 import { quoteValue } from '../lib/searchQuery'
 import { memberListShown, toggleMemberList } from '../../shared/lib/sideColumns'
+import ShareLinkButton from '../../shared/components/ShareLinkButton.vue'
+import GuestCountChip from '../../shared/components/GuestCountChip.vue'
 
 // The channel header (48px, aligned with the side columns; 40px in the Talk's
 // chat) and the notification opt-in under it, shown until answered or dismissed.
@@ -147,6 +149,7 @@ function openNotificationMenu(e: MouseEvent) {
         >
           {{ chatStore.activeChannel?.name || $t('chat.selectChannel') }}
         </span>
+        <GuestCountChip v-if="chatStore.activeChannel && !isDm && !panel && chatStore.activeChannel.type === 'text'" class="@max-[22rem]:hidden" :channel-id="chatStore.activeChannel.id" />
         <button
           v-if="showTopic"
           type="button"
@@ -201,6 +204,8 @@ function openNotificationMenu(e: MouseEvent) {
       <PinnedMessages v-if="chatStore.activeChannel && !isDm" />
       <DmMuteButton v-if="richDm && dm" :dm="dm" />
       <DmTalkActions v-if="isDm && dm && serverFeatures.talksLobby" :conversation-id="dm.id" :can-send="dm.can_send" />
+      <!-- Where the header is narrow it would cover the overflow button, with a chip beside the name already on a phone; the channel's menu has it too. -->
+      <ShareLinkButton v-if="chatStore.activeChannel && !isDm && !panel && chatStore.activeChannel.type === 'text'" :class="autoDelete || chatStore.activeChannel.slow_mode_seconds ? '@max-[30rem]:hidden' : '@max-[22rem]:hidden'" :channel="chatStore.activeChannel" scope="chat" />
       <button
         v-if="chatStore.activeChannel"
         type="button"

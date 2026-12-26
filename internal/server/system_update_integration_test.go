@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/update"
+	"github.com/mnema-xyz/talk/v4/internal/update"
 )
 
 // fakeGitHub serves one release and counts requests.

@@ -3,14 +3,14 @@ package memberadmin
 import (
 	"net/http"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // kickDisconnectDelay is how long a kicked member's socket stays open, so the
@@ -65,6 +65,9 @@ func (h *API) KickMember(r *http.Request, id uuid.UUID, reason string) error {
 			h.Live.KickFromChannel(id, ch)
 		}
 		safego.AfterFunc("kick_disconnect", kickDisconnectDelay, safego.Crash, func() { h.Live.DisconnectUser(id) })
+	}
+	if h.OnRemoved != nil {
+		h.OnRemoved(id)
 	}
 	return nil
 }

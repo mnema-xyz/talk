@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
 
 func frameOf(eventType string, payloadBytes int) []byte {
@@ -104,27 +104,27 @@ func TestUserBudgetIsSharedAcrossConnections(t *testing.T) {
 	now := time.Now()
 	allowed := 0
 	for range 3 * maxEventsPerSec {
-		if u.allowEvent(id, "typing", 10, now) {
+		if u.allowEvent(id, "typing", 10, 1, now) {
 			allowed++
 		}
 	}
 	if allowed != maxUserEventsPerSec {
 		t.Fatalf("an account got %d events in a second, want %d", allowed, maxUserEventsPerSec)
 	}
-	if !u.allowEvent(other, "typing", 10, now) {
+	if !u.allowEvent(other, "typing", 10, 1, now) {
 		t.Fatal("another account was limited")
 	}
-	if !u.allowEvent(id, "typing", 10, now.Add(time.Second)) {
+	if !u.allowEvent(id, "typing", 10, 1, now.Add(time.Second)) {
 		t.Fatal("the window did not roll")
 	}
 	for range 3 * maxFramesPerSec {
-		u.allowFrame(id, now.Add(2*time.Second))
+		u.allowFrame(id, 1, now.Add(2*time.Second))
 	}
-	if u.allowFrame(id, now.Add(2*time.Second)) {
+	if u.allowFrame(id, 1, now.Add(2*time.Second)) {
 		t.Fatal("frame cap not applied")
 	}
 	u.forget(id)
-	if !u.allowFrame(id, now.Add(2*time.Second)) {
+	if !u.allowFrame(id, 1, now.Add(2*time.Second)) {
 		t.Fatal("forgotten account kept its window")
 	}
 }
@@ -135,7 +135,7 @@ func TestTheBudgetOfTheMediaGroupCoversAllSocketsOfTheAccount(t *testing.T) {
 	now := time.Now()
 	allowed := 0
 	for i := range 2 * maxGroupPerSec {
-		if u.allowEvent(id, []string{groupline.KindBeat, groupline.KindProof}[i%2], 1<<10, now) {
+		if u.allowEvent(id, []string{groupline.KindBeat, groupline.KindProof}[i%2], 1<<10, 1, now) {
 			allowed++
 		}
 	}
@@ -145,14 +145,14 @@ func TestTheBudgetOfTheMediaGroupCoversAllSocketsOfTheAccount(t *testing.T) {
 	// All 150 members let in within a second, with commits of the largest size.
 	later := now.Add(time.Second)
 	for i := range (maxTalkMembers + groupline.MaxAdds - 1) / groupline.MaxAdds {
-		if !u.allowEvent(id, groupline.KindCommit, 125<<10, later) {
+		if !u.allowEvent(id, groupline.KindCommit, 125<<10, 1, later) {
 			t.Fatalf("commit %d of an honest lead was refused", i+1)
 		}
 	}
-	if u.allowEvent(id, groupline.KindCommit, 125<<10, later) {
+	if u.allowEvent(id, groupline.KindCommit, 125<<10, 1, later) {
 		t.Fatal("bytes beyond the shared budget were admitted")
 	}
-	if !u.allowEvent(id, "webrtc_answer", 10, now) {
+	if !u.allowEvent(id, "webrtc_answer", 10, 1, now) {
 		t.Fatal("signaling is metered per connection only")
 	}
 }
@@ -161,9 +161,9 @@ func TestUserBudgetSweepsIdleAccounts(t *testing.T) {
 	var u userBudgets
 	now := time.Now()
 	for range 50 {
-		u.allowFrame(uuid.New(), now)
+		u.allowFrame(uuid.New(), 1, now)
 	}
-	u.allowFrame(uuid.New(), now.Add(2*userBudgetSweepEvery))
+	u.allowFrame(uuid.New(), 1, now.Add(2*userBudgetSweepEvery))
 	if len(u.m) != 1 {
 		t.Fatalf("%d windows kept after the sweep, want 1", len(u.m))
 	}

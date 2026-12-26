@@ -95,6 +95,7 @@ function featureFlags(has: (name: string) => boolean) {
     importDiscord: computed(() => has('import.discord')),
     talksStage: computed(() => has('talks.stage')),
     talksReactions: computed(() => has('talks.reactions')),
+    talksNotice: computed(() => has('talks.notice')),
     forum: computed(() => has('channels.forum')),
     channelsForum: computed(() => has('channels.forum')),
     events: computed(() => has('events')),
@@ -104,7 +105,10 @@ function featureFlags(has: (name: string) => boolean) {
     notifyLevelsV2: computed(() => has('notify.levels.v2')),
     messageNonce: computed(() => has('messages.nonce')),
     reportsOpenCount: computed(() => has('reports.open_count')),
-    memberInvites: computed(() => has('invites.member'))
+    memberInvites: computed(() => has('invites.member')),
+    // The switches for the activity totals; without them a total that is missing is 0, with them it is not shown.
+    activityPrivacy: computed(() => has('profile.activity_privacy')),
+    systemNotices: computed(() => has('notices.system'))
   }
 }
 

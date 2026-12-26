@@ -11,20 +11,21 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	"github.com/mnema-xyz/talk/v3/internal/chat/blocks"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/chat/saved"
-	"github.com/mnema-xyz/talk/v3/internal/communityevents"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/later"
-	"github.com/mnema-xyz/talk/v3/internal/poll"
-	"github.com/mnema-xyz/talk/v3/internal/ws"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/chat/blocks"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/chat/saved"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/guestchat"
+	"github.com/mnema-xyz/talk/v4/internal/later"
+	"github.com/mnema-xyz/talk/v4/internal/poll"
+	"github.com/mnema-xyz/talk/v4/internal/ws"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
 
 // Entry is one event type. Payload is set when the event is a domain type
@@ -49,7 +50,7 @@ func (e Entry) shape() reflect.Type {
 
 // All is every event type the server publishes.
 func All() []Entry {
-	return slices.Concat(members(), messageEvents(), channels(), talks(), mediaGroup(), moderation(), others())
+	return slices.Concat(members(), messageEvents(), channels(), talks(), mediaGroup(), moderation(), others(), guests())
 }
 
 // Members and presence.
@@ -60,6 +61,8 @@ func members() []Entry {
 		{Event: auth.MemberJoined{}, Payload: auth.User{}},
 		{Event: ws.PresenceUpdate{}},
 		{Event: ws.PresenceSnapshot{}},
+		{Event: wire.MemberStatsChanged{}},
+		{Event: wire.SystemNoticesChanged{}},
 	}
 }
 
@@ -162,7 +165,22 @@ func moderation() []Entry {
 		{Event: wire.PermissionsChanged{}},
 		{Event: wire.MemberRolesChanged{}},
 		{Event: wire.ReportsOpen{}},
+		{Event: wire.GuestRequest{}},
+		{Event: wire.GuestRequestDone{}},
 		{Event: wire.SystemUpdate{}},
+	}
+}
+
+// About guests; from GuestState on what only guests are sent (GET /api/guest/ws).
+func guests() []Entry {
+	return []Entry{
+		{Event: wire.GuestArrived{}},
+		{Event: wire.GuestPause{}},
+		{Event: wire.GuestState{}},
+		{Event: guestchat.MessageCreate{}, Payload: guestchat.Message{}},
+		{Event: guestchat.MessageUpdate{}, Payload: guestchat.Message{}},
+		{Event: guestchat.MessageDelete{}},
+		{Event: guestchat.MessageReaction{}, Payload: guestchat.Reactions{}},
 	}
 }
 

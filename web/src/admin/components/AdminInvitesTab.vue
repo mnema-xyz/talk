@@ -18,6 +18,7 @@ import EmptyState from '../../shared/components/EmptyState.vue'
 import StatePanel from '../../shared/components/StatePanel.vue'
 import EditInviteDialog from './EditInviteDialog.vue'
 import AdminVanityLink from './AdminVanityLink.vue'
+import GuestAdminSection from './GuestAdminSection.vue'
 import AdminMemberInviteLimits from './AdminMemberInviteLimits.vue'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useChatStore } from '../../stores/chat'
@@ -160,6 +161,7 @@ onMounted(loadInvites)
       <span class="text-xs text-mnema-tertiary">{{ $t('admin.inviteOnly') }}</span>
     </div>
 
+    <GuestAdminSection />
     <AdminVanityLink v-if="permissions.can('administrator')" />
     <AdminMemberInviteLimits v-if="serverFeatures.memberInvites" />
 

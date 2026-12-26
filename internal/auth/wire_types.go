@@ -297,6 +297,7 @@ type Ban struct {
 	UserID      uuid.UUID `json:"user_id" format:"uuid"`
 	Username    string    `json:"username"`
 	DisplayName string    `json:"display_name"`
+	IsGuest     bool      `json:"is_guest,omitempty" binding:"optional"`
 	Reason      string    `json:"reason"`
 	BannedAt    time.Time `json:"banned_at" format:"date-time"`
 	// BannedUntil is null for a ban without an end.

@@ -12,11 +12,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
-	"github.com/mnema-xyz/talk/v3/internal/gateway"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/events/eventstest"
+	"github.com/mnema-xyz/talk/v4/internal/gateway"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 type gwFrame struct {

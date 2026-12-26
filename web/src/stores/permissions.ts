@@ -31,7 +31,9 @@ function infoViews(info: Ref<PermissionsInfo | null>) {
     /** When a new member may write, react and speak (raid protection); null: not held back. */
     newMember: computed(() => newMemberTimes(info.value?.new_member)),
     /** The largest file the member may upload, in MB; null until known. */
-    maxUploadMb: computed(() => info.value?.max_upload_mb ?? null)
+    maxUploadMb: computed(() => info.value?.max_upload_mb ?? null),
+    /** Whether the community shows its members' activity totals at all (an older server always does). */
+    activityStatsEnabled: computed(() => info.value?.activity_stats_enabled ?? true)
   }
 }
 
@@ -96,7 +98,7 @@ export const usePermissionsStore = defineStore('permissions', () => {
   const memberRoles = ref<Record<string, string[]>>({})
 
   const isOwner = computed(() => auth.isAdmin)
-  const { loaded, global, channelPermissions, topPosition, myRoleIds, timeoutUntil, timeoutReason, maxUploadMb, newMember } = infoViews(info)
+  const { loaded, global, channelPermissions, topPosition, myRoleIds, timeoutUntil, timeoutReason, maxUploadMb, activityStatsEnabled, newMember } = infoViews(info)
 
   /** Does the member hold a server-wide permission? */
   function can(key: PermissionKey): boolean {
@@ -163,7 +165,7 @@ export const usePermissionsStore = defineStore('permissions', () => {
   }
 
   return {
-    info, roles, memberRoles, maxUploadMb, isOwner, loaded, topPosition, myRoleIds, timeoutUntil, timeoutReason, canOpenAdmin, newMemberWait,
+    info, roles, memberRoles, maxUploadMb, activityStatsEnabled, isOwner, loaded, topPosition, myRoleIds, timeoutUntil, timeoutReason, canOpenAdmin, newMemberWait,
     can, canIn, knowsChannel, outranks, outranksMember, roleById, rolesOf, nameColor, setMemberRoles, load: loader.load, loadRoles: loader.loadRoles, reset
   }
 })

@@ -74,6 +74,15 @@ const (
 	OrderLoginUnlock
 	OrderMessageNonces
 	OrderUploadUsage
+	OrderSystemNotices
+	OrderSystemNoticeActor
+	OrderGuestVisit
+	OrderGuestSignup
+	OrderGuestLinks
+	OrderGuestLinksKept
+	OrderTakenInBy
+	OrderTalkBells
+	OrderTalkNoticePrefs
 	OrderAuditFlag
 	OrderScrubAudit
 )
@@ -105,5 +114,7 @@ const (
 	FileEventComments  = 230
 	FileCommentMutes   = 232
 	FileWikiRevisions  = 235
+	FileSystemNotices  = 237
+	FileTalkNotices    = 238
 	FileMessages       = 240
 )

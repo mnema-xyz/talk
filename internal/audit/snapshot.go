@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 // snapshotSQL reads the audited columns of a resource as JSON, plus a display
@@ -41,10 +41,12 @@ var snapshotSQL = map[Resource]string{
 	ResSettings: `SELECT jsonb_build_object('max_upload_mb', max_upload_mb, 'strip_image_metadata', strip_image_metadata), 'instance settings' FROM instance_settings`,
 	ResOnboarding: `SELECT jsonb_build_object('community_name', community_name, 'welcome_text', welcome_text,
 		'rules_text', rules_text, 'rules_version', rules_version, 'start_channel_id', start_channel_id,
+		'activity_stats_enabled', activity_stats_enabled,
 		'community_icon', community_icon_version IS NOT NULL),
 		'onboarding' FROM instance_settings`,
 	ResMessages: `SELECT jsonb_build_object('message_lifetimes_enabled', message_lifetimes_enabled, 'message_lifetime_max_seconds', message_lifetime_max_seconds,
 		'auto_delete_default_hours', auto_delete_default_hours, 'auto_delete_default_scope', auto_delete_default_scope), 'message settings' FROM instance_settings`,
+	ResGuests: `SELECT jsonb_build_object('enabled', guest_links_enabled, 'who', guest_links_who), 'guest settings' FROM instance_settings`,
 	ResVanity: `SELECT jsonb_build_object('slug', vanity_slug, 'accepts_signups', vanity_accepts_signups), 'vanity link' FROM instance_settings`,
 	ResEmoji:  `SELECT jsonb_build_object('name', name, 'animated', animated), name FROM custom_emoji WHERE id = $1`,
 	ResBot: `SELECT jsonb_build_object('name', b.name, 'allowed_intents', b.allowed_intents, 'disabled', b.disabled, 'access_all', b.access_all,
@@ -76,7 +78,7 @@ func Snapshot(ctx context.Context, q db.Querier, res Resource, id string) (map[s
 		return nil, ""
 	}
 	var args []any
-	if res != ResSettings && res != ResOnboarding && res != ResVanity && res != ResMessages {
+	if res != ResSettings && res != ResOnboarding && res != ResVanity && res != ResMessages && res != ResGuests {
 		uid, err := uuid.Parse(id)
 		if err != nil {
 			return nil, ""

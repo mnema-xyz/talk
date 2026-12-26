@@ -5,13 +5,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/automod"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/mentions"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/automod"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/mentions"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // Actor is who posts: the account and the two facts about it that the gate
@@ -26,7 +26,15 @@ type Actor struct {
 	// its permissions alone (the rules a member accepts and the new member
 	// waits are for people) and its mentions follow allowed_mentions.
 	Bot bool
+	// Guest marks somebody who came in through a guest link. What they may do
+	// comes from the link (perm.Snapshot.Guest), their text mentions nobody,
+	// and slow mode counts all guests of one link as one author. The caller
+	// has checked that they see what the message answers.
+	Guest bool
 }
+
+// GuestActor is the guest id posting at the place of their link.
+func GuestActor(id uuid.UUID) Actor { return Actor{ID: id, Guest: true} }
 
 // MemberActor is u posting as a member: in the app, by a built-in command or
 // by a message they scheduled.

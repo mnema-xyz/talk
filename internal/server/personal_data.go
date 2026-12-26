@@ -1,16 +1,18 @@
 package server
 
 import (
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	"github.com/mnema-xyz/talk/v3/internal/chat/account"
-	"github.com/mnema-xyz/talk/v3/internal/communityevents/accountdata"
-	"github.com/mnema-xyz/talk/v3/internal/discordimport"
-	"github.com/mnema-xyz/talk/v3/internal/emoji"
-	"github.com/mnema-xyz/talk/v3/internal/later"
-	"github.com/mnema-xyz/talk/v3/internal/push"
-	"github.com/mnema-xyz/talk/v3/internal/userdata"
-	"github.com/mnema-xyz/talk/v3/internal/webhook"
-	"github.com/mnema-xyz/talk/v3/internal/wiki"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/chat/account"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents/accountdata"
+	"github.com/mnema-xyz/talk/v4/internal/discordimport"
+	"github.com/mnema-xyz/talk/v4/internal/emoji"
+	"github.com/mnema-xyz/talk/v4/internal/later"
+	"github.com/mnema-xyz/talk/v4/internal/push"
+	"github.com/mnema-xyz/talk/v4/internal/sysnotice"
+	"github.com/mnema-xyz/talk/v4/internal/talknotice"
+	"github.com/mnema-xyz/talk/v4/internal/userdata"
+	"github.com/mnema-xyz/talk/v4/internal/webhook"
+	"github.com/mnema-xyz/talk/v4/internal/wiki"
 )
 
 // wirePersonalData registers each domain's export files and erasure statements
@@ -26,5 +28,7 @@ func (c *components) wirePersonalData() {
 	discordimport.RegisterAccountData(r)
 	emoji.RegisterAccountData(r)
 	webhook.RegisterAccountData(r)
+	sysnotice.RegisterAccountData(r)
+	talknotice.RegisterAccountData(r)
 	c.account.SetPersonalData(r)
 }

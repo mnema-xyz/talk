@@ -16,6 +16,8 @@ import ContextMenu from '../../shared/components/ContextMenu.vue'
 import BlockedFold from '../../shared/components/BlockedFold.vue'
 import ForumTagChip from './ForumTagChip.vue'
 import ForumTagPicker from './ForumTagPicker.vue'
+import ShareLinkButton from '../../shared/components/ShareLinkButton.vue'
+import GuestCountChip from '../../shared/components/GuestCountChip.vue'
 
 // The top of an open forum post: its title and tags (both editable by the author
 // and by moderators), its state (solved, pinned, locked), the actions on the post
@@ -26,6 +28,7 @@ const emit = defineEmits<{ jump: [replyId: string] }>()
 const chatStore = useChatStore()
 const actions = useForumPostActions()
 const { post } = actions
+const forumChannel = computed(() => chatStore.allChannels.find(item => item.id === actions.channelId.value) ?? null)
 const read = useForumPostRead()
 
 const editingTitle = ref(false)
@@ -158,6 +161,8 @@ function jump() {
         <h2 data-testid="forum-post-title" class="min-w-0 flex-1 break-words text-base font-bold leading-snug text-mnema-text">{{ post.title }}</h2>
       </BlockedFold>
 
+      <GuestCountChip v-if="post.channel_id" :channel-id="post.channel_id" :post-id="post.id" />
+      <ShareLinkButton v-if="forumChannel && post" :channel="forumChannel" scope="post" :post-id="post.id" :title="post.title || forumChannel.name" />
       <button
         v-if="hasActions && !editingTitle"
         ref="button"

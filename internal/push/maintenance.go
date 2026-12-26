@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/worker"
+	"github.com/mnema-xyz/talk/v4/internal/worker"
 )
 
 // sweepMaintenance runs one periodic sweep: drop coalesced pushes and the

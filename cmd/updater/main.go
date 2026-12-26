@@ -6,7 +6,7 @@ package main
 import (
 	"os"
 
-	"github.com/mnema-xyz/talk/v3/internal/updaterd"
+	"github.com/mnema-xyz/talk/v4/internal/updaterd"
 )
 
 func main() {

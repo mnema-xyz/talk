@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	. "github.com/mnema-xyz/talk/v3/internal/perm"
+	. "github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // TestSnapshotAgreesWithTheReferenceModel generates communities and asks the
@@ -45,6 +45,7 @@ func TestSnapshotAgreesWithTheReferenceModel(t *testing.T) {
 		questions += compareMembers(m, snap, g, &diffs)
 		questions += compareViews(m, snap, g, &diffs)
 		questions += compareCalls(m, snap, g, &diffs)
+		questions += compareGuests(m, snap, g, &diffs)
 		if len(diffs) > 0 {
 			t.Fatalf("seed %d: %d disagreements, first: %v\n%s", seed, len(diffs), diffs[0], g.describe())
 		}
@@ -62,7 +63,9 @@ func TestSnapshotAgreesWithTheReferenceModel(t *testing.T) {
 
 var featureNames = []string{"administrator", "owner", "bot", "bot with @everyone overwrite", "timeout running", "rules pending",
 	"wait running", "wait over for an unseen member", "member overwrite", "conversation call with a member", "conversations off",
-	"call member without View channels", "call with an overwrite", "call outsider with Administrator or Owner"}
+	"call member without View channels", "call with an overwrite", "call outsider with Administrator or Owner",
+	"guest who is there", "guest in a hidden channel", "guest of a channel that became hidden",
+	"guest of an inactive creator", "former guest"}
 
 // features names what a community exercises, so a generator change that
 // stops producing a case fails instead of passing quietly.
@@ -89,6 +92,7 @@ func features(m refModel, g community) map[string]bool {
 		out["conversation call with a member"] = out["conversation call with a member"] || len(m.st.DMs[dm]) > 0
 	}
 	callFeatures(m, g, out)
+	guestFeatures(m, g, out)
 	return out
 }
 
@@ -147,7 +151,7 @@ type community struct {
 	st                        State
 	loaded                    time.Time
 	users, roles, chans, cats []uuid.UUID
-	dmIDs                     []uuid.UUID
+	dmIDs, guests             []uuid.UUID
 }
 
 // pick returns a random subset of the bits in from.
@@ -176,6 +180,7 @@ func genCommunity(seed uint64, now time.Time) community {
 		DMs: map[uuid.UUID]map[uuid.UUID]bool{}, DMTalks: map[uuid.UUID]uuid.UUID{},
 		ChannelOv: map[uuid.UUID]Scope{}, CategoryOv: map[uuid.UUID]Scope{},
 		Timeouts: map[uuid.UUID]Timeout{}, RulesAccepted: map[uuid.UUID]int{}, Joined: map[uuid.UUID]time.Time{},
+		Guests: map[uuid.UUID]GuestVisit{}, FormerGuests: map[uuid.UUID]bool{}, LinkKinds: map[uuid.UUID]GuestKind{}, Inactive: map[uuid.UUID]bool{},
 		DMsDisabled: r.IntN(6) == 0}
 	r2 := g.st.Roles[everyone]
 	r2.Permissions = g.st.Everyone
@@ -185,6 +190,7 @@ func genCommunity(seed uint64, now time.Time) community {
 	g.genMembers(r, now)
 	g.genOverwrites(r)
 	g.genConversations(r)
+	g.genGuests(r, now)
 	return g
 }
 
@@ -218,7 +224,7 @@ func (g *community) genChannels(r *rand.Rand) {
 
 func (g *community) genMembers(r *rand.Rand, now time.Time) {
 	for i := range 2 + r.IntN(5) {
-		u := uuid.New()
+		u := g.formerGuest(r)
 		g.users = append(g.users, u)
 		for _, role := range g.roles {
 			if r.IntN(3) == 0 {

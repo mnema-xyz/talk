@@ -7,13 +7,19 @@ import { userFixture } from '../../test-fixtures.fixture'
 const lib = vi.hoisted(() => ({
   listener: null as null | ((request: { channel_id: string, message_id: string, parent_id: string | null }) => void),
   eventListener: null as null | ((eventId: string) => void),
+  channelListener: null as null | ((request: { channel_id: string, channel_slug: string | null }) => void),
   stop: vi.fn(),
   keep: vi.fn(async (_session: { accountId: string, isNew: boolean, isCurrent: () => boolean }) => {}),
   forget: vi.fn(async (_accountId?: string) => {}),
 }))
 
 vi.mock('../../shared/lib/webPush', () => ({
-  listenForOpenRequests: (open: typeof lib.listener, openEvent: typeof lib.eventListener) => { lib.listener = open; lib.eventListener = openEvent; return lib.stop },
+  listenForOpenRequests: (open: typeof lib.listener, openEvent: typeof lib.eventListener, openChannel: typeof lib.channelListener) => {
+    lib.listener = open
+    lib.eventListener = openEvent
+    lib.channelListener = openChannel
+    return lib.stop
+  },
 }))
 vi.mock('../../shared/lib/pushKeep', () => ({ keepPush: lib.keep, forgetPushSession: lib.forget }))
 
@@ -82,6 +88,15 @@ describe('the push bridge', () => {
     const w = mount(Host)
     lib.listener?.({ channel_id: 'ch9', message_id: 'mx', parent_id: null })
     expect(currentRoute.value).toMatchObject({ view: 'chat', channelRef: 'ch9', messageId: 'mx' })
+    w.unmount()
+  })
+
+  it('opens the Talk when a Talk waiting notice is clicked', () => {
+    const w = mount(Host)
+    lib.channelListener?.({ channel_id: '11111111-1111-4111-8111-111111111111', channel_slug: 'lounge' })
+    expect(currentRoute.value).toMatchObject({ view: 'voice', channelRef: 'lounge' })
+    lib.channelListener?.({ channel_id: '11111111-1111-4111-8111-111111111111', channel_slug: null })
+    expect(currentRoute.value).toMatchObject({ view: 'voice', channelRef: '11111111-1111-4111-8111-111111111111' })
     w.unmount()
   })
 

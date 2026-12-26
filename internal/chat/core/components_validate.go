@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mnema-xyz/talk/v3/internal/emojitext"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/emojitext"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Limits of message components and modals (doc/bots.md, Message components

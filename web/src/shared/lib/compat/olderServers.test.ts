@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  decodeChatMessage, decodeChatNotificationSettings, decodeChatThread, decodeDiscordimportPlan, decodeOnboardingSettings,
+  decodeChatMessage, decodeChatNotificationSettings, decodeChatThread, decodeDiscordimportPlan, decodeChatPrivacy, decodeOnboardingSettings,
   decodeServerBackupStatus, decodeServerCapacityEstimate, decodeServerLegal, decodeServerOpsSample, decodeServerVoiceHealth,
   isChatForumTag, isChatMessage
 } from '../../../types/rest'
@@ -75,7 +75,11 @@ describe('other answers of older servers', () => {
 
   it('onboarding settings without the switches take the server defaults', () => {
     const settings = decodeOnboardingSettings({ community_name: 'c', rules_text: '', rules_version: 0, start_channel_id: null, welcome_text: '' })
-    expect(settings).toMatchObject({ direct_messages_enabled: true, session_inactivity_days: 7 })
+    expect(settings).toMatchObject({ direct_messages_enabled: true, session_inactivity_days: 7, activity_stats_enabled: true })
+  })
+
+  it('privacy settings without the activity switch hide nothing', () => {
+    expect(decodeChatPrivacy({ dm_policy: 'nobody' })).toEqual({ dm_policy: 'nobody', hide_activity: false })
   })
 
   it('legal data without the checks', () => {

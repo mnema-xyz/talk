@@ -16,6 +16,7 @@ import presets from '../../shared/lib/presets.json'
 import { locale, t } from '../../i18n'
 import UnsavedChangesBar from '../../shared/components/UnsavedChangesBar.vue'
 import StatePanel from '../../shared/components/StatePanel.vue'
+import GuestLockout from './GuestLockout.vue'
 
 const MAX_LIMIT = 1000
 const MAX_WINDOW = 1440
@@ -103,6 +104,7 @@ onMounted(() => raid.load())
             <button type="button" class="btn btn-danger btn-sm" data-testid="lockdown-start" :disabled="busy" @click="toggleLockdown(true)">{{ $t('raid.lockdown.start') }}</button>
           </div>
         </template>
+        <GuestLockout />
       </div>
 
       <form class="space-y-6 rounded-lg border border-mnema-hairline bg-mnema-surface p-4" data-testid="raid-form" @submit.prevent="form.save" @keydown="form.onKeydown">

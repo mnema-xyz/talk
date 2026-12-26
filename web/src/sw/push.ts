@@ -29,6 +29,13 @@ export interface OpenEvent {
   event_id: string
 }
 
+/** What a click on a Talk waiting notice carries to the app. */
+export interface OpenChannel {
+  type: 'mnema:open-channel'
+  channel_id: string
+  channel_slug: string | null
+}
+
 /** What a click carries from the notification to the app. */
 export interface OpenMessage {
   type: 'mnema:open-message'
@@ -218,20 +225,28 @@ export async function onPush(scope: PushScope, event: PushEventLike): Promise<vo
   await updateBadge(scope)
 }
 
-/** Where a click leads: the message in its channel (a thread reply opens at its root), or the event of a reminder. */
-export function openTarget(data: unknown): { url: string, message: OpenMessage | OpenEvent | null } {
+/** Where a click leads: the message in its channel (a thread reply opens at its root), the Talk of a waiting notice, or the event of a reminder. */
+export function openTarget(data: unknown): { url: string, message: OpenMessage | OpenEvent | OpenChannel | null } {
   const d = typeof data === 'object' && data !== null ? data as Record<string, unknown> : {}
   const event = id(d['event_id'])
   // A reminder of an event opens the event; a closed app reads the address.
   if (event) return { url: `/?event=${event}`, message: { type: 'mnema:open-event', event_id: event } }
   const channel = id(d['channel_id'])
+  if (!channel) return { url: '/', message: null }
+  const channelSlug = slug(d['channel_slug'])
   const message = id(d['message_id'])
-  if (!channel || !message) return { url: '/', message: null }
+  if (!message) {
+    // A Talk waiting notice carries a channel without a message id and opens the Talk.
+    return {
+      url: `/v/${channelSlug ?? channel}`,
+      message: { type: 'mnema:open-channel', channel_id: channel, channel_slug: channelSlug },
+    }
+  }
   const parent = id(d['parent_id'])
   return {
     // The slug is the canonical address; without it (a conversation) the id
     // route opens and the app rewrites it.
-    url: `/c/${slug(d['channel_slug']) ?? channel}/m/${parent ?? message}`,
+    url: `/c/${channelSlug ?? channel}/m/${parent ?? message}`,
     message: { type: 'mnema:open-message', channel_id: channel, message_id: message, parent_id: parent },
   }
 }

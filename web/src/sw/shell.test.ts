@@ -89,11 +89,12 @@ describe('page loads', () => {
 
 describe('built assets', () => {
   const request = new Request(`${ORIGIN}/assets/app-1.js`)
+  const js = (body = 'code') => new Response(body, { status: 200, headers: { 'content-type': 'text/javascript; charset=utf-8' } })
 
   it('are fetched once and then served from the cache', async () => {
     const caches = new MemoryCaches()
     let fetched = 0
-    const fetchIt = async () => { fetched++; return new Response('code', { status: 200 }) }
+    const fetchIt = async () => { fetched++; return js() }
     await answerAsset(caches.asStorage(), 'shell', request, fetchIt)
     const again = await answerAsset(caches.asStorage(), 'shell', request, fetchIt)
     expect(await again.text()).toBe('code')
@@ -105,5 +106,35 @@ describe('built assets', () => {
     const res = await answerAsset(caches.asStorage(), 'shell', request, async () => new Response('nope', { status: 404 }))
     expect(res.status).toBe(404)
     expect(await caches.stores.get('shell')!.match(request)).toBeUndefined()
+  })
+
+  it('does not store a 200 non-JavaScript, redirected or cross-origin answer for a script address', async () => {
+    const caches = new MemoryCaches()
+    const bad = [
+      new Response('<html>Login</html>', { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }),
+      new Response('<html>Login</html>', { status: 200, headers: { 'content-type': 'text/html; note="text/javascript"' } }),
+      new Response('plain', { status: 200, headers: { 'content-type': 'text/plain' } }),
+      new Response('no-type', { status: 200 }),
+      { status: 200, redirected: true, url: `${ORIGIN}/assets/app-1.js`, headers: new Headers({ 'content-type': 'text/javascript' }), clone: () => js() } as unknown as Response,
+      { status: 200, redirected: false, url: 'https://evil.test/assets/app-1.js', headers: new Headers({ 'content-type': 'text/javascript' }), clone: () => js() } as unknown as Response,
+    ]
+    for (const res of bad) {
+      await answerAsset(caches.asStorage(), 'shell', request, async () => res)
+      expect(await caches.stores.get('shell')!.match(request)).toBeUndefined()
+    }
+    // Worker destination without a .js suffix is also treated as a script address.
+    const workerReq = new Request(`${ORIGIN}/assets/worker-bin`)
+    Object.defineProperty(workerReq, 'destination', { value: 'worker' })
+    await answerAsset(caches.asStorage(), 'shell', workerReq, async () => new Response('<html></html>', { status: 200, headers: { 'content-type': 'text/html' } }))
+    expect(await caches.stores.get('shell')!.match(workerReq)).toBeUndefined()
+  })
+
+  it('caches non-script assets like stylesheets, but refuses an HTML fallback for them', async () => {
+    const caches = new MemoryCaches()
+    const cssReq = new Request(`${ORIGIN}/assets/app-1.css`)
+    await answerAsset(caches.asStorage(), 'shell', cssReq, async () => new Response('<html>SPA</html>', { status: 200, headers: { 'content-type': 'text/html' } }))
+    expect(await caches.stores.get('shell')!.match(cssReq)).toBeUndefined()
+    await answerAsset(caches.asStorage(), 'shell', cssReq, async () => new Response('body{}', { status: 200, headers: { 'content-type': 'text/css' } }))
+    expect(await (await caches.stores.get('shell')!.match(cssReq))!.text()).toBe('body{}')
   })
 })

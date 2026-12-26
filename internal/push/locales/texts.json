@@ -1,6 +1,7 @@
 {
   "de": {
     "new": "Neue Nachricht",
+    "guest": "%s (Gast)",
     "mention": "Hat dich erwähnt",
     "attachment": "Anhang",
     "dm": "Direktnachricht",
@@ -15,6 +16,8 @@
     "reminder_gone": "Eine Nachricht, die du nicht mehr sehen kannst",
     "scheduled_failed": "Geplante Nachricht nicht gesendet",
     "scheduled_failed_body": "Sie liegt jetzt als Entwurf bereit.",
+    "system_notice": "Nachricht vom System",
+    "system_notice_body": "Du findest sie bei deinen Direktnachrichten.",
     "event_reminder": "Beginnt in 15 Minuten",
     "event_comment": "Neuer Kommentar zu einer Veranstaltung",
     "event_promoted": "Von der Warteliste nachgerückt: %s",
@@ -23,10 +26,16 @@
     "call_title": "%s ruft dich an",
     "call_body": "Direktnachricht · Tippen zum Beitreten",
     "missed_title": "Verpasster Anruf von %s",
-    "missed_body": "Direktnachricht"
+    "missed_body": "Direktnachricht",
+    "talk_notice_one": "„%s“ ist im Talk.",
+    "talk_notice_two": "„%s“ und „%s“ sind im Talk.",
+    "talk_notice_many_one": "„%s“, „%s“ und 1 weiteres Mitglied sind im Talk.",
+    "talk_notice_many": "„%s“, „%s“ und %d weitere sind im Talk.",
+    "talk_notice_no_preview": "Jemand wartet in einem Talk."
   },
   "en": {
     "new": "New message",
+    "guest": "%s (guest)",
     "mention": "Mentioned you",
     "attachment": "Attachment",
     "dm": "Direct message",
@@ -41,6 +50,8 @@
     "reminder_gone": "A message you can no longer see",
     "scheduled_failed": "Scheduled message not sent",
     "scheduled_failed_body": "It is waiting as a draft.",
+    "system_notice": "Message from the system",
+    "system_notice_body": "You find it with your direct messages.",
     "event_reminder": "Starts in 15 minutes",
     "event_comment": "New comment on an event",
     "event_promoted": "Moved up from the waitlist: %s",
@@ -49,6 +60,11 @@
     "call_title": "%s is calling you",
     "call_body": "Direct message · Tap to join",
     "missed_title": "Missed call from %s",
-    "missed_body": "Direct message"
+    "missed_body": "Direct message",
+    "talk_notice_one": "“%s” is in the Talk.",
+    "talk_notice_two": "“%s” and “%s” are in the Talk.",
+    "talk_notice_many_one": "“%s”, “%s” and 1 more are in the Talk.",
+    "talk_notice_many": "“%s”, “%s” and %d more are in the Talk.",
+    "talk_notice_no_preview": "Somebody is waiting in a Talk."
   }
 }

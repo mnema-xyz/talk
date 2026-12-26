@@ -3,9 +3,13 @@ import { usePermissionsStore } from '../permissions'
 import { useRaidStore } from '../raid'
 import { useAppVersionStore } from '../appVersion'
 import { useBlocksStore } from '../blocks'
+import { useSystemNoticesStore } from '../systemNotices'
 import { useLaterStore } from '../later'
 import { useSavedStore } from '../saved'
 import { useForwardQuotesStore } from '../forwardQuotes'
+import { useGuestDoorStore } from '../guestDoor'
+import { useGuestMembershipStore } from '../guestMembership'
+import { useGuestRequestsStore } from '../guestRequests'
 import { useEventsStore } from '../events'
 import { useOnboardingStore } from '../onboarding'
 import { useFirstRunStore } from '../firstRun'
@@ -21,7 +25,7 @@ import { closeWebSocket } from './socket'
 import { closeThread } from './threads'
 import { resetOutbox } from './outbox'
 
-/** Drops what the stores keep of the signed-in member: saved list, quotes, events, onboarding record, first-run checklist, account dialog. */
+/** Drops what the stores keep of the signed-in member: saved list, quotes, events, onboarding record, first-run checklist, account dialog, guest links. */
 function resetMemberStores() {
   useSavedStore().reset()
   useForwardQuotesStore().reset()
@@ -31,6 +35,10 @@ function resetMemberStores() {
   useAccountStore().reset()
   useDmCallsStore().reset()
   useWikiStore().reset()
+  useSystemNoticesStore().reset()
+  useGuestDoorStore().reset()
+  useGuestMembershipStore().reset()
+  useGuestRequestsStore().reset()
   clearAllWikiDrafts()
   clearAllTrays()
 }
@@ -39,6 +47,15 @@ function resetMemberStores() {
 export function dismissEphemeral(cx: Cx, id: number) {
   const { cs } = cx
   cs.ephemeral.value = cs.ephemeral.value.filter(n => n.id !== id)
+}
+
+/** Drops what is remembered about the members beside their list. */
+function forgetMembers({ cs }: Cx) {
+  cs.disabledMembers.clear()
+  cs.suppressedPresence.clear()
+  cs.memberProfileUpdates.clear()
+  cs.askedTotals.clear()
+  clearTimeout(cs.memberStatsTimer)
 }
 
 /** Retire all instance data and pending work before selecting another origin. */
@@ -83,9 +100,7 @@ export function resetCommunityState(cx: Cx) {
   useRaidStore().reset()
   cs.presenceById.value = {}
   cs.activityById.value = {}
-  cs.disabledMembers.clear()
-  cs.suppressedPresence.clear()
-  cs.memberProfileUpdates.clear()
+  forgetMembers(cx)
   cs.countedReplies.clear()
   cs.readStates.value = {}
   cs.notifySettings.value = emptyNotificationSettings()
@@ -100,7 +115,6 @@ export function resetCommunityState(cx: Cx) {
   cs.typingTimers.clear()
   cs.lastTypingSentAt.clear()
   cs.markReadThrottled.reset()
-  clearTimeout(cs.memberStatsTimer)
   clearTimeout(cs.idleTimer)
   cs.isIdle = false
   cs.lastActivityAt = 0

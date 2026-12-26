@@ -16,7 +16,7 @@ import TalkScreenCards from './TalkScreenCards.vue'
 import TalkStrip from './TalkStrip.vue'
 import TalkControlBar from './TalkControlBar.vue'
 import ContextMenu from '../../shared/components/ContextMenu.vue'
-import { useMenuState, buildMemberItems } from '../../chat/composables/useNavMenus'
+import { useMenuState, showMemberMenu } from '../../chat/composables/useNavMenus'
 import { useTalkStage, orderParticipants } from '../composables/useTalkStage'
 import { usePictureInPicture } from '../composables/usePictureInPicture'
 import { useTalkControls } from '../composables/useTalkControls'
@@ -34,7 +34,7 @@ const voiceStore = useVoiceStore()
 // Right-click on a tile: the member menu with their volume (like the sidebar).
 const menu = useMenuState()
 function openMemberMenu(e: MouseEvent | KeyboardEvent, user: TalkParticipant) {
-  menu.show(e, refresh => buildMemberItems(user, { refresh }))
+  showMemberMenu(menu, e, user)
 }
 const chatStore = useChatStore()
 const authStore = useAuthStore()
@@ -345,8 +345,7 @@ const { barPinned, overlayHover, qualityMenuOpen, controlsShown, showTapHint, sh
         <TalkPlaceholder
           v-else-if="!hasStage"
           :variant="hidingNoVideo && usersInVoice.length ? 'no-video' : 'empty'"
-          :connected="isConnectedHere"
-          :can-join="!!shownChannelId"
+          :connected="isConnectedHere" :can-join="!!shownChannelId" :channel="activeVoiceChannel ?? null"
           @join="join"
         />
       </div>

@@ -68,7 +68,7 @@ describe('the service worker', () => {
   })
 
   it('answers built assets from the cache after the first fetch', async () => {
-    const { scope, raw, listeners } = fakeScope(async () => new Response('code'))
+    const { scope, raw, listeners } = fakeScope(async () => new Response('code', { headers: { 'content-type': 'text/javascript' } }))
     installWorker(scope, config)
     for (let i = 0; i < 2; i++) {
       const e = fetchEvent('https://app.test/assets/app-1.js')

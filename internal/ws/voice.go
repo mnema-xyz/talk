@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -37,6 +37,57 @@ type VoiceUser struct {
 	// when they raised their hand there. Both stay empty outside a Stage.
 	TalkPower    bool       `json:"talk_power,omitempty"`
 	HandRaisedAt *time.Time `json:"hand_raised_at,omitempty"`
+}
+
+// seatLimit is the member limit of a Talk as it counts for one person.
+type seatLimit struct {
+	user uuid.UUID
+	max  int // 0: no limit for them
+	snap *perm.Snapshot
+}
+
+// seatLimit reads what the limit of ch means for c. Disconnect members in that
+// Talk lifts it (Administrators and the Owner hold every permission). Only a
+// Talk that has a limit asks for permissions; when they cannot be read the
+// limit holds and everybody counts.
+func (h *Hub) seatLimit(c *Client, ch *core.ChannelInfo) seatLimit {
+	l := seatLimit{user: c.User.ID, max: max(ch.UserLimit, 0)}
+	if l.max == 0 {
+		return l
+	}
+	snap, ok := h.permSnapshot(ch.ID)
+	if !ok {
+		return l
+	}
+	l.snap = snap
+	if c.can(snap, ch.ID, perm.DisconnectMembers) {
+		l.max = 0
+	}
+	return l
+}
+
+// full reports whether the people in the room leave no seat. Who is in the
+// room already is never refused. Guests take no seat from a member, but a
+// guest is refused once members and guests together reach the limit.
+func (l seatLimit) full(room map[uuid.UUID]auth.User) bool {
+	if _, present := room[l.user]; present {
+		return false
+	}
+	if len(room) >= maxTalkMembers { // more its media group cannot hold, whoever they are
+		return true
+	}
+	if l.max == 0 {
+		return false
+	}
+	taken := len(room)
+	if l.snap != nil && !l.snap.IsGuest(l.user) {
+		for id := range room {
+			if l.snap.IsGuest(id) {
+				taken--
+			}
+		}
+	}
+	return taken >= l.max
 }
 
 // voiceSnapshot copies the current voice rooms (channel → users).

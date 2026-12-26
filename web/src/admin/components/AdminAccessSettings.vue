@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Owner and Administrators: who may write direct messages and when an idle
-// session is signed out. Both live in the onboarding settings on the server,
+// Owner and Administrators: who may write direct messages, whether members'
+// activity totals are shown and when an idle session is signed out. They live in the onboarding settings on the server,
 // which replaces name, texts and rules as a whole; a save therefore reads them
 // fresh first, so it never writes back a stale copy of what the Welcome & rules
 // page holds. One draft, one Save (doc/settings-ux.md).
@@ -9,6 +9,7 @@ import { KeyRound } from '@lucide/vue'
 import { api, caughtErrorMessage } from '../../shared/lib/api'
 import { decodeOnboardingSettings, type OnboardingSettings } from '../../types/rest'
 import { useToastStore } from '../../stores/toast'
+import { usePermissionsStore } from '../../stores/permissions'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { t } from '../../i18n'
 import { useSettingsDraft } from '../../shared/composables/useSettingsDraft'
@@ -21,12 +22,15 @@ const MAX_DAYS = 365
 
 const toasts = useToastStore()
 const features = useServerFeaturesStore()
+const permissions = usePermissionsStore()
 const loaded = ref<OnboardingSettings | null>(null)
 const failed = ref(false)
 
 interface AccessForm {
   // The community's switch for direct messages (existing conversations stay readable when it is off).
   dmEnabled: boolean
+  // The community's switch for the activity totals of its members; only the Owner moves it (an Administrator sees how it stands).
+  activityStats: boolean
   // Days without a request after which a session is signed out.
   inactivityDays: number
 }
@@ -34,10 +38,11 @@ interface AccessForm {
 const form = useSettingsDraft<AccessForm>({
   source: () => ({
     dmEnabled: loaded.value?.direct_messages_enabled ?? true,
+    activityStats: loaded.value?.activity_stats_enabled ?? true,
     inactivityDays: loaded.value?.session_inactivity_days ?? 7
   }),
-  // Without the direct messages feature the switch is not shown and never changes.
-  normalisers: { dmEnabled: value => (features.dm ? value : true) },
+  // Without its feature a switch is not shown and never changes.
+  normalisers: { dmEnabled: value => (features.dm ? value : true), activityStats: value => (features.activityPrivacy ? value : true) },
   validate: draft => Number.isInteger(draft.inactivityDays) && draft.inactivityDays >= MIN_DAYS && draft.inactivityDays <= MAX_DAYS
     ? {}
     : { inactivityDays: t('admin.onboarding.inactivityRange', { min: MIN_DAYS, max: MAX_DAYS }) },
@@ -50,7 +55,8 @@ const form = useSettingsDraft<AccessForm>({
         community_name: fresh.community_name, welcome_text: fresh.welcome_text, rules_text: fresh.rules_text,
         start_channel_id: fresh.start_channel_id ?? null, require_reacceptance: false,
         session_inactivity_days: draft.inactivityDays,
-        ...(features.dm ? { direct_messages_enabled: draft.dmEnabled } : {})
+        ...(features.dm ? { direct_messages_enabled: draft.dmEnabled } : {}),
+        ...(features.activityPrivacy && permissions.isOwner ? { activity_stats_enabled: draft.activityStats } : {})
       },
       decode: decodeOnboardingSettings
     })
@@ -89,6 +95,15 @@ onMounted(load)
           <span>{{ $t('admin.onboarding.dmEnabled') }}</span>
         </label>
         <p class="text-xs text-mnema-tertiary">{{ $t('admin.onboarding.dmEnabledHint') }}</p>
+      </div>
+
+      <div v-if="features.activityPrivacy" class="space-y-1" data-testid="activity-switch">
+        <label :class="['flex items-center gap-2 text-sm text-mnema-text', permissions.isOwner ? '' : 'opacity-60']">
+          <input v-model="draft.activityStats" type="checkbox" :disabled="!permissions.isOwner" :aria-describedby="permissions.isOwner ? 'activity-enabled-hint' : 'activity-enabled-hint activity-enabled-owner'" data-testid="activity-enabled" />
+          <span>{{ $t('admin.onboarding.activityEnabled') }}</span>
+        </label>
+        <p id="activity-enabled-hint" class="text-xs text-mnema-tertiary">{{ $t('admin.onboarding.activityEnabledHint') }}</p>
+        <p v-if="!permissions.isOwner" id="activity-enabled-owner" class="text-xs text-mnema-tertiary" data-testid="activity-owner-note">{{ $t('admin.onboarding.activityOwnerOnly') }}</p>
       </div>
 
       <div class="space-y-1" data-testid="inactivity-setting">

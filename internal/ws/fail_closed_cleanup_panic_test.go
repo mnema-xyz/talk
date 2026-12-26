@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
 )
 
 // cleanupWorld is a private Talk with two seated members, a and b, whose
@@ -43,7 +43,7 @@ func newCleanupWorld(t *testing.T) *cleanupWorld {
 	}
 	// The first enforcement pass panics on its first removal.
 	var first atomic.Bool
-	h.Presence = func(_, _ uuid.UUID, joined bool) {
+	h.Presence = func(_, _ uuid.UUID, joined, _ bool) {
 		if !joined && first.CompareAndSwap(false, true) {
 			panic("enforcement bug")
 		}

@@ -4,9 +4,9 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 type Event struct {
@@ -21,6 +21,18 @@ func encode(ev events.Event) []byte {
 		return nil
 	}
 	return data
+}
+
+// frame is an event on its way to connections. data is what members get,
+// encoded once for all of them.
+type frame struct {
+	ev   events.Event
+	data []byte
+}
+
+func newFrame(ev events.Event) (frame, bool) {
+	data := encode(ev)
+	return frame{ev, data}, data != nil
 }
 
 // tapped shows a published event to the hub's Tap.
@@ -39,8 +51,8 @@ func (h *Hub) dmTapped(channel uuid.UUID, ev events.Event) {
 
 // Broadcast sends an event to every connected client.
 func (h *Hub) Broadcast(ev events.Event) {
-	data := encode(ev)
-	if data == nil {
+	f, ok := newFrame(ev)
+	if !ok {
 		return
 	}
 	h.tapped(uuid.Nil, ev)
@@ -50,14 +62,14 @@ func (h *Hub) Broadcast(ev events.Event) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for c := range h.clients {
-		c.deliver(data)
+		c.deliver(f)
 	}
 }
 
 // SendToUsers sends an event to all sessions of the given users.
 func (h *Hub) SendToUsers(userIDs []uuid.UUID, ev events.Event) {
-	data := encode(ev)
-	if data == nil {
+	f, ok := newFrame(ev)
+	if !ok {
 		return
 	}
 	want := make(map[uuid.UUID]bool, len(userIDs))
@@ -68,7 +80,7 @@ func (h *Hub) SendToUsers(userIDs []uuid.UUID, ev events.Event) {
 	defer h.mu.RUnlock()
 	for c := range h.clients {
 		if want[c.User.ID] {
-			c.deliver(data)
+			c.deliver(f)
 		}
 	}
 }
@@ -77,8 +89,8 @@ func (h *Hub) SendToUsers(userIDs []uuid.UUID, ev events.Event) {
 // server-wide right now (the Owner always). A permission state that cannot be
 // loaded fails closed: nobody receives the event.
 func (h *Hub) BroadcastPerm(need perm.Set, ev events.Event) {
-	data := encode(ev)
-	if data == nil {
+	f, ok := newFrame(ev)
+	if !ok {
 		return
 	}
 	snap, ok := h.permSnapshot(uuid.Nil)
@@ -89,7 +101,7 @@ func (h *Hub) BroadcastPerm(need perm.Set, ev events.Event) {
 	defer h.mu.RUnlock()
 	for c := range h.clients {
 		if snap.Global(c.subject()).Has(need) {
-			c.deliver(data)
+			c.deliver(f)
 		}
 	}
 }

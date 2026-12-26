@@ -1,10 +1,10 @@
 package account
 
-import "github.com/mnema-xyz/talk/v3/internal/userdata"
+import "github.com/mnema-xyz/talk/v4/internal/userdata"
 
 // authEraseSteps are the erasure statements that stay with the account:
-// profile exports, invites, sessions, password, two-factor, audit and the
-// queues auth owns. Other domains add theirs with the same order numbers.
+// profile exports, invites, guests and their links, sessions, password,
+// two-factor, audit and the queues auth owns. Other domains add theirs with the same order numbers.
 //
 // A queued webhook event goes when it is the member's (user_id), quotes the
 // member (reply_to) or lists the member among those who reacted
@@ -31,6 +31,11 @@ func authEraseSteps() []userdata.Step {
 		{Order: userdata.OrderLoginChallenges, SQL: `DELETE FROM login_challenges WHERE user_id = $1`},
 		{Order: userdata.OrderSecondFactor, SQL: `DELETE FROM second_factor_failures WHERE user_id = $1`},
 		{Order: userdata.OrderLoginUnlock, SQL: `DELETE FROM login_unlock_requests WHERE LOWER(username) = LOWER($1)`, Arg: userdata.ArgUsername},
+		{Order: userdata.OrderGuestVisit, SQL: `DELETE FROM guests WHERE user_id = $1`},
+		{Order: userdata.OrderGuestSignup, SQL: `UPDATE guests SET signup_by = NULL WHERE signup_by = $1`},
+		{Order: userdata.OrderGuestLinks, SQL: `DELETE FROM guest_links WHERE created_by = $1 AND NOT EXISTS (SELECT 1 FROM guests v WHERE v.link_id = guest_links.id)`},
+		{Order: userdata.OrderGuestLinksKept, SQL: `UPDATE guest_links SET closed_at = COALESCE(closed_at, NOW()) WHERE created_by = $1`},
+		{Order: userdata.OrderTakenInBy, SQL: `UPDATE users SET taken_in_by = NULL WHERE taken_in_by = $1`},
 		{Order: userdata.OrderAuditFlag, SQL: `SELECT set_config('mnema.audit_scrub', 'on', true)`, Arg: userdata.ArgNone},
 		{Order: userdata.OrderScrubAudit, SQL: scrubAudit},
 	}

@@ -7,25 +7,27 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/automod"
-	"github.com/mnema-xyz/talk/v3/internal/chat/blocks"
-	"github.com/mnema-xyz/talk/v3/internal/chat/botapi"
-	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
-	"github.com/mnema-xyz/talk/v3/internal/chat/forum"
-	"github.com/mnema-xyz/talk/v3/internal/chat/mentions"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
-	"github.com/mnema-xyz/talk/v3/internal/chat/reports"
-	"github.com/mnema-xyz/talk/v3/internal/chat/saved"
-	"github.com/mnema-xyz/talk/v3/internal/chat/search"
-	"github.com/mnema-xyz/talk/v3/internal/chat/talks"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/activity"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/automod"
+	"github.com/mnema-xyz/talk/v4/internal/chat/blocks"
+	"github.com/mnema-xyz/talk/v4/internal/chat/botapi"
+	"github.com/mnema-xyz/talk/v4/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v4/internal/chat/forum"
+	"github.com/mnema-xyz/talk/v4/internal/chat/mentions"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/chat/reports"
+	"github.com/mnema-xyz/talk/v4/internal/chat/saved"
+	"github.com/mnema-xyz/talk/v4/internal/chat/search"
+	"github.com/mnema-xyz/talk/v4/internal/chat/talks"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // Handler serves channels, messages, threads and reactions.
@@ -76,6 +78,8 @@ type Handler struct {
 	// DMLimit caps starting direct messages and adding members to them per
 	// member; nil means no cap.
 	DMLimit *httpx.RateLimiter
+	// PrivacyLimit caps saving the privacy settings per member; nil means no cap.
+	PrivacyLimit *httpx.RateLimiter
 	// Talks runs the Create-a-Talk lobbies; nil switches the feature off.
 	Talks *talks.TalkManager
 	// Calls rings the members of a conversation when a Talk is started or shared
@@ -118,7 +122,7 @@ func (h *Handler) channels() *channels.API {
 // DMs is the direct message API of this handler, for the services that start
 // conversations on a member's behalf (the /msg command).
 func (h *Handler) DMs() *dm.API {
-	return &dm.API{DB: h.DB, Events: h.Events, Guard: h.guard(), Objects: h.Objects, Voice: h.voiceRooms(), Calls: h.Calls, DMLimit: h.DMLimit}
+	return &dm.API{DB: h.DB, Events: h.Events, Guard: h.guard(), Objects: h.Objects, Voice: h.voiceRooms(), Calls: h.Calls, DMLimit: h.DMLimit, PrivacyLimit: h.PrivacyLimit}
 }
 
 // reports builds the reports API from the handler's fields.
@@ -162,6 +166,9 @@ func (h *Handler) BotMessages() *botapi.API {
 	return &botapi.API{DB: h.DB, Events: h.Events, Guard: h.guard(), Messages: h.messages(), Channels: h.channels()}
 }
 
+// Messages is the messages API for the guests' door (internal/guestchat).
+func (h *Handler) Messages() *messages.API { return h.messages() }
+
 // Mount registers the member-facing routes (RequireUser must already apply).
 func (h *Handler) Mount(r chi.Router) {
 	r.Get("/members", httpx.Handle(h.listMembers))
@@ -187,7 +194,7 @@ func (h *Handler) MountAdmin(r chi.Router) {
 // listMembers handles GET /api/members.
 //
 // @Summary List members
-// @Description Active accounts, the Owner first, then by display name, with voice_seconds (time in Talks @everyone can see) and message_count. Enabled bots are members too (is_bot, added_by) and hold the built-in Bot role; incoming-webhook authors are not listed. Disabled accounts remain available in the admin account list and historical messages. Presence and locale are not filled.
+// @Description Active accounts, the Owner first, then by display name, with voice_seconds (time in Talks @everyone can see) and message_count; a total of none is left out. So are both for everybody while the community shows no activity (activity_stats_enabled), and for everybody but the member who hides theirs (hide_activity): their entry is then that of a member who has none yet. Enabled bots are members too (is_bot, added_by) and hold the built-in Bot role; incoming-webhook authors are not listed. Disabled accounts remain available in the admin account list and historical messages. Presence and locale are not filled.
 // @ID listMembers
 // @Tags Users
 // @Produce json
@@ -211,7 +218,7 @@ func (h *Handler) listMembers(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	out := enrichMembers(members, roles, timeouts, hidden)
+	out := enrichMembers(members, auth.UserFrom(r.Context()).ID, roles, timeouts, hidden)
 	httpx.WriteJSON(w, http.StatusOK, out)
 	return nil
 }
@@ -228,7 +235,10 @@ func (h *Handler) loadMemberPermissions(ctx context.Context) (map[uuid.UUID][]uu
 	return roles, snap.Timeouts(), nil
 }
 
-func enrichMembers(members []core.Member, roles map[uuid.UUID][]uuid.UUID, timeouts map[uuid.UUID]time.Time, hidden map[uuid.UUID]int64) []core.Member {
+// enrichMembers copies the shared list for one viewer, with everything that
+// depends on who asks: the totals the viewer may see, without the messages in
+// channels they cannot view (hidden, per author; nil for none).
+func enrichMembers(members []core.Member, viewer uuid.UUID, roles map[uuid.UUID][]uuid.UUID, timeouts map[uuid.UUID]time.Time, hidden map[uuid.UUID]int64) []core.Member {
 	out := make([]core.Member, len(members))
 	for i, m := range members {
 		m.RoleIDs = roles[m.ID]
@@ -236,10 +246,7 @@ func enrichMembers(members []core.Member, roles map[uuid.UUID][]uuid.UUID, timeo
 		if until, ok := timeouts[m.ID]; ok {
 			out[i].TimeoutUntil = &until
 		}
-		if hidden != nil {
-			// Totals must not reveal activity in channels the viewer cannot see.
-			out[i].MessageCount = max(m.MessageCount-hidden[m.ID], 0)
-		}
+		activity.Show(&out[i].User, m.Activity, viewer, hidden[m.ID])
 	}
 	return out
 }

@@ -24,6 +24,9 @@ func TestLogPathRedactsWebhookTokens(t *testing.T) {
 		"/invite/AbC123xyz/": "/invite/[redacted]",
 		"/invite/":           "/invite/",
 		"/invites":           "/invites",
+		// the page of a guest link
+		"/j/x7Kp2mQa": "/j/[redacted]",
+		"/j/":         "/j/",
 	}
 	for in, want := range cases {
 		if got := LogPath(in); got != want {

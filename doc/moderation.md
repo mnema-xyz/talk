@@ -574,6 +574,7 @@ after any handler), so it cannot join them.
 | `auth.two_factor_failed`, `auth.two_factor_alert` | A wrong second-step code (at most one entry per account and minute); five or more not yet reported | The member. No code |
 | `user.two_factor_reset` | The Owner (after confirming their own password and code, or via the host command `mnema-talk reset-2fa`) turns a member's second factor off | Who did it and the member |
 | `auth.account_delete`, `auth.export_request`, `auth.export_download` | A member deletes their account or asks for / takes their data export | The account id only. After a deletion, earlier entries about the account lose names and details |
+| `guest.link_create`, `guest.link_close`, `guest.remove`, `guest.all_out`, `guest.take_in`, `guest.take_back`, `guest.sign_up`, `guest.erase` | [Guest links](guests.md) and what members did with guests | The link or the guest by id and name, never the code. Names and details go when the visit is erased |
 | `system.mail_test` | The Owner sends a test mail | Who did it; neither recipient nor mail text |
 
 Text channels have no membership (who may see one follows from roles and
@@ -640,10 +641,12 @@ current table.
 | Auditors | Every holder of *View audit log* | The actions of roles (`role.create`, `role.update`, `role.delete`, `role.reorder`, `role.self_assign`, `role.self_remove`), members (`user.disable`, `user.enable`, `user.sessions_revoke`, `user.status`, `user.roles_set`, `user.talk_kick`: the admin-wide kick, which names no Talk), invites (`invite.create`, `invite.vanity_link`, `invite.update`, `invite.revoke`, `invite.limits`, `invite.member_create`, `invite.member_revoke`: the bounds of member invites and the invites members create and revoke themselves), moderation (`moderation.timeout`, `moderation.timeout_remove`, `moderation.ban`, `moderation.unban`, `moderation.ban_expired`, `moderation.kick`), automod (`automod.rule_create`, `automod.rule_update`, `automod.rule_delete`, `automod.timeout`, `automod.raid`), custom emoji (`emoji.create`, `emoji.rename`, `emoji.delete`), events without a Talk (`event.create`, `event.edit`, `event.cancel`, `event.comment_delete`, `event.role_template_create`, `event.role_template_update`, `event.role_template_delete`) and the wiki (`wiki.create`, `wiki.edit`, `wiki.move`, `wiki.delete`, `wiki.restore`, `wiki.lock`, `wiki.image`; the wiki is open to every member who may view it) |
 | Channel | Holders of *View audit log* **who can view the entry's channel when they read**; an entry that names no channel is hidden from them | `message.*`, `poll.*`, `voice.*` (with `voice.disconnect`, a removal from one Talk; older versions wrote that removal as `user.talk_kick` with the Talk in its details, and such entries are read the same way), `forum.*` (post titles, their authors and tag names of a possibly private forum), `channel.*` (a private channel's name, topic and overwrites are private too), `event.talk_*`, `moderation.bulk_delete` |
 | Owner and Administrators only | The Owner and members with *Administrator* | `category.*` and `layout.apply` (a private category's name and overwrites are private too, and a layout lists every placement), `auth.*` (sign-ins, failures, lockouts, password changes of other members), `webhook.*`, `outgoing_webhook.*`, `bot.*`, `media.*`, `settings.*`, `system.*`, `import.*`, `moderation.note_*`, `user.password_set`, `user.password_reset`, `user.two_factor_reset`, `user.lockout_clear`, `report.*` (a report may concern a private channel or a direct message), `admin.*` (routes not yet named in the route table), and every action without a row of its own |
+| Owner only | The Owner, no Administrator | `user.activity_view` (the Owner looked at the activity totals a member hides: the entry says that they hide them) |
 
 The check runs on every read against the current permissions, so access that is
 granted later also opens the older entries of that channel, and access that is
-taken away closes them. The Owner and Administrators see everything. Deleted
+taken away closes them. The Owner sees everything, Administrators everything but
+the class *Owner only*. Deleted
 thread replies are recorded by id only; a reply deleted on its own has its own
 entry with its text. The audit log is not sent to outgoing webhooks.
 

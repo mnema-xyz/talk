@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/imageverify"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/imageverify"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // HTTPRecreator calls Watchtower's HTTP API. Watchtower runs with

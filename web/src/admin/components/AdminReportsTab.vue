@@ -2,6 +2,7 @@
 // Admin dashboard: the moderation queue of reported messages (channel messages
 // and direct messages alike). The list holds no message text; opening a report
 // shows the copy the reporter's report kept. Needs Manage reports.
+import GuestMark from '../../shared/components/GuestMark.vue'
 import { onMounted, ref, watch } from 'vue'
 import { ChevronRight, Flag, Loader2, MessageCircle, ShieldCheck } from '@lucide/vue'
 import { api, caughtErrorMessage } from '../../shared/lib/api'
@@ -123,6 +124,7 @@ onMounted(() => load())
           <UserAvatar v-if="person(report.reported)" :user="person(report.reported)" size="sm" ring-class="bg-mnema-surface" />
         </span>
         <span class="min-w-0 flex-1 space-y-1">
+          <GuestMark v-if="report.reported?.is_guest" class="float-right ml-1" />
           <span v-if="isAutomod(report)" class="block truncate text-sm text-mnema-text" data-testid="report-automod">
             <span class="mr-1.5 rounded-sm bg-mnema-accent/15 px-1.5 py-0.5 text-xs font-semibold text-mnema-accent">{{ $t('reports.admin.automod') }}</span>{{ report.kind === 'alert'
               ? $t('reports.admin.raidAlert', { rule: storedRuleLabel(report.automod_rule ?? '') })

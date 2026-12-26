@@ -12,10 +12,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/reportcount"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/reportcount"
 )
 
 // ageCache remembers when accounts were created: the creation time never
@@ -54,6 +54,7 @@ type snapshotMessage struct {
 	UserID      uuid.UUID `json:"user_id"`
 	Username    string    `json:"username"`
 	DisplayName string    `json:"display_name"`
+	IsGuest     bool      `json:"is_guest,omitempty"`
 	Content     string    `json:"content"`
 	Attachments []any     `json:"attachments"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -79,14 +80,15 @@ func (e *Engine) record(ctx context.Context, p Post, dm bool, r *compiled, outco
 
 func (e *Engine) insertHit(ctx context.Context, p Post, dm bool, r *compiled, outcome string, message uuid.UUID) (opened bool, err error) {
 	var username, display, channelName string
+	var guest bool
 	var channel *uuid.UUID // text outside a channel (an event without a Talk) has none
 	if p.ChannelID != uuid.Nil {
 		channel = &p.ChannelID
 	}
 	err = e.DB.QueryRow(ctx, `
-		SELECT u.username, u.display_name, COALESCE((SELECT c.name FROM channels c WHERE c.id = $2), '')
+		SELECT u.username, u.display_name, u.is_guest, COALESCE((SELECT c.name FROM channels c WHERE c.id = $2), '')
 		FROM users u WHERE u.id = $1`,
-		p.UserID, channel).Scan(&username, &display, &channelName)
+		p.UserID, channel).Scan(&username, &display, &guest, &channelName)
 	if err != nil {
 		return false, err
 	}
@@ -100,7 +102,7 @@ func (e *Engine) insertHit(ctx context.Context, p Post, dm bool, r *compiled, ou
 		kind, channelName, content = "dm", "", ""
 	}
 	raw, err := json.Marshal(map[string]any{
-		"message": snapshotMessage{ID: message, UserID: p.UserID, Username: username, DisplayName: display, Content: content, Attachments: []any{}, CreatedAt: time.Now().UTC()},
+		"message": snapshotMessage{ID: message, UserID: p.UserID, Username: username, DisplayName: display, IsGuest: guest, Content: content, Attachments: []any{}, CreatedAt: time.Now().UTC()},
 		"context": []any{},
 	})
 	if err != nil {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import { clockTimeOptions } from '../../shared/lib/time'
 import type { Message } from '../../types/domain'
 import type { ChatSearchRoot } from '../../types/rest'
@@ -57,6 +58,7 @@ function formatDate(iso: string) {
     <div class="flex-1 min-w-0">
       <div class="mb-0.5 flex items-center gap-2">
         <span v-full-text class="min-w-[3em] truncate text-sm font-medium text-mnema-text">{{ shownName(msg) }}</span>
+        <GuestMark v-if="msg.is_guest" />
         <span v-if="channelName" class="flex min-w-0 max-w-[45%] items-center gap-1 rounded-sm border border-mnema-border bg-mnema-surface px-1.5 py-0.5 text-xs text-mnema-muted">
           <MessageCircle v-if="conversation" class="h-2.5 w-2.5 shrink-0 text-mnema-tertiary" />
           <Volume2 v-else-if="voice" class="h-2.5 w-2.5 shrink-0 text-mnema-tertiary" />
@@ -79,6 +81,7 @@ function formatDate(iso: string) {
       <p v-if="root" data-search-root class="mb-1 flex min-w-0 items-baseline gap-1 border-l-2 border-mnema-border pl-2 text-xs text-mnema-tertiary">
         <BlockedFold :msg="root" small passive>
           <span class="shrink-0 font-medium">{{ shownName(root) }}:</span>
+          <GuestMark v-if="root.is_guest" :size="12" class="self-center" />
           <span v-full-text class="truncate">
             <template v-for="(part, i) in rootParts" :key="i"><mark v-if="part.match" class="bg-transparent font-semibold text-mnema-accent">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
           </span>

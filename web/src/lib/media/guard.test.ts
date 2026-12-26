@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clock } from './clock'
+import { loadFrameWorker, resetKeptFrameWorker } from './frameWorkerKeep'
 import { createMediaGuard } from './guard'
 import type { EpochKeys } from './frame'
 
@@ -49,7 +50,7 @@ function installBrowser() {
   })
 }
 
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => { resetKeptFrameWorker(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks() })
 
 describe('media transform guard', () => {
   it('does not arm a sender when the browser has no encoded transform', () => {
@@ -58,6 +59,67 @@ describe('media transform guard', () => {
     expect(guard.armSender(sender, 'channel', 'alice', 0)).toBe(false)
     expect(sender.transform).toBeNull()
     guard.setKey(1, {} as EpochKeys)
+    guard.reset()
+  })
+
+  it('starts the worker from the copy the page kept', async () => {
+    installBrowser()
+    vi.stubEnv('DEV', false)
+    vi.stubEnv('PROD', true)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('kept worker', { status: 200, headers: { 'content-type': 'text/javascript' } })))
+    await loadFrameWorker()
+    const guard = createMediaGuard()
+    expect(guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)).toBe(true)
+    expect(String(created.workers[0]?.url)).toMatch(/^blob:/)
+    guard.reset()
+  })
+
+  it('falls back to the plain asset address after a passing fetch error at startup', async () => {
+    installBrowser()
+    vi.stubEnv('DEV', false)
+    vi.stubEnv('PROD', true)
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    await loadFrameWorker()
+    const guard = createMediaGuard()
+    expect(guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)).toBe(true)
+    expect(String(created.workers[0]?.url)).toContain('mediaFrameWorker')
+    expect(String(created.workers[0]?.url)).not.toMatch(/^blob:/)
+    guard.reset()
+  })
+
+  it('keeps a worker that already carried a frame when it later reports an error', () => {
+    installBrowser()
+    const guard = createMediaGuard()
+    expect(guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)).toBe(true)
+    const port = created.channels[0]?.port1 as unknown as { onmessage(event: { data: unknown }): void }
+    const worker = created.workers[0] as unknown as { onerror: (event: Event) => void }
+    port.onmessage({ data: { type: 'carried' } })
+    worker.onerror(new Event('error'))
+    expect(guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)).toBe(true)
+    expect(created.workers).toHaveLength(1)
+    guard.reset()
+  })
+
+  it('does not arm again after the worker script failed to load', () => {
+    installBrowser()
+    const guard = createMediaGuard()
+    expect(guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)).toBe(true)
+    const worker = created.workers[0] as unknown as { onerror: (event: Event) => void }
+    worker.onerror(new Event('error'))
+    expect(guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)).toBe(false)
+    expect(created.workers).toHaveLength(1)
+    guard.reset()
+  })
+
+  it('keeps a worker that already loaded when it later reports an error', () => {
+    installBrowser()
+    const guard = createMediaGuard()
+    expect(guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)).toBe(true)
+    const worker = created.workers[0] as unknown as { onmessage: (event: { data: unknown }) => void, onerror: (event: Event) => void }
+    worker.onmessage({ data: { type: 'stats', senders: {} } })
+    worker.onerror(new Event('error'))
+    expect(guard.armSender({ transform: null } as RTCRtpSender, 'channel', 'alice', 0)).toBe(true)
+    expect(created.workers).toHaveLength(1)
     guard.reset()
   })
 

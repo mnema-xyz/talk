@@ -5,9 +5,9 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/mdplain"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/mdplain"
 )
 
 // The pieces scanMessages reads besides the message row itself: the quoted
@@ -24,6 +24,7 @@ type rawReplyFields struct {
 	allRemoved  bool
 	isBot       *bool
 	isWebhook   *bool
+	isGuest     *bool
 }
 
 func buildReplyPreview(replyToID uuid.UUID, r rawReplyFields) *core.ReplyPreview {
@@ -38,6 +39,7 @@ func buildReplyPreview(replyToID uuid.UUID, r rawReplyFields) *core.ReplyPreview
 		p.AttachmentsRemoved = r.hasMedia && r.allRemoved
 		p.IsBot = r.isBot != nil && *r.isBot
 		p.IsWebhook = r.isWebhook != nil && *r.isWebhook
+		p.IsGuest = r.isGuest != nil && *r.isGuest
 	}
 	return p
 }
@@ -46,13 +48,14 @@ func buildReplyPreview(replyToID uuid.UUID, r rawReplyFields) *core.ReplyPreview
 type rawPinner struct {
 	id                            *uuid.UUID
 	username, displayName, avatar *string
+	isGuest                       *bool
 }
 
 func (p rawPinner) ref() *core.UserRef {
 	if p.id == nil {
 		return nil
 	}
-	return &core.UserRef{ID: *p.id, Username: Deref(p.username), DisplayName: Deref(p.displayName), AvatarURL: auth.AvatarURL(p.avatar)}
+	return &core.UserRef{ID: *p.id, Username: Deref(p.username), DisplayName: Deref(p.displayName), IsGuest: p.isGuest != nil && *p.isGuest, AvatarURL: auth.AvatarURL(p.avatar)}
 }
 
 func DecodeEmbeds(raw []byte) ([]core.Embed, error) {

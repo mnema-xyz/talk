@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
 
 // Ordinary events past their budget must not starve signaling: a dropped

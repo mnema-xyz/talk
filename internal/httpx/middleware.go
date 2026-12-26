@@ -100,8 +100,9 @@ func panicStack(stack []byte, limit int) string {
 var secretPathPrefixes = []string{"/api/webhooks/", "/api/bot/v1/interactions/"}
 
 // invitePathPrefixes are the invite preview API (/api/invites/{code}) and the
-// share page (/invite/{code}): in both the path is the code itself.
-var invitePathPrefixes = []string{"/api/invites/", "/invite/"}
+// pages of an invite (/invite/{code}) and of a guest link (/j/{code}): in all
+// of them the path is the code itself.
+var invitePathPrefixes = []string{"/api/invites/", "/invite/", "/j/"}
 
 // LogPath is the path as it may appear in logs: the secret token of a webhook
 // execute URL (/api/webhooks/{id}/{token}) and of a bot interaction response
@@ -267,7 +268,14 @@ const basePolicy = "default-src 'self'; " +
 // get a deny-all CSP and no-store; the SPA gets SPAContentSecurityPolicy.
 // HSTS is sent in production, over direct TLS, or when a trusted proxy reports
 // X-Forwarded-Proto=https (a spoofed header from an untrusted peer is ignored).
-func SecurityHeaders(trusted []*net.IPNet, prod bool) func(http.Handler) http.Handler {
+// It always names max-age=two years for this host; includeSubDomains, which
+// forces HTTPS on every other name below the domain as well, only when
+// includeSubDomains is set (HSTS_INCLUDE_SUBDOMAINS).
+func SecurityHeaders(trusted []*net.IPNet, prod, includeSubDomains bool) func(http.Handler) http.Handler {
+	hsts := "max-age=63072000"
+	if includeSubDomains {
+		hsts += "; includeSubDomains"
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			h := w.Header()
@@ -285,7 +293,7 @@ func SecurityHeaders(trusted []*net.IPNet, prod bool) func(http.Handler) http.Ha
 				h.Set("Content-Security-Policy", SPAContentSecurityPolicy)
 			}
 			if prod || r.TLS != nil || forwardedProtoHTTPS(r, trusted) {
-				h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+				h.Set("Strict-Transport-Security", hsts)
 			}
 			next.ServeHTTP(w, r)
 		})

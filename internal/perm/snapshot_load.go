@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 // clock is the time source of timeout checks (replaced by tests).
@@ -38,7 +38,14 @@ func newSnapshot(now time.Time) *Snapshot {
 		rulesAccepted: map[uuid.UUID]int{},
 		joined:        map[uuid.UUID]time.Time{},
 
+		guests:       map[uuid.UUID]GuestVisit{},
+		formerGuests: map[uuid.UUID]bool{},
+		linkKinds:    map[uuid.UUID]GuestKind{},
+		guestsOpen:   guestsOpen,
+		inactive:     map[uuid.UUID]bool{},
+
 		stripImageMetadata: true,
+		activityStats:      true,
 	}
 }
 
@@ -109,6 +116,9 @@ type settingsRow struct {
 	AgeReact       int
 	AgeSpeak       int
 	StripMetadata  bool
+	ActivityStats  bool
+	GuestLinks     bool
+	GuestLinksWho  string
 }
 
 type joinedRow struct {
@@ -126,6 +136,7 @@ type channelRow struct {
 	Category *uuid.UUID
 	Stage    bool
 	Name     string
+	Kind     *GuestKind
 }
 
 type botRow struct {
@@ -143,7 +154,7 @@ func (s *Snapshot) read(ctx context.Context, q db.Querier) error {
 	roles := load(r, `SELECT id, name, color, position, permissions, hoist, mentionable, is_everyone, managed, max_upload_mb, bot_user_id, self_assignable, description FROM roles`, pgx.RowToStructByPos[roleRow])
 	assigned := load(r, `SELECT user_id, role_id FROM user_roles`, pgx.RowToStructByPos[userRoleRow])
 	owners := load(r, `SELECT id FROM users WHERE role = 'admin'`, pgx.RowTo[uuid.UUID])
-	settings := load(r, `SELECT max_upload_mb, CASE WHEN rules_text <> '' THEN rules_version ELSE 0 END, direct_messages_enabled, min_age_write_minutes, min_age_react_minutes, min_age_speak_minutes, strip_image_metadata FROM instance_settings`, pgx.RowToStructByPos[settingsRow])
+	settings := load(r, `SELECT max_upload_mb, CASE WHEN rules_text <> '' THEN rules_version ELSE 0 END, direct_messages_enabled, min_age_write_minutes, min_age_react_minutes, min_age_speak_minutes, strip_image_metadata, activity_stats_enabled, guest_links_enabled, guest_links_who FROM instance_settings`, pgx.RowToStructByPos[settingsRow])
 	timeouts := load(r, `SELECT id, timeout_until, timeout_reason FROM users WHERE timeout_until > NOW()`, pgx.RowToStructByPos[timeoutRow])
 	accepted := load(r, `SELECT id, rules_accepted_version FROM users WHERE rules_accepted_version > 0`, pgx.RowToStructByPos[acceptedRow])
 	// Only while a minimum age is set: when each member joined.
@@ -151,12 +162,18 @@ func (s *Snapshot) read(ctx context.Context, q db.Querier) error {
 	bots := load(r, `SELECT user_id, name FROM bots`, pgx.RowToStructByPos[botRow])
 	botsAll := load(r, `SELECT user_id FROM bots WHERE access_all`, pgx.RowTo[uuid.UUID])
 	cats := load(r, `SELECT id FROM categories`, pgx.RowTo[uuid.UUID])
-	chans := load(r, `SELECT id, category_id, is_stage, name FROM channels WHERE type <> 'dm'`, pgx.RowToStructByPos[channelRow])
+	chans := load(r, `SELECT id, category_id, is_stage, name, CASE WHEN type = 'text' THEN 'chat' WHEN type = 'forum' THEN 'post' WHEN type = 'voice' AND NOT is_lobby THEN 'talk' END FROM channels WHERE type <> 'dm'`, pgx.RowToStructByPos[channelRow])
 	dmTalks := load(r, `SELECT id, dm_id FROM channels WHERE dm_id IS NOT NULL`, pgx.RowToStructByPos[dmTalkRow])
 	dmRows := load(r, `SELECT channel_id, user_id FROM dm_members`, pgx.RowToStructByPos[dmMemberRow])
 	ows := load(r, `SELECT channel_id, category_id, role_id, user_id, allow, deny FROM permission_overwrites`, pgx.RowToStructByPos[overwriteRow])
+	guests := load(r, guestsSQL, pgx.RowToStructByPos[guestRow])
+	formerGuests := load(r, `SELECT id FROM users WHERE NOT is_guest AND id::text LIKE '%-ffffffffffff'`, pgx.RowTo[uuid.UUID])
+	inactive := load(r, inactiveCreatorsSQL, pgx.RowTo[uuid.UUID])
 	if r.err != nil {
 		return r.err
+	}
+	for _, id := range inactive {
+		s.inactive[id] = true
 	}
 
 	s.addRoles(roles)
@@ -167,6 +184,9 @@ func (s *Snapshot) read(ctx context.Context, q db.Querier) error {
 		s.rulesVersion = settings[0].RulesVersion
 		dmOn = settings[0].DirectMessages
 		s.stripImageMetadata = settings[0].StripMetadata
+		s.activityStats = settings[0].ActivityStats
+		s.guestLinksOff = !settings[0].GuestLinks
+		s.guestLinksManagersOnly = settings[0].GuestLinksWho == "manage_invites"
 		s.newMember = NewMemberRules{
 			Write: time.Duration(settings[0].AgeWrite) * time.Minute, React: time.Duration(settings[0].AgeReact) * time.Minute, Speak: time.Duration(settings[0].AgeSpeak) * time.Minute,
 		}
@@ -187,6 +207,7 @@ func (s *Snapshot) read(ctx context.Context, q db.Querier) error {
 		s.dmTalks[t.Talk] = t.DM
 	}
 	s.addOverwrites(ows)
+	s.addGuests(guests, formerGuests)
 	return nil
 }
 
@@ -206,6 +227,43 @@ func (s *Snapshot) addEntities(owners []uuid.UUID, bots []botRow, cats []uuid.UU
 	}
 }
 
+// guestsSQL reads the visits that count: neither the visit nor the link ended,
+// and the guest is not disabled, banned or erased (auth.InactiveSQL, which this
+// package cannot import). inactiveCreatorsSQL is the same for who made the links.
+const guestsSQL = `SELECT g.user_id, g.entered_at, l.id, l.scope, l.channel_id, l.post_id, l.hidden, l.created_by
+	FROM guests g JOIN guest_links l ON l.id = g.link_id
+	JOIN users u ON u.id = g.user_id AND u.is_guest
+	WHERE g.ended_at IS NULL AND l.closed_at IS NULL
+	AND u.disabled_at IS NULL AND u.deleted_at IS NULL AND (u.banned_at IS NULL OR u.banned_until <= NOW())`
+
+const inactiveCreatorsSQL = `SELECT DISTINCT c.id FROM guest_links l JOIN users c ON c.id = l.created_by AND NOT c.is_guest
+	WHERE l.closed_at IS NULL AND (c.disabled_at IS NOT NULL OR c.deleted_at IS NOT NULL
+	OR (c.banned_at IS NOT NULL AND (c.banned_until IS NULL OR c.banned_until > NOW())))`
+
+type guestRow struct {
+	User    uuid.UUID
+	Entered time.Time
+	Link    uuid.UUID
+	Kind    GuestKind
+	Channel uuid.UUID
+	Post    *uuid.UUID
+	Hidden  bool
+	Creator uuid.UUID
+}
+
+func (s *Snapshot) addGuests(rows []guestRow, former []uuid.UUID) {
+	for _, r := range rows {
+		link := GuestLink{ID: r.Link, Kind: r.Kind, Channel: r.Channel, Hidden: r.Hidden, Creator: r.Creator}
+		if r.Post != nil {
+			link.Post = *r.Post
+		}
+		s.guests[r.User] = GuestVisit{Link: link, Since: r.Entered}
+	}
+	for _, id := range former {
+		s.formerGuests[id] = true
+	}
+}
+
 func (s *Snapshot) addChannels(rows []channelRow) {
 	for _, c := range rows {
 		s.channelCat[c.ID] = uuid.Nil
@@ -216,6 +274,9 @@ func (s *Snapshot) addChannels(rows []channelRow) {
 			s.stages[c.ID] = true
 		}
 		s.channelNames[c.ID] = c.Name
+		if c.Kind != nil {
+			s.linkKinds[c.ID] = *c.Kind
+		}
 	}
 }
 

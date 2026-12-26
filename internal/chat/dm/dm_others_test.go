@@ -3,7 +3,7 @@ package dm
 import (
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
 )
 
 func TestAnnouncedConversationCarriesNothingOfTheStartersSettings(t *testing.T) {

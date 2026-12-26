@@ -13,6 +13,9 @@ const (
 	VisChannel
 	// VisPrivileged: the Owner and Administrators only.
 	VisPrivileged
+	// VisOwner: the Owner only. For an entry that would tell Administrators
+	// something about a member they must not learn from the log.
+	VisOwner
 )
 
 // Class assigns a visibility to every action matching Pattern (SQL LIKE,
@@ -43,6 +46,7 @@ var Classes = slices.Concat(
 		{"settings.%", VisPrivileged, "instance settings"},
 		{"media.%", VisPrivileged, "storage administration"},
 		{"admin.%", VisPrivileged, "unlisted admin routes are not known to be harmless"},
+		{"user.activity_view", VisOwner, "says that the member hides their activity totals"},
 		{"user.password_set", VisPrivileged, "Owner-only account takeover"},
 		{"user.password_reset", VisPrivileged, "Owner-only account takeover"},
 		{"user.two_factor_reset", VisPrivileged, "Owner-only account recovery action"},
@@ -54,6 +58,13 @@ var Classes = slices.Concat(
 		{"moderation.bulk_delete", VisChannel, "names a channel and a reason that may concern a private channel"},
 		{"poll.%", VisChannel, "names a channel and quotes the question of one of its polls"},
 		{"voice.%", VisChannel, "who was in which Talk"},
+		{"guest.link_%", VisChannel, "names a possibly private channel that is shared with guests"},
+		{"guest.all_out", VisPrivileged, "how many guests and links there were, private channels included"},
+		{"guest.remove", VisChannel, "who was at which possibly private place"},
+		{"guest.take_in", VisChannel, "who was at which possibly private place"},
+		{"guest.take_back", VisChannel, "who was at which possibly private place"},
+		{"guest.erase", VisPrivileged, "somebody asked to be forgotten"},
+		{"guest.sign_up", VisChannel, "who was at which possibly private place"},
 		{"forum.%", VisChannel, "post titles, their authors and tag names of a possibly private forum"},
 		{"category.%", VisPrivileged, "names and overwrites of a possibly private category"},
 		{"layout.apply", VisPrivileged, "lists channel and category placements, private ones included"},

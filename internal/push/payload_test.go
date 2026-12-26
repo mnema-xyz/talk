@@ -249,3 +249,15 @@ func TestPushTitleSaysWhenTheMessageIsAThreadReply(t *testing.T) {
 		t.Fatalf("conversation thread reply titled %q", got)
 	}
 }
+
+func TestAGuestIsNamedAsOneWhereverAPushShowsTheirName(t *testing.T) {
+	long := strings.Repeat("x", maxNameRunes+10)
+	for locale, mark := range map[string]string{"de": " (Gast)", "en": " (guest)"} {
+		single := build(Notice{Sender: long, SenderGuest: true, ChannelName: "general", Content: "hi", Count: 1}, locale, true)
+		burst := build(Notice{Sender: "Max", SenderGuest: true, ChannelName: "general", Content: "hi", Count: 3}, locale, true)
+		reminder := buildDirect(Direct{Kind: DirectReminder, Sender: "Max", SenderGuest: true, Content: "hi"}, locale, true, 0)
+		if !strings.Contains(single.Title, mark) || !strings.Contains(burst.Body, "Max"+mark+": hi") || reminder.Body != "Max"+mark+": hi" {
+			t.Errorf("%s: %q, %q, %q", locale, single.Title, burst.Body, reminder.Body)
+		}
+	}
+}

@@ -1,5 +1,6 @@
 // What the call (see lib/media) has to tell the member about its protection and its connection.
 import { t } from '../../../i18n'
+import { frameWorkerDidNotLoad, whenFrameWorkerMissing } from '../../../lib/media/frameWorkerKeep'
 import type { StopReason } from '../../../lib/media/ownClock'
 import { useToastStore } from '../../../stores/toast'
 
@@ -28,8 +29,12 @@ export function announceMediaUnprotected() {
   if (unprotectedAnnounced) return
   unprotectedAnnounced = true
   releaseUnprotected()
-  useToastStore().error(t('voice.mediaUnprotected'))
+  // A file that did not load is not a browser that cannot protect the Talk.
+  const key = frameWorkerDidNotLoad() ? 'voice.frameWorkerMissing' : 'voice.mediaUnprotected'
+  useToastStore().error(t(key))
 }
+
+whenFrameWorkerMissing(announceMediaUnprotected)
 
 // How long the "no media connection" notice stays: it explains something the
 // member cannot fix alone, so it outlives the usual five seconds.
