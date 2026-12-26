@@ -2,7 +2,12 @@
 
 A guest link brings somebody without an account into **one** place of the
 community, for a short time. The person opens the link, reads the rules, types a
-name and is in.
+name and is in. A name that reads as `@everyone` or `@here` is refused.
+
+A reload goes on with the visit. A new tab in a browser that still has one asks
+first: *Continue as …* or *Start new*, which ends the old visit. On a shared
+computer the next person need not be the same one. A closed tab that the browser
+brings back counts as the old tab.
 
 Guest links are on. The administrators can switch them off for the community.
 Links into channels that not every member sees are not released yet.

@@ -703,7 +703,11 @@ details and the limits.
   a form of the messages of their own. What they see hangs on one link to one
   place, and the link counts only while its maker could make it again; this is
   asked every time, not when the link is made. Name and time are the server's;
-  a guest is marked in every payload with a person's name.
+  a guest is marked in every payload with a person's name, and a name that reads
+  as `@everyone` or `@here` is refused. A visit goes on by itself only in the tab
+  that was on it; another tab is asked first and may end it, because on a shared
+  computer it may be somebody else (a closed tab that the browser brings back
+  counts as the old one).
   *Limits.* A link lets in whoever has it, as long as it lives: *Ask me* puts a
   member in between. Nothing proves that a guest is a human or who they are, and
   the interface never says so. A removed or banned person is not recognised in a
