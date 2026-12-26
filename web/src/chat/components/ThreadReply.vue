@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import LifetimeMark from './LifetimeMark.vue'
 import type { Message } from '../../types/domain'
@@ -129,6 +130,7 @@ const { pickerId, editingId, editText } = props.actions
             {{ shownName(reply) }}
           </button>
           <BotBadge v-if="reply.is_bot" :webhook="reply.is_webhook === true" />
+          <GuestMark v-if="reply.is_guest" class="self-center" />
           <span class="text-xs text-mnema-tertiary shrink-0 tabular-nums">{{ formatTime(reply.created_at) }}</span>
           <span v-if="reply.is_edited" class="text-xs text-mnema-tertiary italic">{{ $t('chat.edited') }}</span>
           <LifetimeMark v-if="reply.expires_at" :expires-at="reply.expires_at" />

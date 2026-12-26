@@ -14,8 +14,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 // exportRow is what a test reads back about one export.

@@ -11,14 +11,14 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/opwarn"
-	"github.com/mnema-xyz/talk/v3/internal/portconflict"
-	"github.com/mnema-xyz/talk/v3/internal/s3"
-	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
-	"github.com/mnema-xyz/talk/v3/internal/stunprobe"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/opwarn"
+	"github.com/mnema-xyz/talk/v4/internal/portconflict"
+	"github.com/mnema-xyz/talk/v4/internal/s3"
+	"github.com/mnema-xyz/talk/v4/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v4/internal/stunprobe"
 )
 
 const doctorUsage = `usage: mnema-talk doctor

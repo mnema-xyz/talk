@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/userdata"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/userdata"
 )
 
 func pollVoteFile(ctx context.Context, q db.Querier, user uuid.UUID, limits userdata.Limits) userdata.File {

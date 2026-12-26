@@ -4,12 +4,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
 
 // joinMode says what kind of join it is.
@@ -95,6 +95,7 @@ func (h *Hub) seatVoice(c *Client, ch *core.ChannelInfo, mode joinMode) bool {
 		}
 		return false
 	}
+	h.showTalk(c, ch.ID)
 	if seat.unused != nil { // before the page gets a new one
 		h.endMedia(seat.unused.owner.Load(), ch.ID, seat.unused)
 	}
@@ -112,7 +113,7 @@ func (h *Hub) seatVoice(c *Client, ch *core.ChannelInfo, mode joinMode) bool {
 	}
 	h.enterGroup(c, ch.ID, mode.enter)
 	c.logger().Info("voice join", "user", c.User.Username, "channel", ch.ID, "rejoin", seat.rejoin)
-	h.announceVoiceJoin(c, ch.ID, seat)
+	h.announceVoiceJoin(c, ch.ID, seat, mode.resume)
 	return true
 }
 
@@ -173,12 +174,12 @@ func (h *Hub) finalizeVoiceSeat(c *Client, chID uuid.UUID, mode joinMode, kept *
 	return true
 }
 
-func (h *Hub) announceVoiceJoin(c *Client, chID uuid.UUID, seat voiceSeat) {
+func (h *Hub) announceVoiceJoin(c *Client, chID uuid.UUID, seat voiceSeat, resumed bool) {
 	if seat.rejoin {
 		return
 	}
 	if h.Presence != nil {
-		h.Presence(c.User.ID, chID, true)
+		h.Presence(c.User.ID, chID, true, resumed)
 	}
 	c.emitApplicationEvent(VoiceJoin{Action: "join", ChannelID: chID, User: seat.joined, StartedAt: seat.roomStarted}, false, nil, chID)
 }
@@ -237,21 +238,19 @@ type voiceSeat struct {
 // refuses (telling the client) when the hub is closing or the room is full.
 func (h *Hub) takeSeat(c *Client, ch *core.ChannelInfo, keep bool) (voiceSeat, bool) {
 	key := voiceKey{c.User.ID, ch.ID}
-	limit := ch.UserLimit
-	if h.mayExceedLimit(c, ch) { // before h.mu: it asks the permission cache
-		limit = 0
-	}
-	if limit <= 0 || limit > maxTalkMembers {
-		limit = maxTalkMembers
-	}
+	limit := h.seatLimit(c, ch) // before h.mu: it asks the permission cache
 	class := h.classifySeat(ch.ID)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
 		return voiceSeat{}, false
 	}
-	if h.isVoiceRoomFull(key, limit) {
-		c.logger().Info("voice join refused, room full", "user", c.User.Username, "channel", ch.ID, "limit", limit)
+	if h.leftAloneLocked(c, ch.ID) {
+		c.SendEvent(wire.VoiceKicked{ChannelID: ch.ID, Reason: kickNobodyHere})
+		return voiceSeat{}, false
+	}
+	if limit.full(h.voice[ch.ID]) {
+		c.logger().Info("voice join refused, room full", "user", c.User.Username, "channel", ch.ID, "limit", ch.UserLimit)
 		// The client ends the call on voice_kicked; reason tells it why.
 		c.SendEvent(wire.VoiceKicked{ChannelID: ch.ID, Reason: "room_full"})
 		return voiceSeat{}, false
@@ -264,6 +263,7 @@ func (h *Hub) takeSeat(c *Client, ch *core.ChannelInfo, keep bool) (voiceSeat, b
 		delete(h.grace, key)
 	}
 	h.recordVoiceJoinTimeLocked(key, rejoin, now)
+	h.noteReadsLocked(c, key)
 	// A resuming stay keeps how it was classified at its start: a failed
 	// permission lookup now (which counts as private) must not hide the
 	// whole stay's voice time.
@@ -273,6 +273,7 @@ func (h *Hub) takeSeat(c *Client, ch *core.ChannelInfo, keep bool) (voiceSeat, b
 
 	profile := h.profileLocked(c)
 	h.voice[ch.ID][c.User.ID] = profile
+	h.noteCompanyLocked(ch.ID)
 	c.setVoiceLocked(&key.ch)
 	kept, unused := h.takeMediaLocked(c, key, keep)
 	seat := voiceSeat{
@@ -282,24 +283,6 @@ func (h *Hub) takeSeat(c *Client, ch *core.ChannelInfo, keep bool) (voiceSeat, b
 		roomStarted: h.roomSince[ch.ID],
 	}
 	return seat, true
-}
-
-// mayExceedLimit reports whether c may take a seat in ch beyond its user
-// limit: Disconnect members in that Talk (Administrators and the Owner hold
-// every permission). Only asked for a Talk that has a limit.
-func (h *Hub) mayExceedLimit(c *Client, ch *core.ChannelInfo) bool {
-	if ch.UserLimit <= 0 {
-		return false
-	}
-	snap, ok := h.permSnapshot(ch.ID)
-	return ok && c.can(snap, ch.ID, perm.DisconnectMembers)
-}
-
-// isVoiceRoomFull reports whether limit members have a seat
-// already, and key's is none of them. Callers hold h.mu.
-func (h *Hub) isVoiceRoomFull(key voiceKey, limit int) bool {
-	_, present := h.voice[key.ch][key.user]
-	return !present && len(h.voice[key.ch]) >= limit
 }
 
 func (h *Hub) initVoiceRoomLocked(chID uuid.UUID, now time.Time) {

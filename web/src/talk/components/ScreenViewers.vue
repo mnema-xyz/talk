@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { AvatarUser } from '../../shared/components/presentationTypes'
 // "Eye N" on a screen share: how many in the Talk watch it. Hovering or a
@@ -121,6 +122,7 @@ onUnmounted(() => clearTimeout(hoverTimer))
           >
             <UserAvatar :user="u" size="xs" />
             <span class="truncate font-medium">{{ nameOf(u) }}</span>
+            <GuestMark v-if="u.is_guest" />
           </li>
         </ul>
       </div>

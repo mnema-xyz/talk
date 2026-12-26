@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import { computed } from 'vue'
 import { Activity, Zap, ShieldCheck } from '@lucide/vue'
 import { useVoiceStore } from '../../stores/voice'
@@ -42,7 +43,7 @@ function keyMembers(ids: string[]) {
     const user = id ? room[id] : undefined
     const inRoom = !!user && !seen.has(id)
     seen.add(id)
-    return { key: `${index}:${id}`, name: user ? user.display_name || user.username : t('stats.unknownKeyMember'), inRoom }
+    return { key: `${index}:${id}`, name: user ? user.display_name || user.username : t('stats.unknownKeyMember'), guest: user?.is_guest, inRoom }
   })
 }
 
@@ -168,7 +169,7 @@ const rows = computed<[string, string | number, string?][]>(() => {
                 :key="member.key"
                 :class="['rounded-sm px-1.5 py-0.5 text-xs', member.inRoom ? 'bg-mnema-canvas text-mnema-muted' : 'bg-mnema-danger/12 text-mnema-danger']"
                 :data-in-room="member.inRoom ? 'true' : 'false'"
-              >{{ member.name }}</li>
+              >{{ member.name }}<GuestMark v-if="member.guest" :size="12" class="ml-1 align-text-bottom" /></li>
             </ul>
           </template>
           <span v-else class="text-xs text-mnema-tertiary">{{ $t('stats.noSafetyCode') }}</span>

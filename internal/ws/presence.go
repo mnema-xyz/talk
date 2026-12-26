@@ -1,10 +1,14 @@
 package ws
 
 import (
+	"context"
+	"log/slog"
+	"time"
+
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // StatusOffline is the live status of a user without an open connection.
@@ -28,6 +32,105 @@ func (h *Hub) statusLocked(userID uuid.UUID) string {
 		return auth.PresenceOnline
 	}
 	return auth.PresenceAway
+}
+
+// arriveLocked counts c, which just connected with a freshly read account, for
+// its member's presence. A guest has none. Callers hold h.mu.
+func (h *Hub) arriveLocked(c *Client) {
+	if c.visit != nil {
+		h.guests[c] = struct{}{}
+		_, seated := h.voice[c.visit.Link.Channel][c.User.ID]
+		c.atTalk.Store(seated)
+		return
+	}
+	h.online[c.User.ID]++
+	h.active[c.User.ID]++
+	// The session was just loaded from the database: the freshest profile.
+	h.profiles[c.User.ID] = c.User.Public()
+	// The session was just loaded, so its presence is the latest choice.
+	h.notePresenceLocked(c)
+}
+
+// departLocked takes c out of what arriveLocked counted, and reports whether
+// it was the last connection of its user. Callers hold h.mu.
+func (h *Hub) departLocked(c *Client) (last bool) {
+	id := c.User.ID
+	if c.visit != nil {
+		delete(h.guests, c)
+		for o := range h.guests {
+			if o.User.ID == id {
+				return false
+			}
+		}
+		return true
+	}
+	if !c.idle {
+		if h.active[id]--; h.active[id] <= 0 {
+			delete(h.active, id)
+		}
+	}
+	if h.online[id]--; h.online[id] > 0 {
+		return false
+	}
+	delete(h.online, id)
+	delete(h.chosen, id)
+	delete(h.profiles, id)
+	return true
+}
+
+// forget takes c out of the hub and announces a resulting presence change.
+// A client that is not registered (any more) is left alone.
+func (h *Hub) forget(c *Client) {
+	var before, after string
+	var known, offline, closing bool
+	safego.Locked(&h.mu, func() {
+		if _, known = h.clients[c]; !known {
+			return
+		}
+		before = h.statusLocked(c.User.ID)
+		// Close has recorded last seen for everyone already.
+		closing = h.closed
+		delete(h.clients, c)
+		// The counters go with the entry: a second forget finds no client and
+		// would never correct them, leaving the member online for good.
+		offline = h.departLocked(c)
+		// A clean-up that panicked before it left the room leaves c seated.
+		if cur := c.currentVoice(); cur != nil {
+			h.leaveRoomLocked(c, *cur)
+		}
+		c.shutdown()
+		if offline {
+			h.voiceGate.forget(c.User.ID)
+			h.stageGate.forget(c.User.ID)
+			h.reactionGate.forget(c.User.ID)
+			h.userBudgets.forget(c.User.ID)
+		}
+		after = h.statusLocked(c.User.ID)
+	})
+	if !known {
+		return
+	}
+
+	c.logger().Info("ws disconnected", "user", c.User.Username)
+	switch {
+	case !offline || closing:
+	case c.visit != nil:
+		h.noteGuestsLeft(c.User.ID)
+	default:
+		h.recordLastSeen(c.User.ID)
+	}
+	h.announcePresence(c.User.ID, before, after)
+}
+
+func (h *Hub) recordLastSeen(ids ...uuid.UUID) {
+	if h.DB == nil || len(ids) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := h.DB.Exec(ctx, `UPDATE users SET last_seen_at = NOW() WHERE id = ANY($1)`, ids); err != nil {
+		slog.Warn("record last seen", "users", len(ids), "err", err)
+	}
 }
 
 // announcePresence tells everyone about a changed live status.

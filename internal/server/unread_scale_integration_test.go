@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
 )
 
 // The unread design must not cost the server more as the community grows:

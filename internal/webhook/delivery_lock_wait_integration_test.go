@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
 )
 
 // Lane 7 of the defect hunt, probe of the shape of H-L7-06: recordDelivery

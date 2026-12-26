@@ -385,7 +385,7 @@ func expandBody(body []byte) []byte {
 	return out
 }
 
-var canaryWord = regexp.MustCompile(`zq[a-z]{10}`)
+var canaryWord = regexp.MustCompile(`zq[a-z]{10}|\b77[0-9]{5}`)
 var uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 
 // check records the words an observer saw and every leak in one answer.
@@ -513,6 +513,13 @@ func (s *canarySweep) report(t *testing.T) {
 	}
 	if len(missed) > len(s.w.words)/4 {
 		t.Errorf("the control reached too few Staff words")
+	}
+	// Both public totals must be found where they belong, or their absence
+	// elsewhere proves nothing (the private one is in no answer at all).
+	for word, c := range s.w.words {
+		if what := s.w.wordWhat[word]; c == clsTotals && what != "insider private talk time" && !s.found["insider"][word] {
+			t.Errorf("insider never got their own %s", what)
+		}
 	}
 	for key, id := range canaryKnownLeaks {
 		if !s.known[key] && (s.deep || !canaryKnownDeepOnly[key]) {

@@ -13,8 +13,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events"
 )
 
 // Cycle tests (lane 8, brief: "many rounds of join and leave, connect and
@@ -60,7 +60,7 @@ func hubSizes(h *Hub) map[string]int {
 	s["chosen"], s["profiles"], s["voice"] = len(h.chosen), len(h.profiles), len(h.voice)
 	s["rooms"], s["grace"], s["voiceSince"] = len(h.rooms), len(h.grace), len(h.voiceSince)
 	s["seatClasses"], s["voiceMute"], s["roomSince"] = len(h.seatClasses), len(h.voiceMute), len(h.roomSince)
-	s["kept"] = len(h.kept)
+	s["kept"], s["guestReads"] = len(h.kept), len(h.guestReads)
 	h.mu.RUnlock()
 	s["groups"] = h.groups.Len()
 	lock := func(name string, f func() int) { s[name] = f() }

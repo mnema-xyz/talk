@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/setupcheck"
 )
 
 // syncBuffer is a log sink the test can read while the logger still writes.

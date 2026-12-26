@@ -2,53 +2,56 @@ package server
 
 import (
 	"context"
-	"errors"
-	"github.com/mnema-xyz/talk/v3/internal/chat/expiry"
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/chat/expiry"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
 	"log/slog"
 	"net"
 	"net/url"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/auth/account"
-	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
-	"github.com/mnema-xyz/talk/v3/internal/auth/memberadmin"
-	"github.com/mnema-xyz/talk/v3/internal/automod"
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	"github.com/mnema-xyz/talk/v3/internal/chat"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/communityevents"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/discordimport"
-	"github.com/mnema-xyz/talk/v3/internal/emoji"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/gateway"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/later"
-	"github.com/mnema-xyz/talk/v3/internal/linkpreview"
-	"github.com/mnema-xyz/talk/v3/internal/mailer"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/memlimit"
-	"github.com/mnema-xyz/talk/v3/internal/moderation"
-	"github.com/mnema-xyz/talk/v3/internal/onboarding"
-	"github.com/mnema-xyz/talk/v3/internal/opwarn"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/poll"
-	"github.com/mnema-xyz/talk/v3/internal/push"
-	"github.com/mnema-xyz/talk/v3/internal/roles"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/secretbox"
-	"github.com/mnema-xyz/talk/v3/internal/slash"
-	"github.com/mnema-xyz/talk/v3/internal/slashcmd"
-	"github.com/mnema-xyz/talk/v3/internal/ssrf"
-	"github.com/mnema-xyz/talk/v3/internal/update"
-	"github.com/mnema-xyz/talk/v3/internal/webhook"
-	"github.com/mnema-xyz/talk/v3/internal/wiki"
-	"github.com/mnema-xyz/talk/v3/internal/ws"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/auth/account"
+	"github.com/mnema-xyz/talk/v4/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v4/internal/auth/memberadmin"
+	"github.com/mnema-xyz/talk/v4/internal/automod"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/chat"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/discordimport"
+	"github.com/mnema-xyz/talk/v4/internal/emoji"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/gateway"
+	"github.com/mnema-xyz/talk/v4/internal/guest"
+	"github.com/mnema-xyz/talk/v4/internal/guestchat"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/later"
+	"github.com/mnema-xyz/talk/v4/internal/linkpreview"
+	"github.com/mnema-xyz/talk/v4/internal/mailer"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/memlimit"
+	"github.com/mnema-xyz/talk/v4/internal/moderation"
+	"github.com/mnema-xyz/talk/v4/internal/onboarding"
+	"github.com/mnema-xyz/talk/v4/internal/opwarn"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/poll"
+	"github.com/mnema-xyz/talk/v4/internal/push"
+	"github.com/mnema-xyz/talk/v4/internal/roles"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/secretbox"
+	"github.com/mnema-xyz/talk/v4/internal/slash"
+	"github.com/mnema-xyz/talk/v4/internal/slashcmd"
+	"github.com/mnema-xyz/talk/v4/internal/ssrf"
+	"github.com/mnema-xyz/talk/v4/internal/sysnotice"
+	"github.com/mnema-xyz/talk/v4/internal/talknotice"
+	"github.com/mnema-xyz/talk/v4/internal/update"
+	"github.com/mnema-xyz/talk/v4/internal/webhook"
+	"github.com/mnema-xyz/talk/v4/internal/wiki"
+	"github.com/mnema-xyz/talk/v4/internal/ws"
 )
 
 // The hub ties each WebSocket to its session through this; without it a
@@ -85,8 +88,11 @@ type components struct {
 	account  *account.API
 	chatH    *chat.Handler
 	rolesH   *roles.Handler
+	guests   *guest.API
+	guestsIn *guestchat.API
 	importH  *discordimport.Handler
 	onboardH *onboarding.Handler
+	noticeH  *sysnotice.Handler
 	mediaH   *media.Handler
 	emojiH   *emoji.Handler
 	modH     *moderation.Handler
@@ -99,6 +105,7 @@ type components struct {
 	secrets *secretbox.Box
 
 	pushH           *push.Handler
+	talkNotices     *talknotice.Watcher
 	later           *later.Service
 	expiry          *expiry.Sweeper
 	eventsH         *communityevents.Handler
@@ -194,7 +201,9 @@ func (c *components) newCore() {
 		},
 	})
 	media.StartAvatarReencode(c.ctx, d.DB, d.Store, cfg.S3Bucket, &audit.Log{DB: d.DB}, c.pub)
+	c.newGuests()
 	c.wirePersonalData()
+	c.startGuestCleanUp()
 }
 
 // newMail builds the SMTP client when configured and hands it to the account
@@ -254,7 +263,11 @@ func (c *components) newBots() {
 		}
 		hub.SetBotStatus(id, status, act)
 	}
-	c.authH.OnAccountEnded = gw.RevokeUser
+	c.authH.OnAccountEnded = func(id uuid.UUID) {
+		gw.RevokeUser(id)
+		c.guests.AccountEnded(id)
+	}
+	c.authH.OnRemoved = c.guests.Removed
 	c.cmds.Deliver = gw
 	c.cmds.AllowSend = c.botAuthn.AllowSend
 	c.cmds.Messages = c.chatH.BotMessages()
@@ -275,47 +288,6 @@ func (c *components) addTap(f func(ch uuid.UUID, ev events.Event)) {
 		}
 		f(ch, ev)
 	}
-}
-
-// newPush builds Web Push: the key pair, the sender, the handler for the
-// devices API and, when push is on, the delivery service that taps the hub's
-// events. Requests go only to push services, through the SSRF-guarded client
-// that allows public addresses alone.
-func (c *components) newPush() error {
-	cfg := c.cfg
-	var pusher later.Notifier
-	h := push.Handler{DB: c.d.DB, Sessions: c.sessions, Enabled: cfg.PushEnabled, PreviewsAllowed: cfg.PushPreviews == "user"}
-	if cfg.PushEnabled {
-		keys, err := push.LoadKeys(c.ctx, c.d.DB, c.secrets)
-		if errors.Is(err, push.ErrKeyUnreadable) {
-			// The stored key pair is kept: restoring the key brings push back
-			// with every subscription intact.
-			slog.Error("push: DISABLED. The stored VAPID private key cannot be opened with the configured DATA_KEY / DATA_KEY_PREVIOUS. Restore the DATA_KEY the server ran with before (or set it as DATA_KEY_PREVIOUS next to the new DATA_KEY) and restart; the stored key pair was not touched", "err", err)
-			h.Enabled = false
-			c.pushH = push.NewHandler(h)
-			c.newLater(nil)
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		client := c.d.PushClient
-		if client == nil {
-			client = ssrf.NewClient(ssrf.NewDialer(&ssrf.Policy{}), 10*time.Second)
-		}
-		svc := &push.Service{
-			DB: c.d.DB, Names: c.d.Names, Perms: c.permSvc, Previews: h.PreviewsAllowed, Burst: c.d.PushBurst,
-			Sender: &push.Sender{Keys: keys, Subject: push.Subject(cfg.PushVAPIDSubject, cfg.PublicURL), HTTP: client},
-		}
-		c.addTap(svc.Observe)
-		c.addDMTap(svc.Observe) // conversations reach no webhook or bot, only push to their members
-		safego.Go("push_service", safego.Crash, func() { svc.Run(c.ctx) })
-		h.Keys, h.Service = keys, svc
-		pusher = svc
-	}
-	c.pushH = push.NewHandler(h)
-	c.newLater(pusher)
-	return nil
 }
 
 // newSystem builds the admin System tab's handler, its ops sampler and, when

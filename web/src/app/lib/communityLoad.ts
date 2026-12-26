@@ -1,4 +1,5 @@
 import { useBlocksStore } from '../../stores/blocks'
+import { useSystemNoticesStore } from '../../stores/systemNotices'
 import type { useChatStore } from '../../stores/chat'
 import { within } from '../../shared/lib/within'
 
@@ -10,6 +11,8 @@ export const COMMUNITY_WAIT_MS = 10_000
 
 /** Reads what the signed-in member needs to see the community, all at once. */
 export function loadCommunityData(chat: ReturnType<typeof useChatStore>): Promise<unknown> {
+  // Not waited for: it may have to ask first what the server can do, and nothing on the screen depends on it.
+  void useSystemNoticesStore().load()
   return within(Promise.all([
     chat.fetchChannels(),
     chat.fetchMembers(),

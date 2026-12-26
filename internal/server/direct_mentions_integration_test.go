@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 )
 
 // directMentionsFrame is the part of a message_create payload a client reads

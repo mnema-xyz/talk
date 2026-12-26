@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { beforeAll, describe, it, expect, vi, beforeEach } from 'vitest'
 
 const boot = vi.hoisted(() => {
   const app = { use: vi.fn<(plugin: unknown) => unknown>(), directive: vi.fn<(name: string, value: unknown) => unknown>(), mount: vi.fn<(selector: string) => void>() }
@@ -9,6 +9,27 @@ const boot = vi.hoisted(() => {
 vi.mock('vue', async importOriginal => ({ ...await importOriginal<typeof import('vue')>(), createApp: boot.createApp }))
 vi.mock('pinia', async importOriginal => ({ ...await importOriginal<typeof import('pinia')>(), createPinia: () => boot.pinia }))
 vi.mock('./i18n', () => ({ i18nPlugin: boot.plugin, browserLocale: boot.browserLocale, setLocale: boot.setLocale, t: (key: string) => key }))
+vi.mock('./i18n/messages', () => ({}))
+vi.mock('./App.vue', () => ({ default: { name: 'App' } }))
+vi.mock('./talk/components/DesktopGamingOverlay.vue', () => ({ default: { name: 'DesktopGamingOverlay' } }))
+vi.mock('./app/components/DesktopSelector.vue', () => ({ default: { name: 'DesktopSelector' } }))
+vi.mock('./guest/components/GuestApp.vue', () => ({ default: { name: 'GuestApp' } }))
+vi.mock('./style.css', () => ({}))
+vi.mock('./guest/guest.css', () => ({}))
+vi.mock('@fontsource/inter/400.css', () => ({}))
+vi.mock('@fontsource/inter/500.css', () => ({}))
+vi.mock('@fontsource/inter/600.css', () => ({}))
+vi.mock('@fontsource/inter/700.css', () => ({}))
+vi.mock('@fontsource/jetbrains-mono/400.css', () => ({}))
+vi.mock('@fontsource/jetbrains-mono/500.css', () => ({}))
+
+// main.ts imports its entry on demand, so without this the first test would pay
+// for transforming the members' whole app inside its own time limit, and a test
+// that times out leaves an import behind that mounts into the next one.
+beforeAll(async () => {
+  document.body.innerHTML = '<div id="app"></div>'
+  await import('./memberBoot')
+}, 60_000)
 
 beforeEach(() => {
   vi.resetModules()
@@ -74,5 +95,11 @@ describe('browser application entry', () => {
     await expect(import('./main')).rejects.toThrow('missing application root')
     expect(boot.setLocale).toHaveBeenCalledWith('en')
     expect(boot.app.mount).toHaveBeenCalledOnce()
+  })
+  it('routes /j/{code} to the standalone guest entry without loading App.vue or Pinia', async () => {
+    vi.stubGlobal('location', new URL('https://community.example/j/x7Kp2mQa'))
+    await import('./main')
+    expect(boot.createApp).toHaveBeenCalledWith((await import('./guest/components/GuestApp.vue')).default)
+    expect(boot.app.use).not.toHaveBeenCalledWith(boot.pinia)
   })
 })

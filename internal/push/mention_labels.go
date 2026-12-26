@@ -5,22 +5,30 @@ import (
 	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/mention"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/mention"
 )
 
-// mentionLabels maps the lower-cased usernames mentioned in content to the
-// members' display names, so a push reads "@Mnemo" and not "@bot-3f9a...".
-// Members without a display name, and any read failure, leave the username.
-func mentionLabels(ctx context.Context, q db.Querier, content string) map[string]string {
+// mentioned is a person mentioned in a message by their username.
+type mentioned struct {
+	Username, Name string
+	Guest          bool
+}
+
+type mentionedPeople []mentioned
+
+// mentionedNames reads the display names of the people mentioned in content,
+// so a push reads "@Mnemo" and not "@bot-3f9a...". People without a display
+// name, and any read failure, leave the username.
+func mentionedNames(ctx context.Context, q db.Querier, content string) mentionedPeople {
 	names := mention.Names(content)
 	if len(names) == 0 {
 		return nil
 	}
-	var out map[string]string
-	rows, err := q.Query(ctx, `SELECT lower(username), display_name FROM users WHERE lower(username) = ANY($1) AND display_name <> ''`, names)
+	var out mentionedPeople
+	rows, err := q.Query(ctx, `SELECT lower(username), display_name, is_guest FROM users WHERE lower(username) = ANY($1) AND display_name <> ''`, names)
 	if err == nil {
-		out, err = collectLabels(rows)
+		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[mentioned])
 	}
 	if err != nil {
 		slog.Warn("push: load mention names", "err", err)
@@ -29,14 +37,14 @@ func mentionLabels(ctx context.Context, q db.Querier, content string) map[string
 	return out
 }
 
-func collectLabels(rows pgx.Rows) (map[string]string, error) {
-	pairs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (p [2]string, err error) {
-		err = row.Scan(&p[0], &p[1])
-		return p, err
-	})
-	out := make(map[string]string, len(pairs))
-	for _, p := range pairs {
-		out[p[0]] = p[1]
+// labels maps the lower-cased usernames to what a push in locale shows.
+func (m mentionedPeople) labels(locale string) map[string]string {
+	out := make(map[string]string, len(m))
+	for _, p := range m {
+		out[p.Username] = p.Name
+		if p.Guest {
+			out[p.Username] = personName(locale, p.Name, true)
+		}
 	}
-	return out, err
+	return out
 }

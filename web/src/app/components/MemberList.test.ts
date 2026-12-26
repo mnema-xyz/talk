@@ -4,9 +4,11 @@ import { setActivePinia, createPinia } from 'pinia'
 import MemberList from './MemberList.vue'
 import MemberRow from './MemberRow.vue'
 import ContextMenu from '../../shared/components/ContextMenu.vue'
+import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useVoiceStore } from '../../stores/voice'
 import { usePermissionsStore } from '../../stores/permissions'
+import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { categoryFixture, channelFixture, fixtureId, userFixture, voiceUserFixture } from '../../test-fixtures.fixture'
 import { setLocale } from '../../i18n'
 import type { Role } from '../../types/domain'
@@ -85,10 +87,27 @@ describe('MemberList', () => {
   it('shows activity totals for members but not for bots', () => {
     const helper = { ...userFixture({ id: fixtureId(6), username: 'helper', display_name: 'Helper', message_count: 7 }), is_bot: true }
     const w = setup()
-    useChatStore().members = [owner, ann, helper]
+    useChatStore().members = [owner, { ...ann, voice_seconds: 0, message_count: 0 }, helper]
     return w.vm.$nextTick().then(() => {
       expect(w.find('[data-member="ann"] [data-testid="activity-stats"]').exists()).toBe(true)
       expect(w.find('[data-member="helper"] [data-testid="activity-stats"]').exists()).toBe(false)
     })
+  })
+  it('leaves the place of totals it was not given empty, and every place while the community shows none', async () => {
+    const w = setup()
+    const server = useServerFeaturesStore()
+    server.list = ['profile.activity_privacy']
+    server.loaded = true
+    // Cy is the viewer: their own none is shown as such.
+    useAuthStore().user = cy
+    useChatStore().members = [{ ...ann, message_count: 3 }, bob, cy]
+    await w.vm.$nextTick()
+    const stats = () => w.findAll('[data-testid="activity-stats"]')
+    expect(stats()).toHaveLength(2)
+    expect(w.get('[data-member="cy"] [data-testid="activity-stats"]').text()).toBe('0')
+    expect(w.get('[data-member="bob"]').text()).not.toMatch(/\d/)
+    usePermissionsStore().info = { owner: false, permissions: 0, max_upload_mb: 50, role_ids: [], top_position: 0, catalog: [], channels: [], activity_stats_enabled: false }
+    await w.vm.$nextTick()
+    expect(stats()).toHaveLength(0)
   })
 })

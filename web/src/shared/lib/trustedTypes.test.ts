@@ -101,6 +101,45 @@ describe.each([
     }
   })
 
+  it('accepts only the single frame worker blob this module fetched and built itself', async () => {
+    vi.stubEnv('DEV', false)
+    vi.stubEnv('PROD', true)
+    stubTrustedTypes(APP_POLICIES)
+    const mod = await load()
+    expect('keepOwnWorkerBlob' in mod).toBe(false)
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response('self.onmessage = () => {}', {
+      status: 200,
+      headers: { 'content-type': 'text/javascript; charset=utf-8' },
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const revoke = vi.spyOn(URL, 'revokeObjectURL')
+
+    const first = await mod.keepOwnWorkerScript('/assets/mediaFrameWorker-a.js')
+    expect(first).toMatch(/^blob:/)
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${window.location.origin}/assets/mediaFrameWorker-a.js`,
+      expect.objectContaining({ redirect: 'error', credentials: 'same-origin', signal: expect.any(AbortSignal) }),
+    )
+    expect(mod.ownScriptUrl(first!)).toEqual({ policy: 'mnema-script-url', url: first })
+    expect(() => mod.ownScriptUrl(`blob:${window.location.origin}/other`)).toThrow(/another origin/)
+    expect(() => mod.ownScriptUrl('blob:https://evil.example/11111111-1111-1111-1111-111111111111')).toThrow(/another origin/)
+
+    // Replacing revokes and forgets the previous blob so at most one is ever trusted.
+    const second = await mod.keepOwnWorkerScript('/assets/mediaFrameWorker-b.js')
+    expect(second).toMatch(/^blob:/)
+    expect(second).not.toBe(first)
+    expect(revoke).toHaveBeenCalledWith(first)
+    expect(() => mod.ownScriptUrl(first!)).toThrow(/another origin/)
+    expect(mod.ownScriptUrl(second!)).toEqual({ policy: 'mnema-script-url', url: second })
+
+    // Dropping a mismatched address keeps the live blob; dropping the live one revokes and forgets it.
+    mod.forgetOwnWorkerBlob(first!)
+    expect(mod.ownScriptUrl(second!)).toEqual({ policy: 'mnema-script-url', url: second })
+    mod.forgetOwnWorkerBlob(second!)
+    expect(revoke).toHaveBeenCalledWith(second)
+    expect(() => mod.ownScriptUrl(second!)).toThrow(/another origin/)
+  })
+
   it('refuses another origin, data: and blob:', async () => {
     const ownScriptUrl = await policy()
     for (const url of [
@@ -121,5 +160,118 @@ describe('the production build', () => {
     stubTrustedTypes(APP_POLICIES)
     const { ownScriptUrl } = await load()
     expect(() => ownScriptUrl('/src/lib/media/mediaFrameWorker.ts?worker_file&type=module')).toThrow(/not one of the app's own/)
+  })
+
+  it('refuses non-asset, cross-origin and malformed URLs before fetching', async () => {
+    vi.stubEnv('DEV', false)
+    stubTrustedTypes(APP_POLICIES)
+    const { keepOwnWorkerScript } = await load()
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    for (const bad of [
+      'https://evil.example/assets/worker.js',
+      '/api/media/evil.js',
+      '/sw.js',
+      '/assets/../api/evil.js',
+      'blob:https://evil.example/123',
+      'data:text/javascript,1',
+      'http://[invalid',
+    ]) {
+      expect(await keepOwnWorkerScript(bad), bad).toBeNull()
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('refuses redirects, non-200 status, opaque responses, mismatched URLs, non-JS types and empty bodies', async () => {
+    vi.stubEnv('DEV', false)
+    stubTrustedTypes(APP_POLICIES)
+    const { keepOwnWorkerScript } = await load()
+    const createObj = vi.spyOn(URL, 'createObjectURL')
+    const jsHeaders = new Headers({ 'content-type': 'text/javascript; charset=utf-8' })
+    const fakeRes = (over: Record<string, unknown>) => ({
+      status: 200,
+      redirected: false,
+      type: 'basic',
+      url: `${window.location.origin}/assets/worker.js`,
+      headers: jsHeaders,
+      arrayBuffer: async () => new TextEncoder().encode('code').buffer,
+      ...over,
+    })
+    const cases = [
+      fakeRes({ status: 404 }),
+      fakeRes({ status: 204 }),
+      fakeRes({ status: 206 }),
+      fakeRes({ redirected: true }),
+      fakeRes({ type: 'opaque' }),
+      fakeRes({ type: 'opaqueredirect' }),
+      fakeRes({ url: 'https://captive.example/login.html' }),
+      fakeRes({ url: `${window.location.origin}/login` }),
+      fakeRes({ url: 'http://[bad' }),
+      fakeRes({ headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }) }),
+      fakeRes({ headers: new Headers({ 'content-type': 'text/html; note="text/javascript"' }) }),
+      fakeRes({ headers: new Headers({ 'content-type': 'text/plain' }) }),
+      fakeRes({ headers: new Headers() }),
+      fakeRes({ arrayBuffer: async () => new ArrayBuffer(0) }),
+    ]
+    for (const response of cases) {
+      vi.stubGlobal('fetch', vi.fn(async () => response))
+      expect(await keepOwnWorkerScript('/assets/worker.js')).toBeNull()
+    }
+    expect(createObj).not.toHaveBeenCalled()
+  })
+
+  it('aborts a stalled worker fetch or body read at the time limit', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubEnv('DEV', false)
+      stubTrustedTypes(APP_POLICIES)
+      const { keepOwnWorkerScript, WORKER_FETCH_TIMEOUT_MS } = await load()
+      vi.stubGlobal('fetch', vi.fn((_u: RequestInfo | URL, init?: RequestInit) => new Promise((_r, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true })
+      })))
+      const stalledHeaders = keepOwnWorkerScript('/assets/worker.js')
+      await vi.advanceTimersByTimeAsync(WORKER_FETCH_TIMEOUT_MS + 1)
+      expect(await stalledHeaders).toBeNull()
+
+      vi.stubGlobal('fetch', vi.fn(async () => ({
+        status: 200,
+        redirected: false,
+        type: 'basic',
+        url: `${window.location.origin}/assets/worker.js`,
+        headers: new Headers({ 'content-type': 'application/javascript' }),
+        arrayBuffer: () => new Promise<ArrayBuffer>(() => {}),
+      })))
+      const stalledBody = keepOwnWorkerScript('/assets/worker.js')
+      await vi.advanceTimersByTimeAsync(WORKER_FETCH_TIMEOUT_MS + 1)
+      expect(await stalledBody).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancels an in-flight fetch when forgotten and works under the desktop custom scheme', async () => {
+    vi.stubEnv('DEV', false)
+    vi.stubGlobal('location', new URL('mnema://localhost/c/1'))
+    stubTrustedTypes(APP_POLICIES)
+    const { keepOwnWorkerScript, forgetOwnWorkerBlob, ownScriptUrl } = await load()
+    let finish!: (res: Response) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { finish = resolve })))
+    const pending = keepOwnWorkerScript('/assets/worker.js')
+    forgetOwnWorkerBlob()
+    finish(new Response('code', { status: 200, headers: { 'content-type': 'text/javascript' } }))
+    expect(await pending).toBeNull()
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      status: 200,
+      redirected: false,
+      type: 'basic',
+      url: 'mnema://localhost/assets/worker.js',
+      headers: new Headers({ 'content-type': 'text/javascript' }),
+      arrayBuffer: async () => new TextEncoder().encode('code').buffer,
+    })))
+    const kept = await keepOwnWorkerScript('/assets/worker.js')
+    expect(kept).toMatch(/^blob:/)
+    expect(ownScriptUrl(kept!)).toEqual({ policy: 'mnema-script-url', url: kept })
+    forgetOwnWorkerBlob()
   })
 })

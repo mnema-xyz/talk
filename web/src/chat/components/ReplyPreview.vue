@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { ReplyPreview } from '../../types/domain'
 import { computed } from 'vue'
@@ -51,6 +52,7 @@ const name = computed(() => (props.reply ? shownName(props.reply) : '') || t('ch
       <UserAvatar :user="reply" size="xxs" />
       <span class="font-semibold text-mnema-muted shrink-0 max-w-[40%] truncate">{{ name }}</span>
       <BotBadge v-if="reply.is_bot" :webhook="reply.is_webhook === true" />
+      <GuestMark v-if="reply.is_guest" :size="12" />
       <button
         type="button"
         class="reply-preview-jump flex items-center gap-1 min-w-0 text-left text-mnema-tertiary hover:text-mnema-text transition-colors cursor-pointer"

@@ -70,6 +70,7 @@ General rules:
 | `PUBLIC_URL` | `http://localhost:8080` | **The one address you must set**: the absolute `http(s)` URL browsers use. `https://` turns on `Secure` and `__Host-` cookies. Trailing slash and default ports are dropped so it matches the browser's `Origin`. Several defaults follow from it, see [what `PUBLIC_URL` sets](#public_url-and-secure-cookies). |
 | `CORS_ALLOWED_ORIGINS` | `PUBLIC_URL` | Comma-separated origins allowed for API and WebSocket requests (CSRF origin check). Add `http://localhost:3000` for the Vite dev server. |
 | `TRUSTED_PROXY_CIDRS` | `127.0.0.0/8,::1/128` (compose: the same) | CIDRs or IPs whose `X-Forwarded-For` is trusted. Each entry must parse. See [Reverse proxy](#reverse-proxy-and-trusted_proxy_cidrs). |
+| `HSTS_INCLUDE_SUBDOMAINS` | `false` | `true` adds `includeSubDomains` to the HSTS header, so browsers also use HTTPS for every name below this host's name, for two years. Read [HSTS](#hsts-and-other-services-on-your-domain) before turning it on. |
 | `PORT` | `8080` | HTTP port, 1–65535. In compose the container always listens on 8080; `PORT` there is the **host** port of the mapping. |
 | `BIND_ADDR` | `127.0.0.1` in development and test, else `0.0.0.0` | Listen address (outside compose). `APP_ENV=development` and `test` refuse any non-loopback address. |
 | `PUBLISH_ADDR` | `127.0.0.1` | Compose only: host address the app port is published on. |
@@ -123,6 +124,8 @@ General rules:
 | `MEDIA_RETENTION_DAYS` | `0` | `0` = never delete media automatically. A positive number deletes media older than that many days. Negative values are rejected. |
 | `EDIT_HISTORY_RETENTION_DAYS` | `0` | `0` = keep the earlier versions of edited messages (at most 50 per message; members with Manage messages can read them). A positive number deletes versions replaced longer ago than that many days. Negative values are rejected. |
 | `AUDIT_RETENTION_DAYS` | `0` | `0` = keep the audit log forever. A positive number deletes entries older than that many days (checked every six hours); see [moderation](moderation.md#immutability-and-retention). Negative values are rejected. |
+| `GUEST_RETENTION_DAYS` | `0` | `0` = keep the visits of guests (name, times, messages) until somebody deletes them. A positive number erases visits that ended that many days ago; an open report holds one at most 30 days after the visit. Negative values are rejected. See [guests](guests.md). |
+| `GUEST_ADDRESS_DAYS` | `7` | Days a guest's network address is kept after the visit, shown only to the Owner; `0` = never stored, at most `30`. While a report about the guest is open it stays up to 30 days. |
 | `LINK_PREVIEWS_ENABLED` | `true` | The server fetches public pages for link cards (never private addresses); linked sites see the server's IP. |
 | `PUSH_ENABLED` | `true` | Web Push notifications for members' devices while Mnema Talk is closed ([Web Push](#web-push-and-the-installable-app)). `false` turns them off: no key, no subscriptions API, nothing sent. |
 | `PUSH_PREVIEWS` | `user` | `user`: each member chooses whether a push carries the start of the message (default on); `off`: pushes never carry message text. Any other value is rejected at startup. |
@@ -297,6 +300,62 @@ untrusted hop). Rate limits and the login lockout depend on that address.
   and staging refuse to start when a trusted range is wider than an IPv4
   `/24` or an IPv6 `/64` and the listener is not loopback. Other environments
   still log that warning.
+
+### HSTS and other services on your domain
+
+In production (and over TLS, or behind a trusted proxy that reports HTTPS) the
+server sends `Strict-Transport-Security: max-age=63072000`: a browser that has
+visited the app once uses only HTTPS for **this host** for two years, whatever
+address it is given. That is the default and has no switch.
+
+`HSTS_INCLUDE_SUBDOMAINS=true` adds `includeSubDomains`. Browsers then also use
+only HTTPS for every name **below this host's name** (the host that sent the
+header, not the domain above it), for two years. The app has no switch to take
+it back from people who already visited: only their next HTTPS response from the
+host replaces what the browser stored, and a response with `max-age=0` would
+remove it. What `includeSubDomains` reaches depends on where the app runs:
+
+| The app runs on | `includeSubDomains` covers |
+|---|---|
+| `talk.example.com` | names below `talk.example.com` (`a.talk.example.com`): usually nothing else |
+| `example.com` | **every** name below `example.com`: `nas.example.com`, `printer.example.com`, a test site on plain HTTP |
+
+Turn it on only if every name it would cover serves valid HTTPS. It is off by
+default because a service on such a name that only speaks HTTP stops working
+in every browser that has visited the app, and cannot be fixed on the server side
+of that service.
+
+**After an update from a version without this setting.** Those versions (3.3.32
+is one of them) always sent `includeSubDomains`, so browsers that visited the app
+have stored the rule for the names below its host. Updating the server is what
+takes it back: a browser replaces what it
+stored for the host with each HTTPS response that carries the header. After the
+update, the next visit to the app drops the subdomain part of that browser's
+entry, and `max-age` runs on from that visit. A browser that does not visit
+again keeps the old entry until it expires, at most two years after its last
+visit. What you can do:
+
+- Nothing, if no other service on a name below the app's host needs plain HTTP.
+- If one does and it matters now: ask the affected people to open the app once
+  (that already fixes it), or to delete the entry for the host in their browser
+  (Chrome: `chrome://net-internals/#hsts`, "Delete domain security policies";
+  Firefox and Safari: forget the site / clear its data).
+- To keep the old behaviour, set `HSTS_INCLUDE_SUBDOMAINS=true`.
+
+The header carries no `preload` directive, so nothing is stored in a browser's
+built-in list.
+
+**Your compose file must pass the setting on.** `docker compose pull` does not
+change your `docker-compose.yml`, and a variable in `.env` only reaches the app
+when the compose file lists it. The current root `docker-compose.yml` and the
+four files in `deploy/platforms/` have the line; an older file, or one you wrote
+yourself, does not, and `HSTS_INCLUDE_SUBDOMAINS=true` in its `.env` is then
+silently ignored. Add this to the app's `environment:` list (next to
+`TRUSTED_PROXY_CIDRS`):
+
+```yaml
+      - HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-false}
+```
 
 ### `PUBLIC_URL` and Secure cookies
 
@@ -697,6 +756,10 @@ and the relay hands their media to the voice server on the same machine.
 | `auto` (default) | Runs while `WEBRTC_TURN_URLS` is empty. As soon as you configure an external TURN server (coturn), the built-in relay stays off, so an installation that already has one behaves exactly as before. |
 | `on` | Always runs. With `WEBRTC_TURN_URLS` set too, members are offered both servers and the browser takes whichever connects (the server logs this at startup). |
 | `off` | Never runs. |
+
+**Guests** ([guest links](guests.md)) are only ever offered this
+relay, never an external one. With only an external relay a guest behind a strict
+network gets no sound; `on` runs both.
 
 **What to forward.** The relay port (`WEBRTC_BUILTIN_TURN_PORT`, default
 `3479`) on **both UDP and TCP** to the host, besides the media range
@@ -1275,7 +1338,7 @@ committed statement and public key.
   the optional features this build has, so a newer web app can hide what an
   older server lacks. In 1.1 it holds `blocks`, `dm`, `reports`, `saved`,
   `forward`, `search.filters.v2`, `threads.follow`, `slash.builtins`, `profile.banner` and `profile.avatar_remove`;
-  1.2 adds `search.filters.v3`, `talks.lobby`, `status.expiry`, `reminders`, `messages.scheduled`, `polls.anonymous`, `channels.auto_delete`, `automod`, `moderation.history`, `ops.status`, `import.discord`, `talks.stage`, `talks.reactions`, `channels.forum`, `events`, `notify.levels.v2` and `dm.v2`; later releases add `events.roles`, `events.recurrence`, `wiki`, `messages.nonce`, `reports.open_count`, `messages.lifetime`, `channels.auto_delete.v2` and `invites.member`;
+  1.2 adds `search.filters.v3`, `talks.lobby`, `status.expiry`, `reminders`, `messages.scheduled`, `polls.anonymous`, `channels.auto_delete`, `automod`, `moderation.history`, `ops.status`, `import.discord`, `talks.stage`, `talks.reactions`, `channels.forum`, `events`, `notify.levels.v2` and `dm.v2`; later releases add `events.roles`, `events.recurrence`, `wiki`, `messages.nonce`, `reports.open_count`, `messages.lifetime`, `channels.auto_delete.v2`, `invites.member`, `profile.activity_privacy` and `notices.system`;
   names never change meaning ([api-stability.md](api-stability.md)). A 1.0.x
   server sends no list. Storage is checked live, with one `HEAD` on the bucket
   at most every 10 s; it counts as down after two failed probes in a row, so a
@@ -1716,7 +1779,8 @@ Counters only go up (use `rate()` or `increase()`); gauges are current values.
 | `mnema_http_requests_total{route,class}` | counter | Requests by chi route pattern (`/api/channels/{channelID}/messages`) and status class `1xx`..`5xx`. Unknown paths are `unmatched`. |
 | `mnema_http_request_duration_seconds{route}` | histogram | Latency per route pattern (WebSocket upgrades are counted but not timed). |
 | `mnema_http_requests_in_flight` | gauge | Requests being served now. |
-| `mnema_ratelimit_hits_total{limiter}` | counter | Requests refused with 429 (503 when the shared places of a bound on requests in flight are taken), by limiter: `api_user` (600 a minute per member for requests that change something), `api_user_read` (3000 a minute per member for GET, HEAD and OPTIONS; reads have their own budget so browsing never uses up what a member may post), `upload`, `upload_parallel` (uploads in flight, see `APP_MEM_LIMIT`), `large_body` (JSON bodies above 64 KB in flight: 8 per address, 32 in total), `link_preview`, `poll_create` (10 a minute), `poll_vote`, `pin` (60 pins or unpins a minute), `emoji_upload` (10 per 10 minutes), `edit_history`, `export_download`, `dm_start` (new conversations), `block`, `report`, `saved`, `forward`, `thread_follow`, `slash_nick`, `test_mail`, `wiki`, `talk`, `talk_create`, `event_comment`, `later_change`, `self_roles`, `discord_import`, `connection_probe`, `speed_test` and `speed_test_ip`, `auth_options`, the bot, webhook, gateway, push, e-mail, password-reset, invite-preview and community-icon limiters, `ws_user`, `ws_ip` and `ws_report`, and `other` for the few without a name. |
+| `mnema_ratelimit_hits_total{limiter}` | counter | Requests refused with 429 (503 when the shared places of a bound on requests in flight are taken), by limiter: `api_user` (600 a minute per member for requests that change something), `api_user_read` (3000 a minute per member for GET, HEAD and OPTIONS; reads have their own budget so browsing never uses up what a member may post), `upload`, `upload_parallel` (uploads in flight, see `APP_MEM_LIMIT`), `large_body` (JSON bodies above 64 KB in flight: 8 per address, 32 in total), `link_preview`, `poll_create` (10 a minute), `poll_vote`, `pin` (60 pins or unpins a minute), `emoji_upload` (10 per 10 minutes), `edit_history`, `export_download`, `dm_start` (new conversations), `block`, `report`, `saved`, `forward`, `thread_follow`, `slash_nick`, `test_mail`, `wiki`, `talk`, `talk_create`, `event_comment`, `later_change`, `self_roles`, `discord_import`, `connection_probe`, the `guest_*` limiters of [guest links](guests.md#limits), `speed_test` and `speed_test_ip`, `auth_options`, the bot, webhook, gateway, push, e-mail, password-reset, invite-preview and community-icon limiters, `ws_user`, `ws_ip` and `ws_report`, and `other` for the few without a name. |
+| `mnema_guest_codes_total{result}` | counter | Codes of [guest links](guests.md) tried at the door: `right`, `wrong` (it lets nobody in), `limited` (not looked at, too many wrong ones from that address). Stays at 0 until somebody tries a code. |
 | `mnema_ws_online_users`, `mnema_ws_connections` | gauge | Distinct online users and open WebSockets. |
 | `mnema_ws_connections_total` | counter | Accepted realtime connections (reconnect churn). |
 | `mnema_ws_events_sent_total`, `mnema_ws_events_received_total` | counter | Event throughput to and from clients. |
@@ -1752,7 +1816,7 @@ Counters only go up (use `rate()` or `increase()`); gauges are current values.
 | `mnema_s3_operations_total{op,result}` | counter | Object storage calls (`upload`, `get`, `delete`, `list`) by `ok`/`error`. |
 | `mnema_webhook_events_dropped_total{reason}` | counter | Outgoing webhook events dropped or expired unsent: `webhook_cap` and `global_cap` (queue limits), `buffer_full`, `channel_share` and `store_error` (only `VOICE_STATE_UPDATE` passes the in-memory buffer; message and reaction events are written with their change), `expired` (older than the retry window), `message_ended` (the creation or edit of a message whose lifetime ended before it went out) and `private_channel` (an event queued for a webhook of a conversation or its call Talk, which only an edited database holds; dropped, never sent). A rising count means a receiver is down or too slow. |
 | `mnema_push_deliveries_total{outcome}` | counter | Web Push deliveries: `ok`, `gone` (the browser ended the subscription; it is removed), `retry` (temporary refusal, retried once), `rejected`, `error` (no answer: blocked address, DNS, connection, TLS, timeout) and `dropped` (a full queue, where devices that do not answer give up theirs first, the oldest push of a member with more than 64 waiting, or one that a call or missed call made outdated). A rising `rejected` share right after a restore means the VAPID key changed. |
-| `mnema_job_duration_seconds{job}` | histogram | How long one run of a periodic maintenance job took. `job` is `session_sweep`, `status_expiry`, `ban_expiry`, `unlock`, `export_sweep`, `slow_mode_prune`, `edit_history`, `auto_delete`, `message_expiry`, `poll_fold`, `later`, `audit_retention`, `community_events`, `push_sweep` or `avatar_reencode`. |
+| `mnema_job_duration_seconds{job}` | histogram | How long one run of a periodic maintenance job took. `job` is `session_sweep`, `status_expiry`, `ban_expiry`, `unlock`, `export_sweep`, `slow_mode_prune`, `edit_history`, `auto_delete`, `message_expiry`, `poll_fold`, `later`, `audit_retention`, `community_events`, `push_sweep`, `avatar_reencode` or `guest_clean_up`. |
 | `mnema_job_errors_total{job}` | counter | Runs of those jobs that returned an error. Stopping the process is not counted. |
 | `mnema_job_panics_total{job}` | counter | Runs that panicked. The panic is logged and the job keeps its schedule; it is not also counted as an error. |
 | `mnema_goroutine_panics_total{name}` | counter | Panics outside an HTTP request and outside those jobs: on a goroutine, timer or callback of the server. `name` is the fixed name of the place in the code (`ws_read`, `sfu_forward`, ...). It is logged as `goroutine panicked` with a stack. Work that belongs to one connection or one call participant closes only that connection or removes only that participant, and the server carries on; a panic in a process-wide loop ends the process after the log line, and the container restarts it. A place that panics over and over is counted every time but logged only five times a minute. Fatal runtime errors (concurrent map writes, a stack overflow, out of memory) cannot be recovered and still end the process without this count. Timers that belong to one member are recovered where that is safe: the end of a Talk seat after its grace time (`ws_voice_grace`; the seat is removed before any listener runs, and if the panic came earlier the removal is tried once more) and the delayed write of voice time (`ws_voice_time`; the seconds are put back for the next write). One timer still ends the process when it panics, because it fans out to several parties and nothing records who was already told: the announcement that a new member's wait has ended (`perm_wait_end`), like `perm_changed`, which enforces a permission change. The enforcement on live connections (`ws_perm_enforce`) fails closed: a panic in it, on a request or a timer, is counted and logged, and the members concerned (everybody when the set is unknown) are disconnected and removed from their Talks one by one, so they are checked again when they reconnect and a panic for one member does not spare the others. A panic inside that clean-up itself is not recovered by the hub: on a timer it ends the process, on a request the HTTP layer answers a 500 and the process lives, with the change already saved. The same holds for a panic in the clean-up that runs after a recovered panic. Goroutines that the WebRTC library (Pion) starts itself, such as its interceptors for sender reports, transport-wide feedback and NACK generation, run outside any recovery of ours and end the process if they panic; only the RTP writer of a call viewer is guarded (`sfu_viewer_write`), and that cannot be fixed in this code. Any value above 0 is a bug worth reporting. |

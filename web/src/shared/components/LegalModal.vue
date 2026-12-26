@@ -23,6 +23,8 @@ const operator = computed(() => ({
 }))
 const mediaRetentionDays = ref(0) // 0 = no automatic deletion
 const sessionExpiryDays = ref(30)
+const guestRetentionDays = ref(0) // 0 = kept until somebody deletes them
+const guestAddressDays = ref(7) // 0 = not stored
 const stunServers = ref<string[]>([])
 const turnServers = ref<string[]>([])
 const builtinTurn = ref(false)
@@ -46,6 +48,8 @@ function applyOperatorData(data: ReturnType<typeof decodeServerLegal>): void {
 function applyLegalData(data: ReturnType<typeof decodeServerLegal>): void {
   applyOperatorData(data)
   mediaRetentionDays.value = data.media_retention_days || 0
+  guestRetentionDays.value = data.guest_retention_days ?? 0
+  guestAddressDays.value = data.guest_address_days ?? 7
   if (data.session_expiry_days) sessionExpiryDays.value = data.session_expiry_days
   stunServers.value = data.stun_servers || []
   turnServers.value = data.turn_servers || []
@@ -176,6 +180,12 @@ onMounted(() => {
           </p>
         </div>
 
+        <p class="text-xs" data-testid="legal-guests">
+          <strong class="text-mnema-text">{{ $t('legal.privacy.guestsTitle') }}</strong>{{ $t('legal.privacy.guestsText') }}
+          {{ guestAddressDays > 0 ? $t('legal.privacy.guestsAddress', { count: guestAddressDays }) : $t('legal.privacy.guestsNoAddress') }}
+          {{ $t('legal.privacy.guestsAfter') }}
+        </p>
+
         <p class="text-xs" data-testid="legal-push">
           <strong class="text-mnema-text">{{ $t('legal.privacy.pushTitle') }}</strong>{{ $t('legal.privacy.push') }}
         </p>
@@ -216,9 +226,24 @@ onMounted(() => {
                   <td class="p-2.5">{{ $t('legal.privacy.messagesRetention') }}</td>
                 </tr>
                 <tr>
+                  <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.activity') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.activityPurpose') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.activityRetention') }}</td>
+                </tr>
+                <tr>
                   <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.media') }}</td>
                   <td class="p-2.5">{{ $t('legal.privacy.mediaPurpose') }}</td>
                   <td class="p-2.5">{{ mediaRetentionDays > 0 ? $t('legal.privacy.mediaRetentionDays', { count: mediaRetentionDays }) : $t('legal.privacy.mediaRetentionManual') }}</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.guests') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.guestsPurpose') }}</td>
+                  <td class="p-2.5">{{ guestRetentionDays > 0 ? $t('legal.privacy.guestsRetentionDays', { count: guestRetentionDays }) : $t('legal.privacy.guestsRetentionManual') }}</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.talkNotices') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.talkNoticesPurpose') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.talkNoticesRetention') }}</td>
                 </tr>
                 <tr>
                   <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.session') }}</td>

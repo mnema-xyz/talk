@@ -7,8 +7,8 @@ import (
 	"slices"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Ids of the steps in the Owner's "Get started" checklist. The first five
@@ -110,7 +110,7 @@ func (h *Handler) firstRunFacts(r *http.Request) (firstRunFacts, error) {
 		SELECT s.community_name <> '', s.rules_text <> '',
 		       EXISTS (SELECT 1 FROM invites),
 		       EXISTS (SELECT 1 FROM channels WHERE is_lobby),
-		       (SELECT COUNT(*) FROM users WHERE NOT is_bot)
+		       (SELECT COUNT(*) FROM users WHERE NOT is_bot AND NOT is_guest)
 		FROM instance_settings s`).Scan(&f.named, &f.rules, &f.invited, &f.lobby, &accounts)
 	if err != nil {
 		return f, fmt.Errorf("read first-run facts: %w", err)

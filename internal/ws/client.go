@@ -8,12 +8,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
 
 // Client is one WebSocket connection.
@@ -24,6 +25,17 @@ type Client struct {
 	// queued is how many bytes wait in send (see maxQueuedBytes).
 	queued atomic.Int64
 	User   auth.User
+	// visit is that of a guest, nil for a member. It never changes: a guest
+	// who becomes a member connects again.
+	visit *perm.GuestVisit
+	// atTalk: the guest has a seat in their Talk, on whatever connection, or it
+	// is held for them after a drop (noteCompanyLocked).
+	atTalk atomic.Bool
+	// joinedAt is when the join that is being handled began, by the database's
+	// clock; only for a guest. The read loop writes and reads it.
+	joinedAt time.Time
+	// door is who knows the session behind the connection.
+	door Authenticator
 	// connID names this connection in the log and log binds it (see nameConn).
 	connID string
 	log    *slog.Logger
@@ -74,6 +86,13 @@ type Client struct {
 	// between a join's presence update and its SFU peer being recorded.
 	voiceMu sync.Mutex
 
+	// told is what a guest was last told about their rights. toldMu keeps two
+	// looks at them in order (checkGuest).
+	toldMu sync.Mutex
+	told   *wire.GuestState
+	// toldEnd: a guest was told that the visit is over.
+	toldEnd atomic.Bool
+
 	mu      sync.Mutex
 	voiceCh *uuid.UUID
 	// seat orders the seated voice connections of one user: the number of
@@ -114,6 +133,9 @@ type Client struct {
 func newClient(h *Hub, conn *websocket.Conn, user auth.User, tokenVersion int) *Client {
 	c := &Client{hub: h, conn: conn, send: make(chan []byte, sendBuffer), done: make(chan struct{}),
 		User: user, tokenVersion: tokenVersion, connectedAt: time.Now()}
+	if h != nil {
+		c.door = h.Sessions
+	}
 	c.nameConn("")
 	return c
 }
@@ -139,10 +161,25 @@ func (c *Client) shutdown() {
 	})
 }
 
-// deliver queues data for c; a client whose buffer is full is too slow to keep
+// deliver hands an event to c: to a member as it is, to a guest what is on
+// their list (guest_events.go).
+func (c *Client) deliver(f frame) {
+	data := f.data
+	if c.visit != nil {
+		if c.ending.Load() {
+			return // they were told that the visit is over
+		}
+		data = guestData(c.visit, c.atTalk.Load(), f)
+	}
+	if data != nil {
+		c.queue(data)
+	}
+}
+
+// queue puts data into c's send buffer; a client whose buffer is full is too slow to keep
 // up and gets disconnected rather than blocking everyone else. From then on it
 // gets nothing more: what it does get has no gap.
-func (c *Client) deliver(data []byte) {
+func (c *Client) queue(data []byte) {
 	if c.closed.Load() {
 		return
 	}
@@ -173,8 +210,8 @@ func (c *Client) closeSoon() {
 }
 
 func (c *Client) SendEvent(ev events.Event) {
-	if data := encode(ev); data != nil {
-		c.deliver(data)
+	if f, ok := newFrame(ev); ok {
+		c.deliver(f)
 	}
 }
 

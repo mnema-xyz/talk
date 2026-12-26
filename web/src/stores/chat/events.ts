@@ -1,4 +1,4 @@
-import { pingAnswered } from '../socket'
+import { CALL_HANDLERS, noteServerLayers } from '../voice/callEvents'
 import { closeViewerFor } from '../../shared/composables/useMediaViewer'
 import { useLifetimeStore } from '../lifetime'
 import type { ServerEvent, ServerEventPayloads, ServerEventType } from '../../types/events'
@@ -10,14 +10,16 @@ import { useForwardQuotesStore } from '../forwardQuotes'
 import { usePermissionsStore } from '../permissions'
 import { useAppVersionStore } from '../appVersion'
 import { useBlocksStore } from '../blocks'
+import { useSystemNoticesStore } from '../systemNotices'
 import { useReportsOpenStore } from '../reportsOpen'
+import { useGuestDoorStore } from '../guestDoor'
+import { useGuestRequestsStore } from '../guestRequests'
 import { useEventsStore } from '../events'
 import { useEventCommentsStore } from '../eventComments'
 import { useOnboardingStore } from '../onboarding'
 import { useServerFeaturesStore } from '../serverFeatures'
 import { noticeText, kickedText, KICKED_NOTICE_MS } from '../../shared/lib/moderation'
 import { snapshotToMap, applyPresenceUpdate } from '../../shared/lib/presence'
-import type { ServerBodies } from '../../lib/media/lineMessages'
 import { MAX_EPHEMERAL } from './types'
 import { messageAnswer, noteBotAnswer, noteBotDeferral } from './botAnswers'
 import type { Cx } from './state'
@@ -25,7 +27,7 @@ import { fetchChannels } from './channels'
 import { fetchDms, isDm, noteDmMessage, noteDmMessageChanged, onDmCreated, onDmMemberAdded, onDmMemberRemoved } from './dms'
 import { onDmPrefsUpdated } from './dmPrefs'
 import { onDmCallEnd, onDmCallRing } from './dmCalls'
-import { applyActivity, countMessageOf, fetchMembers, refreshMemberStats, updateUserEverywhere } from './members'
+import { applyActivity, countMessageOf, fetchMembers, onMemberStatsChanged, onUserStats, refreshMemberStats, updateUserEverywhere } from './members'
 import { applyToMessage, bumpReplyCount, countReply, insertMessage, onOriginalDeleted, onOriginalEdited, removeFromWindow } from './messageWindow'
 import { onThreadFollowUpdated } from './threadFollow'
 import { messageMentionsMe, messageMentionsMeDirectly, triggerBrowserNotification } from './notifications'
@@ -231,28 +233,13 @@ function onMessageDelete(cx: Cx, p: Payload<'message_delete'>) {
   if (cs.activeThread.value?.id === p.id) closeThread(cx)
 }
 
-/** The media group of my Talk, ordered by the server (doc/talk-lead.md). */
-function mediaGroupHandlers() {
-  const pass = <K extends keyof ServerBodies>(type: K) => ({ cs }: Cx, p: Payload<K>) => { cs.webrtc?.onMediaGroup(type, p) }
-  return {
-    media_room: pass('media_room'), media_refused: pass('media_refused'), media_seat: pass('media_seat'), media_lead: pass('media_lead'),
-    media_commit: pass('media_commit'), media_proposal: pass('media_proposal'), media_beat: pass('media_beat'), media_later: pass('media_later'),
-  }
-}
-
 const HANDLERS: Handlers = {
-  pong: ({ cs, voiceStore }, p) => {
-    cs.socket.lastPongAt = Date.now()
-    if (!p?.t) return
-    const sentAt = pingAnswered(cs.socket, p.t)
-    if (sentAt !== null) cs.webrtc?.onAnswered(sentAt)
-    voiceStore.recordPing(Date.now() - p.t)
-  },
+  // The Talk itself: the room, the media connection and its keys.
+  ...CALL_HANDLERS,
   server_info: ({ authStore, voiceStore }, p) => {
     const versions = useAppVersionStore()
     versions.setServerVersion(p?.version)
-    voiceStore.serverScreenLayers = p?.screen_layers ?? 0
-    voiceStore.serverCameraLayers = p?.camera_layers ?? 0
+    noteServerLayers(voiceStore, p)
     versions.followAdminUpdates(() => authStore.isAdmin)
   },
   // The Owner renamed the community or changed its icon: the header, tab title, tab icon and login follow.
@@ -262,6 +249,11 @@ const HANDLERS: Handlers = {
   },
   // A report was filed or closed (sent to members who hold Manage reports only).
   reports_open: (_cx, p) => { if (p) useReportsOpenStore().set(p.open) },
+  // Somebody asks to come in through a guest link: the page shows nothing of it until guest links are released.
+  guest_request: (_cx, p) => { if (p) useGuestRequestsStore().heard(p) },
+  guest_request_done: (_cx, p) => { if (p) useGuestRequestsStore().done(p.id) },
+  guest_arrived: (_cx, p) => { if (p) useGuestDoorStore().noteArrival(p) },
+  guest_pause: (_cx, p) => { if (p) useGuestDoorStore().notePause(p) },
   // An admin started an update: the server restarts in a moment.
   system_update: (_cx, p) => useAppVersionStore().setUpdating(p?.version),
   presence_snapshot: onPresenceSnapshot,
@@ -295,6 +287,8 @@ const HANDLERS: Handlers = {
     permissions.load()
     fetchMembers(cx)
   },
+  member_stats_changed: onMemberStatsChanged,
+  system_notices_changed: () => { void useSystemNoticesStore().load() },
   typing: (cx, p) => { if (p) handleTypingEvent(cx, p) },
   read_state: onReadState,
   message_create: onMessageCreate,
@@ -339,37 +333,19 @@ const HANDLERS: Handlers = {
   interaction_deferred: ({ cs }, p) => {
     if (p?.interaction_id) noteBotDeferral(cs, { interactionId: p.interaction_id, channelId: p.channel_id })
   },
-  webrtc_offer: ({ cs }, p) => { void cs.webrtc?.onOffer(p) },
-  webrtc_candidate: ({ cs }, p) => { void cs.webrtc?.onCandidate(p) },
-  webrtc_kept: ({ cs }, p) => { cs.webrtc?.onKept(p) },
-  ...mediaGroupHandlers(),
-  voice_snapshot: ({ voiceStore }, p) => voiceStore.setVoiceSnapshot(p),
-  voice_state_update: ({ voiceStore }, p) => voiceStore.handleVoiceStateUpdate(p),
-  voice_rooms: ({ voiceStore }, p) => voiceStore.setVoiceRooms(p),
-  user_stats: ({ cs }, p) => {
-    if (!p?.user_id) return
-    const m = cs.members.value.find(x => x.id === p.user_id)
-    if (m) m.voice_seconds = p.voice_seconds
-  },
+  user_stats: onUserStats,
   webrtc_media_state: ({ voiceStore }, p) => voiceStore.handleMediaState(p),
   screen_viewers: ({ voiceStore }, p) => voiceStore.handleScreenViewers(p),
   screen_layers: ({ voiceStore }, p) => voiceStore.handleScreenLayers(p),
   screen_quality: ({ voiceStore }, p) => voiceStore.handleScreenQuality(p),
   screen_layers_wanted: ({ voiceStore }, p) => voiceStore.handleLayersWanted(p),
   cameras_capped: ({ voiceStore }, p) => voiceStore.handleCamerasCapped(p),
-  voice_speaking: ({ voiceStore }, p) => voiceStore.handleSpeakingEvent(p),
-  voice_mute_state: ({ voiceStore }, p) => voiceStore.handleMuteState(p),
   stage_hand: ({ voiceStore }, p) => voiceStore.handleStageHand(p),
   stage_talk_power: ({ voiceStore }, p) => voiceStore.handleStageTalkPower(p),
   talk_reaction: ({ voiceStore }, p) => voiceStore.handleTalkReaction(p),
-  // An admin removed me from voice; the call ends locally.
   talk_leader: onTalkLeader,
   // Joining a Create-a-Talk lobby opened a Talk: the voice layer joins it.
   talk_moved: ({ cs }, p) => { cs.webrtc?.onTalkMoved(p) },
-  voice_kicked: ({ cs, voiceStore }, p) => {
-    if (cs.webrtc) cs.webrtc.onKicked(p)
-    else if (voiceStore.currentChannelId) voiceStore.disconnect()
-  },
   forum_tags_changed: ({ cs }, p) => {
     cs.forumTagsSignal.value = { channelId: p.channel_id, seq: (cs.forumTagsSignal.value?.seq ?? 0) + 1 }
     cs.forumTagsChangedHandler?.(p)

@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events"
 )
 
 // MessageDelete says a message is gone (message_delete); parent_id is the
@@ -13,6 +13,9 @@ type MessageDelete struct {
 	ChannelID uuid.UUID  `json:"channel_id" format:"uuid"`
 	ID        uuid.UUID  `json:"id" format:"uuid"`
 	ParentID  *uuid.UUID `json:"parent_id" format:"uuid"`
+	// CreatedAt is when the message was written. It is not sent: it decides
+	// which guests saw the message (perm.GuestVisit.Sees).
+	CreatedAt time.Time `json:"-"`
 }
 
 func (MessageDelete) EventName() string { return events.MessageDelete }
@@ -44,6 +47,9 @@ func (ThreadFollowUpdated) EventName() string { return events.ThreadFollowUpdate
 type Typing struct {
 	ChannelID uuid.UUID `json:"channel_id" format:"uuid"`
 	UserID    uuid.UUID `json:"user_id" format:"uuid"`
+	// InTalk: they are in that Talk. It is not sent: guests are told only of
+	// people they see.
+	InTalk bool `json:"-"`
 }
 
 func (Typing) EventName() string { return events.Typing }

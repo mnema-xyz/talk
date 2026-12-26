@@ -9,10 +9,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Deleting a message: by its author, by a moderator, and at the end of its
@@ -82,6 +82,7 @@ func removeLocked(ctx context.Context, p *db.Pool, tx pgx.Tx, messageID uuid.UUI
 type lockedMessage struct {
 	author, channel uuid.UUID
 	parent          *uuid.UUID
+	createdAt       time.Time
 	ownerContent    bool
 	// newest is when the newest of the message and its replies was written,
 	// read once the lock is held (no reply can be added after that).
@@ -100,8 +101,8 @@ func lockMessageForDelete(ctx context.Context, tx pgx.Tx, messageID uuid.UUID) (
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = (SELECT user_id FROM messages WHERE id = $1) FOR KEY SHARE`, messageID); err != nil {
 		return m, fmt.Errorf("lock author: %w", err)
 	}
-	err := tx.QueryRow(ctx, `SELECT user_id, channel_id, parent_id FROM messages WHERE id = $1 FOR UPDATE`, messageID).
-		Scan(&m.author, &m.channel, &m.parent)
+	err := tx.QueryRow(ctx, `SELECT user_id, channel_id, parent_id, created_at FROM messages WHERE id = $1 FOR UPDATE`, messageID).
+		Scan(&m.author, &m.channel, &m.parent, &m.createdAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return m, core.ErrMessageNotFound
 	}
@@ -131,6 +132,8 @@ func checkDeleteAuthorized(user *auth.User, author uuid.UUID, ownerContent, canM
 type ExpiredDelete struct {
 	Channel uuid.UUID
 	Parent  *uuid.UUID
+	// CreatedAt is when the message was written.
+	CreatedAt time.Time
 	// Newest is when the newest of the message and its replies was written.
 	Newest time.Time
 	// Keys are the storage keys of the files that went with it.
@@ -183,7 +186,7 @@ func deleteExpiredOnce(ctx context.Context, p *db.Pool, id uuid.UUID) (*ExpiredD
 		if !ended {
 			return nil
 		}
-		d := &ExpiredDelete{Channel: m.channel, Parent: m.parent, Newest: m.newest}
+		d := &ExpiredDelete{Channel: m.channel, Parent: m.parent, CreatedAt: m.createdAt, Newest: m.newest}
 		if err := removeLocked(ctx, p, tx, id, m, &d.Keys); err != nil {
 			return err
 		}

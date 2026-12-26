@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { setLocale } from '../../i18n'
+import de from '../../i18n/de.json'
+import en from '../../i18n/en.json'
 import LegalModal from './LegalModal.vue'
 import BaseDialog from './BaseDialog.vue'
 import type { ServerLegal } from '../../types/rest'
@@ -30,6 +32,16 @@ describe('LegalModal', () => {
     wrapper.getComponent(BaseDialog).vm.$emit('close')
     expect(wrapper.emitted('close')).toHaveLength(2)
   })
+  it.each([['en', en], ['de', de]] as const)('tells in %s who sees the activity totals and that they can be hidden', async (locale, texts) => {
+    setLocale(locale)
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(legal))))
+    wrapper = mount(LegalModal)
+    await flushPromises()
+    const table = wrapper.get('table').text()
+    expect(table).toContain(texts.legal.privacy.activityPurpose)
+    expect(table).toContain(texts.legal.privacy.activityRetention)
+  })
+
   it('names the push services and what this server keeps for them, in both languages and without the server\'s answer', () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new Error('synthetic offline')))
     for (const [locale, kept, mark] of [
@@ -78,5 +90,16 @@ describe('LegalModal', () => {
       expect(wrapper.text()).not.toMatch(/coturn/i)
       wrapper.unmount()
     }
+  })
+  it.each([
+    { name: 'the usual days', sent: {}, address: 'kept for 7 days', row: 'Until the operator deletes them' },
+    { name: 'days of the operator', sent: { guest_address_days: 1, guest_retention_days: 90 }, address: 'kept for 1 day after', row: '90 days after the visit' },
+    { name: 'no address kept', sent: { guest_address_days: 0, guest_retention_days: 0 }, address: 'is not stored with your visit', row: 'Until the operator deletes them' }
+  ])('tells guests what is kept with $name', async ({ sent, address, row }) => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ ...legal, ...sent }))))
+    wrapper = mount(LegalModal)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="legal-guests"]').text()).toContain(address)
+    expect(wrapper.text()).toContain(row)
   })
 })

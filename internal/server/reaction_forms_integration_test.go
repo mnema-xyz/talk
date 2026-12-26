@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 )
 
 // One emoji with and without U+FE0F is one reaction (doc/bots.md and the

@@ -28,6 +28,7 @@ const (
 	ResVanity     Resource = "vanity"
 	ResEmoji      Resource = "emoji"
 	ResMessages   Resource = "message_settings"
+	ResGuests     Resource = "guest_settings"
 )
 
 // Route describes one mutating admin route.
@@ -71,6 +72,8 @@ var Routes = []Route{
 	{Method: "DELETE", Pattern: "/users/{id}/timeout", Action: "moderation.timeout_remove", TargetType: "user", IDParam: "id", Snapshot: ResUser},
 	{Method: "POST", Pattern: "/users/{id}/ban", Action: "moderation.ban", TargetType: "user", IDParam: "id", Snapshot: ResUser},
 	{Method: "DELETE", Pattern: "/users/{id}/ban", Action: "moderation.unban", TargetType: "user", IDParam: "id", Snapshot: ResUser},
+	// Written in the transaction that tells the member (internal/sysnotice).
+	{Method: "POST", Pattern: "/users/{id}/activity-view", Skip: true},
 	{Method: "PUT", Pattern: "/users/{id}/roles", Action: "user.roles_set", TargetType: "user", IDParam: "id", Snapshot: ResUser},
 
 	{Method: "POST", Pattern: "/roles", Action: "role.create", TargetType: "role"},
@@ -135,6 +138,9 @@ var Routes = []Route{
 	{Method: "PUT", Pattern: "/onboarding", Action: "settings.onboarding", TargetType: "settings", Snapshot: ResOnboarding},
 	{Method: "PUT", Pattern: "/raid", Action: "settings.raid", TargetType: "settings"},
 	{Method: "PUT", Pattern: "/raid/lockdown", Action: "settings.lockdown", TargetType: "settings"},
+	{Method: "PUT", Pattern: "/raid/guests", Action: "settings.guest_pause", TargetType: "settings"},
+	{Method: "DELETE", Pattern: "/guests/{userID}", Skip: true}, // guest.erase, written in the erasure's transaction
+	{Method: "PUT", Pattern: "/guests/settings", Action: "settings.guests", TargetType: "settings", Snapshot: ResGuests},
 	{Method: "PUT", Pattern: "/first-run", Skip: true}, // the Owner's own checklist state, not community data
 
 	{Method: "POST", Pattern: "/emoji", Action: "emoji.create", TargetType: "emoji", Snapshot: ResEmoji, NoBody: true},

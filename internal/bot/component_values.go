@@ -7,10 +7,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // componentData checks the values of a component use and builds the data of
@@ -92,14 +92,14 @@ func parseIDs(values []string) ([]uuid.UUID, error) {
 }
 
 // resolveUsers accepts what a member option of a command accepts: active
-// members (not bots) who can view the channel.
+// members (no bots, no guests) who can view the channel.
 func (c *Commands) resolveUsers(ctx context.Context, snap *perm.Snapshot, ch uuid.UUID, values []string) (map[string]any, error) {
 	ids, err := parseIDs(values)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := c.DB.Query(ctx, `SELECT id, username, display_name, avatar_s3_key FROM users
-		WHERE id = ANY($1) AND NOT is_bot AND `+auth.ActiveSQL("")+``, ids)
+		WHERE id = ANY($1) AND NOT is_bot AND NOT is_guest AND `+auth.ActiveSQL("")+``, ids)
 	if err != nil {
 		return nil, fmt.Errorf("resolve users: %w", err)
 	}

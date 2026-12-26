@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // carriedOver are the permissions Discord's @everyone lacks server-wide that

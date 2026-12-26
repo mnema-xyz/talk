@@ -4,9 +4,9 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/mdplain"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/mdplain"
 )
 
 // SearchRoot is the thread root of a reply hit: enough to show where the reply
@@ -19,6 +19,7 @@ type SearchRoot struct {
 	UserID      uuid.UUID `json:"user_id,omitempty" binding:"optional" format:"uuid"`
 	Username    string    `json:"username"`
 	DisplayName string    `json:"display_name"`
+	IsGuest     bool      `json:"is_guest,omitempty" binding:"optional"`
 	// Snippet is the start of the root message (the whole
 	// text when it has at most 200 characters, else the first 200 characters
 	// of its plain text as Markdown, each spoiler as ||…||).
@@ -43,7 +44,7 @@ func searchRoots(ctx context.Context, p *db.Pool, msgs []core.Message) (map[stri
 		return roots, nil
 	}
 	rows, err := p.Query(ctx, `
-		SELECT m.id, m.channel_id, m.user_id, u.username, COALESCE(m.author_name, u.display_name), m.content
+		SELECT m.id, m.channel_id, m.user_id, u.username, COALESCE(m.author_name, u.display_name), u.is_guest, m.content
 		FROM messages m JOIN users u ON u.id = m.user_id
 		WHERE m.id = ANY($1::uuid[]) AND `+core.LiveSQL("m"), ids)
 	if err != nil {
@@ -52,7 +53,7 @@ func searchRoots(ctx context.Context, p *db.Pool, msgs []core.Message) (map[stri
 	defer rows.Close()
 	for rows.Next() {
 		var r SearchRoot
-		if err := rows.Scan(&r.ID, &r.ChannelID, &r.UserID, &r.Username, &r.DisplayName, &r.Snippet); err != nil {
+		if err := rows.Scan(&r.ID, &r.ChannelID, &r.UserID, &r.Username, &r.DisplayName, &r.IsGuest, &r.Snippet); err != nil {
 			return nil, err
 		}
 		r.Snippet = mdplain.Snippet(r.Snippet, mdplain.SnippetLen)

@@ -39,7 +39,7 @@ func TestSPAPolicyRequiresTrustedTypes(t *testing.T) {
 
 func TestTrustedTypesAreEnforcedOnTheAppNotReported(t *testing.T) {
 	rec := httptest.NewRecorder()
-	SecurityHeaders(nil, false)(okHandler).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	SecurityHeaders(nil, false, false)(okHandler).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if got := directive(rec.Header().Get("Content-Security-Policy"), "require-trusted-types-for"); got != "'script'" {
 		t.Errorf("enforced policy: require-trusted-types-for = %q, want 'script'", got)
 	}

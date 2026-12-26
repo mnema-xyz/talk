@@ -5,9 +5,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
 )
 
 // kickClient takes c out of its voice room and tells it so. It reports
@@ -119,6 +119,24 @@ func (h *Hub) VoiceMembers(chID uuid.UUID) []uuid.UUID {
 	return out
 }
 
+// ActiveVoiceMembers lists who holds a live seat in chID now, excluding
+// connections that dropped into the grace period (startGrace).
+func (h *Hub) ActiveVoiceMembers(chID uuid.UUID) []uuid.UUID {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	users := h.voice[chID]
+	if len(users) == 0 {
+		return nil
+	}
+	out := make([]uuid.UUID, 0, len(users))
+	for id := range users {
+		if h.grace[voiceKey{id, chID}] == nil {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // CloseVoiceChannel empties a voice room that no longer exists (its channel
 // was deleted): every member is disconnected from it and told so, lingering
 // presence ends and the SFU room is closed.
@@ -163,6 +181,7 @@ func (h *Hub) drainChannelPresence(chID uuid.UUID) ([]voiceKey, []uuid.UUID) {
 	for id := range h.voice[chID] {
 		rest = append(rest, id)
 	}
+	h.forgetAloneLocked(chID)
 	return graces, rest
 }
 

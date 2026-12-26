@@ -6,6 +6,7 @@ import type { ChatUserRef, CommunityeventsCommunityEvent, CommunityeventsEventCo
 import { withMessageDefaults } from '../shared/lib/compat/olderServers'
 import { isAuthUser, isChatMessage, isChatPoll, isChatReactionSummary, isCommunityeventsCommunityEvent } from './rest'
 import type { StageHand, StageTalkPower, TalkReaction } from './stageEvents'
+import type { ServerEventShapes } from './eventShapes'
 import { STAGE_EVENT_CHECKS } from './stageEvents'
 import { NOTICE_EVENT_CHECKS } from './noticeEvents'
 import type { Add, Claim, Enter, ServerBodies } from '../lib/media/lineMessages'
@@ -65,6 +66,10 @@ export interface ServerEventPayloads {
   permissions_changed: null
   /** A role was created, edited, deleted, reordered or assigned: refetch GET /api/roles and /api/members. */
   roles_changed: null
+  /** Other activity totals are shown than before (the community's switch or a member's own moved): refetch GET /api/members and an open profile. */
+  member_stats_changed: null
+  /** The server told the caller something, or they read it (own sessions only): refetch GET /api/me/system-notices. */
+  system_notices_changed: null
   /** A custom emoji was added, renamed or deleted: refetch GET /api/emoji. */
   emoji_changed: null
   /** The caller followed or unfollowed a thread (sent to their own sessions only). */
@@ -155,7 +160,24 @@ export interface ServerEventPayloads {
   event_comment_notice: { event_id: string; title: string; author_name: string; excerpt: string; channel_id?: string }
   /** The open-report count changed; sent only to members who hold Manage reports. */
   reports_open: { open: number }
+  /** Somebody wants to come in through a guest link that asks, and this member may answer; comes again with the same id while it is open. */
+  guest_request: ServerEventShapes['guest_request']
+  /** The question is over, or not this member's any more. */
+  guest_request_done: ServerEventShapes['guest_request_done']
+  /** A guest came into a text channel or a forum post through a guest link. */
+  guest_arrived: ServerEventShapes['guest_arrived']
+  /** An administrator paused guest links or ended the pause. */
+  guest_pause: ServerEventShapes['guest_pause']
   community_updated: { community_name: string; community_icon?: string } // the Owner renamed the community or changed its icon (community_icon: the new version, '' when removed)
+}
+
+/** What only the socket of a guest is sent (GET /api/guest/ws), besides those of the members' events that are on the server's list. */
+export interface GuestEventPayloads {
+  guest_state: ServerEventShapes['guest_state']
+  guest_message_create: ServerEventShapes['guest_message_create']
+  guest_message_update: ServerEventShapes['guest_message_update']
+  guest_message_delete: ServerEventShapes['guest_message_delete']
+  guest_message_reaction: ServerEventShapes['guest_message_reaction']
 }
 
 type EventUnion<Payloads> = { [K in keyof Payloads]: { type: K; payload: Payloads[K] } }[keyof Payloads]
@@ -253,6 +275,8 @@ const NON_OBJECT_CHECKS = new Map<string, (payload: unknown) => boolean>([
   ['channels_changed', payload => payload === null],
   ['permissions_changed', payload => payload === null],
   ['roles_changed', payload => payload === null],
+  ['member_stats_changed', payload => payload === null],
+  ['system_notices_changed', payload => payload === null],
   ['emoji_changed', payload => payload === null],
   ['member_joined', isAuthUser],
   ['message_create', isChatMessage],
@@ -270,6 +294,15 @@ const OBJECT_CHECKS = new Map<string, RecordCheck>([
     && (!hasOwn(payload, 'camera_layers') || (isInteger(payload['camera_layers']) && payload['camera_layers'] >= 0 && payload['camera_layers'] <= MAX_SCREEN_LAYERS))],
   ['system_update', payload => isString(payload['version'], 64)],
   ['reports_open', payload => isInteger(payload['open']) && payload['open'] >= 0],
+  ['guest_request', payload => isIdentifier(payload['id']) && isString(payload['name'], 128) && (payload['scope'] === 'talk' || payload['scope'] === 'chat' || payload['scope'] === 'post')
+    && isIdentifier(payload['channel_id']) && (!hasOwn(payload, 'post_id') || isIdentifier(payload['post_id']))],
+  ['guest_request_done', payload => isIdentifier(payload['id'])],
+  ['guest_arrived', payload => isIdentifier(payload['channel_id'])
+    && isRecord(payload['user']) && isIdentifier(payload['user']['id']) && isString(payload['user']['name'], 128) && payload['user']['name'] !== ''
+    && isRecord(payload['link_owner']) && isIdentifier(payload['link_owner']['id']) && isString(payload['link_owner']['name'], 128) && payload['link_owner']['name'] !== ''
+    && (!hasOwn(payload, 'post_id') || isIdentifier(payload['post_id']))
+    && isTimestamp(payload['at'])],
+  ['guest_pause', payload => typeof payload['active'] === 'boolean' && (!hasOwn(payload, 'until') || isTimestamp(payload['until']))],
   ['presence_update', payload => isIdentifier(payload['user_id']) && isPresence(payload['status'])
     && (!hasOwn(payload, 'activity') || isBotActivity(payload['activity']))],
   ['typing', roomUser],
@@ -345,10 +378,10 @@ export function isServerEvent(value: unknown): value is ServerEvent {
 
 const SERVER_EVENT_TYPES = new Set<string>([
   'pong', 'server_info', 'system_update', 'presence_snapshot', 'presence_update', 'member_joined',
-  'channels_changed', 'permissions_changed', 'roles_changed', 'emoji_changed', 'block_updated', 'saved_updated', 'reminder_update', 'scheduled_message_update', 'thread_follow_updated', 'dm_created', 'dm_member_added', 'dm_member_removed', 'dm_prefs_updated', 'dm_call_ring', 'dm_call_end', 'typing', 'read_state', 'message_create', 'message_update', 'message_delete',
+  'channels_changed', 'permissions_changed', 'roles_changed', 'member_stats_changed', 'system_notices_changed', 'emoji_changed', 'block_updated', 'saved_updated', 'reminder_update', 'scheduled_message_update', 'thread_follow_updated', 'dm_created', 'dm_member_added', 'dm_member_removed', 'dm_prefs_updated', 'dm_call_ring', 'dm_call_end', 'typing', 'read_state', 'message_create', 'message_update', 'message_delete',
   'message_reaction', 'poll_update', 'pins_changed', 'interaction_response', 'interaction_modal', 'interaction_deferred', 'user_update', 'member_timeout', 'member_roles_changed', 'moderation_notice', 'kicked', 'webrtc_offer', 'webrtc_candidate', 'webrtc_kept', 'voice_snapshot',
   'voice_state_update', 'voice_rooms', 'user_stats', 'webrtc_media_state', 'screen_viewers',
-  'screen_layers', 'screen_quality', 'screen_layers_wanted', 'cameras_capped', 'voice_speaking', 'voice_mute_state', 'voice_kicked', 'talk_leader', 'talk_moved', 'stage_hand', 'stage_talk_power', 'talk_reaction', 'media_room', 'media_refused', 'media_seat', 'media_lead', 'media_commit', 'media_proposal', 'media_beat', 'media_later', 'forum_tags_changed', 'event_update', 'event_delete', 'event_reminder', 'event_signup_notice', 'event_comment', 'event_comment_notice', 'community_updated', 'reports_open'
+  'screen_layers', 'screen_quality', 'screen_layers_wanted', 'cameras_capped', 'voice_speaking', 'voice_mute_state', 'voice_kicked', 'talk_leader', 'talk_moved', 'stage_hand', 'stage_talk_power', 'talk_reaction', 'media_room', 'media_refused', 'media_seat', 'media_lead', 'media_commit', 'media_proposal', 'media_beat', 'media_later', 'forum_tags_changed', 'event_update', 'event_delete', 'event_reminder', 'event_signup_notice', 'event_comment', 'event_comment_notice', 'community_updated', 'reports_open', 'guest_request', 'guest_request_done', 'guest_arrived', 'guest_pause'
 ])
 
 /** Unknown event names stay ignorable for forward compatibility; malformed

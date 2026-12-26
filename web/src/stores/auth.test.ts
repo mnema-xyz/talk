@@ -7,6 +7,7 @@ import { locale, setLocale } from '../i18n'
 import { userFixture } from '../test-fixtures.fixture'
 import { DRAFT_KEY_PREFIX, beginDraftSession, clearAllDrafts, getDraft, hasDraft, setDraft } from '../chat/lib/drafts'
 import type { User } from '../types/domain'
+import { OFFER_DECLINED_MS, holdBellOffer, mayOfferBell } from './talkNoticeMemory'
 
 function respond(body: unknown, status = 200): Promise<Response> {
   return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
@@ -295,6 +296,22 @@ describe('unsent drafts', () => {
     setDraft('me', 'c:c1', { text: 'unsent', reply: null })
     auth.resetLocalSession()
     expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}me`)).toBeNull()
+  })
+})
+
+describe('held back bell offers', () => {
+  it('leave this browser on sign-out and on local reset', async () => {
+    localStorage.clear()
+    stubFetch(userFixture({ id: 'me' }))
+    const auth = useAuthStore()
+    auth.user = userFixture({ id: 'me' })
+    holdBellOffer('me', 'talk', OFFER_DECLINED_MS)
+    await auth.logout()
+    expect(mayOfferBell('me', 'talk')).toBe(true)
+
+    holdBellOffer('me', 'talk', OFFER_DECLINED_MS)
+    auth.resetLocalSession()
+    expect(mayOfferBell('me', 'talk')).toBe(true)
   })
 })
 

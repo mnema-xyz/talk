@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { Message } from '../../types/domain'
 import { computed, watch } from 'vue'
@@ -50,6 +51,7 @@ function open() {
       <div class="mb-0.5 flex items-center gap-2">
         <UserAvatar :user="{ username: quote.author.username, display_name: quote.author.display_name, avatar_url: quote.author.avatar_url }" size="xxs" />
         <span v-full-text class="truncate text-sm font-medium text-mnema-muted">{{ quote.author.display_name || quote.author.username }}</span>
+        <GuestMark v-if="quote.author.is_guest" />
         <span class="text-xs text-mnema-tertiary">{{ when }}</span>
       </div>
       <button v-if="target" type="button" data-testid="forwarded-open" class="block w-full text-left" @click.stop="open">

@@ -177,6 +177,75 @@ describe('an engine that arrives late or without a seal check', () => {
     expect(engine.log).toEqual(['stop'])
   })
 
+  it('fetches the frame worker when the page warms the call', async () => {
+    const { resetKeptFrameWorker, frameWorkerSource } = await import('./frameWorkerKeep')
+    resetKeptFrameWorker()
+    vi.stubEnv('DEV', false)
+    vi.stubEnv('PROD', true)
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => new Response('kept-worker', {
+      status: 200,
+      headers: { 'content-type': 'text/javascript; charset=utf-8' },
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      preloadCallMedia()
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+      expect(String(fetchMock.mock.calls[0]?.[0])).toContain('mediaFrameWorker')
+      await vi.waitFor(() => expect(frameWorkerSource()).toMatch(/^blob:/))
+    } finally {
+      resetKeptFrameWorker()
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('keeps Talks unblocked on a missing or failed worker preload and retries at the next join', async () => {
+    const { resetKeptFrameWorker, frameWorkerDidNotLoad, frameWorkerSource } = await import('./frameWorkerKeep')
+    resetKeptFrameWorker()
+    vi.stubEnv('DEV', false)
+    vi.stubEnv('PROD', true)
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('gone', { status: 404 }))
+      .mockResolvedValueOnce(new Response('kept-worker', { status: 200, headers: { 'content-type': 'text/javascript' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      preloadCallMedia()
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(frameWorkerDidNotLoad()).toBe(false)
+      expect(frameWorkerSource()).not.toMatch(/^blob:/)
+
+      const { call } = lazy()
+      expect(await call.canSeal?.()).toBe(true)
+      await vi.waitFor(() => expect(frameWorkerSource()).toMatch(/^blob:/))
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      resetKeptFrameWorker()
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('does not block Talks when the startup fetch rejects offline', async () => {
+    const { resetKeptFrameWorker, frameWorkerDidNotLoad, frameWorkerSource } = await import('./frameWorkerKeep')
+    resetKeptFrameWorker()
+    vi.stubEnv('DEV', false)
+    vi.stubEnv('PROD', true)
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => { throw new Error('offline') })
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      preloadCallMedia()
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(frameWorkerDidNotLoad()).toBe(false)
+      expect(frameWorkerSource()).not.toMatch(/^blob:/)
+    } finally {
+      resetKeptFrameWorker()
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('runs the idle fetch of the preload', () => {
     const idle = vi.fn((run: () => void) => run())
     vi.stubGlobal('requestIdleCallback', idle)

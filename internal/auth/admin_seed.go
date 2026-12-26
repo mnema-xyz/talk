@@ -9,7 +9,7 @@ import (
 	"log/slog"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 // ValidateAdminSeed checks ADMIN_USERNAME and ADMIN_INITIAL_PASSWORD against
@@ -37,7 +37,12 @@ func hasAdminUser(ctx context.Context, p db.Querier) (bool, error) {
 	return exists, err
 }
 
+// checkAdminUsernameAvailable runs only while there is no Owner yet: one who
+// carries a name of the system from before keeps it.
 func checkAdminUsernameAvailable(ctx context.Context, p db.Querier, username string) error {
+	if readsAsSystem(username) {
+		return fmt.Errorf("ADMIN_USERNAME %q is reserved for messages from the system; choose another admin name", username)
+	}
 	// Usernames are unique case-insensitively: "cool_guy" blocks "cool_guy".
 	var holder string
 	err := p.QueryRow(ctx, `SELECT username FROM users WHERE LOWER(username) = LOWER($1)`, username).Scan(&holder)

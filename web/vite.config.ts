@@ -61,13 +61,39 @@ function shipLicenses(): Plugin {
   }
 }
 
+// The parts of i18n/{de,en}.json that the guests' page (/j/{code}) needs, so that
+// de.json / en.json stay the single source while the ~545 kB of the members' app
+// stay out of it: its own texts at the door, those of the call in a Talk.
+const GUEST_LOCALES: Readonly<Record<string, (tree: Record<string, unknown>) => unknown>> = {
+  'virtual:guest-locales': tree => tree['guest'] ?? {},
+  'virtual:guest-call-locales': tree => ({ voice: tree['voice'] ?? {}, audio: { engineStalled: (tree['audio'] as Record<string, unknown> | undefined)?.['engineStalled'] ?? '' } })
+}
+const GUEST_LOCALE_NAMES: Readonly<Record<string, string>> = { 'virtual:guest-locales': 'Guest', 'virtual:guest-call-locales': 'Call' }
+
+function guestLocaleSlice(): Plugin {
+  return {
+    name: 'mnema-guest-locale-slice',
+    resolveId(id) {
+      return Object.hasOwn(GUEST_LOCALES, id) ? `\0${id}` : null
+    },
+    load(id) {
+      const slice = id.startsWith('\0') ? GUEST_LOCALES[id.slice(1)] : undefined
+      if (!slice) return null
+      return ['de', 'en'].map(lang => {
+        const tree = JSON.parse(readFileSync(fileURLToPath(new URL(`./src/i18n/${lang}.json`, import.meta.url)), 'utf8')) as Record<string, unknown>
+        return `export const ${lang}${GUEST_LOCALE_NAMES[id.slice(1)]} = ${JSON.stringify(slice(tree))};`
+      }).join('\n')
+    }
+  }
+}
+
 // Where the build writes the hashed scripts, styles and workers. The app's
 // Trusted Types policy for worker scripts accepts only this prefix and /sw.js
 // (src/shared/lib/trustedTypes.ts).
 const ASSETS_DIR = 'assets'
 
 export default defineConfig(({ mode }) => ({
-  plugins: [emojiPickerCsp(), vue(), tailwindcss(), precompress(), shipLicenses(), serviceWorker()],
+  plugins: [guestLocaleSlice(), emojiPickerCsp(), vue(), tailwindcss(), precompress(), shipLicenses(), serviceWorker()],
   define: {
     __APP_VERSION__: JSON.stringify(appVersion()),
     __ASSETS_PREFIX__: JSON.stringify(`/${ASSETS_DIR}/`),

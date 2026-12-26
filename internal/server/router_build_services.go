@@ -6,32 +6,33 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/auth/account"
-	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
-	"github.com/mnema-xyz/talk/v3/internal/auth/memberadmin"
-	"github.com/mnema-xyz/talk/v3/internal/automod"
-	"github.com/mnema-xyz/talk/v3/internal/chat"
-	"github.com/mnema-xyz/talk/v3/internal/chat/blocks"
-	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
-	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
-	"github.com/mnema-xyz/talk/v3/internal/chat/expiry"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
-	"github.com/mnema-xyz/talk/v3/internal/chat/reports"
-	"github.com/mnema-xyz/talk/v3/internal/chat/saved"
-	"github.com/mnema-xyz/talk/v3/internal/communityevents"
-	"github.com/mnema-xyz/talk/v3/internal/discordimport"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/later"
-	"github.com/mnema-xyz/talk/v3/internal/moderation"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/poll"
-	"github.com/mnema-xyz/talk/v3/internal/push"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/wiki"
-	"github.com/mnema-xyz/talk/v3/internal/ws"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/auth/account"
+	"github.com/mnema-xyz/talk/v4/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v4/internal/auth/memberadmin"
+	"github.com/mnema-xyz/talk/v4/internal/automod"
+	"github.com/mnema-xyz/talk/v4/internal/chat"
+	"github.com/mnema-xyz/talk/v4/internal/chat/blocks"
+	"github.com/mnema-xyz/talk/v4/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v4/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v4/internal/chat/expiry"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/chat/reports"
+	"github.com/mnema-xyz/talk/v4/internal/chat/saved"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents"
+	"github.com/mnema-xyz/talk/v4/internal/discordimport"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/later"
+	"github.com/mnema-xyz/talk/v4/internal/moderation"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/poll"
+	"github.com/mnema-xyz/talk/v4/internal/push"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/sysnotice"
+	"github.com/mnema-xyz/talk/v4/internal/wiki"
+	"github.com/mnema-xyz/talk/v4/internal/ws"
 )
 
 // newChat builds the chat handler with its rate limits and the background
@@ -57,6 +58,7 @@ func (c *components) newChat() {
 		EditLimit:        httpx.NewRateLimiter(messages.EditsPerMinute, time.Minute).Named("message_edit"),
 		ReactionLimit:    httpx.NewRateLimiter(messages.ReactionsPerMinute, time.Minute).Named("reaction"),
 		DMLimit:          httpx.NewRateLimiter(dm.NewDMsPerMinute, time.Minute).Named("dm_start"),
+		PrivacyLimit:     httpx.NewRateLimiter(dm.PrivacyChangesPerMinute, time.Minute).Named("privacy"),
 	}
 	safego.Go("edit_history", safego.Crash, func() { messages.RunEditHistoryRetention(c.ctx, d.DB, cfg.EditHistoryRetentionDays, 6*time.Hour) })
 	safego.Go("poll_fold", safego.Crash, func() { poll.RunFold(c.ctx, d.DB, 10*time.Minute) })
@@ -107,6 +109,12 @@ func (c *components) newModeration() {
 func (c *components) newLater(pusher later.Notifier) {
 	c.later = later.NewService(later.Service{DB: c.d.DB, Perms: c.permSvc, Events: c.pub, Posts: c.chatH.Posts(), Push: pusher})
 	safego.Go("later", safego.Crash, func() { c.later.Run(c.ctx) })
+}
+
+// newSystemNotices builds what the server tells members itself; pusher is nil
+// when Web Push is off.
+func (c *components) newSystemNotices(pusher sysnotice.Pusher) {
+	c.noticeH = &sysnotice.Handler{DB: c.d.DB, Events: c.pub, Audit: c.auditLog, Push: pusher}
 }
 
 // newWiki builds the wiki handler; its picture uploads reserve quota through

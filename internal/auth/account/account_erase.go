@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/userdata"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/userdata"
 )
 
 // Account deletion keeps one row: the account itself, anonymised, so that its
@@ -32,6 +32,11 @@ import (
 //   - audit entries about them keep action, time and ids but lose names and
 //     details (other people's text that merely mentions them cannot be found
 //     and stays; the operator's privacy policy says so).
+//
+// Guests (people without an account, see internal/perm/guest.go) are erased the
+// same way and stay marked as one. The links of an erased member are closed, so
+// their guests lose everything they could see; a link stays as long as a visit
+// through it, so that the guest still reads as invited by a deleted member.
 
 // scrubAudit blanks the names and details of every audit entry that is about
 // the account or mentions its id. The audit trigger allows exactly this while
@@ -46,8 +51,9 @@ const anonymise = `UPDATE users SET
 	username = $2, display_name = 'Deleted member', bio = '', avatar_s3_key = NULL, banner_s3_key = NULL, status_text = '', status_expires_at = NULL,
 	password_hash = '!deleted', email = NULL, email_verified_at = NULL, presence = 'online', locale = '',
 	onboarding = '{}'::jsonb, rules_accepted_version = 0, last_seen_at = NULL, voice_seconds = 0, public_voice_seconds = 0,
+	message_count = 0, activity_hidden = FALSE,
 	timeout_until = NULL, timeout_reason = '', timeout_by = NULL,
-	banned_at = NULL, banned_until = NULL, ban_reason = '', banned_by = NULL, invite_id = NULL,
+	banned_at = NULL, banned_until = NULL, ban_reason = '', banned_by = NULL, invite_id = NULL, taken_in_by = NULL,
 	disabled_at = NOW(), deleted_at = NOW(), token_version = token_version + 1, updated_at = NOW()
 	WHERE id = $1`
 

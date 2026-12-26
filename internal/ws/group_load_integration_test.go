@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/events/eventstest"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
 
 // crowd is n members at once, without their single inserts.

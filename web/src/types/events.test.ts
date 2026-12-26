@@ -22,6 +22,8 @@ const examples: Record<ServerEventType, unknown[]> = {
   channels_changed: [null],
   permissions_changed: [null],
   roles_changed: [null],
+  member_stats_changed: [null],
+  system_notices_changed: [null],
   emoji_changed: [null],
   thread_follow_updated: [{ thread_id: id, channel_id: id, following: true }, { thread_id: id, channel_id: id, following: false }],
   saved_updated: [{ message_id: id, saved: true }, { message_id: id, saved: false }],
@@ -157,6 +159,13 @@ const examples: Record<ServerEventType, unknown[]> = {
   ],
   community_updated: [{ community_name: 'Lantern Fox' }, { community_name: '' }],
   reports_open: [{ open: 0 }, { open: 12 }],
+  guest_request: [{ id, name: 'Max', scope: 'talk', channel_id: id }, { id, name: 'Max', scope: 'post', channel_id: id, post_id: id }],
+  guest_request_done: [{ id }],
+  guest_arrived: [
+    { channel_id: id, user: { id, name: 'Max' }, link_owner: { id: fixtureId(2), name: 'Anna' }, at: FIXTURE_TIMESTAMP },
+    { channel_id: id, user: { id, name: 'Max' }, link_owner: { id: fixtureId(2), name: 'Anna' }, post_id: fixtureId(3), at: FIXTURE_TIMESTAMP }
+  ],
+  guest_pause: [{ active: false }, { active: true, until: FIXTURE_TIMESTAMP }],
 }
 
 /** Each field of a valid payload, replaced one at a time by a wrong value, must make the event invalid. */

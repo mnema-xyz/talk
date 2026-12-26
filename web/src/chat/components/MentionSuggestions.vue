@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { MentionSuggestion } from '../lib/mentionQuery'
 // The @mention list above a composer. Mouse picks; the keyboard is handled
@@ -9,6 +10,7 @@ import UserAvatar from '../../shared/components/UserAvatar.vue'
 import BotBadge from '../../shared/components/BotBadge.vue'
 import { useChatStore } from '../../stores/chat'
 import { roleColorCss } from '../../shared/lib/permissions'
+import { guestFacingName } from '../../shared/lib/guestName'
 
 defineProps({
   items: { type: Array as PropType<MentionSuggestion[]>, required: true },
@@ -67,9 +69,10 @@ const chatStore = useChatStore()
       </template>
       <template v-else>
         <UserAvatar :user="item.user" size="xs" show-status :status="chatStore.presenceOf(item.user.id)" ring-class="bg-mnema-elevated" />
-        <span class="truncate font-medium text-mnema-text">{{ item.display_name }}</span>
+        <span class="truncate font-medium text-mnema-text">{{ item.user.is_guest ? guestFacingName(item.user) : item.display_name }}</span>
         <BotBadge v-if="item.user.is_bot" />
-        <span class="truncate font-mono text-xs text-mnema-tertiary">@{{ item.username }}</span>
+        <GuestMark v-if="item.user.is_guest" />
+        <span v-if="!item.user.is_guest" class="truncate font-mono text-xs text-mnema-tertiary">@{{ item.username }}</span>
       </template>
     </div>
   </div>

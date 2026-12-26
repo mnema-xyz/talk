@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/communityevents"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents"
 )
 
 func (a *app) coverEvent(admin *client, channel *uuid.UUID) communityevents.CommunityEvent {

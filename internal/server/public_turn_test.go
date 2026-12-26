@@ -16,9 +16,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/turnrelay"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/turnrelay"
 	"github.com/pion/turn/v5"
 )
 
@@ -260,7 +260,7 @@ func TestBuiltinTURNHealth(t *testing.T) {
 // built-in one (part of this server) and the external ones, in every mix.
 // The version moves when the notice names a new recipient or a new fact
 // about one: 1.10 names the push services and the mark that groups a
-// conversation's notifications.
+// conversation's notifications. 1.11 is the policy of 4.0.
 func TestLegalReportsTURNForEveryConfiguration(t *testing.T) {
 	external := []string{"turn:turn.example.test:3478"}
 	cases := []struct {
@@ -285,7 +285,7 @@ func TestLegalReportsTURNForEveryConfiguration(t *testing.T) {
 			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 				t.Fatal(err)
 			}
-			if got.BuiltinTURN != tc.wantBuiltin || !slices.Equal(got.TURNServers, tc.wantExternal) || got.LegalVersion != "1.10" {
+			if got.BuiltinTURN != tc.wantBuiltin || !slices.Equal(got.TURNServers, tc.wantExternal) || got.LegalVersion != "1.11" {
 				t.Fatalf("legal = %+v", got)
 			}
 		})

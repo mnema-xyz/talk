@@ -2,8 +2,8 @@ package ws
 
 import (
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // browserBroadcast sends a plain event through the established Broadcast or
@@ -41,8 +41,8 @@ func (c *Client) emitApplicationEvent(ev events.Event, excludeSelf bool, voice *
 	if browserBroadcast(c, ev, excludeSelf, voice, view) {
 		return
 	}
-	data := encode(ev)
-	if data == nil {
+	f, ok := newFrame(ev)
+	if !ok {
 		return
 	}
 	scope := eventScope{excludeUser: uuid.Nil, voice: voice, view: view}
@@ -65,13 +65,13 @@ func (c *Client) emitApplicationEvent(ev events.Event, excludeSelf bool, voice *
 	}
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	deliverScoped(h, data, scope)
+	deliverScoped(h, f, scope)
 }
 
-func deliverScoped(h *Hub, data []byte, scope eventScope) {
+func deliverScoped(h *Hub, f frame, scope eventScope) {
 	for recipient := range h.clients {
 		if scope.admits(recipient) {
-			recipient.deliver(data)
+			recipient.deliver(f)
 		}
 	}
 }

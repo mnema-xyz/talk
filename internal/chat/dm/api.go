@@ -2,10 +2,10 @@ package dm
 
 import (
 	"github.com/go-chi/chi/v5"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // API serves direct messages: the conversation list, starting one, members,
@@ -25,6 +25,9 @@ type API struct {
 	// DMLimit caps starting direct messages and adding members to them per
 	// member; nil means no cap.
 	DMLimit *httpx.RateLimiter
+	// PrivacyLimit caps saving the privacy settings per member; nil means no
+	// cap.
+	PrivacyLimit *httpx.RateLimiter
 }
 
 // Mount registers the direct message routes (RequireUser must already apply).

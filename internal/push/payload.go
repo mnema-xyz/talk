@@ -10,8 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/mdplain"
-	"github.com/mnema-xyz/talk/v3/internal/textcut"
+	"github.com/mnema-xyz/talk/v4/internal/mdplain"
+	"github.com/mnema-xyz/talk/v4/internal/textcut"
 )
 
 // Payload is what the service worker receives (after the browser decrypted
@@ -83,6 +83,8 @@ type Notice struct {
 	MessageID   uuid.UUID
 	ParentID    *uuid.UUID
 	Sender      string
+	// SenderGuest is set when a guest wrote the message.
+	SenderGuest bool
 	Content     string
 	HasFiles    bool
 	// Forwarded is set when the message forwards another one.
@@ -120,7 +122,7 @@ func build(n Notice, locale string, preview bool) Payload {
 		p.Title = text(locale, "new")
 		return p
 	}
-	sender, channel := clean(n.Sender, maxNameRunes), clean(n.ChannelName, maxNameRunes)
+	sender, channel := personName(locale, n.Sender, n.SenderGuest), clean(n.ChannelName, maxNameRunes)
 	line := previewLine(n, locale, preview)
 	if n.DM {
 		return buildDM(p, n, sender, locale, line, preview)
@@ -136,6 +138,17 @@ func build(n Notice, locale string, preview bool) Payload {
 	p.Title = sender + " (#" + channel + threadSuffix(n, locale) + ")"
 	p.Body = line
 	return p
+}
+
+// personName is a name as a push shows it. A notification has no icon, so it
+// says in words when somebody is a guest: their name is their own choice and
+// may be a member's.
+func personName(locale, name string, guest bool) string {
+	name = clean(name, maxNameRunes)
+	if guest {
+		return fmt.Sprintf(text(locale, "guest"), name)
+	}
+	return name
 }
 
 // threadSuffix says that a message is a reply in a thread, so the title does

@@ -80,6 +80,50 @@ func TestAMemberFillsOnlyTheirShareOfTheSendQueue(t *testing.T) {
 	}
 }
 
+func TestAPushThatCanWaitIsTakenOnlyWhileThereIsRoom(t *testing.T) {
+	q := newSendQueue(sendWorkers, memberSenders)
+	for range maxQueued / 2 {
+		if !q.addIfRoom(jobFor(uuid.New())) {
+			t.Fatalf("refused with %d queued", q.size)
+		}
+	}
+	stranger := uuid.New()
+	if q.addIfRoom(jobFor(stranger)) || q.size != maxQueued/2 || q.members[stranger] != nil {
+		t.Fatalf("a full enough queue takes it, or keeps a trace of the member: %d queued", q.size)
+	}
+	for range maxQueued / 2 {
+		if !q.add(jobFor(uuid.New())) {
+			t.Fatalf("an ordinary push lost its room with %d queued", q.size)
+		}
+	}
+	j := takeOne(t, q)
+	q.done(j)
+	if q.addIfRoom(jobFor(uuid.New())) || q.size != maxQueued-1 {
+		t.Fatalf("a free place in a queue that is over half full is taken: %d queued", q.size)
+	}
+}
+
+func TestAPushThatCanWaitLeavesHalfOfTheMembersShare(t *testing.T) {
+	q := newSendQueue(sendWorkers, memberSenders)
+	member := uuid.New()
+	for range memberQueued / 2 {
+		if !q.addIfRoom(jobFor(member)) {
+			t.Fatalf("refused with %d of the member's queued", q.size)
+		}
+	}
+	if q.addIfRoom(jobFor(member)) {
+		t.Fatal("it takes more than half of the member's share")
+	}
+	if !q.addIfRoom(jobFor(uuid.New())) {
+		t.Fatal("another member is refused for it")
+	}
+	for range memberQueued / 2 {
+		if !q.add(jobFor(member)) {
+			t.Fatal("an ordinary push of the member lost its room")
+		}
+	}
+}
+
 // A push service that asks for a later try is asked later; the sender works
 // on meanwhile.
 func TestASenderDoesNotWaitForTheRetry(t *testing.T) {

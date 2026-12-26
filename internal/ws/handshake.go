@@ -9,15 +9,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // authenticated writes the refusal and reports false when the cookie is not a session.
-func (h *Hub) authenticated(w http.ResponseWriter, r *http.Request) (*auth.User, int, bool) {
-	user, tv, err := h.Sessions.AuthenticateRequest(r)
+func (h *Hub) authenticated(w http.ResponseWriter, r *http.Request, door Authenticator) (*auth.User, int, bool) {
+	user, tv, err := door.AuthenticateRequest(r)
 	if err == nil {
 		return user, tv, true
 	}
@@ -61,7 +61,7 @@ func (h *Hub) admitPending(c *Client) bool {
 // database is consulted. registerVerified runs only when the same session remains.
 func (h *Hub) confirmHandshake(r *http.Request, c *Client, userID uuid.UUID, tv int) bool {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	fresh, freshTV, err := h.Sessions.AuthenticateRequest(r.WithContext(ctx))
+	fresh, freshTV, err := c.door.AuthenticateRequest(r.WithContext(ctx))
 	cancel()
 	if handshakeChanged(err, fresh, userID, freshTV, tv) {
 		return false
@@ -93,12 +93,7 @@ func (h *Hub) admitVerified(c *Client, fresh *auth.User) (before, after string, 
 	}
 	before = h.statusLocked(c.User.ID)
 	h.clients[c] = struct{}{}
-	h.online[c.User.ID]++
-	h.active[c.User.ID]++
-	// The session was just loaded from the database: the freshest profile.
-	h.profiles[c.User.ID] = c.User.Public()
-	// The session was just loaded, so its presence is the latest choice.
-	h.notePresenceLocked(c)
+	h.arriveLocked(c)
 	after = h.statusLocked(c.User.ID)
 	return before, after, true
 }
@@ -133,14 +128,19 @@ func (h *Hub) greet(c *Client, before, after string) {
 	c.logger().Info("ws connected", c.connectedAttrs()...)
 	// server_info leads: the broadcast below can reach this very connection.
 	c.SendEvent(h.serverInfo())
-	h.announcePresence(c.User.ID, before, after)
-	c.SendEvent(h.presenceSnapshot())
-	h.sendBotActivities(c)
+	if c.visit == nil {
+		h.announcePresence(c.User.ID, before, after)
+		c.SendEvent(h.presenceSnapshot())
+		h.sendBotActivities(c)
+	}
 	// Talks the member may not view stay invisible: who sits in them, since
 	// when and what they share.
 	snap, ok := h.permSnapshot(uuid.Nil)
 	if !ok {
 		snap = deniedSnapshot
+	}
+	if c.visit != nil {
+		h.checkGuest(c) // again: the visit may have ended before c was listed
 	}
 	c.SendEvent(VoiceSnapshot(visibleTo(c, snap, h.voiceSnapshot())))
 	c.SendEvent(h.voiceRooms(c, snap))

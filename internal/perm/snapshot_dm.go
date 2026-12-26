@@ -68,6 +68,11 @@ func (s *Snapshot) DMsOf(userID uuid.UUID) []uuid.UUID {
 // StripImageMetadata reports whether uploaded pictures lose their metadata.
 func (s *Snapshot) StripImageMetadata() bool { return s.stripImageMetadata }
 
+// ActivityStatsEnabled reports the community's switch for showing members'
+// activity totals. It is what clients are told; the answers that carry totals
+// read the switch with them (activity.Totals).
+func (s *Snapshot) ActivityStatsEnabled() bool { return s.activityStats }
+
 // DirectMessagesEnabled reports the Owner's community switch.
 func (s *Snapshot) DirectMessagesEnabled() bool { return s.dmEnabled }
 

@@ -5,12 +5,14 @@ import { isRecord, hasOwn, isString, isInteger, isIdentifier, isTimestamp, isArr
 export type AuditItem = {
   action: string
   actor_id: string | null
+  actor_is_guest?: boolean
   actor_name: string
   created_at: string
   details: Record<string, unknown>
   id: number
   request_id: string
   target_id: string
+  target_is_guest?: boolean
   target_name: string
   target_type: string
 }
@@ -19,12 +21,14 @@ export function isAuditItem(value: unknown): value is AuditItem {
   return isRecord(value)
     && (hasOwn(value, "action") && isString(value["action"]))
     && (hasOwn(value, "actor_id") && (isIdentifier(value["actor_id"]) || value["actor_id"] === null))
+    && (!hasOwn(value, "actor_is_guest") || typeof value["actor_is_guest"] === 'boolean')
     && (hasOwn(value, "actor_name") && isString(value["actor_name"]))
     && (hasOwn(value, "created_at") && isTimestamp(value["created_at"]))
     && (hasOwn(value, "details") && isRecord(value["details"]))
     && (hasOwn(value, "id") && isInteger(value["id"]))
     && (hasOwn(value, "request_id") && isString(value["request_id"]))
     && (hasOwn(value, "target_id") && isString(value["target_id"]))
+    && (!hasOwn(value, "target_is_guest") || typeof value["target_is_guest"] === 'boolean')
     && (hasOwn(value, "target_name") && isString(value["target_name"]))
     && (hasOwn(value, "target_type") && isString(value["target_type"]))
 }
@@ -74,6 +78,8 @@ export type AuthAdminUser = {
   disabled: boolean
   display_name: string
   id: string
+  invited?: AuthGuestInvite
+  is_guest?: boolean
   last_seen_at: string | null
   locale: string
   login_locked?: boolean
@@ -84,6 +90,7 @@ export type AuthAdminUser = {
   rules_pending?: boolean
   status_expires_at?: string
   status_text: string
+  taken_in_by?: AuthTakenInBy
   timeout_until?: string
   username: string
   voice_seconds?: number
@@ -99,6 +106,8 @@ export function isAuthAdminUser(value: unknown): value is AuthAdminUser {
     && (hasOwn(value, "disabled") && typeof value["disabled"] === 'boolean')
     && (hasOwn(value, "display_name") && isString(value["display_name"], 24))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (!hasOwn(value, "invited") || isAuthGuestInvite(value["invited"]))
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (hasOwn(value, "last_seen_at") && (isTimestamp(value["last_seen_at"]) || value["last_seen_at"] === null))
     && (hasOwn(value, "locale") && isString(value["locale"]))
     && (!hasOwn(value, "login_locked") || typeof value["login_locked"] === 'boolean')
@@ -109,6 +118,7 @@ export function isAuthAdminUser(value: unknown): value is AuthAdminUser {
     && (!hasOwn(value, "rules_pending") || typeof value["rules_pending"] === 'boolean')
     && (!hasOwn(value, "status_expires_at") || isTimestamp(value["status_expires_at"]))
     && (hasOwn(value, "status_text") && isString(value["status_text"], 32))
+    && (!hasOwn(value, "taken_in_by") || isAuthTakenInBy(value["taken_in_by"]))
     && (!hasOwn(value, "timeout_until") || isTimestamp(value["timeout_until"]))
     && (hasOwn(value, "username") && isString(value["username"]))
     && (!hasOwn(value, "voice_seconds") || isInteger(value["voice_seconds"]))
@@ -136,6 +146,7 @@ export type AuthBan = {
   banned_by: string
   banned_until: string | null
   display_name: string
+  is_guest?: boolean
   reason: string
   user_id: string
   username: string
@@ -147,6 +158,7 @@ export function isAuthBan(value: unknown): value is AuthBan {
     && (hasOwn(value, "banned_by") && isString(value["banned_by"]))
     && (hasOwn(value, "banned_until") && (isTimestamp(value["banned_until"]) || value["banned_until"] === null))
     && (hasOwn(value, "display_name") && isString(value["display_name"]))
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (hasOwn(value, "reason") && isString(value["reason"]))
     && (hasOwn(value, "user_id") && isIdentifier(value["user_id"]))
     && (hasOwn(value, "username") && isString(value["username"]))
@@ -260,6 +272,19 @@ export function isAuthExportStatus(value: unknown): value is AuthExportStatus {
 }
 
 export const decodeAuthExportStatus = decoder("auth.ExportStatus", isAuthExportStatus)
+
+export type AuthGuestInvite = {
+  at: string
+  by?: AuthTakenInBy
+}
+
+export function isAuthGuestInvite(value: unknown): value is AuthGuestInvite {
+  return isRecord(value)
+    && (hasOwn(value, "at") && isTimestamp(value["at"]))
+    && (!hasOwn(value, "by") || isAuthTakenInBy(value["by"]))
+}
+
+export const decodeAuthGuestInvite = decoder("auth.GuestInvite", isAuthGuestInvite)
 
 export type AuthInvite = {
   channel_id?: string | null
@@ -530,6 +555,19 @@ export function isAuthSetStatusRequest(value: unknown): value is AuthSetStatusRe
 
 export const decodeAuthSetStatusRequest = decoder("auth.SetStatusRequest", isAuthSetStatusRequest)
 
+export type AuthTakenInBy = {
+  display_name: string
+  id: string
+}
+
+export function isAuthTakenInBy(value: unknown): value is AuthTakenInBy {
+  return isRecord(value)
+    && (hasOwn(value, "display_name") && isString(value["display_name"]))
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+}
+
+export const decodeAuthTakenInBy = decoder("auth.TakenInBy", isAuthTakenInBy)
+
 export type AuthTemporaryPassword = {
   password: string
 }
@@ -691,6 +729,8 @@ export type AuthUser = {
   created_at: string
   display_name: string
   id: string
+  invited?: AuthGuestInvite
+  is_guest?: boolean
   locale: string
   message_count?: number
   presence?: "online" | "away" | "dnd" | "focus"
@@ -698,6 +738,7 @@ export type AuthUser = {
   rules_pending?: boolean
   status_expires_at?: string
   status_text: string
+  taken_in_by?: AuthTakenInBy
   username: string
   voice_seconds?: number
 }
@@ -710,6 +751,8 @@ export function isAuthUser(value: unknown): value is AuthUser {
     && (hasOwn(value, "created_at") && isTimestamp(value["created_at"]))
     && (hasOwn(value, "display_name") && isString(value["display_name"], 24))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (!hasOwn(value, "invited") || isAuthGuestInvite(value["invited"]))
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (hasOwn(value, "locale") && isString(value["locale"]))
     && (!hasOwn(value, "message_count") || isInteger(value["message_count"]))
     && (!hasOwn(value, "presence") || (value["presence"] === "online" || value["presence"] === "away" || value["presence"] === "dnd" || value["presence"] === "focus"))
@@ -717,6 +760,7 @@ export function isAuthUser(value: unknown): value is AuthUser {
     && (!hasOwn(value, "rules_pending") || typeof value["rules_pending"] === 'boolean')
     && (!hasOwn(value, "status_expires_at") || isTimestamp(value["status_expires_at"]))
     && (hasOwn(value, "status_text") && isString(value["status_text"], 32))
+    && (!hasOwn(value, "taken_in_by") || isAuthTakenInBy(value["taken_in_by"]))
     && (hasOwn(value, "username") && isString(value["username"]))
     && (!hasOwn(value, "voice_seconds") || isInteger(value["voice_seconds"]))
 }
@@ -830,6 +874,7 @@ export type BlocksBlockedMember = {
   avatar_url?: string
   blocked_at: string
   display_name: string
+  is_guest?: boolean
   user_id: string
   username: string
 }
@@ -839,6 +884,7 @@ export function isBlocksBlockedMember(value: unknown): value is BlocksBlockedMem
     && (!hasOwn(value, "avatar_url") || isString(value["avatar_url"]))
     && (hasOwn(value, "blocked_at") && isTimestamp(value["blocked_at"]))
     && (hasOwn(value, "display_name") && isString(value["display_name"]))
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (hasOwn(value, "user_id") && isIdentifier(value["user_id"]))
     && (hasOwn(value, "username") && isString(value["username"]))
 }
@@ -2374,7 +2420,9 @@ export type ChatMember = {
   created_at: string
   display_name: string
   id: string
+  invited?: AuthGuestInvite
   is_bot?: boolean
+  is_guest?: boolean
   locale: string
   message_count?: number
   presence?: "online" | "away" | "dnd" | "focus"
@@ -2383,6 +2431,7 @@ export type ChatMember = {
   rules_pending?: boolean
   status_expires_at?: string
   status_text: string
+  taken_in_by?: AuthTakenInBy
   timeout_until?: string
   username: string
   voice_seconds?: number
@@ -2397,7 +2446,9 @@ export function isChatMember(value: unknown): value is ChatMember {
     && (hasOwn(value, "created_at") && isTimestamp(value["created_at"]))
     && (hasOwn(value, "display_name") && isString(value["display_name"], 24))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (!hasOwn(value, "invited") || isAuthGuestInvite(value["invited"]))
     && (!hasOwn(value, "is_bot") || typeof value["is_bot"] === 'boolean')
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (hasOwn(value, "locale") && isString(value["locale"]))
     && (!hasOwn(value, "message_count") || isInteger(value["message_count"]))
     && (!hasOwn(value, "presence") || (value["presence"] === "online" || value["presence"] === "away" || value["presence"] === "dnd" || value["presence"] === "focus"))
@@ -2406,6 +2457,7 @@ export function isChatMember(value: unknown): value is ChatMember {
     && (!hasOwn(value, "rules_pending") || typeof value["rules_pending"] === 'boolean')
     && (!hasOwn(value, "status_expires_at") || isTimestamp(value["status_expires_at"]))
     && (hasOwn(value, "status_text") && isString(value["status_text"], 32))
+    && (!hasOwn(value, "taken_in_by") || isAuthTakenInBy(value["taken_in_by"]))
     && (!hasOwn(value, "timeout_until") || isTimestamp(value["timeout_until"]))
     && (hasOwn(value, "username") && isString(value["username"]))
     && (!hasOwn(value, "voice_seconds") || isInteger(value["voice_seconds"]))
@@ -2441,6 +2493,7 @@ export type ChatMessage = {
   id: string
   is_bot?: boolean
   is_edited: boolean
+  is_guest?: boolean
   is_locked?: boolean
   is_pinned: boolean
   is_resolved?: boolean
@@ -2481,6 +2534,7 @@ export function isChatMessage(value: unknown): value is ChatMessage {
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (!hasOwn(value, "is_bot") || typeof value["is_bot"] === 'boolean')
     && (hasOwn(value, "is_edited") && typeof value["is_edited"] === 'boolean')
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (!hasOwn(value, "is_locked") || typeof value["is_locked"] === 'boolean')
     && (hasOwn(value, "is_pinned") && typeof value["is_pinned"] === 'boolean')
     && (!hasOwn(value, "is_resolved") || typeof value["is_resolved"] === 'boolean')
@@ -2641,14 +2695,29 @@ export const decodeChatPostRead = decoder("chat.PostRead", isChatPostRead)
 
 export type ChatPrivacy = {
   dm_policy: "everyone" | "nobody"
+  hide_activity: boolean
 }
 
 export function isChatPrivacy(value: unknown): value is ChatPrivacy {
   return isRecord(value)
     && (hasOwn(value, "dm_policy") && (value["dm_policy"] === "everyone" || value["dm_policy"] === "nobody"))
+    && (hasOwn(value, "hide_activity") && typeof value["hide_activity"] === 'boolean')
 }
 
 export const decodeChatPrivacy = decoder("chat.Privacy", isChatPrivacy)
+
+export type ChatPrivacyInput = {
+  dm_policy?: "everyone" | "nobody"
+  hide_activity?: boolean | null
+}
+
+export function isChatPrivacyInput(value: unknown): value is ChatPrivacyInput {
+  return isRecord(value)
+    && (!hasOwn(value, "dm_policy") || (value["dm_policy"] === "everyone" || value["dm_policy"] === "nobody"))
+    && (!hasOwn(value, "hide_activity") || (typeof value["hide_activity"] === 'boolean' || value["hide_activity"] === null))
+}
+
+export const decodeChatPrivacyInput = decoder("chat.PrivacyInput", isChatPrivacyInput)
 
 export type ChatReactionRequest = {
   emoji: string
@@ -2756,6 +2825,7 @@ export type ChatReplyPreview = {
   has_attachments?: boolean
   id: string
   is_bot?: boolean
+  is_guest?: boolean
   is_webhook?: boolean
   user_id?: string
   username?: string
@@ -2771,6 +2841,7 @@ export function isChatReplyPreview(value: unknown): value is ChatReplyPreview {
     && (!hasOwn(value, "has_attachments") || typeof value["has_attachments"] === 'boolean')
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (!hasOwn(value, "is_bot") || typeof value["is_bot"] === 'boolean')
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (!hasOwn(value, "is_webhook") || typeof value["is_webhook"] === 'boolean')
     && (!hasOwn(value, "user_id") || isIdentifier(value["user_id"]))
     && (!hasOwn(value, "username") || isString(value["username"]))
@@ -2898,12 +2969,14 @@ export const decodeChatReportFiled = decoder("chat.ReportFiled", isChatReportFil
 
 export type ChatReportParty = {
   id: string
+  is_guest?: boolean
   username: string
 }
 
 export function isChatReportParty(value: unknown): value is ChatReportParty {
   return isRecord(value)
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (hasOwn(value, "username") && isString(value["username"]))
 }
 
@@ -2928,6 +3001,7 @@ export type ChatReportedMessage = {
   created_at: string
   display_name: string
   id: string
+  is_guest?: boolean
   parent_id?: string
   user_id: string
   username: string
@@ -2940,6 +3014,7 @@ export function isChatReportedMessage(value: unknown): value is ChatReportedMess
     && (hasOwn(value, "created_at") && isTimestamp(value["created_at"]))
     && (hasOwn(value, "display_name") && isString(value["display_name"]))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (!hasOwn(value, "parent_id") || isIdentifier(value["parent_id"]))
     && (hasOwn(value, "user_id") && isIdentifier(value["user_id"]))
     && (hasOwn(value, "username") && isString(value["username"]))
@@ -3035,6 +3110,7 @@ export type ChatSearchRoot = {
   channel_id: string
   display_name: string
   id: string
+  is_guest?: boolean
   snippet: string
   user_id?: string
   username: string
@@ -3045,6 +3121,7 @@ export function isChatSearchRoot(value: unknown): value is ChatSearchRoot {
     && (hasOwn(value, "channel_id") && isIdentifier(value["channel_id"]))
     && (hasOwn(value, "display_name") && isString(value["display_name"]))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (hasOwn(value, "snippet") && isString(value["snippet"]))
     && (!hasOwn(value, "user_id") || isIdentifier(value["user_id"]))
     && (hasOwn(value, "username") && isString(value["username"]))
@@ -3273,6 +3350,7 @@ export type ChatUserRef = {
   avatar_url?: string
   display_name: string
   id: string
+  is_guest?: boolean
   username: string
 }
 
@@ -3281,6 +3359,7 @@ export function isChatUserRef(value: unknown): value is ChatUserRef {
     && (!hasOwn(value, "avatar_url") || isString(value["avatar_url"]))
     && (hasOwn(value, "display_name") && isString(value["display_name"]))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
     && (hasOwn(value, "username") && isString(value["username"]))
 }
 
@@ -4123,6 +4202,554 @@ export function isGatewayInfo(value: unknown): value is GatewayInfo {
 
 export const decodeGatewayInfo = decoder("gateway.Info", isGatewayInfo)
 
+export type GuestAdminOverview = {
+  links: Array<GuestLink>
+  pause: RaidGuestPause
+  settings: GuestSettings
+  visits: Array<GuestVisit>
+}
+
+export function isGuestAdminOverview(value: unknown): value is GuestAdminOverview {
+  return isRecord(value)
+    && (hasOwn(value, "links") && isArrayOf(value["links"], item => isGuestLink(item)))
+    && (hasOwn(value, "pause") && isRaidGuestPause(value["pause"]))
+    && (hasOwn(value, "settings") && isGuestSettings(value["settings"]))
+    && (hasOwn(value, "visits") && isArrayOf(value["visits"], item => isGuestVisit(item)))
+}
+
+export const decodeGuestAdminOverview = decoder("guest.AdminOverview", isGuestAdminOverview)
+
+export type GuestChallenge = {
+  bits: number
+  challenge: string
+  tasks: number
+}
+
+export function isGuestChallenge(value: unknown): value is GuestChallenge {
+  return isRecord(value)
+    && (hasOwn(value, "bits") && (isInteger(value["bits"]) && value["bits"] >= 1))
+    && (hasOwn(value, "challenge") && isString(value["challenge"]))
+    && (hasOwn(value, "tasks") && (isInteger(value["tasks"]) && value["tasks"] >= 1))
+}
+
+export const decodeGuestChallenge = decoder("guest.Challenge", isGuestChallenge)
+
+export type GuestChannel = {
+  id: string
+  name: string
+  type: string
+}
+
+export function isGuestChannel(value: unknown): value is GuestChannel {
+  return isRecord(value)
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "name") && isString(value["name"]))
+    && (hasOwn(value, "type") && isString(value["type"]))
+}
+
+export const decodeGuestChannel = decoder("guest.Channel", isGuestChannel)
+
+export type GuestChannelGuest = {
+  at: string
+  id: string
+  link_owner_id: string
+  link_owner_name: string
+  name: string
+  post_id?: string
+}
+
+export function isGuestChannelGuest(value: unknown): value is GuestChannelGuest {
+  return isRecord(value)
+    && (hasOwn(value, "at") && isTimestamp(value["at"]))
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "link_owner_id") && isIdentifier(value["link_owner_id"]))
+    && (hasOwn(value, "link_owner_name") && isString(value["link_owner_name"]))
+    && (hasOwn(value, "name") && isString(value["name"]))
+    && (!hasOwn(value, "post_id") || isIdentifier(value["post_id"]))
+}
+
+export const decodeGuestChannelGuest = decoder("guest.ChannelGuest", isGuestChannelGuest)
+
+export type GuestChannelGuests = {
+  guests: Array<GuestChannelGuest>
+  left: Array<GuestChannelGuest>
+}
+
+export function isGuestChannelGuests(value: unknown): value is GuestChannelGuests {
+  return isRecord(value)
+    && (hasOwn(value, "guests") && isArrayOf(value["guests"], item => isGuestChannelGuest(item)))
+    && (hasOwn(value, "left") && isArrayOf(value["left"], item => isGuestChannelGuest(item)))
+}
+
+export const decodeGuestChannelGuests = decoder("guest.ChannelGuests", isGuestChannelGuests)
+
+export type GuestCheckAnswer = {
+  ask?: boolean
+  people?: number
+  place?: GuestPlace
+  rules?: GuestRules
+  state?: "open" | "full" | "empty"
+  ticket?: string
+  valid: boolean
+}
+
+export function isGuestCheckAnswer(value: unknown): value is GuestCheckAnswer {
+  return isRecord(value)
+    && (!hasOwn(value, "ask") || typeof value["ask"] === 'boolean')
+    && (!hasOwn(value, "people") || (isInteger(value["people"]) && value["people"] >= 0))
+    && (!hasOwn(value, "place") || isGuestPlace(value["place"]))
+    && (!hasOwn(value, "rules") || isGuestRules(value["rules"]))
+    && (!hasOwn(value, "state") || (value["state"] === "open" || value["state"] === "full" || value["state"] === "empty"))
+    && (!hasOwn(value, "ticket") || isString(value["ticket"]))
+    && (hasOwn(value, "valid") && typeof value["valid"] === 'boolean')
+}
+
+export const decodeGuestCheckAnswer = decoder("guest.CheckAnswer", isGuestCheckAnswer)
+
+export type GuestCheckRequest = {
+  challenge: string
+  code: string
+  solution: Array<number>
+}
+
+export function isGuestCheckRequest(value: unknown): value is GuestCheckRequest {
+  return isRecord(value)
+    && (hasOwn(value, "challenge") && isString(value["challenge"], 128))
+    && (hasOwn(value, "code") && isString(value["code"], 64))
+    && (hasOwn(value, "solution") && isArrayOf(value["solution"], item => isInteger(item)))
+}
+
+export const decodeGuestCheckRequest = decoder("guest.CheckRequest", isGuestCheckRequest)
+
+export type GuestEnterRequest = {
+  name: string
+  rules_version?: number
+  ticket: string
+}
+
+export function isGuestEnterRequest(value: unknown): value is GuestEnterRequest {
+  return isRecord(value)
+    && (hasOwn(value, "name") && isString(value["name"], 24))
+    && (!hasOwn(value, "rules_version") || (isInteger(value["rules_version"]) && value["rules_version"] >= 0))
+    && (hasOwn(value, "ticket") && isString(value["ticket"], 64))
+}
+
+export const decodeGuestEnterRequest = decoder("guest.EnterRequest", isGuestEnterRequest)
+
+export type GuestLink = {
+  ask: boolean
+  channel_id: string
+  code?: string
+  created_at: string
+  created_by: string
+  expires_at: string
+  guests: number
+  hidden: boolean
+  id: string
+  max_guests: number
+  post_id?: string
+  scope: "talk" | "chat" | "post"
+  works: boolean
+}
+
+export function isGuestLink(value: unknown): value is GuestLink {
+  return isRecord(value)
+    && (hasOwn(value, "ask") && typeof value["ask"] === 'boolean')
+    && (hasOwn(value, "channel_id") && isIdentifier(value["channel_id"]))
+    && (!hasOwn(value, "code") || isString(value["code"]))
+    && (hasOwn(value, "created_at") && isTimestamp(value["created_at"]))
+    && (hasOwn(value, "created_by") && isIdentifier(value["created_by"]))
+    && (hasOwn(value, "expires_at") && isTimestamp(value["expires_at"]))
+    && (hasOwn(value, "guests") && (isInteger(value["guests"]) && value["guests"] >= 0))
+    && (hasOwn(value, "hidden") && typeof value["hidden"] === 'boolean')
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "max_guests") && (isInteger(value["max_guests"]) && value["max_guests"] >= 1 && value["max_guests"] <= 10))
+    && (!hasOwn(value, "post_id") || isIdentifier(value["post_id"]))
+    && (hasOwn(value, "scope") && (value["scope"] === "talk" || value["scope"] === "chat" || value["scope"] === "post"))
+    && (hasOwn(value, "works") && typeof value["works"] === 'boolean')
+}
+
+export const decodeGuestLink = decoder("guest.Link", isGuestLink)
+
+export type GuestLinkList = {
+  links: Array<GuestLink>
+  max_live: number
+  settings: GuestSettings
+  speak_wait_minutes: number
+  write_wait_minutes: number
+}
+
+export function isGuestLinkList(value: unknown): value is GuestLinkList {
+  return isRecord(value)
+    && (hasOwn(value, "links") && isArrayOf(value["links"], item => isGuestLink(item)))
+    && (hasOwn(value, "max_live") && (isInteger(value["max_live"]) && value["max_live"] >= 1))
+    && (hasOwn(value, "settings") && isGuestSettings(value["settings"]))
+    && (hasOwn(value, "speak_wait_minutes") && (isInteger(value["speak_wait_minutes"]) && value["speak_wait_minutes"] >= 0))
+    && (hasOwn(value, "write_wait_minutes") && (isInteger(value["write_wait_minutes"]) && value["write_wait_minutes"] >= 0))
+}
+
+export const decodeGuestLinkList = decoder("guest.LinkList", isGuestLinkList)
+
+export type GuestMakeRequest = {
+  ask?: boolean
+  channel_id: string
+  hours?: 1 | 4 | 24
+  max_guests?: number | null
+  post_id?: string | null
+}
+
+export function isGuestMakeRequest(value: unknown): value is GuestMakeRequest {
+  return isRecord(value)
+    && (!hasOwn(value, "ask") || typeof value["ask"] === 'boolean')
+    && (hasOwn(value, "channel_id") && isIdentifier(value["channel_id"]))
+    && (!hasOwn(value, "hours") || (value["hours"] === 1 || value["hours"] === 4 || value["hours"] === 24))
+    && (!hasOwn(value, "max_guests") || ((isInteger(value["max_guests"]) && value["max_guests"] >= 1 && value["max_guests"] <= 10) || value["max_guests"] === null))
+    && (!hasOwn(value, "post_id") || (isIdentifier(value["post_id"]) || value["post_id"] === null))
+}
+
+export const decodeGuestMakeRequest = decoder("guest.MakeRequest", isGuestMakeRequest)
+
+export type GuestMe = {
+  can_react: boolean
+  can_speak: boolean
+  can_write: boolean
+  channel_id: string
+  ends_at: string
+  entered_at: string
+  id: string
+  membership: "none" | "asked" | "allowed"
+  name: string
+  place: GuestPlace
+  post_id?: string
+}
+
+export function isGuestMe(value: unknown): value is GuestMe {
+  return isRecord(value)
+    && (hasOwn(value, "can_react") && typeof value["can_react"] === 'boolean')
+    && (hasOwn(value, "can_speak") && typeof value["can_speak"] === 'boolean')
+    && (hasOwn(value, "can_write") && typeof value["can_write"] === 'boolean')
+    && (hasOwn(value, "channel_id") && isIdentifier(value["channel_id"]))
+    && (hasOwn(value, "ends_at") && isTimestamp(value["ends_at"]))
+    && (hasOwn(value, "entered_at") && isTimestamp(value["entered_at"]))
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "membership") && (value["membership"] === "none" || value["membership"] === "asked" || value["membership"] === "allowed"))
+    && (hasOwn(value, "name") && isString(value["name"]))
+    && (hasOwn(value, "place") && isGuestPlace(value["place"]))
+    && (!hasOwn(value, "post_id") || isIdentifier(value["post_id"]))
+}
+
+export const decodeGuestMe = decoder("guest.Me", isGuestMe)
+
+export type GuestMembership = {
+  allowed_by_id?: string
+  allowed_by_name?: string
+  asked_at?: string
+  came_at: string
+  can_take_back: boolean
+  channel_id: string
+  id: string
+  link_id: string
+  link_owner_id: string
+  link_owner_name: string
+  name: string
+  permissions: number
+  place: GuestPlace
+  post_id?: string
+  same_name: boolean
+  sees: Array<GuestChannel>
+  speak_wait_minutes: number
+  write_wait_minutes: number
+}
+
+export function isGuestMembership(value: unknown): value is GuestMembership {
+  return isRecord(value)
+    && (!hasOwn(value, "allowed_by_id") || isIdentifier(value["allowed_by_id"]))
+    && (!hasOwn(value, "allowed_by_name") || isString(value["allowed_by_name"]))
+    && (!hasOwn(value, "asked_at") || isTimestamp(value["asked_at"]))
+    && (hasOwn(value, "came_at") && isTimestamp(value["came_at"]))
+    && (hasOwn(value, "can_take_back") && typeof value["can_take_back"] === 'boolean')
+    && (hasOwn(value, "channel_id") && isIdentifier(value["channel_id"]))
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "link_id") && isIdentifier(value["link_id"]))
+    && (hasOwn(value, "link_owner_id") && isIdentifier(value["link_owner_id"]))
+    && (hasOwn(value, "link_owner_name") && isString(value["link_owner_name"]))
+    && (hasOwn(value, "name") && isString(value["name"]))
+    && (hasOwn(value, "permissions") && (isInteger(value["permissions"]) && value["permissions"] >= 0))
+    && (hasOwn(value, "place") && isGuestPlace(value["place"]))
+    && (!hasOwn(value, "post_id") || isIdentifier(value["post_id"]))
+    && (hasOwn(value, "same_name") && typeof value["same_name"] === 'boolean')
+    && (hasOwn(value, "sees") && isArrayOf(value["sees"], item => isGuestChannel(item)))
+    && (hasOwn(value, "speak_wait_minutes") && (isInteger(value["speak_wait_minutes"]) && value["speak_wait_minutes"] >= 0))
+    && (hasOwn(value, "write_wait_minutes") && (isInteger(value["write_wait_minutes"]) && value["write_wait_minutes"] >= 0))
+}
+
+export const decodeGuestMembership = decoder("guest.Membership", isGuestMembership)
+
+export type GuestPauseRequest = {
+  active: boolean
+  hours?: number
+  remove_guests?: boolean
+}
+
+export function isGuestPauseRequest(value: unknown): value is GuestPauseRequest {
+  return isRecord(value)
+    && (hasOwn(value, "active") && typeof value["active"] === 'boolean')
+    && (!hasOwn(value, "hours") || (isInteger(value["hours"]) && value["hours"] >= 1 && value["hours"] <= 24))
+    && (!hasOwn(value, "remove_guests") || typeof value["remove_guests"] === 'boolean')
+}
+
+export const decodeGuestPauseRequest = decoder("guest.PauseRequest", isGuestPauseRequest)
+
+export type GuestPlace = {
+  name: string
+  scope: "talk" | "chat" | "post"
+  title?: string
+}
+
+export function isGuestPlace(value: unknown): value is GuestPlace {
+  return isRecord(value)
+    && (hasOwn(value, "name") && isString(value["name"]))
+    && (hasOwn(value, "scope") && (value["scope"] === "talk" || value["scope"] === "chat" || value["scope"] === "post"))
+    && (!hasOwn(value, "title") || isString(value["title"]))
+}
+
+export const decodeGuestPlace = decoder("guest.Place", isGuestPlace)
+
+export type GuestRules = {
+  text: string
+  version: number
+}
+
+export function isGuestRules(value: unknown): value is GuestRules {
+  return isRecord(value)
+    && (hasOwn(value, "text") && isString(value["text"]))
+    && (hasOwn(value, "version") && (isInteger(value["version"]) && value["version"] >= 1))
+}
+
+export const decodeGuestRules = decoder("guest.Rules", isGuestRules)
+
+export type GuestSettings = {
+  enabled: boolean
+  who: "create_invites" | "manage_invites"
+}
+
+export function isGuestSettings(value: unknown): value is GuestSettings {
+  return isRecord(value)
+    && (hasOwn(value, "enabled") && typeof value["enabled"] === 'boolean')
+    && (hasOwn(value, "who") && (value["who"] === "create_invites" || value["who"] === "manage_invites"))
+}
+
+export const decodeGuestSettings = decoder("guest.Settings", isGuestSettings)
+
+export type GuestSignupRequest = {
+  password: string
+  username: string
+}
+
+export function isGuestSignupRequest(value: unknown): value is GuestSignupRequest {
+  return isRecord(value)
+    && (hasOwn(value, "password") && isString(value["password"], 72))
+    && (hasOwn(value, "username") && isString(value["username"], 32))
+}
+
+export const decodeGuestSignupRequest = decoder("guest.SignupRequest", isGuestSignupRequest)
+
+export type GuestVisit = {
+  address?: string
+  at: string
+  channel_id?: string
+  ended_at?: string
+  id: string
+  name: string
+  post_id?: string
+}
+
+export function isGuestVisit(value: unknown): value is GuestVisit {
+  return isRecord(value)
+    && (!hasOwn(value, "address") || isString(value["address"]))
+    && (hasOwn(value, "at") && isTimestamp(value["at"]))
+    && (!hasOwn(value, "channel_id") || isIdentifier(value["channel_id"]))
+    && (!hasOwn(value, "ended_at") || isTimestamp(value["ended_at"]))
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "name") && isString(value["name"]))
+    && (!hasOwn(value, "post_id") || isIdentifier(value["post_id"]))
+}
+
+export const decodeGuestVisit = decoder("guest.Visit", isGuestVisit)
+
+export type GuestWaitAnswer = {
+  state: "waiting" | "no_answer" | "closed" | "full"
+  wait?: string
+}
+
+export function isGuestWaitAnswer(value: unknown): value is GuestWaitAnswer {
+  return isRecord(value)
+    && (hasOwn(value, "state") && (value["state"] === "waiting" || value["state"] === "no_answer" || value["state"] === "closed" || value["state"] === "full"))
+    && (!hasOwn(value, "wait") || isString(value["wait"]))
+}
+
+export const decodeGuestWaitAnswer = decoder("guest.WaitAnswer", isGuestWaitAnswer)
+
+export type GuestWaitRequest = {
+  wait: string
+}
+
+export function isGuestWaitRequest(value: unknown): value is GuestWaitRequest {
+  return isRecord(value)
+    && (hasOwn(value, "wait") && isString(value["wait"], 64))
+}
+
+export const decodeGuestWaitRequest = decoder("guest.WaitRequest", isGuestWaitRequest)
+
+export type GuestchatAuthor = {
+  avatar_url?: string
+  id: string
+  is_bot: boolean
+  is_guest: boolean
+  name: string
+}
+
+export function isGuestchatAuthor(value: unknown): value is GuestchatAuthor {
+  return isRecord(value)
+    && (!hasOwn(value, "avatar_url") || isString(value["avatar_url"]))
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "is_bot") && typeof value["is_bot"] === 'boolean')
+    && (hasOwn(value, "is_guest") && typeof value["is_guest"] === 'boolean')
+    && (hasOwn(value, "name") && isString(value["name"]))
+}
+
+export const decodeGuestchatAuthor = decoder("guestchat.Author", isGuestchatAuthor)
+
+export type GuestchatEditRequest = {
+  text: string
+}
+
+export function isGuestchatEditRequest(value: unknown): value is GuestchatEditRequest {
+  return isRecord(value)
+    && (hasOwn(value, "text") && isString(value["text"], 4000))
+}
+
+export const decodeGuestchatEditRequest = decoder("guestchat.EditRequest", isGuestchatEditRequest)
+
+export type GuestchatFile = {
+  height?: number
+  id: string
+  mime_type: string
+  name: string
+  size_bytes: number
+  url: string
+  width?: number
+}
+
+export function isGuestchatFile(value: unknown): value is GuestchatFile {
+  return isRecord(value)
+    && (!hasOwn(value, "height") || isInteger(value["height"]))
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "mime_type") && isString(value["mime_type"]))
+    && (hasOwn(value, "name") && isString(value["name"]))
+    && (hasOwn(value, "size_bytes") && isInteger(value["size_bytes"]))
+    && (hasOwn(value, "url") && isString(value["url"]))
+    && (!hasOwn(value, "width") || isInteger(value["width"]))
+}
+
+export const decodeGuestchatFile = decoder("guestchat.File", isGuestchatFile)
+
+export type GuestchatMessage = {
+  author: GuestchatAuthor
+  created_at: string
+  files: Array<GuestchatFile>
+  for_you: boolean
+  id: string
+  is_edited: boolean
+  quote?: GuestchatQuote
+  reactions: Array<GuestchatReaction>
+  text: string
+}
+
+export function isGuestchatMessage(value: unknown): value is GuestchatMessage {
+  return isRecord(value)
+    && (hasOwn(value, "author") && isGuestchatAuthor(value["author"]))
+    && (hasOwn(value, "created_at") && isTimestamp(value["created_at"]))
+    && (hasOwn(value, "files") && isArrayOf(value["files"], item => isGuestchatFile(item)))
+    && (hasOwn(value, "for_you") && typeof value["for_you"] === 'boolean')
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "is_edited") && typeof value["is_edited"] === 'boolean')
+    && (!hasOwn(value, "quote") || isGuestchatQuote(value["quote"]))
+    && (hasOwn(value, "reactions") && isArrayOf(value["reactions"], item => isGuestchatReaction(item)))
+    && (hasOwn(value, "text") && isString(value["text"]))
+}
+
+export const decodeGuestchatMessage = decoder("guestchat.Message", isGuestchatMessage)
+
+export type GuestchatPostRequest = {
+  nonce?: string
+  reply_to_id?: string | null
+  text: string
+}
+
+export function isGuestchatPostRequest(value: unknown): value is GuestchatPostRequest {
+  return isRecord(value)
+    && (!hasOwn(value, "nonce") || isIdentifier(value["nonce"]))
+    && (!hasOwn(value, "reply_to_id") || (isIdentifier(value["reply_to_id"]) || value["reply_to_id"] === null))
+    && (hasOwn(value, "text") && isString(value["text"], 4000))
+}
+
+export const decodeGuestchatPostRequest = decoder("guestchat.PostRequest", isGuestchatPostRequest)
+
+export type GuestchatQuote = {
+  author: GuestchatAuthor
+  id: string
+  text: string
+}
+
+export function isGuestchatQuote(value: unknown): value is GuestchatQuote {
+  return isRecord(value)
+    && (hasOwn(value, "author") && isGuestchatAuthor(value["author"]))
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "text") && isString(value["text"]))
+}
+
+export const decodeGuestchatQuote = decoder("guestchat.Quote", isGuestchatQuote)
+
+export type GuestchatReactRequest = {
+  emoji: string
+}
+
+export function isGuestchatReactRequest(value: unknown): value is GuestchatReactRequest {
+  return isRecord(value)
+    && (hasOwn(value, "emoji") && isString(value["emoji"], 64))
+}
+
+export const decodeGuestchatReactRequest = decoder("guestchat.ReactRequest", isGuestchatReactRequest)
+
+export type GuestchatReaction = {
+  count: number
+  emoji: string
+  mine: boolean
+}
+
+export function isGuestchatReaction(value: unknown): value is GuestchatReaction {
+  return isRecord(value)
+    && (hasOwn(value, "count") && (isInteger(value["count"]) && value["count"] >= 1))
+    && (hasOwn(value, "emoji") && isString(value["emoji"]))
+    && (hasOwn(value, "mine") && typeof value["mine"] === 'boolean')
+}
+
+export const decodeGuestchatReaction = decoder("guestchat.Reaction", isGuestchatReaction)
+
+export type GuestchatReactions = {
+  message_id: string
+  reactions: Array<GuestchatReaction>
+}
+
+export function isGuestchatReactions(value: unknown): value is GuestchatReactions {
+  return isRecord(value)
+    && (hasOwn(value, "message_id") && isIdentifier(value["message_id"]))
+    && (hasOwn(value, "reactions") && isArrayOf(value["reactions"], item => isGuestchatReaction(item)))
+}
+
+export const decodeGuestchatReactions = decoder("guestchat.Reactions", isGuestchatReactions)
+
 export type HttpxAPIError = {
   code: "INVALID_INPUT" | "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "FORBIDDEN" | "ACCOUNT_DISABLED" | "NOT_FOUND" | "CONFLICT" | "PAYLOAD_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RATE_LIMITED" | "RULES_NOT_ACCEPTED" | "STALE_REVISION" | "MESSAGE_DELETED" | "UNAVAILABLE" | "INTERNAL_ERROR"
   message: string
@@ -4210,6 +4837,7 @@ export const decodeLaterCreateScheduledRequest = decoder("later.CreateScheduledR
 export type LaterMessageRef = {
   author: string
   author_id?: string
+  author_is_guest?: boolean
   channel_id: string
   channel_name: string
   dm: boolean
@@ -4222,6 +4850,7 @@ export function isLaterMessageRef(value: unknown): value is LaterMessageRef {
   return isRecord(value)
     && (hasOwn(value, "author") && isString(value["author"]))
     && (!hasOwn(value, "author_id") || isIdentifier(value["author_id"]))
+    && (!hasOwn(value, "author_is_guest") || typeof value["author_is_guest"] === 'boolean')
     && (hasOwn(value, "channel_id") && isIdentifier(value["channel_id"]))
     && (hasOwn(value, "channel_name") && isString(value["channel_name"]))
     && (hasOwn(value, "dm") && typeof value["dm"] === 'boolean')
@@ -4648,6 +5277,7 @@ export function isOnboardingJoinPreview(value: unknown): value is OnboardingJoin
 export const decodeOnboardingJoinPreview = decoder("onboarding.JoinPreview", isOnboardingJoinPreview)
 
 export type OnboardingSettings = {
+  activity_stats_enabled: boolean
   community_icon?: string
   community_name: string
   direct_messages_enabled: boolean
@@ -4660,6 +5290,7 @@ export type OnboardingSettings = {
 
 export function isOnboardingSettings(value: unknown): value is OnboardingSettings {
   return isRecord(value)
+    && (hasOwn(value, "activity_stats_enabled") && typeof value["activity_stats_enabled"] === 'boolean')
     && (!hasOwn(value, "community_icon") || isString(value["community_icon"]))
     && (hasOwn(value, "community_name") && isString(value["community_name"], 60))
     && (hasOwn(value, "direct_messages_enabled") && typeof value["direct_messages_enabled"] === 'boolean')
@@ -4673,6 +5304,7 @@ export function isOnboardingSettings(value: unknown): value is OnboardingSetting
 export const decodeOnboardingSettings = decoder("onboarding.Settings", isOnboardingSettings)
 
 export type OnboardingSettingsInput = {
+  activity_stats_enabled?: boolean | null
   community_name: string
   direct_messages_enabled?: boolean | null
   require_reacceptance?: boolean
@@ -4684,6 +5316,7 @@ export type OnboardingSettingsInput = {
 
 export function isOnboardingSettingsInput(value: unknown): value is OnboardingSettingsInput {
   return isRecord(value)
+    && (!hasOwn(value, "activity_stats_enabled") || (typeof value["activity_stats_enabled"] === 'boolean' || value["activity_stats_enabled"] === null))
     && (hasOwn(value, "community_name") && isString(value["community_name"], 60))
     && (!hasOwn(value, "direct_messages_enabled") || (typeof value["direct_messages_enabled"] === 'boolean' || value["direct_messages_enabled"] === null))
     && (!hasOwn(value, "require_reacceptance") || typeof value["require_reacceptance"] === 'boolean')
@@ -5032,6 +5665,19 @@ export function isPushTestResult(value: unknown): value is PushTestResult {
 
 export const decodePushTestResult = decoder("push.TestResult", isPushTestResult)
 
+export type RaidGuestPause = {
+  active: boolean
+  until?: string
+}
+
+export function isRaidGuestPause(value: unknown): value is RaidGuestPause {
+  return isRecord(value)
+    && (hasOwn(value, "active") && typeof value["active"] === 'boolean')
+    && (!hasOwn(value, "until") || isTimestamp(value["until"]))
+}
+
+export const decodeRaidGuestPause = decoder("raid.GuestPause", isRaidGuestPause)
+
 export type RaidInput = {
   join_limit: number
   join_window_minutes: number
@@ -5157,6 +5803,7 @@ export function isRolesOverwritesBody(value: unknown): value is RolesOverwritesB
 export const decodeRolesOverwritesBody = decoder("roles.OverwritesBody", isRolesOverwritesBody)
 
 export type RolesPermissionsInfo = {
+  activity_stats_enabled?: boolean
   can_start_direct_messages?: boolean
   catalog: Array<PermInfo>
   channels: Array<RolesChannelPermissions>
@@ -5174,6 +5821,7 @@ export type RolesPermissionsInfo = {
 
 export function isRolesPermissionsInfo(value: unknown): value is RolesPermissionsInfo {
   return isRecord(value)
+    && (!hasOwn(value, "activity_stats_enabled") || typeof value["activity_stats_enabled"] === 'boolean')
     && (!hasOwn(value, "can_start_direct_messages") || typeof value["can_start_direct_messages"] === 'boolean')
     && (hasOwn(value, "catalog") && isArrayOf(value["catalog"], item => isPermInfo(item)))
     && (hasOwn(value, "channels") && isArrayOf(value["channels"], item => isRolesChannelPermissions(item)))
@@ -5515,6 +6163,8 @@ export type ServerLegal = {
   address_detection: boolean
   builtin_turn: boolean
   clock_check: boolean
+  guest_address_days?: number
+  guest_retention_days?: number
   legal_version: string
   media_retention_days: number
   operator_country: string
@@ -5532,6 +6182,8 @@ export function isServerLegal(value: unknown): value is ServerLegal {
     && (hasOwn(value, "address_detection") && typeof value["address_detection"] === 'boolean')
     && (hasOwn(value, "builtin_turn") && typeof value["builtin_turn"] === 'boolean')
     && (hasOwn(value, "clock_check") && typeof value["clock_check"] === 'boolean')
+    && (!hasOwn(value, "guest_address_days") || isInteger(value["guest_address_days"]))
+    && (!hasOwn(value, "guest_retention_days") || isInteger(value["guest_retention_days"]))
     && (hasOwn(value, "legal_version") && isString(value["legal_version"]))
     && (hasOwn(value, "media_retention_days") && isInteger(value["media_retention_days"]))
     && (hasOwn(value, "operator_country") && isString(value["operator_country"]))
@@ -6032,6 +6684,111 @@ export function isSlashResult(value: unknown): value is SlashResult {
 }
 
 export const decodeSlashResult = decoder("slash.Result", isSlashResult)
+
+export type SysnoticeActivityView = {
+  message_count: number
+  voice_seconds: number
+}
+
+export function isSysnoticeActivityView(value: unknown): value is SysnoticeActivityView {
+  return isRecord(value)
+    && (hasOwn(value, "message_count") && isInteger(value["message_count"]))
+    && (hasOwn(value, "voice_seconds") && isInteger(value["voice_seconds"]))
+}
+
+export const decodeSysnoticeActivityView = decoder("sysnotice.ActivityView", isSysnoticeActivityView)
+
+export type SysnoticeList = {
+  items: Array<SysnoticeNotice>
+  unread: number
+}
+
+export function isSysnoticeList(value: unknown): value is SysnoticeList {
+  return isRecord(value)
+    && (hasOwn(value, "items") && isArrayOf(value["items"], item => isSysnoticeNotice(item)))
+    && (hasOwn(value, "unread") && (isInteger(value["unread"]) && value["unread"] >= 0))
+}
+
+export const decodeSysnoticeList = decoder("sysnotice.List", isSysnoticeList)
+
+export type SysnoticeNotice = {
+  actor_name: string
+  count: number
+  created_at: string
+  id: string
+  kind: string
+  last_at: string
+  read: boolean
+}
+
+export function isSysnoticeNotice(value: unknown): value is SysnoticeNotice {
+  return isRecord(value)
+    && (hasOwn(value, "actor_name") && isString(value["actor_name"]))
+    && (hasOwn(value, "count") && (isInteger(value["count"]) && value["count"] >= 1))
+    && (hasOwn(value, "created_at") && isTimestamp(value["created_at"]))
+    && (hasOwn(value, "id") && isIdentifier(value["id"]))
+    && (hasOwn(value, "kind") && isString(value["kind"]))
+    && (hasOwn(value, "last_at") && isTimestamp(value["last_at"]))
+    && (hasOwn(value, "read") && typeof value["read"] === 'boolean')
+}
+
+export const decodeSysnoticeNotice = decoder("sysnotice.Notice", isSysnoticeNotice)
+
+export type SysnoticeReadInput = {
+  until: string
+}
+
+export function isSysnoticeReadInput(value: unknown): value is SysnoticeReadInput {
+  return isRecord(value)
+    && (hasOwn(value, "until") && isTimestamp(value["until"]))
+}
+
+export const decodeSysnoticeReadInput = decoder("sysnotice.ReadInput", isSysnoticeReadInput)
+
+export type TalknoticeBellInput = {
+  time_zone: string
+}
+
+export function isTalknoticeBellInput(value: unknown): value is TalknoticeBellInput {
+  return isRecord(value)
+    && (hasOwn(value, "time_zone") && isString(value["time_zone"]))
+}
+
+export const decodeTalknoticeBellInput = decoder("talknotice.BellInput", isTalknoticeBellInput)
+
+export type TalknoticeSettings = {
+  bells: Array<string>
+  may_be_named: boolean
+  quiet_from: number
+  quiet_to: number
+}
+
+export function isTalknoticeSettings(value: unknown): value is TalknoticeSettings {
+  return isRecord(value)
+    && (hasOwn(value, "bells") && isArrayOf(value["bells"], item => isIdentifier(item)))
+    && (hasOwn(value, "may_be_named") && typeof value["may_be_named"] === 'boolean')
+    && (hasOwn(value, "quiet_from") && isInteger(value["quiet_from"]))
+    && (hasOwn(value, "quiet_to") && isInteger(value["quiet_to"]))
+}
+
+export const decodeTalknoticeSettings = decoder("talknotice.Settings", isTalknoticeSettings)
+
+export type TalknoticeSettingsInput = {
+  may_be_named?: boolean
+  quiet_from?: number
+  quiet_to?: number
+  time_zone?: string
+}
+
+export function isTalknoticeSettingsInput(value: unknown): value is TalknoticeSettingsInput {
+  return isRecord(value)
+    && (!hasOwn(value, "may_be_named") || typeof value["may_be_named"] === 'boolean')
+    && (!hasOwn(value, "quiet_from") || isInteger(value["quiet_from"]))
+    && (!hasOwn(value, "quiet_to") || isInteger(value["quiet_to"]))
+    && (!hasOwn(value, "time_zone") || isString(value["time_zone"]))
+}
+
+export const decodeTalknoticeSettingsInput = decoder("talknotice.SettingsInput", isTalknoticeSettingsInput)
 
 export type WebhookAllowedMentions = {
   parse: Array<string>

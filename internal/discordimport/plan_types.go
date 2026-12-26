@@ -2,7 +2,7 @@ package discordimport
 
 import (
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // Plan is the exact list of what an import creates. It is computed from the

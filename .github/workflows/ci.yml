@@ -1178,7 +1178,7 @@ jobs:
           # what a member sees of somebody they cannot hear.
           - browser: firefox
             only: "--project=firefox smoke.spec.ts browser-sealing.spec.ts key-lifecycle.spec.ts search.spec.ts mentions.spec.ts screenshare.spec.ts relay-call.spec.ts camera-layers.spec.ts camera-visibility.spec.ts hidden-video.spec.ts stream-quality-live.spec.ts"
-            withAudioDevice: "--project=firefox late-join.spec.ts audio-stall.spec.ts reload-behind-window.spec.ts late-microphone.spec.ts reload-split.spec.ts talk-together.spec.ts talk-unreadable.spec.ts"
+            withAudioDevice: "--project=firefox late-join.spec.ts audio-stall.spec.ts reload-behind-window.spec.ts late-microphone.spec.ts reload-split.spec.ts talk-together.spec.ts talk-unreadable.spec.ts guest-call.spec.ts"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

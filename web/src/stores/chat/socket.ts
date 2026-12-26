@@ -6,6 +6,7 @@ import type { ClientEventPayloads } from '../../types/events'
 import { useEmojiStore } from '../emoji'
 import { usePermissionsStore } from '../permissions'
 import { useBlocksStore } from '../blocks'
+import { useSystemNoticesStore } from '../systemNotices'
 import { useReportsOpenStore } from '../reportsOpen'
 import { useServerFeaturesStore } from '../serverFeatures'
 import { useLaterStore } from '../later'
@@ -47,6 +48,7 @@ function resyncState(cx: Cx) {
   void fetchDms(cx)
   // Blocks only reach this member's own sessions; a first open follows the sign-in snapshot by an instant.
   if (cs.reconnectCount.value > 0) void useBlocksStore().load()
+  void useSystemNoticesStore().load()
   void fetchFollowedThreads(cx)
   // The member's own lists change only through events to their sessions. Lists already asked for are read
   // again (one never opened is not), each with a request of its own: a shared GET may predate the open.

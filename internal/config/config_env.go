@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/ssrf"
-	"github.com/mnema-xyz/talk/v3/internal/stunprobe"
+	"github.com/mnema-xyz/talk/v4/internal/ssrf"
+	"github.com/mnema-xyz/talk/v4/internal/stunprobe"
 )
 
 // FromEnv builds a Config from a lookup function, which keeps it testable.
@@ -164,6 +164,8 @@ func (r *envReader) numericSettings(cfg *Config) (portMin, portMax uint16) {
 	// 0 (default) disables automatic media pruning entirely.
 	cfg.MediaRetentionDays = r.int("MEDIA_RETENTION_DAYS", 0)
 	cfg.AuditRetentionDays = r.int("AUDIT_RETENTION_DAYS", 0)
+	cfg.GuestRetentionDays = r.int("GUEST_RETENTION_DAYS", 0)
+	cfg.GuestAddressDays = r.int("GUEST_ADDRESS_DAYS", 7)
 	cfg.EditHistoryRetentionDays = r.int("EDIT_HISTORY_RETENTION_DAYS", 0)
 	cfg.DBMaxConns = r.int("DB_MAX_CONNS", 25)
 	cfg.DBStatementTimeout = r.duration("DB_STATEMENT_TIMEOUT", 15*time.Second)
@@ -193,6 +195,7 @@ func (r *envReader) numericSettings(cfg *Config) (portMin, portMax uint16) {
 		r.fail(fmt.Errorf("WEBHOOK_ALLOW_PRIVATE_TARGETS: %w", err))
 	}
 	cfg.WebhookAllowPrivateTargets = allow
+	cfg.HSTSIncludeSubdomains = r.bool("HSTS_INCLUDE_SUBDOMAINS", false)
 	cfg.APIDocs = r.bool("API_DOCS_ENABLED", false)
 	cfg.UpdateCheck = r.bool("UPDATE_CHECK_ENABLED", true)
 	cfg.WebRTCAutoAnnounce = r.bool("WEBRTC_AUTO_ANNOUNCE", true)

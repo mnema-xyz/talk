@@ -327,6 +327,7 @@ func WriteInstruments(w io.Writer) {
 	writeCounter(w, "mnema_mls_handshake_bytes_total", "Bytes of relayed MLS handshakes", MLSHandshakeBytes.Load())
 	TalkKeyChanges.write(w)
 	TalkKeyTroubles.write(w)
+	GuestCodes.write(w)
 	writeCounter(w, "mnema_sfu_ingress_bytes_total", "RTP bytes received from publishers", SFUIngressBytes.Load())
 	writeCounter(w, "mnema_sfu_ingress_packets_total", "RTP packets received from publishers", SFUIngressPackets.Load())
 	writeCounter(w, "mnema_sfu_egress_bytes_total", "RTP bytes written to subscribers", SFUEgressBytes.Load())
@@ -377,24 +378,4 @@ func WriteFloatGauge(w io.Writer, name, help string, v float64) {
 // WriteFloatCounter writes a counter with a fractional value.
 func WriteFloatCounter(w io.Writer, name, help string, v float64) {
 	fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s counter\n%s %s\n\n", name, help, name, name, formatFloat(v))
-}
-
-// BandwidthRange names the bucket of a bandwidth estimate in bits per second;
-// the set of names is fixed, so the label has few values.
-func BandwidthRange(bps int) string {
-	switch {
-	case bps < 500_000:
-		return "lt0.5m"
-	case bps < 1_000_000:
-		return "lt1m"
-	case bps < 2_000_000:
-		return "lt2m"
-	case bps < 4_000_000:
-		return "lt4m"
-	case bps < 8_000_000:
-		return "lt8m"
-	case bps < 16_000_000:
-		return "lt16m"
-	}
-	return "ge16m"
 }

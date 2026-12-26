@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"runtime"
 
-	"github.com/mnema-xyz/talk/v3/internal/capacity"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/capacity"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // capacityWindow is how many chart samples (10 s each) the figures average

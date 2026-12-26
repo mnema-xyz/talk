@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { User as ProfileUser, Role } from '../../types/domain'
 import { ref, computed } from 'vue'
@@ -25,10 +26,13 @@ import { provideDraftScope } from '../../shared/composables/useSettingsDraft'
 import { useStatusEditor } from '../composables/useStatusEditor'
 import BotBadge from '../../shared/components/BotBadge.vue'
 import { shownName } from '../../shared/lib/deletedUser'
-import ActivityStats from './ActivityStats.vue'
+import { guestFacingName } from '../../shared/lib/guestName'
+import { dateTime, timeShort } from '../../shared/lib/time'
+import ProfileActivity from './ProfileActivity.vue'
 import VoiceTimer from '../../talk/components/VoiceTimer.vue'
 import ProfileMemberActions from './ProfileMemberActions.vue'
 import ProfileModerationTab from './ProfileModerationTab.vue'
+import GuestMembershipCard from '../../shared/components/GuestMembershipCard.vue'
 
 const props = defineProps({
   user: {
@@ -94,7 +98,7 @@ const addedBy = computed(() => {
 // Direct messages (hidden on a server without them).
 const features = useServerFeaturesStore()
 const dmActions = useDmActions()
-const showMessage = computed(() => dmActions.canMessage(profileId.value))
+const showMessage = computed(() => !profileUser.value?.is_guest && dmActions.canMessage(profileId.value))
 async function handleMessage() {
   if (!await drafts.guard()) return
   if (await dmActions.messageMember(profileId.value)) emit('close')
@@ -130,6 +134,13 @@ const talkOverviewId = ref<string | null>(null)
 function openParticipant(user: Partial<ProfileUser>) {
   talkOverviewId.value = null
   chatStore.openUserProfile(user as ProfileUser)
+}
+
+function invitedLine(invited: NonNullable<ProfileUser['invited']>): string {
+  const time = dateTime(invited.at, locale.value)
+  return invited.by
+    ? t('guestDoor.invitedBy', { name: invited.by.display_name, time })
+    : t('guestDoor.invitedByDeleted', { time })
 }
 
 const memberSinceFormatted = computed(() => {
@@ -197,8 +208,9 @@ async function handleMention() {
           <div class="flex items-center justify-between">
             <div>
               <h2 :id="titleId" class="text-lg font-bold text-mnema-text leading-tight flex items-center gap-1.5">
-                {{ shownName(profileUser) }}
+                {{ profileUser.is_guest ? guestFacingName(profileUser) : shownName(profileUser) }}
                 <BotBadge v-if="isBot" />
+                <GuestMark v-if="profileUser.is_guest" :size="15" />
                 <Crown 
                   v-if="profileUser.role === 'admin'" 
                   class="w-4 h-4 text-mnema-away inline-block drop-shadow-[0_0_8px_color-mix(in_srgb,var(--color-mnema-away)_50%,transparent)]" 
@@ -207,8 +219,10 @@ async function handleMention() {
                   :aria-label="$t('profile.adminHint')"
                 />
               </h2>
-              <p class="text-sm text-mnema-tertiary font-mono">@{{ profileUser.username }}</p>
-              <p class="mt-0.5 flex items-center gap-1.5 text-xs text-mnema-tertiary">
+              <p v-if="!profileUser.is_guest" class="text-sm text-mnema-tertiary font-mono">@{{ profileUser.username }}</p>
+              <p v-if="profileUser.is_guest && profileUser.invited" class="mt-0.5 text-sm text-mnema-muted wrap-anywhere" data-testid="profile-guest-invited">{{ invitedLine(profileUser.invited) }}</p>
+              <p v-else-if="profileUser.is_guest && profileUser.created_at" class="mt-0.5 text-sm text-mnema-muted" data-testid="profile-guest-since">{{ $t('guestDoor.guestSince', { time: timeShort(profileUser.created_at, locale) }) }}</p>
+              <p v-else-if="!profileUser.is_guest" class="mt-0.5 flex items-center gap-1.5 text-xs text-mnema-tertiary">
                 <PresenceDot :status="liveStatus" :size="8" :ring="false" />
                 <span data-testid="profile-presence">{{ $t(`presence.${liveStatus}`) }}</span>
               </p>
@@ -217,7 +231,7 @@ async function handleMention() {
 
             <!-- Role badge: the Owner, else the highest role, else plain member -->
             <div
-              v-if="!isBot"
+              v-if="!isBot && !profileUser.is_guest"
               :class="[
                 'flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold',
                 profileUser.role === 'admin'
@@ -252,13 +266,14 @@ async function handleMention() {
 
           <ProfileModerationTab v-if="hasModerationTab" v-show="tab === 'moderation'" class="mt-3" :user-id="profileId" :can-write="canWriteNotes" @strikes="strikes = $event" />
 
+          <GuestMembershipCard v-if="profileUser.is_guest && profileId" v-show="tab === 'profile' || !hasModerationTab" :user-id="profileId" />
           <ProfileMemberActions v-if="!isSelf" v-show="tab === 'profile' || !hasModerationTab" :profile-user="profileUser" :is-bot="isBot" />
-          <div v-show="tab === 'profile' || !hasModerationTab" class="mt-5 divide-y divide-mnema-hairline [&>*]:py-4 [&>:first-child]:pt-0 [&>:last-child]:pb-0">
-          <ProfileStatus :profile-user="profileUser" :is-self="!!isSelf" @edit-own="openOwnStatus" />
+          <div v-if="!profileUser.is_guest || voiceHangout" v-show="tab === 'profile' || !hasModerationTab" class="mt-5 divide-y divide-mnema-hairline [&>*]:py-4 [&>:first-child]:pt-0 [&>:last-child]:pb-0">
+          <ProfileStatus v-if="!profileUser.is_guest" :profile-user="profileUser" :is-self="!!isSelf" @edit-own="openOwnStatus" />
 
-          <ProfileBio :profile-user="profileUser" :is-self="!!isSelf" />
+          <ProfileBio v-if="!profileUser.is_guest" :profile-user="profileUser" :is-self="!!isSelf" />
 
-          <div v-if="isSelf" data-testid="profile-account">
+          <div v-if="isSelf && !profileUser.is_guest" data-testid="profile-account">
             <div class="mb-2 text-xs font-bold uppercase tracking-wider text-mnema-tertiary">{{ $t('profile.account') }}</div>
             <button type="button" data-testid="profile-password-link" class="flex min-h-8 items-center gap-1.5 text-sm text-mnema-accent hover:underline max-md:min-h-11" @click="openSecurity">
               <KeyRound class="w-4 h-4" /><span>{{ $t('profile.passwordLink') }}</span>
@@ -266,7 +281,7 @@ async function handleMention() {
           </div>
 
           <!-- Voice activity: one line; a Talk the viewer may see opens its participants -->
-          <div data-testid="profile-talk">
+          <div v-if="!profileUser.is_guest || voiceHangout" data-testid="profile-talk">
             <button
               v-if="voiceHangout?.visible"
               type="button"
@@ -290,18 +305,16 @@ async function handleMention() {
           </div>
 
           <!-- Totals: time in Talks and messages sent -->
-          <div>
-            <div class="text-xs font-bold uppercase tracking-wider text-mnema-tertiary mb-2">{{ $t('activity.title') }}</div>
-            <ActivityStats :user="profileUser" variant="full" />
-          </div>
+          <ProfileActivity v-if="!profileUser.is_guest" :user="profileUser" :is-self="!!isSelf" />
 
           <!-- Membership -->
-          <div>
+          <div v-if="!profileUser.is_guest">
             <div class="text-xs font-bold uppercase tracking-wider text-mnema-tertiary mb-2">{{ $t('profile.membership') }}</div>
             <div class="flex items-center gap-2 text-sm text-mnema-muted">
               <Calendar class="w-4 h-4 text-mnema-tertiary" />
               <span>{{ $t('profile.memberSince') }} <strong class="text-mnema-text font-medium">{{ memberSinceFormatted }}</strong></span>
             </div>
+            <p v-if="profileUser.taken_in_by" class="mt-1 text-sm text-mnema-muted wrap-anywhere" data-testid="profile-taken-in">{{ $t('profile.takenInBy', { name: profileUser.taken_in_by.display_name }) }}</p>
           </div>
           </div>
         </div>

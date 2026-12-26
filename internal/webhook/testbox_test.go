@@ -3,8 +3,8 @@ package webhook
 import (
 	"net/http"
 
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/secretbox"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/secretbox"
 )
 
 // testBox is the key setup of a server with DATA_KEY.

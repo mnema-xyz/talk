@@ -8,7 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Item is one audit log entry as the API returns it.
@@ -16,12 +16,16 @@ type Item struct {
 	ID        int64     `json:"id"`
 	CreatedAt time.Time `json:"created_at" format:"date-time"`
 	// ActorID is null for entries the server wrote itself.
-	ActorID    *uuid.UUID `json:"actor_id" format:"uuid" extensions:"x-nullable"`
-	ActorName  string     `json:"actor_name"`
-	Action     string     `json:"action" example:"role.update"`
-	TargetType string     `json:"target_type" example:"role"`
-	TargetID   string     `json:"target_id"`
-	TargetName string     `json:"target_name"`
+	ActorID   *uuid.UUID `json:"actor_id" format:"uuid" extensions:"x-nullable"`
+	ActorName string     `json:"actor_name"`
+	// ActorIsGuest and TargetIsGuest mark a person who came in through a
+	// guest link, as the account is now.
+	ActorIsGuest  bool   `json:"actor_is_guest,omitempty" binding:"optional"`
+	Action        string `json:"action" example:"role.update"`
+	TargetType    string `json:"target_type" example:"role"`
+	TargetID      string `json:"target_id"`
+	TargetName    string `json:"target_name"`
+	TargetIsGuest bool   `json:"target_is_guest,omitempty" binding:"optional"`
 	// Details holds the sanitized request, a before snapshot and the changed
 	// fields; its shape depends on the action.
 	Details   map[string]any `json:"details"`
@@ -113,7 +117,7 @@ func (l *Log) page(ctx context.Context, f filter, limit int) (Page, error) {
 		next := page.Entries[limit-1].ID
 		page.NextBefore = &next
 	}
-	return page, nil
+	return page, l.markGuests(ctx, page.Entries)
 }
 
 func parseTime(s string, endOfDay bool) (time.Time, error) {

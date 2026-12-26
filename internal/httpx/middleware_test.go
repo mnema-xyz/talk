@@ -15,7 +15,7 @@ import (
 
 	"runtime/debug"
 
-	"github.com/mnema-xyz/talk/v3/internal/opwarn"
+	"github.com/mnema-xyz/talk/v4/internal/opwarn"
 )
 
 var okHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
@@ -120,7 +120,7 @@ func TestCORS(t *testing.T) {
 
 func TestSecurityHeaders(t *testing.T) {
 	trusted, _ := ParseCIDRs([]string{"10.0.0.0/8"})
-	h := SecurityHeaders(trusted, false)(okHandler)
+	h := SecurityHeaders(trusted, false, false)(okHandler)
 
 	r := httptest.NewRequest(http.MethodGet, "/api/channels", nil)
 	rec := httptest.NewRecorder()
@@ -199,9 +199,39 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 
 	rec = httptest.NewRecorder()
-	SecurityHeaders(nil, true)(okHandler).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	SecurityHeaders(nil, true, false)(okHandler).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Header().Get("Strict-Transport-Security") == "" {
 		t.Error("HSTS expected in production")
+	}
+}
+
+// includeSubDomains makes browsers force HTTPS on every other service below the
+// domain for two years, so it is sent only when the operator asks for it; the
+// max-age for this host is the same either way.
+func TestHSTSNamesSubdomainsOnlyWhenAsked(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		include bool
+		want    string
+	}{
+		{"default", false, "max-age=63072000"},
+		{"asked for", true, "max-age=63072000; includeSubDomains"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, path := range []string{"/", "/api/channels"} {
+				rec := httptest.NewRecorder()
+				SecurityHeaders(nil, true, tc.include)(okHandler).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+				if got := rec.Header().Get("Strict-Transport-Security"); got != tc.want {
+					t.Errorf("%s: Strict-Transport-Security = %q, want %q", path, got, tc.want)
+				}
+			}
+		})
+	}
+	// The setting changes the value, not when the header is sent.
+	rec := httptest.NewRecorder()
+	SecurityHeaders(nil, false, true)(okHandler).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if got := rec.Header().Get("Strict-Transport-Security"); got != "" {
+		t.Errorf("HSTS %q sent over plain http outside production", got)
 	}
 }
 

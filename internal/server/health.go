@@ -8,9 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/community"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/community"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/talknotice"
 )
 
 // WebClientAPI is the contract number between a web app and this server. A
@@ -123,6 +124,16 @@ var Features = []string{
 	// (members creating invites, doc/invites.md). Older servers answer 404, so
 	// a client offers "Invite people" only when this is listed.
 	"invites.member",
+	// "profile.activity_privacy": the community's and each member's switch for
+	// the activity totals (activity_stats_enabled in the onboarding settings
+	// and the permissions, hide_activity in the privacy settings). On such a
+	// server a total that is left out is none or not shown, and the answer does
+	// not say which; on an older one it is none. An older one also rejects the
+	// new fields, so a client sends them only when this is listed.
+	"profile.activity_privacy",
+	// "notices.system": GET /api/me/system-notices and its read route, and the
+	// Owner's POST /api/admin/users/{id}/activity-view, which tells the member.
+	"notices.system",
 }
 
 // healthCacheTTL is how long a health result is reused: the endpoint is
@@ -229,7 +240,11 @@ func health(hc *healthCheck, version string, names *community.Names) http.Handle
 		version = "dev"
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		info := ServerInfo{Version: version, WebClientAPI: WebClientAPI, Features: Features}
+		features := Features
+		if talknotice.IsOpen() {
+			features = append(slices.Clone(Features), "talks.notice")
+		}
+		info := ServerInfo{Version: version, WebClientAPI: WebClientAPI, Features: features}
 		info.PublicURL = names.PublicURL()
 		down := hc.check(r.Context())
 		if slices.Contains(down, depDatabase) {

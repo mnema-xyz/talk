@@ -10,12 +10,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/mdplain"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/mdplain"
 )
 
 // Direct messages are conversations of two to ten members kept in the
@@ -256,13 +256,13 @@ type NewDM struct {
 }
 
 // eligibleSQL counts, among $1, the members $2 may start a conversation with
-// or add to one: active people (not bots) who accept direct messages from
+// or add to one: active people (no bots, no guests) who accept direct messages from
 // everybody, with no block either way between them and $2 and, when $4 says
 // the conversation is a group, in fewer than $3 group conversations.
 var eligibleSQL = `
 	SELECT COUNT(*) FROM users u
 	WHERE u.id = ANY($1::uuid[]) AND ` + auth.ActiveSQL("u") + `
-	  AND NOT u.is_bot AND u.dm_policy = 'everyone'
+	  AND NOT u.is_bot AND NOT u.is_guest AND u.dm_policy = 'everyone'
 	  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = u.id AND b.blocked_id = $2) OR (b.blocker_id = $2 AND b.blocked_id = u.id))
 	  AND (NOT $4::boolean OR (SELECT COUNT(*) FROM dm_members gm JOIN channels gc ON gc.id = gm.channel_id
 	       WHERE gm.user_id = u.id AND gc.dm_key IS NULL) < $3)`

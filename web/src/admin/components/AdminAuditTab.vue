@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Admin dashboard: the audit log. Read-only by design: entries are immutable
 // on the server, so there is nothing to edit or delete here.
+import GuestMark from '../../shared/components/GuestMark.vue'
 import { ref, computed, onMounted, watch } from 'vue'
 import { ScrollText, ChevronRight, ChevronDown } from '@lucide/vue'
 import EmptyState from '../../shared/components/EmptyState.vue'
@@ -198,11 +199,13 @@ onMounted(() => load(false))
               <span class="text-mnema-tertiary whitespace-nowrap font-mono text-xs">{{ when(e.created_at) }}</span>
               <span class="min-w-0 text-mnema-text font-medium wrap-anywhere">{{ e.actor_name || $t('audit.system') }}</span>
               <BotBadge v-if="e.actor_id && botIds.has(e.actor_id)" />
+              <GuestMark v-if="e.actor_is_guest" class="self-center" />
             </span>
             <span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
               <span class="min-w-0 text-mnema-accent wrap-anywhere">{{ actionLabel(e.action) }}</span>
               <span v-if="targetLabel(e)" class="min-w-0 text-mnema-muted wrap-anywhere">{{ targetLabel(e) }}</span>
               <BotBadge v-if="e.target_id && botIds.has(e.target_id)" />
+              <GuestMark v-if="e.target_is_guest" class="self-center" />
             </span>
           </span>
         </button>

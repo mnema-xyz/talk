@@ -132,14 +132,25 @@ async function installSwappedTrack(cx: Cx, sendStream: MediaStream) {
   startSpeakingDetection(cx)
 }
 
-// The new pipeline could not be built after the old one was released: the
-// call must not keep an ended track that looks alive.
-function dropMicrophone(cx: Cx) {
+function forgetMicrophone(cx: Cx) {
   const { voice, st } = cx
   st.localAudioStream.value = null
   voice.localAudioStream = null
   voice.currentInputLevel = 0
   st.audioSender?.replaceTrack(null).catch(() => {})
+}
+
+/** The call goes on without the microphone: it is closed, and nothing is sent any more. */
+export function closeMicrophone(cx: Cx) {
+  if (!cx.st.localAudioStream.value) return
+  teardownCurrentAudio(cx)
+  forgetMicrophone(cx)
+}
+
+// The new pipeline could not be built after the old one was released: the
+// call must not keep an ended track that looks alive.
+function dropMicrophone(cx: Cx) {
+  forgetMicrophone(cx)
   useToastStore().error(t('voice.micLost'), withAudioSettings('input-device'))
 }
 

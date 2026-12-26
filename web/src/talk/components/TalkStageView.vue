@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { VoiceStore } from '../../stores/voice'
 import type { usePictureInPicture } from '../composables/usePictureInPicture'
@@ -41,6 +42,8 @@ const emit = defineEmits<{
 }>()
 
 const voiceStore = useVoiceStore()
+// Whose screen or camera is on the stage came in through a guest link.
+const stageIsGuest = computed(() => !props.ownOnStage && voiceStore.channelUsers[voiceStore.currentChannelId ?? '']?.[props.stage.userId ?? '']?.is_guest === true)
 const { stopScreenShare } = useWebRTC()
 
 const videoContainer = ref<HTMLElement | null>(null)
@@ -187,6 +190,7 @@ function onOverlayPointer(e: PointerEvent, on: boolean) {
           <!-- On a tiny stage (a phone) the right-hand buttons leave room for the LIVE badge only. -->
           <ScreenViewers v-if="!cameraOnStage && stage.userId && !tiny" :user-id="stage.userId" :show-zero="ownOnStage" class="-mx-1 shrink-0" />
           <span v-full-text v-if="!tiny" class="font-semibold text-xs truncate">{{ stageName }}</span>
+          <GuestMark v-if="!tiny && stageIsGuest" :size="12" class="text-white!" />
           <span v-if="videoResolution && !narrow" class="text-white/60 text-xs font-mono shrink-0">{{ videoResolution }}</span>
         </div>
 

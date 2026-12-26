@@ -17,6 +17,7 @@ interface Person {
   id: string
   username?: string | undefined
   display_name?: string | undefined
+  is_guest?: boolean | undefined
 }
 
 function blockItem(person: Person): ContextMenuItem {
@@ -33,7 +34,8 @@ function blockItem(person: Person): ContextMenuItem {
 export function memberRelationItems(person: Person): ContextMenuItem[] {
   const actions = useDmActions()
   const items: ContextMenuItem[] = []
-  if (actions.canMessage(person.id)) {
+  // No conversations with guests: the server refuses them.
+  if (!person.is_guest && actions.canMessage(person.id)) {
     items.push({ id: 'message', label: t('dm.message'), icon: MessageCircle, action: () => { void actions.messageMember(person.id) } })
   }
   if (actions.canBlock(person.id)) items.push(blockItem(person))

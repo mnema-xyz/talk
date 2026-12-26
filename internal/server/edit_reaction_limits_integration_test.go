@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
 )
 
 // Every edit keeps a version and an audit entry with the text before and

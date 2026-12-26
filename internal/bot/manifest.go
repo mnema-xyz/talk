@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 const (
@@ -102,7 +102,7 @@ func (m Manifest) Check() (CheckedManifest, error) {
 	}
 	out := CheckedManifest{ManifestVersion: ManifestVersion}
 	var err error
-	if out.Name, err = cleanName(m.Name); err != nil {
+	if out.Name, err = newName(m.Name, ""); err != nil {
 		return CheckedManifest{}, err
 	}
 	if out.Description, err = httpx.CleanText("description", m.Description, MaxDescriptionLen, false); err != nil {

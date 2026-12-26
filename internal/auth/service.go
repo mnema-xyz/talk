@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -60,10 +60,13 @@ func ValidPresence(p string) bool {
 
 // User is the public view of an account.
 type User struct {
-	ID          uuid.UUID `json:"id" format:"uuid"`
-	Username    string    `json:"username"`
-	DisplayName string    `json:"display_name" maxLength:"24"`
-	Bio         string    `json:"bio" maxLength:"250"`
+	ID       uuid.UUID `json:"id" format:"uuid"`
+	Username string    `json:"username"`
+	// IsGuest marks somebody who came in through a guest link; absent for
+	// everybody else.
+	IsGuest     bool   `json:"is_guest,omitempty" binding:"optional"`
+	DisplayName string `json:"display_name" maxLength:"24"`
+	Bio         string `json:"bio" maxLength:"250"`
 	// Role is "admin" for the Owner (the one account named by ADMIN_USERNAME,
 	// all-powerful and untouchable) and "user" for everybody else; what a user
 	// may do beyond the defaults comes from roles (see GET /api/permissions).
@@ -74,6 +77,13 @@ type User struct {
 	// when none and in every payload but the profile endpoints (GET
 	// /api/users/{userID}, GET /api/auth/me and the banner routes).
 	BannerURL string `json:"banner_url,omitempty" binding:"optional"`
+	// TakenInBy is the member who let this one, a guest before, become a member;
+	// omitted for everybody else, once that member's account is gone, and in
+	// every payload but the profile (GET /api/users/{userID}).
+	TakenInBy *TakenInBy `json:"taken_in_by,omitempty" binding:"optional"`
+	// Invited says who invited a guest and when they came in; omitted for
+	// members and in every payload but the profile (GET /api/users/{userID}).
+	Invited *GuestInvite `json:"invited,omitempty" binding:"optional"`
 	// StatusText is a free-text status line; empty when unset.
 	StatusText string `json:"status_text" maxLength:"32"`
 	// StatusExpiresAt is when the status line clears itself; omitted when it
@@ -82,9 +92,11 @@ type User struct {
 	// Presence is the chosen presence, only present in responses about the
 	// caller's own account; others see the live one from the hub.
 	Presence string `json:"presence,omitempty" binding:"optional" enums:"online,away,dnd,focus"`
-	// Activity totals, filled where they are shown (members, profiles):
-	// time spent in voice rooms @everyone can see (finished stays) and messages
-	// sent.
+	// Activity totals: time spent in Talks @everyone can see (finished stays)
+	// and messages sent. Only the member list and the profile carry them. A
+	// total of none is left out, and so is every total the caller is not shown
+	// (the community shows none, or the member hides theirs): the answer is the
+	// same in both cases and does not say which it is. Set by activity.Show only.
 	VoiceSeconds int64 `json:"voice_seconds,omitempty" binding:"optional"`
 	MessageCount int64 `json:"message_count,omitempty" binding:"optional"`
 	// RulesPending is true while the caller has to accept the community rules
@@ -131,6 +143,15 @@ func AvatarURL(mediaID *string) string {
 	return "/api/media/" + *mediaID
 }
 
+// GuestMediaURL turns the API URL of a file into the one guests load it from.
+func GuestMediaURL(url string) string {
+	id, ok := strings.CutPrefix(url, "/api/media/")
+	if !ok {
+		return ""
+	}
+	return "/api/guest/media/" + id
+}
+
 // LoadBanner fills u's banner URL; profile endpoints call it, the user
 // columns every other payload is built from do not carry the banner.
 func LoadBanner(ctx context.Context, p db.Querier, u *User) error {
@@ -139,6 +160,21 @@ func LoadBanner(ctx context.Context, p db.Querier, u *User) error {
 		return err
 	}
 	u.BannerURL = AvatarURL(banner)
+	return nil
+}
+
+// LoadTakenInBy fills in who let u, once a guest, become a member.
+func LoadTakenInBy(ctx context.Context, p db.Querier, u *User) error {
+	var by TakenInBy
+	err := p.QueryRow(ctx, `SELECT b.id, b.display_name FROM users u JOIN users b ON b.id = u.taken_in_by WHERE u.id = $1 AND NOT u.is_guest`, u.ID).
+		Scan(&by.ID, &by.DisplayName)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("load who took a member in: %w", err)
+	}
+	u.TakenInBy = &by
 	return nil
 }
 
@@ -208,7 +244,18 @@ func ValidateUsername(username string) error {
 		strings.HasPrefix(username, ".") || strings.HasSuffix(username, ".") || strings.Contains(username, "..") {
 		return httpx.ErrInvalidInput("username must be 2-32 characters: lowercase letters, digits, '_' and '.' (no leading, trailing or repeated '.')")
 	}
+	// An account named so before the rule keeps the name (validateExistingUsername).
+	if readsAsSystem(username) {
+		return httpx.ErrSystemName
+	}
 	return checkReservedUsername(username)
+}
+
+// readsAsSystem reports whether a new account of that username would read as
+// the system: by the username, or by the display name it starts with, which is
+// the username cut to the limit.
+func readsAsSystem(username string) bool {
+	return httpx.IsSystemName(username) || httpx.IsSystemName(defaultDisplayName(username))
 }
 
 func checkReservedUsername(username string) error {
@@ -231,14 +278,14 @@ func validateExistingUsername(username string) error {
 // chosen presence: payloads about anyone but the caller go through
 // User.Public. A status line whose time has passed reads as empty before
 // RunStatusExpiry has cleared it.
-var UserColumns = `id, username, display_name, bio, role, avatar_s3_key, ` + StatusSQLFor("") + `, presence, locale, created_at`
+var UserColumns = `id, username, display_name, bio, role, avatar_s3_key, ` + StatusSQLFor("") + `, presence, locale, created_at, is_guest`
 
 // ScanUser reads one users row selected with UserColumns; extra are the
 // destinations of any columns the query adds after them.
 func ScanUser(row pgx.Row, extra ...any) (*User, error) {
 	var u User
 	var avatar *string
-	dest := append([]any{&u.ID, &u.Username, &u.DisplayName, &u.Bio, &u.Role, &avatar, &u.StatusText, &u.StatusExpiresAt, &u.Presence, &u.Locale, &u.CreatedAt}, extra...)
+	dest := append([]any{&u.ID, &u.Username, &u.DisplayName, &u.Bio, &u.Role, &avatar, &u.StatusText, &u.StatusExpiresAt, &u.Presence, &u.Locale, &u.CreatedAt, &u.IsGuest}, extra...)
 	if err := row.Scan(dest...); err != nil {
 		return nil, err
 	}
@@ -256,10 +303,10 @@ func GetUser(ctx context.Context, p db.Querier, id uuid.UUID) (*User, error) {
 }
 
 // GetActiveUser is GetUser for an account that may act (see ActiveSQL); a
-// disabled, banned or deleted account, or a bot, is a 404 APIError like a
-// missing one.
+// disabled, banned or deleted account, a bot or a guest is a 404 APIError
+// like a missing one.
 func GetActiveUser(ctx context.Context, p db.Querier, id uuid.UUID) (*User, error) {
-	u, err := ScanUser(p.QueryRow(ctx, `SELECT `+UserColumns+` FROM users WHERE id = $1 AND `+ActiveSQL("")+` AND NOT is_bot`, id))
+	u, err := ScanUser(p.QueryRow(ctx, `SELECT `+UserColumns+` FROM users WHERE id = $1 AND `+ActiveSQL("")+` AND NOT is_bot AND NOT is_guest`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, httpx.ErrNotFound("user not found")
 	}
@@ -271,11 +318,13 @@ func GetActiveUser(ctx context.Context, p db.Querier, id uuid.UUID) (*User, erro
 const InactiveSessionSQL = `last_active_at < NOW() - make_interval(days => (SELECT session_inactivity_days FROM instance_settings LIMIT 1))`
 
 // sessionUser loads the user behind a session and its current token version.
-// A session whose jti was revoked by logout (or a bot account) does not load.
+// A session whose jti was revoked by logout does not load, and neither does a
+// bot's or a guest's: a guest has a cookie and routes of their own, so every
+// route, socket and relay for members refuses them here.
 func sessionUser(ctx context.Context, p *db.Pool, id uuid.UUID, jti string) (*User, int, error) {
 	var tv int
 	u, err := ScanUser(p.QueryRow(ctx, `SELECT `+UserColumns+`, token_version FROM users
-		WHERE id = $1 AND `+ActiveSQL("")+` AND NOT is_bot
+		WHERE id = $1 AND `+ActiveSQL("")+` AND NOT is_bot AND NOT is_guest
 		AND NOT EXISTS (SELECT 1 FROM revoked_sessions WHERE jti = $2)
 		AND NOT EXISTS (SELECT 1 FROM user_sessions WHERE jti = $2 AND `+InactiveSessionSQL+`)`, id, jti), &tv)
 	return u, tv, err
@@ -287,7 +336,7 @@ func Login(ctx context.Context, p *db.Pool, username, password string) (*User, i
 	var tv int
 	var disabled bool
 	u, err := ScanUser(p.QueryRow(ctx,
-		`SELECT `+UserColumns+`, password_hash, token_version, `+InactiveSQL("")+` FROM users WHERE LOWER(username) = LOWER($1) AND NOT is_bot`,
+		`SELECT `+UserColumns+`, password_hash, token_version, `+InactiveSQL("")+` FROM users WHERE LOWER(username) = LOWER($1) AND NOT is_bot AND NOT is_guest`,
 		strings.TrimSpace(username)), &hash, &tv, &disabled)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if err := BurnPasswordCheck(ctx, password); err != nil {
@@ -324,7 +373,7 @@ func StatusSQLFor(prefix string) string {
 // (after the same bcrypt work), so callers can't tell the cases apart.
 func CheckUserPassword(ctx context.Context, p *db.Pool, userID uuid.UUID, password string) error {
 	var hash string
-	err := p.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1 AND `+ActiveSQL("")+` AND NOT is_bot`, userID).Scan(&hash)
+	err := p.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1 AND `+ActiveSQL("")+` AND NOT is_bot AND NOT is_guest`, userID).Scan(&hash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		if err := BurnPasswordCheck(ctx, password); err != nil {
 			return err

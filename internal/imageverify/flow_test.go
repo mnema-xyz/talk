@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/updaterd"
-	"github.com/mnema-xyz/talk/v3/internal/updaterd/daemontest"
+	"github.com/mnema-xyz/talk/v4/internal/updaterd"
+	"github.com/mnema-xyz/talk/v4/internal/updaterd/daemontest"
 )
 
 // These tests run the whole update path: the real updater server, the real

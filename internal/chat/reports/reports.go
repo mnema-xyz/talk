@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Reports are how a member brings one message, from a channel or from a direct
@@ -73,6 +73,7 @@ type ReportedMessage struct {
 	UserID      uuid.UUID          `json:"user_id" format:"uuid"`
 	Username    string             `json:"username"`
 	DisplayName string             `json:"display_name"`
+	IsGuest     bool               `json:"is_guest,omitempty" binding:"optional"`
 	Content     string             `json:"content"`
 	Attachments []ReportAttachment `json:"attachments"`
 	ParentID    *uuid.UUID         `json:"parent_id,omitempty" binding:"optional" format:"uuid"`
@@ -100,7 +101,7 @@ var reportMessagesSQL = fmt.Sprintf(`
 	    (SELECT m.id FROM messages m, anchor a WHERE m.channel_id = $1 AND `+core.LiveM+` AND (m.created_at, m.id) > (a.created_at, a.id)
 	     ORDER BY m.created_at, m.id LIMIT %d)
 	)
-	SELECT m.id, m.user_id, u.username, COALESCE(m.author_name, u.display_name), m.content, m.parent_id, m.created_at,
+	SELECT m.id, m.user_id, u.username, COALESCE(m.author_name, u.display_name), u.is_guest, m.content, m.parent_id, m.created_at,
 	       COALESCE((SELECT jsonb_agg(jsonb_build_object('filename', md.original_filename, 'mime_type', md.mime_type, 'size_bytes', md.size_bytes)
 	                                 ORDER BY md.position, md.created_at) FROM media md WHERE md.message_id = m.id), '[]'::jsonb)
 	FROM picked JOIN messages m ON m.id = picked.id JOIN users u ON u.id = m.user_id
@@ -116,7 +117,7 @@ func reportContext(ctx context.Context, p *db.Pool, channelID, messageID uuid.UU
 	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ReportedMessage, error) {
 		var m ReportedMessage
 		var files []byte
-		if err := row.Scan(&m.ID, &m.UserID, &m.Username, &m.DisplayName, &m.Content, &m.ParentID, &m.CreatedAt, &files); err != nil {
+		if err := row.Scan(&m.ID, &m.UserID, &m.Username, &m.DisplayName, &m.IsGuest, &m.Content, &m.ParentID, &m.CreatedAt, &files); err != nil {
 			return m, err
 		}
 		return m, json.Unmarshal(files, &m.Attachments)

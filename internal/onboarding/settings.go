@@ -8,8 +8,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Limits of the texts the Owner writes.
@@ -43,6 +45,10 @@ type Settings struct {
 	// (default on). Off: existing conversations stay readable and members
 	// can neither start new ones nor write in them.
 	DirectMessagesEnabled bool `json:"direct_messages_enabled"`
+	// ActivityStatsEnabled is the community's switch for the activity totals of
+	// members, their time in Talks and number of messages (default on). Off:
+	// nobody gets anybody's. The totals go on counting.
+	ActivityStatsEnabled bool `json:"activity_stats_enabled"`
 	// SessionInactivityDays is how many days without an authenticated request
 	// sign a session out (1 to 365, default 7). Inactivity, not age.
 	SessionInactivityDays int `json:"session_inactivity_days" minimum:"1" maximum:"365"`
@@ -67,16 +73,20 @@ type SettingsInput struct {
 	// DirectMessagesEnabled switches direct messages on or off for the
 	// community; left out, it stays as it is.
 	DirectMessagesEnabled *bool `json:"direct_messages_enabled" binding:"optional" extensions:"x-nullable"`
+	// ActivityStatsEnabled shows or hides the activity totals of all members;
+	// left out, it stays as it is. Only the Owner may send it: anybody else
+	// gets 403 and nothing of the request is stored.
+	ActivityStatsEnabled *bool `json:"activity_stats_enabled" binding:"optional" extensions:"x-nullable"`
 	// SessionInactivityDays sets the inactivity sign-out (1 to 365 days); left
 	// out, it stays as it is. It applies to running sessions at once.
 	SessionInactivityDays *int `json:"session_inactivity_days" binding:"optional" minimum:"1" maximum:"365" extensions:"x-nullable"`
 }
 
-const settingsColumns = `community_name, welcome_text, rules_text, rules_version, start_channel_id, direct_messages_enabled, session_inactivity_days, COALESCE(community_icon_version, '')`
+const settingsColumns = `community_name, welcome_text, rules_text, rules_version, start_channel_id, direct_messages_enabled, session_inactivity_days, COALESCE(community_icon_version, ''), activity_stats_enabled`
 
 func scanSettings(row pgx.Row) (Settings, error) {
 	var s Settings
-	err := row.Scan(&s.CommunityName, &s.WelcomeText, &s.RulesText, &s.RulesVersion, &s.StartChannelID, &s.DirectMessagesEnabled, &s.SessionInactivityDays, &s.CommunityIcon)
+	err := row.Scan(&s.CommunityName, &s.WelcomeText, &s.RulesText, &s.RulesVersion, &s.StartChannelID, &s.DirectMessagesEnabled, &s.SessionInactivityDays, &s.CommunityIcon, &s.ActivityStatsEnabled)
 	return s, err
 }
 
@@ -107,7 +117,7 @@ func (h *Handler) getSettings(w http.ResponseWriter, r *http.Request) error {
 // putSettings handles PUT /api/admin/onboarding.
 //
 // @Summary Set the onboarding settings
-// @Description Owner and Administrators only; audited. Replaces the community name, welcome text, rules and start channel; direct_messages_enabled, when given, switches direct messages for the community on or off (existing conversations stay readable when off). Writing rules for the first time, or `require_reacceptance`, raises the rules version: members then have to accept again before they may post, react, upload or join a Talk (the Owner and bots are exempt). session_inactivity_days (1 to 365, default 7), when given, sets after how many days without an authenticated request a session is signed out. Empty rules enforce nothing. Broadcasts permissions_changed.
+// @Description Owner and Administrators only; audited. Replaces the community name, welcome text, rules and start channel; direct_messages_enabled, when given, switches direct messages for the community on or off (existing conversations stay readable when off). Writing rules for the first time, or `require_reacceptance`, raises the rules version: members then have to accept again before they may post, react, upload or join a Talk (the Owner and bots are exempt). session_inactivity_days (1 to 365, default 7), when given, sets after how many days without an authenticated request a session is signed out. activity_stats_enabled shows or hides the activity totals of all members (voice_seconds, message_count) and is the Owner's alone: a request of an Administrator that holds it is refused (403) as a whole; a change also broadcasts member_stats_changed. Empty rules enforce nothing. Broadcasts permissions_changed.
 // @ID setOnboardingSettings
 // @Tags Onboarding
 // @Accept json
@@ -117,7 +127,7 @@ func (h *Handler) getSettings(w http.ResponseWriter, r *http.Request) error {
 // @Success 200 {object} Settings "Settings."
 // @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): malformed JSON, unknown JSON fields, bad IDs or failed validation."
 // @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
-// @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: only the Owner and members with the Administrator permission may change it, or cross-origin request rejected."
+// @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: only the Owner and members with the Administrator permission may change it, activity_stats_enabled only the Owner, or cross-origin request rejected."
 // @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
 // @Header 429 {integer} Retry-After "Seconds until the client may retry."
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
@@ -127,16 +137,20 @@ func (h *Handler) putSettings(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(r, &in); err != nil {
 		return err
 	}
+	if err := requireOwnerForStats(r, in); err != nil {
+		return err
+	}
 	if err := cleanSettings(&in); err != nil {
 		return err
 	}
 	var out Settings
+	var statsChanged bool
 	err := pgx.BeginFunc(r.Context(), h.DB, func(tx pgx.Tx) error {
 		if err := checkStartChannel(r.Context(), tx, in.StartChannelID); err != nil {
 			return err
 		}
 		var err error
-		out, err = applySettings(r.Context(), tx, in)
+		out, statsChanged, err = applySettings(r.Context(), tx, in)
 		return err
 	})
 	if err != nil {
@@ -146,8 +160,21 @@ func (h *Handler) putSettings(w http.ResponseWriter, r *http.Request) error {
 	h.Perms.Changed(nil)
 	h.Names.Forget()
 	h.broadcastCommunity(r.Context(), out)
+	if statsChanged && h.Events != nil {
+		h.Events.Broadcast(wire.MemberStatsChanged{})
+	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 	return nil
+}
+
+// requireOwnerForStats keeps the community's switch for the activity totals to
+// the Owner: whether the members' numbers are shown to everybody is not a
+// decision of an Administrator. A request without it passes.
+func requireOwnerForStats(r *http.Request, in SettingsInput) error {
+	if u := auth.UserFrom(r.Context()); in.ActivityStatsEnabled == nil || (u != nil && u.IsAdmin()) {
+		return nil
+	}
+	return httpx.ErrForbidden("only the Owner can show or hide the activity totals")
 }
 
 func cleanSettings(in *SettingsInput) error {
@@ -196,19 +223,22 @@ func nextRulesVersion(current int, in SettingsInput) int {
 	return current
 }
 
-func applySettings(ctx context.Context, tx pgx.Tx, in SettingsInput) (Settings, error) {
+// applySettings writes the settings and reports whether the community's switch
+// for the activity totals moved.
+func applySettings(ctx context.Context, tx pgx.Tx, in SettingsInput) (s Settings, statsChanged bool, err error) {
 	var current int
-	if err := tx.QueryRow(ctx, `SELECT rules_version FROM instance_settings FOR UPDATE`).Scan(&current); err != nil {
-		return Settings{}, fmt.Errorf("lock onboarding settings: %w", err)
+	var stats bool
+	if err := tx.QueryRow(ctx, `SELECT rules_version, activity_stats_enabled FROM instance_settings FOR UPDATE`).Scan(&current, &stats); err != nil {
+		return Settings{}, false, fmt.Errorf("lock onboarding settings: %w", err)
 	}
 	row := tx.QueryRow(ctx, `UPDATE instance_settings SET community_name = $1, welcome_text = $2, rules_text = $3,
 		rules_version = $4, start_channel_id = $5, direct_messages_enabled = COALESCE($6, direct_messages_enabled),
-		session_inactivity_days = COALESCE($7, session_inactivity_days), updated_at = NOW()
+		session_inactivity_days = COALESCE($7, session_inactivity_days),
+		activity_stats_enabled = COALESCE($8, activity_stats_enabled), updated_at = NOW()
 		RETURNING `+settingsColumns,
-		in.CommunityName, in.WelcomeText, in.RulesText, nextRulesVersion(current, in), in.StartChannelID, in.DirectMessagesEnabled, in.SessionInactivityDays)
-	s, err := scanSettings(row)
-	if err != nil {
-		return Settings{}, fmt.Errorf("write onboarding settings: %w", err)
+		in.CommunityName, in.WelcomeText, in.RulesText, nextRulesVersion(current, in), in.StartChannelID, in.DirectMessagesEnabled, in.SessionInactivityDays, in.ActivityStatsEnabled)
+	if s, err = scanSettings(row); err != nil {
+		return Settings{}, false, fmt.Errorf("write onboarding settings: %w", err)
 	}
-	return s, nil
+	return s, s.ActivityStatsEnabled != stats, nil
 }

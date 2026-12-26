@@ -25,7 +25,7 @@ export function useDraftSlot(key: () => string | null, text: Ref<string>, reply:
     // After sign-out nothing may be written back; after a session that ran out the text waits for the account's next sign-in.
     if (!target || (auth.user?.id !== target.uid && !draftsSuspendedFor(target.uid))) return
     const to = reply.value
-    setDraft(target.uid, target.slot, { text: text.value, reply: to ? { id: to.id, display_name: to.display_name, username: to.username } : null })
+    setDraft(target.uid, target.slot, { text: text.value, reply: to ? { id: to.id, display_name: to.display_name, username: to.username, ...(to.is_guest ? { is_guest: true } : {}) } : null })
   }
 
   function load() {

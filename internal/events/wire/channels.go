@@ -2,7 +2,7 @@ package wire
 
 import (
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events"
 )
 
 // signal is the payload of an event that only says "fetch this again": null.

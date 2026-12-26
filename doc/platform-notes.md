@@ -142,8 +142,8 @@ throwaway container and reports the result in Admin > Status through the
 Compose stack only.
 
 **Updates.** The templates install a released image and have no "Update now"
-button. The tag `3.4` follows every 3.4.x release through the Docker tab's
-update check; for a new minor release (3.5) edit the container once and change
+button. The tag `4.0` follows every 4.0.x release through the Docker tab's
+update check; for a new minor release (4.1) edit the container once and change
 the tag in *Repository*. The app's admin page tells you when a new release is
 out. Keep PostgreSQL on major version 18 when you update it.
 

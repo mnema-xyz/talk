@@ -3,6 +3,7 @@ export {}
 declare global {
   interface Window {
     __pcs: RTCPeerConnection[]
+    __micAsked: number
     __pcTimings: Record<string, number>[]
     __dfnWorkers: Array<{ ready: boolean; failed: boolean; why: string }>
     __dfnNodes: Array<{ node: AudioWorkletNode & { filterStats?: { processedFrames: number } }; failed: boolean; why: string }>

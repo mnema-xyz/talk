@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { Message } from '../../types/domain'
 import { computed, ref, watch } from 'vue'
 import { ArrowUpRight, Pin, PinOff } from '@lucide/vue'
@@ -142,6 +143,7 @@ const when = (iso: string) => dateTime(iso, locale.value)
               <span class="min-w-0 flex-1">
                 <span class="mb-0.5 flex items-center gap-2">
                   <span class="truncate text-sm font-medium text-mnema-text">{{ shownName(msg) }}</span>
+                  <GuestMark v-if="msg.is_guest" />
                   <span class="ml-auto shrink-0 text-xs text-mnema-tertiary">{{ when(msg.created_at) }}</span>
                   <ArrowUpRight class="-ml-1 h-3.5 w-3.5 shrink-0 text-mnema-tertiary opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100" aria-hidden="true" />
                 </span>

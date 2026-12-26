@@ -41,3 +41,21 @@ func TestDirectScheduledFailureNamesNoMessage(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 }
+
+// A system notice is pushed as the fact that there is one: neither who did
+// what nor any text goes along, also when a caller hands them over and the
+// member allows previews.
+func TestDirectSystemNoticeSaysOnlyThatThereIsOne(t *testing.T) {
+	d := Direct{Kind: DirectSystemNotice, ID: uuid.New(), Sender: "Nora", Content: "looked at your statistics"}
+	for _, locale := range []string{"en", "de"} {
+		for _, preview := range []bool{true, false} {
+			p := buildDirect(d, locale, preview, 1)
+			if p.Title != texts[locale]["system_notice"] || p.Body != texts[locale]["system_notice_body"] || p.Title == "" || p.Body == "" {
+				t.Errorf("%s, preview %v: %+v", locale, preview, p)
+			}
+			if p.ChannelID != nil || p.MessageID != nil {
+				t.Errorf("%s: the push points at a message: %+v", locale, p)
+			}
+		}
+	}
+}

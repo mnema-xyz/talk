@@ -40,6 +40,7 @@ import { t } from '../../i18n'
 import StatePanel from '../../shared/components/StatePanel.vue'
 import RowSkeleton from '../../shared/components/RowSkeleton.vue'
 import { useLoadRetry } from '../composables/useLoadRetry'
+import GuestCourse from '../../shared/components/GuestCourse.vue'
 
 // panel: the voice channel's chat under its Talk (VoiceChatPanel): a compact
 // header with a close button, Discord's welcome texts, no member toggle.
@@ -254,7 +255,6 @@ const groupedIds = computed(() => {
       <!-- The channel's messages failed to load: never "no messages yet" -->
       <StatePanel v-else-if="!chatStore.messages?.length && chatStore.windowLoadFailed" state="error" retryable data-testid="chat-load-failed" class="h-full justify-center" @retry="retryLoad">{{ $t('chat.windowLoadFailed') }}</StatePanel>
 
-      <!-- Empty State -->
       <div v-else-if="!chatStore.messages?.length" class="h-full flex flex-col items-center justify-center text-center p-8">
         <div class="w-12 h-12 rounded-full border border-dashed border-mnema-border-strong flex items-center justify-center mb-3 text-mnema-accent bg-mnema-surface/50">
           <component :is="channelIcon" class="w-5 h-5 opacity-80" />
@@ -276,12 +276,11 @@ const groupedIds = computed(() => {
           </div>
           <p :class="['font-bold text-mnema-text wrap-anywhere', panel ? 'text-2xl' : 'text-3xl']">{{ welcomeText }}</p>
           <p :class="['text-mnema-muted mt-1', panel ? 'text-sm' : 'text-base']">{{ beginningText }}</p>
+          <GuestCourse v-if="!panel && !(chatStore.messages || []).length" empty />
         </div>
       </template>
 
-      <!-- Messages List -->
-      <template v-for="msg in (chatStore.messages || [])" :key="msg.id">
-      <!-- "New since" divider -->
+      <template v-for="(msg, i) in (chatStore.messages || [])" :key="msg.id">
       <div
         v-if="dividerBeforeId === msg.id"
         role="separator"
@@ -292,6 +291,7 @@ const groupedIds = computed(() => {
         <span class="text-xs font-semibold text-mnema-accent uppercase tracking-wide">{{ dividerLabel() }}</span>
         <span class="flex-1 h-px bg-mnema-accent/40"></span>
       </div>
+      <GuestCourse :index="i" :at="msg.created_at" :panel="panel">
       <BlockedMessageRow v-if="blocks.hides(msg)" :msg="msg" />
       <MessageRow
         v-else
@@ -321,6 +321,7 @@ const groupedIds = computed(() => {
         @open-profile="chatStore.openUserProfile(msg)"
         @jump="jumpToReplied(msg)"
       />
+      </GuestCourse>
       </template>
       <PendingMessages v-if="chatStore.activeChannel && !chatStore.hasMoreAfter" :channel-id="chatStore.activeChannel.id" />
     </div>

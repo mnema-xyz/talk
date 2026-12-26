@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // A camera can go out as layers like a screen share (see layerGroup), but only

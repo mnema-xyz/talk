@@ -44,7 +44,7 @@ function main(): void {
   const source = read('../src/types/events.ts')
   const server = Object.values(golden.server)
   const problems = [
-    ...differences('server', server, interfaceKeys(source, 'ServerEventPayloads')),
+    ...differences('server', server, [...interfaceKeys(source, 'ServerEventPayloads'), ...interfaceKeys(source, 'GuestEventPayloads')]),
     ...shapeDifferences(server, interfaceKeys(read('../src/types/eventShapes.ts'), 'ServerEventShapes')),
     ...differences('client', Object.values(golden.client), interfaceKeys(source, 'ClientEventPayloads'))
   ]

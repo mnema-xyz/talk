@@ -9,6 +9,8 @@ import { api } from '../../shared/lib/api'
 import { setActivePinia, createPinia } from 'pinia'
 import { setLocale } from '../../i18n'
 import { useAuthStore } from '../../stores/auth'
+import { useGuestDoorStore } from '../../stores/guestDoor'
+import { closeShareLink, shareTarget } from '../../shared/lib/shareLink'
 import { useChatStore } from '../../stores/chat'
 import { useVoiceStore } from '../../stores/voice'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
@@ -245,6 +247,24 @@ describe('channel menu', () => {
   })
 })
 
+describe('sharing from the channel menu', () => {
+  it('is offered for a Talk and a text channel only while guests are switched on', () => {
+    useAuthStore().user = userFixture({ id: 'me', username: 'me' })
+    vi.spyOn(usePermissionsStore(), 'canIn').mockReturnValue(true)
+    const talk = channelFixture({ id: 'v1', name: 'Lounge', type: 'voice' })
+    const offered = (channel: typeof talk) => buildChannelItems(channel).some(item => item.id === 'share-guest-link')
+    expect(offered(talk)).toBe(false)
+    const door = useGuestDoorStore()
+    door.released = true
+    door.enabled = true
+    expect(offered(talk)).toBe(true)
+    expect(offered(channelFixture({ id: 'f1', type: 'forum' }))).toBe(false)
+    required(menuItem(buildChannelItems(talk), 'share-guest-link').action)()
+    expect(shareTarget.value).toEqual({ channelId: 'v1', name: 'Lounge', scope: 'talk', type: 'voice' })
+    closeShareLink()
+  })
+})
+
 describe('category menu', () => {
   const cat = categoryFixture({ id: 'c1', name: 'Text', channels: [textCh] })
   it('members get mark all read and collapse / expand all', () => {
@@ -309,6 +329,17 @@ describe('channel list background menu', () => {
 })
 
 describe('member menu', () => {
+  it('offers for a guest neither a mention, a message nor anything that needs an account', () => {
+    useAuthStore().user = userFixture({ id: 'me', username: 'me', role: 'admin' })
+    useServerFeaturesStore().list = ['dm', 'blocks']
+    usePermissionsStore().$patch({ info: { can_start_direct_messages: true } as never })
+    expect(buildMemberItems(userFixture({ id: 'u2' })).map(item => item.id)).toContain('message')
+    const guest = userFixture({ id: 'g1', username: 'guest-1', display_name: 'Max', is_guest: true })
+    const offered = buildMemberItems(guest).map(item => item.id)
+    for (const id of ['mention', 'message', 'kick', 'timeout', 'ban', 'revoke', 'disable']) expect(offered).not.toContain(id)
+    expect(offered).toContain('profile')
+  })
+
   const other = userFixture({ id: 'u2', username: 'anna', display_name: 'Anna' })
 
   it('members get profile and mention', () => {

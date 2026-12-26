@@ -5,6 +5,7 @@ import { useVoiceStore } from '../../stores/voice'
 import { useWebRTC, setGamingPttLease } from '../composables/useWebRTC'
 import { platform } from '../../shared/lib/platform'
 import { formatShortcut } from '../../shared/lib/shortcuts'
+import { overlayGuestName } from '../../shared/lib/guestName'
 
 export interface GamingChord { key: number; alt: boolean; control: boolean; shift: boolean }
 export interface GamingSettings { enabled: boolean; sidepeek_opacity: number; overlay: GamingChord; mute: GamingChord; deafen: GamingChord; ptt: GamingChord; games: string[] }
@@ -16,10 +17,10 @@ export function gamingSurface(): boolean {
 }
 type VoiceStore = ReturnType<typeof useVoiceStore>
 // The first 256 members of the call, with bounded names, as the overlay shows them.
-function gamingMembers(voice: VoiceStore, account: string | null, users: { id: string; display_name?: string | null; username: string }[]): GamingMember[] {
+function gamingMembers(voice: VoiceStore, account: string | null, users: { id: string; display_name?: string | null; username: string; is_guest?: boolean }[]): GamingMember[] {
   return users.slice(0, 256).map(u => ({
     id: u.id,
-    name: (u.display_name || u.username).slice(0, 80),
+    name: overlayGuestName((u.display_name || u.username).slice(0, 64), u.is_guest),
     speaking: voice.isSpeaking(u.id),
     muted: voice.muteStateOf(u.id).muted,
     sharing: !!voice.mediaState[u.id]?.screen || (u.id === account && voice.isScreenSharing)

@@ -35,14 +35,17 @@ export function toLocalInputValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-/** Reads a datetime-local value as local time; null when it is not a date. */
+/**
+ * Reads a datetime-local value as local time; null when it is not a date, or a
+ * clock time that the change to summer time skips. One that comes twice is the
+ * first.
+ */
 export function fromLocalInputValue(value: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
-  if (!m) return null
-  const [, y, mo, d, h, mi] = m.map(Number)
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null
+  const [y, mo, d, h, mi] = value.split(/[-T:]/).map(Number)
   const date = new Date(y!, mo! - 1, d!, h!, mi!, 0, 0)
-  // new Date() rolls 31 February over to March; refuse such a value.
-  return date.getFullYear() === y && date.getMonth() === mo! - 1 && date.getDate() === d ? date : null
+  // new Date() rolls 31 February over to March and a skipped hour forward.
+  return toLocalInputValue(date) === value ? date : null
 }
 
 /** Whether a chosen time can be sent to the server now. */

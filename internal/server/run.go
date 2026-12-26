@@ -9,10 +9,15 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/portconflict"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/portconflict"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
+
+// requestStopWait bounds how long a stopping server waits for requests in
+// flight (uploads, downloads). With the waits of Router.Close it must stay
+// under the app's stop_grace_period in docker-compose.yml.
+const requestStopWait = 15 * time.Second
 
 // Run starts the HTTP server and blocks until ctx is cancelled, then shuts
 // down gracefully.
@@ -45,7 +50,7 @@ func Run(ctx context.Context, cfg *config.Config, handler http.Handler) error {
 	case <-ctx.Done():
 	}
 	slog.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), requestStopWait)
 	defer cancel()
 	return srv.Shutdown(shutdownCtx)
 }

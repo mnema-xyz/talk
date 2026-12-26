@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { TalkScreenCard } from '../composables/useTalkStage'
 import { Monitor, X } from '@lucide/vue'
@@ -30,6 +31,7 @@ const authStore = useAuthStore()
     <span v-full-text class="text-sm text-mnema-text truncate">
       {{ card.kind === 'own' ? $t('talk.ownScreen') : $t('talk.screenShareCard', { name: card.user.display_name || card.user.username }) }}
     </span>
+    <GuestMark v-if="card.kind !== 'own' && card.user.is_guest" class="-ml-1.5" />
     <ScreenViewers
       :user-id="card.kind === 'own' ? (authStore.user?.id || '') : card.user.id"
       :show-zero="card.kind === 'own'"
