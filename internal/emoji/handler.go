@@ -21,15 +21,15 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/emojitext"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/imgproc"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/emojitext"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/imgproc"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // DefaultMax is how many custom emoji an instance holds unless EMOJI_MAX says

@@ -3,7 +3,7 @@ package mdplain
 import (
 	"strconv"
 
-	"github.com/mnema-xyz/talk/v3/internal/emojitext"
+	"github.com/mnema-xyz/talk/v4/internal/emojitext"
 )
 
 // The inline scanner, line for line the web client's parseInline

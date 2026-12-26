@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline/grouplinetest"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline/grouplinetest"
 )
 
 type wsEvent struct {
@@ -34,7 +34,12 @@ func (c *client) dialWS(origin string) (*wsConn, *http.Response, error) {
 // dialWSQuery is dialWS with a query string on the socket's address (for
 // example "?dm=1", which asks for direct message events).
 func (c *client) dialWSQuery(origin, query string) (*wsConn, *http.Response, error) {
-	u := "ws" + strings.TrimPrefix(c.a.srv.URL, "http") + "/api/ws" + query
+	return c.dialPath(origin, "/api/ws"+query)
+}
+
+// dialPath opens the socket at a path.
+func (c *client) dialPath(origin, path string) (*wsConn, *http.Response, error) {
+	u := "ws" + strings.TrimPrefix(c.a.srv.URL, "http") + path
 	hdr := http.Header{}
 	if origin != "" {
 		hdr.Set("Origin", origin)

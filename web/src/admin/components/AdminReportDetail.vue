@@ -3,6 +3,8 @@
 // it, the reporter's note, and the moderator's way to close it (resolved:
 // acted on, dismissed: no action) or, once closed, to delete it. The
 // reporter is not told.
+import GuestMark from '../../shared/components/GuestMark.vue'
+import { guestFacingName } from '../../shared/lib/guestName'
 import { computed, onMounted, ref } from 'vue'
 import { ArrowLeft, ChevronRight, Loader2, Paperclip } from '@lucide/vue'
 import { api, caughtErrorMessage } from '../../shared/lib/api'
@@ -113,7 +115,7 @@ onMounted(load)
         <p v-if="isAutomod && report.automod_outcome === 'blocked'" class="mb-2 text-xs text-mnema-tertiary">{{ $t('reports.admin.automodBlockedNotice') }}</p>
         <blockquote class="rounded-lg border border-mnema-danger/40 bg-mnema-danger/10 px-4 py-3">
           <p class="flex items-baseline gap-2 text-xs text-mnema-tertiary">
-            <span class="font-semibold text-mnema-text">{{ report.snapshot.message.display_name || report.snapshot.message.username }}</span>{{ when(report.snapshot.message.created_at) }}
+            <span class="font-semibold text-mnema-text">{{ guestFacingName(report.snapshot.message) }}</span><GuestMark v-if="report.snapshot.message.is_guest" :size="12" class="self-center" />{{ when(report.snapshot.message.created_at) }}
           </p>
           <p class="mt-1 whitespace-pre-wrap wrap-break-word text-sm text-mnema-body-ink">{{ report.snapshot.message.content }}</p>
           <p v-for="file in report.snapshot.message.attachments" :key="file.filename" class="mt-1 flex items-center gap-1 text-xs text-mnema-accent"><Paperclip class="h-3 w-3" />{{ file.filename }}</p>
@@ -133,7 +135,7 @@ onMounted(load)
         </template>
         <template v-if="report.reported">
           <dt class="text-mnema-tertiary">{{ $t('reports.admin.reported') }}</dt>
-          <dd class="text-mnema-text">{{ report.reported.username }}</dd>
+          <dd class="text-mnema-text">{{ report.reported.username }}<GuestMark v-if="report.reported.is_guest" class="ml-1 align-text-bottom" /></dd>
         </template>
         <dt class="text-mnema-tertiary">{{ $t('reports.admin.where') }}</dt>
         <dd class="text-mnema-text">{{ report.kind === 'dm' ? $t('reports.admin.dm') : report.kind === 'alert' ? $t('reports.admin.alertWhere') : `#${report.channel_name ?? ''}` }}</dd>
@@ -155,7 +157,7 @@ onMounted(load)
             :class="['rounded-md px-3 py-1.5 text-sm', msg.id === report.snapshot.message.id ? 'border border-mnema-danger/40 bg-mnema-danger/10' : '']"
           >
             <p class="flex items-baseline gap-2 text-xs text-mnema-tertiary">
-              <span class="font-semibold text-mnema-text">{{ msg.display_name || msg.username }}</span>{{ when(msg.created_at) }}
+              <span class="font-semibold text-mnema-text">{{ guestFacingName(msg) }}</span><GuestMark v-if="msg.is_guest" :size="12" class="self-center" />{{ when(msg.created_at) }}
             </p>
             <p class="whitespace-pre-wrap wrap-break-word text-mnema-body-ink">{{ msg.content }}</p>
             <p v-for="file in msg.attachments" :key="file.filename" class="flex items-center gap-1 text-xs text-mnema-accent"><Paperclip class="h-3 w-3" />{{ file.filename }}</p>

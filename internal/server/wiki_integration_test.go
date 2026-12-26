@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/wiki"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/wiki"
 )
 
 type wikiFixture struct {

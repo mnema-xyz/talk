@@ -5,10 +5,10 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
-	"github.com/mnema-xyz/talk/v3/internal/ws"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/ws"
 )
 
 const (

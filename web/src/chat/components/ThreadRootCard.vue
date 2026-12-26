@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import LifetimeMark from './LifetimeMark.vue'
 import type { PropType } from 'vue'
 import { Reply, Pin, Pencil } from '@lucide/vue'
@@ -85,11 +86,14 @@ const formatDate = (dateStr?: string) => dateTime(dateStr, locale.value)
           data-testid="author-name"
           v-full-text
           @click="chatStore.openUserProfile(root)"
-          class="font-semibold text-message text-mnema-text hover:text-mnema-accent transition-colors cursor-pointer truncate block max-w-full text-left focus-visible:text-mnema-accent"
+          :class="root.is_guest ? 'inline-block align-middle max-w-[calc(100%-1.25rem)]' : 'block max-w-full'"
+          class="font-semibold text-message text-mnema-text hover:text-mnema-accent transition-colors cursor-pointer truncate text-left focus-visible:text-mnema-accent"
         >
           {{ shownName(root) }}
         </button>
         <BotBadge v-if="root.is_bot" :webhook="root.is_webhook === true" />
+        <GuestMark v-if="root.is_guest" class="ml-1 align-middle" />
+        <br v-if="root.is_guest" />
         <span class="text-xs text-mnema-tertiary font-mono">
           {{ formatDate(root.created_at) }}
         </span>

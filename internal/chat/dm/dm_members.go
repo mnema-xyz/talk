@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // lockGroupDM locks a conversation the user is in and says whether it is a
@@ -221,26 +221,4 @@ func dmAndTalkIDs(ctx context.Context, q db.Querier, dm uuid.UUID) ([]uuid.UUID,
 		return nil, fmt.Errorf("list conversation Talks: %w", err)
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-}
-
-// DMPolicy values.
-const (
-	DMPolicyEveryone = "everyone"
-	DMPolicyNobody   = "nobody"
-)
-
-// GetDMPolicy returns who may start direct messages with the member.
-func GetDMPolicy(ctx context.Context, q db.Querier, user uuid.UUID) (string, error) {
-	var policy string
-	err := q.QueryRow(ctx, `SELECT dm_policy FROM users WHERE id = $1`, user).Scan(&policy)
-	return policy, err
-}
-
-// SetDMPolicy stores who may start direct messages with the member.
-func SetDMPolicy(ctx context.Context, q db.Querier, user uuid.UUID, policy string) error {
-	if policy != DMPolicyEveryone && policy != DMPolicyNobody {
-		return httpx.ErrInvalidInput("dm_policy must be everyone or nobody")
-	}
-	_, err := q.Exec(ctx, `UPDATE users SET dm_policy = $2 WHERE id = $1`, user, policy)
-	return err
 }

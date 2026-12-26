@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // A member comes back on a new connection with the track ID it had, while an

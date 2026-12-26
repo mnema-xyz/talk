@@ -9,13 +9,13 @@ import (
 	"io"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/userdata"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/userdata"
 )
 
 const (
@@ -59,7 +59,8 @@ func (b *budgetWriter) Write(p []byte) (int, error) {
 const exportReadme = `Your data from Mnema Talk (GDPR Art. 20).
 
 profile.json    your account: names, bio, status, language, role, e-mail address, settings
-                (dm_policy: who may start a direct message with you; dm_mute_all: all direct messages muted)
+                (dm_policy: who may start a direct message with you; dm_mute_all: all direct messages muted;
+                activity_hidden: your time in Talks and number of messages are kept from other members)
 avatar.*        your profile picture, if you set one (as stored; the file name is in profile.json)
 banner.*        your profile banner, if you set one (as stored; the file name is in profile.json)
 settings.json   notification levels per channel and category
@@ -87,6 +88,7 @@ event_signups.json your sign-ups for event roles (the event, the role, confirmed
 event_comments.json  your comments on community events (the event, your text and when)
 event_comment_mutes.json  the events whose comment notices you switched off
 wiki_revisions.json  the wiki pages you saved (address, title and text you wrote); the pages stay in the wiki
+system_notices.json  what the system told you (for example that the Owner looked at the activity totals you hide)
 truncated.json  only present when a list was cut: the files that hold more rows than the archive keeps
 
 The files are meant for machines: file names and keys are in English whatever
@@ -181,13 +183,13 @@ func exportProfile(ctx context.Context, q db.Querier, user uuid.UUID) (map[strin
 	var email *string
 	var verified, lastSeen, created *time.Time
 	var rules, voice, publicVoice, count int64
-	var dmMuteAll bool
+	var dmMuteAll, activityHidden bool
 	var onboarding json.RawMessage
 	err := q.QueryRow(ctx, `SELECT username, display_name, bio, role, status_text, locale, presence, email, email_verified_at,
 		last_seen_at, created_at, rules_accepted_version, voice_seconds, public_voice_seconds, message_count, onboarding,
-		dm_policy, dm_mute_all FROM users WHERE id = $1`, user).
+		dm_policy, dm_mute_all, activity_hidden FROM users WHERE id = $1`, user).
 		Scan(&username, &display, &bio, &role, &status, &locale, &presence, &email, &verified, &lastSeen, &created, &rules, &voice, &publicVoice, &count, &onboarding,
-			&dmPolicy, &dmMuteAll)
+			&dmPolicy, &dmMuteAll, &activityHidden)
 	if err != nil {
 		return nil, err
 	}
@@ -201,6 +203,7 @@ func exportProfile(ctx context.Context, q db.Querier, user uuid.UUID) (map[strin
 		"email": email, "email_confirmed_at": verified, "created_at": created, "last_seen_at": lastSeen,
 		"rules_accepted_version": rules, "voice_seconds": voice, "public_voice_seconds": publicVoice, "message_count": count,
 		"onboarding": onboarding, "roles": roles, "dm_policy": dmPolicy, "dm_mute_all": dmMuteAll,
+		"activity_hidden": activityHidden,
 	}, nil
 }
 

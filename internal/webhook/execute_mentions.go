@@ -5,9 +5,9 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/mentions"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/chat/mentions"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // mentionPolicy turns the webhook's settings and allowed_mentions into the

@@ -12,8 +12,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 func auditEntries(t *testing.T, c *client, query string) audit.Page {

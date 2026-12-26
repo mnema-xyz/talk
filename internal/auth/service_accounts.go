@@ -9,11 +9,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/automod"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/raid"
-	"github.com/mnema-xyz/talk/v3/internal/textcut"
+	"github.com/mnema-xyz/talk/v4/internal/automod"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/raid"
+	"github.com/mnema-xyz/talk/v4/internal/textcut"
 )
 
 // Register creates a regular user, consuming one use of a valid invite code.
@@ -103,6 +103,9 @@ func cleanRegistration(username, displayName, password, inviteCode string) (stri
 	displayName, err := cleanDisplayName(displayName)
 	if err != nil {
 		return "", "", "", err
+	}
+	if httpx.IsSystemName(displayName) {
+		return "", "", "", httpx.ErrSystemName
 	}
 	if displayName == "" {
 		displayName = defaultDisplayName(username)
@@ -236,6 +239,31 @@ func cleanDisplayName(s string) (string, error) {
 	return httpx.CleanName("display_name", s, MaxDisplayNameLen, false)
 }
 
+// checkSystemName refuses a new display name that reads as the system's. The
+// name the member has now stays valid, so somebody who took one before it was
+// reserved can still save their profile; an empty name means the username, as
+// in the updates below.
+func checkSystemName(ctx context.Context, p *db.Pool, userID uuid.UUID, name string) error {
+	if name != "" && !httpx.IsSystemName(name) {
+		return nil
+	}
+	var username, current string
+	err := p.QueryRow(ctx, `SELECT username, display_name FROM users WHERE id = $1`, userID).Scan(&username, &current)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // the update says so
+	}
+	if err != nil {
+		return fmt.Errorf("read display name: %w", err)
+	}
+	if name == "" {
+		name = defaultDisplayName(username)
+	}
+	if name == current || name == username || !httpx.IsSystemName(name) {
+		return nil
+	}
+	return httpx.ErrSystemName
+}
+
 // UpdateProfile changes display name and bio.
 func UpdateProfile(ctx context.Context, p *db.Pool, userID uuid.UUID, displayName, bio string) (*User, error) {
 	displayName, err := cleanDisplayName(displayName)
@@ -246,6 +274,9 @@ func UpdateProfile(ctx context.Context, p *db.Pool, userID uuid.UUID, displayNam
 	if err != nil {
 		return nil, err
 	}
+	if err := checkSystemName(ctx, p, userID, displayName); err != nil {
+		return nil, err
+	}
 	return ScanUser(p.QueryRow(ctx, `
 		UPDATE users
 		SET display_name = CASE WHEN $1 = '' THEN LEFT(username, 24) ELSE $1 END, bio = $2, updated_at = NOW()
@@ -254,16 +285,19 @@ func UpdateProfile(ctx context.Context, p *db.Pool, userID uuid.UUID, displayNam
 }
 
 // UpdateDisplayName changes only the display name; the bio and everything else
-// stay as stored. It cleans and limits the name like UpdateProfile.
+// stay as stored. A guest keeps the name they came in with (404). It cleans and limits the name like UpdateProfile.
 func UpdateDisplayName(ctx context.Context, p *db.Pool, userID uuid.UUID, displayName string) (*User, error) {
 	displayName, err := cleanDisplayName(displayName)
 	if err != nil {
 		return nil, err
 	}
+	if err := checkSystemName(ctx, p, userID, displayName); err != nil {
+		return nil, err
+	}
 	u, err := ScanUser(p.QueryRow(ctx, `
 		UPDATE users
 		SET display_name = CASE WHEN $1 = '' THEN LEFT(username, 24) ELSE $1 END, updated_at = NOW()
-		WHERE id = $2
+		WHERE id = $2 AND NOT is_guest
 		RETURNING `+UserColumns, displayName, userID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, httpx.ErrNotFound("user not found")
@@ -311,7 +345,8 @@ func checkStatusExpiry(text string, expiresAt *time.Time) (*time.Time, error) {
 }
 
 // SetStatusText stores userID's status line; an empty text clears it. A
-// non-nil expiresAt makes the line clear itself at that time.
+// non-nil expiresAt makes the line clear itself at that time. A guest has none
+// (404).
 func SetStatusText(ctx context.Context, p db.Querier, userID uuid.UUID, text string, expiresAt *time.Time) (*User, error) {
 	text, err := httpx.CleanText("status_text", text, MaxStatusTextLen, false)
 	if err != nil {
@@ -322,17 +357,10 @@ func SetStatusText(ctx context.Context, p db.Querier, userID uuid.UUID, text str
 		return nil, err
 	}
 	u, err := ScanUser(p.QueryRow(ctx, `
-		UPDATE users SET status_text = $1, status_expires_at = $3, updated_at = NOW() WHERE id = $2
+		UPDATE users SET status_text = $1, status_expires_at = $3, updated_at = NOW() WHERE id = $2 AND NOT is_guest
 		RETURNING `+UserColumns, text, userID, expiresAt))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, httpx.ErrNotFound("user not found")
 	}
 	return u, err
-}
-
-// LoadStats fills u's public activity totals: the talk time of Talks everyone
-// can see (migration 0099) and the maintained message counter, which leaves
-// out direct messages and the chat of their calls (migrations 0050, 0098).
-func LoadStats(ctx context.Context, p *db.Pool, u *User) error {
-	return p.QueryRow(ctx, `SELECT public_voice_seconds, message_count FROM users WHERE id = $1`, u.ID).Scan(&u.VoiceSeconds, &u.MessageCount)
 }

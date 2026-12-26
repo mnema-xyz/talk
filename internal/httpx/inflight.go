@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
 )
 
 // inFlightWait is how long a request waits for one of the shared places.

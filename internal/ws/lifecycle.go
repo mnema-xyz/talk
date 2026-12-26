@@ -1,7 +1,6 @@
 package ws
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -9,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 const (
@@ -54,12 +53,14 @@ const (
 // @Description - `reports_open`: `{open}`, only to sessions holding Manage reports: the number of open reports, sent whenever a report is filed, closed or raised by Automod.
 // @Description - `member_joined`: public User of a newly registered member.
 // @Description - `user_update`: public User after a profile, status or avatar change, or `{id, disabled}` when an admin disables or enables an account.
-// @Description - `user_stats`: `{user_id, voice_seconds}` after a voice stay ends; voice_seconds is the public talk time (stays in Talks @everyone can see; restarts at 0 in 3.0.0).
+// @Description - `user_stats`: `{user_id, voice_seconds}` after a voice stay ends; voice_seconds is the public talk time (stays in Talks @everyone can see; restarts at 0 in 3.0.0). Not sent while the community shows no activity totals; only to the member's own sessions while they hide theirs.
+// @Description - `member_stats_changed`: no payload; other activity totals are shown than before (the community's switch or a member's own changed); refetch GET /api/members and an open profile.
 // @Description - `presence_update`: `{user_id, status}` where status is online, away, dnd, focus or offline; for a bot that set an activity also `activity: {type, name}` (Discord activity type).
 // @Description - `voice_state_update`: `{action: "join", channel_id, user, started_at}` or `{action: "leave", channel_id, user_id}`.
 // @Description - `typing`: `{channel_id, user_id}` (to everyone except the typist).
 // @Description
 // @Description Server to client, targeted:
+// @Description - `system_notices_changed`: to the user's own sessions only; no payload; the server told them something or they read it (refetch GET /api/me/system-notices).
 // @Description - `block_updated`: to the user's own sessions only; `{user_id, blocked}` after they blocked or unblocked a member (refetch GET /api/me/blocks). The blocked member is never told.
 // @Description - `dm_created`: to every member's sessions; the direct message (`DirectMessage`) a conversation was started with, or the one the receiver was just added to.
 // @Description - `dm_member_added`: to the other members of a group conversation; `{dm_id, member}`.
@@ -116,6 +117,11 @@ const (
 // @Failure 503 {object} httpx.ErrorResponse "UNAVAILABLE: server shutting down."
 // @Router /api/ws [get]
 func (h *Hub) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
+	h.connect(w, r, h.Sessions)
+}
+
+// connect turns a request into a connection of whom door says it is from.
+func (h *Hub) connect(w http.ResponseWriter, r *http.Request, door Authenticator) {
 	if h.isClosed() {
 		httpx.WriteError(w, httpx.ErrUnavailable("server shutting down"))
 		return
@@ -123,8 +129,13 @@ func (h *Hub) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	// The version is the cookie's own: re-reading it from the database here
 	// would let a revocation between the two reads slip through, and the
 	// connection would then outlive it.
-	user, tv, ok := h.authenticated(w, r)
+	user, tv, ok := h.authenticated(w, r, door)
 	if !ok {
+		return
+	}
+	visit, ok := h.visitOf(door, user.ID)
+	if !ok {
+		httpx.WriteError(w, httpx.ErrUnauthorized("no visit: come in through a link first"))
 		return
 	}
 	if h.isClosed() {
@@ -145,6 +156,7 @@ func (h *Hub) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := newClient(h, conn, *user, tv)
+	c.visit, c.door = visit, door
 	c.nameConnFor(r)
 	// The connection is hijacked: the HTTP server's own recovery can neither
 	// answer nor close it, so a panic in the upgrade hook, the handshake or
@@ -198,8 +210,12 @@ func (h *Hub) registerPending(c *Client) (bool, []*Client) {
 }
 
 // browserOverflowLocked returns the oldest connections (open or pending) of
-// c's user that must go for c to fit under maxBrowserSockets. Callers hold h.mu.
+// c's user that must go for c to fit under what one user may have. Callers hold h.mu.
 func (h *Hub) browserOverflowLocked(c *Client) []*Client {
+	most := maxBrowserSockets
+	if c.visit != nil {
+		most = maxGuestSockets
+	}
 	var mine []*Client
 	for _, set := range []map[*Client]struct{}{h.clients, h.pending} {
 		for existing := range set {
@@ -210,7 +226,7 @@ func (h *Hub) browserOverflowLocked(c *Client) []*Client {
 	}
 	sort.Slice(mine, func(i, j int) bool { return mine[i].connectedAt.Before(mine[j].connectedAt) })
 	var evicted []*Client
-	for len(mine) >= maxBrowserSockets {
+	for len(mine) >= most {
 		evicted = append(evicted, mine[0])
 		mine = mine[1:]
 	}
@@ -256,6 +272,16 @@ func (h *Hub) revalidatePeriod() time.Duration {
 	return revalidateEvery
 }
 
+// revalidatePeriod is the hub's, but a guest's is short enough to note that
+// they are there.
+func (c *Client) revalidatePeriod() time.Duration {
+	every := c.hub.revalidatePeriod()
+	if c.visit != nil {
+		return min(every, guestAliveEvery)
+	}
+	return every
+}
+
 func (h *Hub) isClosed() bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -299,6 +325,13 @@ func (h *Hub) Close() {
 		grace.timer.Stop()
 		delete(h.grace, key)
 	}
+	for ch := range h.alone {
+		h.forgetAloneLocked(ch)
+	}
+	guests := make([]uuid.UUID, 0, len(h.guests))
+	for c := range h.guests {
+		guests = append(guests, c.User.ID)
+	}
 	h.mu.Unlock()
 	h.groups.Close()
 	// Everyone still connected goes offline now. Record it here, while the
@@ -309,20 +342,10 @@ func (h *Hub) Close() {
 	}
 	h.flushAllVoiceTime()
 	h.recordLastSeen(online...)
+	h.noteGuestsLeft(guests...)
 	for _, c := range clients {
 		c.shutdown()
 		c.close()
-	}
-}
-
-func (h *Hub) recordLastSeen(ids ...uuid.UUID) {
-	if h.DB == nil || len(ids) == 0 {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if _, err := h.DB.Exec(ctx, `UPDATE users SET last_seen_at = NOW() WHERE id = ANY($1)`, ids); err != nil {
-		slog.Warn("record last seen", "users", len(ids), "err", err)
 	}
 }
 
@@ -331,55 +354,6 @@ func (h *Hub) unregister(c *Client) {
 	// must not keep the client listed as online for good.
 	defer h.forget(c)
 	h.dropVoiceForGrace(c)
-}
-
-// forget takes c out of the hub and announces a resulting presence change.
-// A client that is not registered (any more) is left alone.
-func (h *Hub) forget(c *Client) {
-	var before, after string
-	var known, offline, closing bool
-	safego.Locked(&h.mu, func() {
-		if _, known = h.clients[c]; !known {
-			return
-		}
-		before = h.statusLocked(c.User.ID)
-		// Close has recorded last seen for everyone already.
-		closing = h.closed
-		delete(h.clients, c)
-		// The counters go with the entry: a second forget finds no client and
-		// would never correct them, leaving the member online for good.
-		if !c.idle {
-			if h.active[c.User.ID]--; h.active[c.User.ID] <= 0 {
-				delete(h.active, c.User.ID)
-			}
-		}
-		h.online[c.User.ID]--
-		offline = h.online[c.User.ID] <= 0
-		// A clean-up that panicked before it left the room leaves c seated.
-		if cur := c.currentVoice(); cur != nil {
-			h.leaveRoomLocked(c, *cur)
-		}
-		c.shutdown()
-		if offline {
-			delete(h.online, c.User.ID)
-			delete(h.chosen, c.User.ID)
-			delete(h.profiles, c.User.ID)
-			h.voiceGate.forget(c.User.ID)
-			h.stageGate.forget(c.User.ID)
-			h.reactionGate.forget(c.User.ID)
-			h.userBudgets.forget(c.User.ID)
-		}
-		after = h.statusLocked(c.User.ID)
-	})
-	if !known {
-		return
-	}
-
-	c.logger().Info("ws disconnected", "user", c.User.Username)
-	if offline && !closing {
-		h.recordLastSeen(c.User.ID)
-	}
-	h.announcePresence(c.User.ID, before, after)
 }
 
 func (h *Hub) noteUpgrade(upgraded bool) {

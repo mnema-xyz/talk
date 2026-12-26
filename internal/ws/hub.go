@@ -10,13 +10,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
-	"github.com/mnema-xyz/talk/v3/internal/ws/grouproom"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/ws/grouproom"
 )
 
 // Hub tracks connected clients, online presence and voice rooms. It implements
@@ -46,8 +46,11 @@ type Hub struct {
 	// only Web Push and the thread follow sync listen here.
 	DMTap func(channel uuid.UUID, ev events.Event)
 	// Presence, when set, hears every join and leave of a Talk (a quick
-	// rejoin is neither). The audit log listens here. It must not block.
-	Presence func(userID, channelID uuid.UUID, joined bool)
+	// rejoin within grace is neither). resumed is true when a client rejoined
+	// with resume:true (after a restart or an expired grace period). The audit
+	// log, temporary Talks, DM calls and Talk notices listen here. It must not
+	// block.
+	Presence func(userID, channelID uuid.UUID, joined, resumed bool)
 	// UpgradeSeen, when set, hears of every signed-in request for /api/ws:
 	// true when it upgraded to a WebSocket, false when it arrived without the
 	// upgrade headers, which is what a reverse proxy that does not pass
@@ -57,12 +60,26 @@ type Hub struct {
 	// lobby leads to. Without it a lobby is an ordinary Talk.
 	Lobby LobbyOpener
 
+	// Guests knows the people who came in through a guest link; nil: nobody
+	// can connect as one.
+	Guests GuestDoor
+	// GuestsAlone is how long guests may be in a Talk without a member.
+	GuestsAlone time.Duration
+
 	mu      sync.RWMutex
 	closed  bool // guarded by mu; shutdown rejects further registrations
 	clients map[*Client]struct{}
 	// pending handshakes can be revoked, but receive no events or presence.
 	pending map[*Client]struct{}
-	online  map[uuid.UUID]int
+	// guests are those of clients that are guests'. They count for nothing
+	// about presence below: online, active, chosen and profiles are members'.
+	guests map[*Client]struct{}
+	// guestReads is since when a guest with a seat reads the chat of their
+	// Talk, by the database's clock. It lasts as long as the seat, over a drop.
+	guestReads map[voiceKey]time.Time
+	// alone are the Talks in which guests are without a member.
+	alone  map[uuid.UUID]*aloneGuests
+	online map[uuid.UUID]int
 	// botLive holds the bots with a live gateway connection; they are online
 	// without a WebSocket client (see SetBotPresence).
 	botLive map[uuid.UUID]bool
@@ -185,6 +202,11 @@ func NewHub(p *db.Pool, sessions Authenticator, voiceSFU *sfu.SFU, origins []str
 		Origins:  origins,
 		clients:  map[*Client]struct{}{},
 		pending:  map[*Client]struct{}{},
+		guests:   map[*Client]struct{}{},
+		alone:    map[uuid.UUID]*aloneGuests{},
+
+		guestReads: map[voiceKey]time.Time{},
+
 		online:   map[uuid.UUID]int{},
 		botLive:  map[uuid.UUID]bool{},
 		botState: map[uuid.UUID]botState{},
@@ -201,7 +223,8 @@ func NewHub(p *db.Pool, sessions Authenticator, voiceSFU *sfu.SFU, origins []str
 		voiceMute:   map[voiceKey]MuteState{},
 		roomSince:   map[uuid.UUID]time.Time{},
 
-		VoiceGrace: DefaultVoiceGrace,
+		VoiceGrace:  DefaultVoiceGrace,
+		GuestsAlone: DefaultGuestsAlone,
 	}
 	h.upgrader = websocket.Upgrader{
 		ReadBufferSize:  4096,

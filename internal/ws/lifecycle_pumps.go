@@ -12,7 +12,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
 )
 
 func (c *Client) readPump() {
@@ -27,7 +27,7 @@ func (c *Client) readPump() {
 		return c.conn.SetReadDeadline(time.Now().Add(pongWait))
 	})
 
-	var budget eventBudget
+	budget := eventBudget{weight: c.weight()}
 	for {
 		_, message, err := c.conn.ReadMessage()
 		if err != nil || !c.dispatchFrame(&budget, message) {
@@ -48,7 +48,7 @@ func (c *Client) dispatchFrame(budget *eventBudget, message []byte) bool {
 	if !budget.allowFrame(now) {
 		return true
 	}
-	if !c.hub.userBudgets.allowFrame(c.User.ID, now) {
+	if !c.hub.userBudgets.allowFrame(c.User.ID, c.weight(), now) {
 		countDroppedFrame()
 		return true
 	}
@@ -64,7 +64,7 @@ func (c *Client) dispatchFrame(budget *eventBudget, message []byte) bool {
 	if err := json.Unmarshal(message, &ev); err != nil {
 		return true
 	}
-	if !budget.allowEvent(ev.Type, len(ev.Payload), now) {
+	if !budget.allowEvent(ev.Type, len(ev.Payload), now) || !c.maySend(ev.Type) {
 		return true
 	}
 	if !c.userAllowsEvent(ev.Type, len(ev.Payload), now) {
@@ -79,7 +79,7 @@ func (c *Client) dispatchFrame(budget *eventBudget, message []byte) bool {
 // userAllowsEvent applies the account-wide budget shared by all of the user's
 // connections.
 func (c *Client) userAllowsEvent(eventType string, payloadLen int, now time.Time) bool {
-	if c.hub.userBudgets.allowEvent(c.User.ID, eventType, payloadLen, now) {
+	if c.hub.userBudgets.allowEvent(c.User.ID, eventType, payloadLen, c.weight(), now) {
 		return true
 	}
 	countDroppedEvent(eventType)
@@ -88,7 +88,7 @@ func (c *Client) userAllowsEvent(eventType string, payloadLen int, now time.Time
 
 func (c *Client) writePump() {
 	ping := time.NewTicker(c.hub.pingEvery())
-	revalidate := time.NewTicker(c.hub.revalidatePeriod())
+	revalidate := time.NewTicker(c.revalidatePeriod())
 	expired, stopExpiry := c.sessionExpiry()
 	defer func() {
 		ping.Stop()
@@ -146,10 +146,8 @@ func (c *Client) sessionStillValid() bool {
 		c.writeSessionRevokedClose()
 		return false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	tv, revoked, err := c.hub.sessionState(ctx, c.User.ID, c.sessionID)
-	cancel()
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (revoked || tv != c.tokenVersion)) {
+	alive, err := c.sessionAlive()
+	if err == nil && !alive {
 		c.writeSessionRevokedClose()
 		return false
 	}
@@ -164,6 +162,20 @@ func (c *Client) sessionStillValid() bool {
 		return false
 	}
 	return true
+}
+
+// sessionAlive asks whether the session, or a guest's visit, goes on.
+func (c *Client) sessionAlive() (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if c.visit != nil {
+		return c.hub.Guests.GuestAlive(ctx, c.User.ID, c.tokenVersion)
+	}
+	tv, revoked, err := c.hub.sessionState(ctx, c.User.ID, c.sessionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && !revoked && tv == c.tokenVersion, err
 }
 
 // sessionExpired reports that the session token's expiry has passed.

@@ -1,14 +1,16 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { locale, setLocale } from '../../../i18n'
+import { locale, setLocale, t } from '../../../i18n'
+import { frameWorkerSource, markFrameWorkerFailed, onFrameWorkerMissing, resetKeptFrameWorker } from '../../../lib/media/frameWorkerKeep'
 import { useToastStore } from '../../../stores/toast'
-import { announcePaused, resetMediaAnnouncements } from './mediaRoom'
+import { announceMediaUnprotected, announcePaused, resetMediaAnnouncements } from './mediaRoom'
 
 const shown = () => useToastStore().toasts.map(toast => toast.text)
 
 beforeEach(() => {
   setActivePinia(createPinia())
   setLocale('en')
+  resetKeptFrameWorker()
   resetMediaAnnouncements()
 })
 
@@ -63,5 +65,26 @@ describe('the notice that this member does not send', () => {
     setLocale('de')
     announcePaused('missing')
     expect(shown()[0]).toContain('Die anderen hören und sehen dich gerade nicht: Jemand, der nicht mehr in diesem Talk ist, könnte noch mithören.')
+  })
+})
+
+describe('what the call says when it cannot protect the Talk', () => {
+  it('says the browser cannot protect a Talk when the worker is there', () => {
+    announceMediaUnprotected()
+    expect(shown()).toEqual([t('voice.mediaUnprotected')])
+  })
+
+  it('says to reload the page when the frame worker did not load', () => {
+    markFrameWorkerFailed(frameWorkerSource())
+    announceMediaUnprotected()
+    expect(shown()).toEqual(['The page is missing the part that protects the Talk. Reload the page.'])
+    setLocale('de')
+    expect(t('voice.frameWorkerMissing')).toBe('Der Seite fehlt der Teil, der den Talk schützt. Lade die Seite neu.')
+  })
+
+  it('says to reload when the worker reports that its script did not load', () => {
+    markFrameWorkerFailed(frameWorkerSource())
+    onFrameWorkerMissing()
+    expect(shown()).toEqual([t('voice.frameWorkerMissing')])
   })
 })

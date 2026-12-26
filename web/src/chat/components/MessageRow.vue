@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { Message } from '../../types/domain'
 // One message in the channel timeline: hover/focus action bar, avatar or
@@ -203,6 +204,7 @@ defineExpose({ el: row })
           {{ shownName(msg) }}
         </button>
         <BotBadge v-if="msg.is_bot" :webhook="msg.is_webhook === true" />
+        <GuestMark v-if="msg.is_guest" class="self-center" />
         <span class="text-xs text-mnema-tertiary shrink-0 tabular-nums">{{ formatTime(msg.created_at) }}</span>
         <span v-if="msg.is_edited" class="text-xs text-mnema-tertiary italic shrink-0">{{ $t('chat.edited') }}</span>
         <LifetimeMark v-if="msg.expires_at" :expires-at="msg.expires_at" />

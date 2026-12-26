@@ -161,6 +161,12 @@ export function useAppRouting(alive: () => boolean) {
   // Another part of the UI (the Owner's checklist) asks for a console tab.
   watchAdminRequest(tab => { if (ctx.permissions.canOpenAdmin) openAdmin(tab) })
   const onVoiceJoin = (id: string) => { previewVoiceChannelId.value = id === voiceStore.currentChannelId ? null : id }
+  // The Talk just left, on screen again, unless another one is being read.
+  const showLeftTalk = (id: string) => {
+    if (voiceChannelId.value) return
+    onVoiceJoin(id)
+    voiceStore.activeView = 'voice'
+  }
 
   return {
     showAdminModal,
@@ -173,6 +179,7 @@ export function useAppRouting(alive: () => boolean) {
     openAdmin,
     closeAdmin,
     onVoiceJoin,
+    showLeftTalk,
     beginFirstRoute() { ctx.loadingFirstRoute = true },
     endFirstRoute() { ctx.loadingFirstRoute = false },
     dispose() { ++ctx.routeGen }

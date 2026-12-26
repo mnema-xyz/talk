@@ -5,7 +5,7 @@ import AccountPrivacy from './AccountPrivacy.vue'
 import { setLocale } from '../../i18n'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 
-const stubs = { AccountDirectMessages: true, AccountBlockedList: true }
+const stubs = { AccountDirectMessages: true, AccountActivity: true, AccountBlockedList: true }
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -22,9 +22,10 @@ describe('privacy section', () => {
   })
 
   it('shows only what exists', () => {
-    useServerFeaturesStore().list = ['blocks']
+    useServerFeaturesStore().list = ['blocks', 'profile.activity_privacy']
     const w = mount(AccountPrivacy, { global: { stubs } })
     expect(w.findComponent({ name: 'AccountDirectMessages' }).exists()).toBe(false)
+    expect(w.findComponent({ name: 'AccountActivity' }).exists()).toBe(true)
     expect(w.findComponent({ name: 'AccountBlockedList' }).exists()).toBe(true)
   })
 

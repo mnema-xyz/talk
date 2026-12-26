@@ -1,7 +1,7 @@
 import { clock } from './clock'
 import type { EpochKeys, FrameSource, FrameStats } from './frame'
 import { ownScriptUrl } from '../../shared/lib/trustedTypes'
-import mediaFrameWorkerUrl from './mediaFrameWorker.ts?worker&url'
+import { frameWorkerDidNotLoad, frameWorkerSource, frameWorkerSpoke, markFrameWorkerFailed, noteFrameWorkerSpoke, onFrameWorkerMissing } from './frameWorkerKeep'
 
 interface KeyedPort {
   onmessage: ((event: MessageEvent<unknown>) => void) | null
@@ -125,19 +125,43 @@ function setTransform(target: TransformTarget, worker: Worker, options: ReturnTy
 function firstFrames() {
   const working = new WeakSet<KeyedPort>()
   return {
-    listen(port: KeyedPort) {
-      port.onmessage = (event) => { if (isCarriedMessage(event.data)) working.add(port) }
+    listen(port: KeyedPort, onSpoke: () => void) {
+      port.onmessage = (event) => {
+        if (!isCarriedMessage(event.data)) return
+        working.add(port)
+        onSpoke()
+      }
     },
     /** A line nobody armed here is not called broken. */
     seen: (port: KeyedPort | undefined) => port === undefined || working.has(port),
   }
 }
 
-function spawnWorker(onStats: (senders: Record<string, FrameStats>) => void): Worker {
-  const worker = new Worker(ownScriptUrl(mediaFrameWorkerUrl), { type: 'module' })
+function spawnWorker(onStats: (senders: Record<string, FrameStats>) => void, onDead: () => void): Worker | null {
+  if (frameWorkerDidNotLoad()) return null
+  const url = frameWorkerSource()
+  let worker: Worker
+  try {
+    worker = new Worker(ownScriptUrl(url), { type: 'module' })
+  } catch (error) {
+    markFrameWorkerFailed(url)
+    console.warn('[media] Could not load the frame worker:', error)
+    return null
+  }
   worker.onmessage = (event: MessageEvent<unknown>) => {
+    noteFrameWorkerSpoke(worker)
     const senders = readStats(event.data)
     if (senders) onStats(senders)
+  }
+  // A script that never arrived reports an error before it has said anything. One that loaded and then
+  // throws is a different fault: the lines stay, and the renewal of a dead line asks again.
+  worker.onerror = (event) => {
+    event.preventDefault()
+    if (frameWorkerSpoke(worker)) return
+    markFrameWorkerFailed(url)
+    worker.terminate()
+    onDead()
+    onFrameWorkerMissing()
   }
   return worker
 }
@@ -204,9 +228,10 @@ function callWorker() {
 
   return {
     shared(): Worker | null {
-      if (!canArm()) return null
+      if (!canArm() || frameWorkerDidNotLoad()) return null
       if (!worker) {
-        worker = spawnWorker(senders => statsListener?.(senders))
+        worker = spawnWorker(senders => statsListener?.(senders), () => { worker = null })
+        if (!worker) return null
         tellPermit()
       }
       return worker
@@ -258,7 +283,7 @@ export function createMediaGuard(): MediaGuard {
     const replaced = armed.get(target)
     if (replaced) releasePort(ports, lines, replaced)
     ports.add(channel.port1)
-    reports.listen(channel.port1)
+    reports.listen(channel.port1, () => noteFrameWorkerSpoke(currentWorker))
     armed.set(target, channel.port1)
     if (direction === 'recv' && target.transform) lines.set(target.transform, channel.port1)
     // A browser that cannot clone the key message (it holds CryptoKeys) leaves

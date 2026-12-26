@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 type contextKey int
@@ -69,7 +69,7 @@ func (s *Sessions) Start(w http.ResponseWriter, u *User, tokenVersion int) error
 	if err != nil {
 		return err
 	}
-	http.SetCookie(w, s.cookie(token, int((s.TTL+cookieGrace).Seconds())))
+	http.SetCookie(w, s.cookie(s.CookieName(), token, int((s.TTL+cookieGrace).Seconds())))
 	return nil
 }
 
@@ -104,12 +104,12 @@ func (s *Sessions) Revoke(r *http.Request) error {
 
 // End clears the session cookie.
 func (s *Sessions) End(w http.ResponseWriter) {
-	http.SetCookie(w, s.cookie("", -1))
+	http.SetCookie(w, s.cookie(s.CookieName(), "", -1))
 }
 
-func (s *Sessions) cookie(value string, maxAge int) *http.Cookie {
+func (s *Sessions) cookie(name, value string, maxAge int) *http.Cookie {
 	return &http.Cookie{
-		Name:     s.CookieName(),
+		Name:     name,
 		Value:    value,
 		Path:     "/",
 		HttpOnly: true,

@@ -9,8 +9,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/channels"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 )
 
 func TestTalksAreNamedAfterTheLobbyAndKeepTheirNameOnRename(t *testing.T) {

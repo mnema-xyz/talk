@@ -15,6 +15,7 @@ import RowActionsMenu from '../../shared/components/RowActionsMenu.vue'
 import { roleColorCss } from '../../shared/lib/permissions'
 import { now, useServerClock } from '../../shared/lib/clock'
 import { moderationOffer, liftTimeout } from '../../shared/lib/moderationActions'
+import { guestFacingName } from '../../shared/lib/guestName'
 
 // One account of the admin user table: who they are, their state and the
 // actions the signed-in member may take (by permission and rank). The
@@ -111,13 +112,14 @@ function roles() {
     <td class="py-3 px-4 max-md:block max-md:px-0 max-md:py-1">
       <div class="flex items-center gap-2.5 min-w-0">
         <UserAvatar :user="user" size="xs" />
-        <span data-testid="user-username" class="font-mono text-xs font-semibold text-mnema-text truncate">@{{ user.username }}</span>
+        <span v-if="user.is_guest" data-testid="user-username" class="text-xs font-semibold text-mnema-text truncate">{{ guestFacingName(user) }}</span>
+        <span v-else data-testid="user-username" class="font-mono text-xs font-semibold text-mnema-text truncate">@{{ user.username }}</span>
       </div>
     </td>
 
     <!-- Display name -->
     <td class="py-3 px-4 md:max-xl:hidden max-md:block max-md:px-0 max-md:py-1">
-      <span v-full-text data-testid="user-displayname" class="text-mnema-text font-medium truncate block max-w-[160px]">{{ user.display_name || user.username }}</span>
+      <span v-full-text data-testid="user-displayname" class="text-mnema-text font-medium truncate block max-w-[160px]">{{ guestFacingName(user) }}</span>
     </td>
 
     <!-- Role -->
@@ -194,7 +196,7 @@ function roles() {
     <!-- Actions -->
     <td class="py-3 px-4 max-md:block max-md:px-0 max-md:py-1 text-right whitespace-nowrap">
       <div class="flex flex-wrap items-center justify-end gap-1 md:flex-nowrap max-md:justify-start">
-        <RowActionsMenu v-if="isCompact" :items="menuItems()" :label="$t('admin.rowActionsNamed', { name: user.display_name || user.username })" />
+        <RowActionsMenu v-if="isCompact" :items="menuItems()" :label="$t('admin.rowActionsNamed', { name: guestFacingName(user) })" />
         <template v-else>
         <!-- Kick from voice -->
         <button

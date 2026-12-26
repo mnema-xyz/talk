@@ -6,8 +6,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
 )
 
 // seedBaselineLayout recreates what migration 0001 seeds: the baseline-language names.
@@ -111,5 +111,17 @@ func TestExistingDataIsNeverRenamed(t *testing.T) {
 	}
 	if got := names(t, p, `SELECT name FROM categories ORDER BY sort_order`); got[0] != seedLayouts[seedBaseline].Categories["text"] {
 		t.Errorf("categories: %v", got)
+	}
+}
+
+func TestAGuestDoesNotMakeAFreshInstallLookUsed(t *testing.T) {
+	p := testutil.DB(t)
+	ctx := context.Background()
+	seedBaselineLayout(t, p)
+	if _, err := p.Exec(ctx, `INSERT INTO users (id, username, display_name, password_hash, is_guest) VALUES ('11111111-2222-4333-8444-ffffffffffff', 'guest-1a2b', 'Max', '!guest', TRUE)`); err != nil {
+		t.Fatal(err)
+	}
+	if did, err := LocalizeSeedLayout(ctx, p, "en"); err != nil || !did {
+		t.Fatalf("renamed: %v %v", did, err)
 	}
 }

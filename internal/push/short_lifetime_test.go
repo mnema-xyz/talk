@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 )
 
 // A message with a lifetime under ten minutes is pushed as "New message"

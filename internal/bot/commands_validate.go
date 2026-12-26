@@ -9,9 +9,9 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // optionContext is who runs a command where, and the bot it goes to
@@ -128,7 +128,7 @@ func (c *Commands) checkReference(r *http.Request, oc optionContext, typ int, v 
 		return c.checkChannelOption(r, oc, id, bad)
 	}
 	var exists bool
-	if err := c.DB.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT is_bot AND `+auth.ActiveSQL("")+`)`, id).Scan(&exists); err != nil {
+	if err := c.DB.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT is_bot AND NOT is_guest AND `+auth.ActiveSQL("")+`)`, id).Scan(&exists); err != nil {
 		return nil, err
 	}
 	if !exists || !oc.snap.Channel(perm.Subject{ID: id}, oc.channel).Has(perm.ViewChannel) {

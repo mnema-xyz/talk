@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/fastudp"
+	"github.com/mnema-xyz/talk/v4/internal/fastudp"
 )
 
 // Everything relayed to members over UDP leaves through the relay's one

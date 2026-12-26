@@ -11,7 +11,7 @@ import (
 	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
-	"github.com/mnema-xyz/talk/v3/internal/ssrf"
+	"github.com/mnema-xyz/talk/v4/internal/ssrf"
 )
 
 // Outcome is how a push service answered one delivery.

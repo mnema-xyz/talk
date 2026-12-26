@@ -7,10 +7,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/mention"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/mention"
 )
 
 // Mention keywords: @all reaches every active member, @here active connected members.
@@ -168,10 +168,11 @@ func splitMentionTargets(names []string, policy MentionPolicy) mentionTargets {
 func queryMentioned(ctx context.Context, q db.Querier, t mentionTargets, online []uuid.UUID) ([]mentionHit, error) {
 	rows, err := q.Query(ctx, `
 		SELECT id, CASE WHEN LOWER(username) = ANY($2) THEN 0 ELSE 1 END::smallint,
-		       (NOT is_bot AND ($1 OR ($3 AND id = ANY($4::uuid[])))) FROM users
+		       (NOT is_bot AND NOT is_guest AND ($1 OR ($3 AND id = ANY($4::uuid[])))) FROM users
 		WHERE `+auth.ActiveSQL("")+` AND (
-		    (NOT is_bot AND ($1 OR LOWER(username) = ANY($2) OR ($3 AND id = ANY($4::uuid[]))))
-		    -- a bot is mentioned by name only, never by @all or @here
+		    (NOT is_bot AND NOT is_guest AND ($1 OR ($3 AND id = ANY($4::uuid[]))))
+		    -- a bot and a guest are mentioned by name only, never by @all or @here
+		    OR (NOT is_bot AND LOWER(username) = ANY($2))
 		    OR (LOWER(username) = ANY($2) AND EXISTS (SELECT 1 FROM bots b WHERE b.user_id = users.id AND NOT b.disabled)))`, t.all, t.usernames, t.here, online)
 	if err != nil {
 		return nil, fmt.Errorf("resolve mentions: %w", err)

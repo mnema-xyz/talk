@@ -5,16 +5,17 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	"github.com/mnema-xyz/talk/v3/internal/communityevents"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/onboarding"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/webhook"
-	"github.com/mnema-xyz/talk/v3/internal/wiki"
-	"github.com/mnema-xyz/talk/v3/web"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/onboarding"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/talknotice"
+	"github.com/mnema-xyz/talk/v4/internal/webhook"
+	"github.com/mnema-xyz/talk/v4/internal/wiki"
+	"github.com/mnema-xyz/talk/v4/web"
 )
 
 // buildHandler assembles the global middleware, the /api tree and the web app.
@@ -27,7 +28,7 @@ func (c *components) buildHandler() http.Handler {
 		httpx.Metrics,
 		httpx.Logger,
 		httpx.Recover(cfg.IsProduction()),
-		httpx.SecurityHeaders(c.trusted, cfg.IsProduction()),
+		httpx.SecurityHeaders(c.trusted, cfg.IsProduction(), cfg.HSTSIncludeSubdomains),
 		httpx.CORS(cfg.AllowedOrigins),
 	)
 	r.Route("/api", c.mountAPI)
@@ -44,6 +45,7 @@ func (c *components) mountAPI(api chi.Router) {
 	// Webhook execute calls carry their own secret and no cookie.
 	// The bot API reads the Authorization header only and never the cookie.
 	api.Use(httpx.CSRFExcept(cfg.AllowedOrigins, func(r *http.Request) bool { return webhook.IsExecute(r) || bot.IsAPIPath(r) }))
+	api.Use(talknotice.HideWhileShut)
 	api.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, httpx.ErrNotFound("route not found"))
 	})
@@ -74,6 +76,8 @@ func (c *components) mountAPI(api chi.Router) {
 		c.authH.MountPublic(pub)
 		c.onboardH.MountPublic(pub)
 	})
+
+	c.mountGuests(api)
 
 	api.Group(c.mountAuthenticated)
 }
@@ -118,7 +122,10 @@ func (c *components) mountAuthenticated(authed chi.Router) {
 		c.mediaH.Mount(j)
 		c.emojiH.Mount(j)
 		c.rolesH.Mount(j)
+		c.guests.Mount(j)
 		c.onboardH.Mount(j)
+		c.noticeH.Mount(j)
+		talknotice.API{DB: c.d.DB, Perms: c.permSvc, Limit: httpx.NewRateLimiter(talknotice.ChangesPerMinute, time.Minute).Named("talk_notice")}.Mount(j)
 		c.pushH.Mount(j)
 		c.eventsH.Mount(j)
 		c.wikiH.Mount(j)
@@ -179,9 +186,11 @@ func (c *components) mountAdminJSON(adm chi.Router) {
 	c.members.MountAdmin(adm)
 	c.chatH.MountAdmin(adm)
 	c.rolesH.MountAdmin(adm)
+	c.guests.MountAdmin(adm)
 	c.modH.MountAdmin(adm)
 	c.importH.MountAdmin(adm)
 	c.onboardH.MountAdmin(adm)
+	c.noticeH.MountAdmin(adm)
 	c.webhookH.MountAdmin(adm)
 	c.botH.MountAdmin(adm)
 	c.mediaH.MountAdmin(adm)

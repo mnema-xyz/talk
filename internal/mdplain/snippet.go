@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mnema-xyz/talk/v3/internal/textcut"
+	"github.com/mnema-xyz/talk/v4/internal/textcut"
 )
 
 // SnippetLen is how many characters of a message a snippet shows.

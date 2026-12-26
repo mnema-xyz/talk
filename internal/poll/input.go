@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 const (

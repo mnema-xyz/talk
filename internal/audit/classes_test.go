@@ -54,12 +54,15 @@ func TestClassesPinTheVisibilityOfEveryAction(t *testing.T) {
 		// Written by handlers outside the admin area; found by the source scan.
 		"forum.post_update": VisChannel, "forum.settings_update": VisChannel, "forum.tag_create": VisChannel,
 		"forum.tag_update": VisChannel, "forum.tag_delete": VisChannel, "forum.tag_reorder": VisChannel,
+		"guest.link_create": VisChannel, "guest.link_close": VisChannel, "guest.remove": VisChannel, "guest.take_in": VisChannel, "guest.take_back": VisChannel, "guest.sign_up": VisChannel, "guest.erase": VisPrivileged, "settings.guests": VisPrivileged, "settings.guest_pause": VisPrivileged, "guest.all_out": VisPrivileged,
 		"channel.auto_delete_run": VisChannel, "event.talk_comment_delete": VisChannel,
 		"moderation.kick": VisAuditors, "event.comment_delete": VisAuditors,
 		"event.role_template_create": VisAuditors, "event.role_template_update": VisAuditors, "event.role_template_delete": VisAuditors,
 		"wiki.create": VisAuditors, "wiki.edit": VisAuditors, "wiki.move": VisAuditors, "wiki.delete": VisAuditors,
 		"wiki.restore": VisAuditors, "wiki.lock": VisAuditors, "wiki.image": VisAuditors,
 		"media.avatar_removed": VisPrivileged,
+		// Tells that a member hides their totals: not even for Administrators.
+		"user.activity_view": VisOwner,
 	}
 	for _, rt := range Routes {
 		if rt.Skip {

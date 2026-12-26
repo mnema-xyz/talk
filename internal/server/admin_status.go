@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/opwarn"
-	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
-	"github.com/mnema-xyz/talk/v3/internal/version"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/opwarn"
+	"github.com/mnema-xyz/talk/v4/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v4/internal/version"
 )
 
 // OperatorStatus is the response of GET /api/admin/status.

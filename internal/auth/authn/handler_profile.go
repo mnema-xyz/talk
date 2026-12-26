@@ -6,9 +6,10 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/activity"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // setLocale handles PUT /api/users/me/locale.
@@ -141,7 +142,7 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) error {
 // getUser handles GET /api/users/{userID}.
 //
 // @Summary Get a user profile
-// @Description Includes voice_seconds (time in Talks @everyone can see, the part others may see), message_count and the banner_url of the profile banner. Other users are returned without the private presence choice.
+// @Description Includes voice_seconds (time in Talks @everyone can see, the part others may see), message_count and the banner_url of the profile banner. A total of none is left out. So are both while the community shows no activity (activity_stats_enabled) and, for every caller but the member, while the member hides theirs (hide_activity): the answer is then that of a member who has none yet. No role changes that. Other users are returned without the private presence choice.
 // @ID getUser
 // @Tags Users
 // @Produce json
@@ -160,20 +161,31 @@ func (h *Handler) getUser(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	viewer := auth.UserFrom(r.Context())
+	guest, invite, err := h.checkGuestProfile(r.Context(), viewer.Subject(), id)
+	if err != nil {
+		return err
+	}
 	u, err := auth.GetUser(r.Context(), h.Sessions.DB, id)
 	if err != nil {
 		return err
 	}
-	if err := auth.LoadStats(r.Context(), h.Sessions.DB, u); err != nil {
-		return err
+	if guest {
+		card := guestCard(u)
+		card.Invited = invite
+		httpx.WriteJSON(w, http.StatusOK, card)
+		return nil
 	}
-	if err := h.hideUnseenMessages(r.Context(), u); err != nil {
+	if err := h.showActivity(r.Context(), u); err != nil {
 		return err
 	}
 	if err := auth.LoadBanner(r.Context(), h.Sessions.DB, u); err != nil {
 		return err
 	}
-	if u.ID != auth.UserFrom(r.Context()).ID {
+	if err := auth.LoadTakenInBy(r.Context(), h.Sessions.DB, u); err != nil {
+		return err
+	}
+	if u.ID != viewer.ID {
 		pub := u.Public()
 		u = &pub
 	}
@@ -301,16 +313,24 @@ func (h *Handler) WriteStatus(w http.ResponseWriter, r *http.Request, userID uui
 	return nil
 }
 
-// hideUnseenMessages takes the messages in channels the caller cannot see out
-// of u's total, as the member list does.
-func (h *Handler) hideUnseenMessages(ctx context.Context, u *auth.User) error {
-	if h.HiddenMessages == nil {
-		return nil
-	}
-	hidden, err := h.HiddenMessages(ctx, auth.UserFrom(ctx).Subject(), u.ID)
+// showActivity fills u's totals as far as the caller may see them: not at all
+// when the community or the member hides them, and without the messages in
+// channels the caller cannot see, as the member list does. Those are counted
+// only for a total that is shown: a member who hides theirs and one who has
+// none yet cost the same work, so the time an answer takes does not tell who
+// hides.
+func (h *Handler) showActivity(ctx context.Context, u *auth.User) error {
+	viewer := auth.UserFrom(ctx)
+	totals, err := activity.Load(ctx, h.Sessions.DB, u.ID)
 	if err != nil {
 		return err
 	}
-	u.MessageCount = max(u.MessageCount-hidden, 0)
+	var unseen int64
+	if h.HiddenMessages != nil && totals.VisibleTo(viewer.ID, u.ID) && totals.MessageCount > 0 {
+		if unseen, err = h.HiddenMessages(ctx, viewer.Subject(), u.ID); err != nil {
+			return err
+		}
+	}
+	activity.Show(u, totals, viewer.ID, unseen)
 	return nil
 }

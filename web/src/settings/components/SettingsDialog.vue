@@ -4,13 +4,16 @@
 // sessions, privacy, the roles members may choose, data and account, push
 // and app, audio.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
-import { Database, KeyRound, Laptop, Shield, Sliders, Smartphone, Tags } from '@lucide/vue'
+import { Bell, Database, KeyRound, Laptop, Shield, Sliders, Smartphone, Tags } from '@lucide/vue'
 import { caughtErrorMessage } from '../../shared/lib/api'
 import { SETTINGS_TABS, focusSettingsField, rememberSettingsTab, settingsField, settingsFieldTarget, settingsTab, type SettingsTab } from '../../shared/lib/settingsDialog'
 import { platform } from '../../shared/lib/platform'
 import { t } from '../../i18n'
 import { useAccountStore } from '../../stores/account'
+import { useAuthStore } from '../../stores/auth'
 import { usePermissionsStore } from '../../stores/permissions'
+import { useServerFeaturesStore } from '../../stores/serverFeatures'
+import { isRegularMember } from '../../stores/talkNotices'
 import BaseDialog from '../../shared/components/BaseDialog.vue'
 import ProfilePassword from './ProfilePassword.vue'
 import AccountEmail from './AccountEmail.vue'
@@ -21,22 +24,30 @@ import AccountData from './AccountData.vue'
 import AppSettingsPanel from './AppSettingsPanel.vue'
 import AudioSettingsPanel from '../../talk/components/AudioSettingsPanel.vue'
 import SelfRolesPanel from './SelfRolesPanel.vue'
+import TalkNoticeSettingsPanel from './TalkNoticeSettingsPanel.vue'
 
 const account = useAccountStore()
+const auth = useAuthStore()
 const permissions = usePermissionsStore()
+const features = useServerFeaturesStore()
 const loadError = ref('')
 const nav = ref<HTMLElement | null>(null)
 // The dialog's own first focus goes to the requested field when it is already rendered.
 const initialFocus = (root: HTMLElement) => (settingsField.value ? settingsFieldTarget(root, settingsField.value) : null)
 const panel = ref<HTMLElement | null>(null)
 
-const ICONS: Record<SettingsTab, Component> = { signin: KeyRound, sessions: Laptop, privacy: Shield, data: Database, app: Smartphone, audio: Sliders, roles: Tags }
+const ICONS: Record<SettingsTab, Component> = { signin: KeyRound, sessions: Laptop, privacy: Shield, talks: Bell, data: Database, app: Smartphone, audio: Sliders, roles: Tags }
 // Only these need the loaded account (e-mail, two-factor state).
 const NEEDS_ACCOUNT: ReadonlySet<SettingsTab> = new Set(['signin', 'data'])
 
 // The installed desktop client has its own notifications and no install step.
-// Roles shows only where an admin opened some to everyone.
-const visible = computed(() => SETTINGS_TABS.filter(tab => (tab !== 'app' || !platform.isTrustedDesktop()) && (tab !== 'roles' || permissions.roles.some(r => r.self_assignable))))
+// Roles shows only where an admin opened some to everyone; Talk notices only when advertised.
+const hasTalkNotices = computed(() => features.talksNotice && isRegularMember(auth.user))
+const visible = computed(() => SETTINGS_TABS.filter(tab =>
+  (tab !== 'app' || !platform.isTrustedDesktop())
+  && (tab !== 'roles' || permissions.roles.some(r => r.self_assignable))
+  && (tab !== 'talks' || hasTalkNotices.value),
+))
 const groups = computed(() => [
   { id: 'device', tabs: visible.value.filter(tab => ['app', 'audio'].includes(tab)) },
   { id: 'account', tabs: visible.value.filter(tab => !['app', 'audio'].includes(tab)) }
@@ -145,6 +156,7 @@ onBeforeUnmount(() => account.close())
           </template>
           <AccountSessions v-else-if="active === 'sessions'" />
           <AccountPrivacy v-else-if="active === 'privacy'" />
+          <TalkNoticeSettingsPanel v-else-if="active === 'talks'" />
           <SelfRolesPanel v-else-if="active === 'roles'" />
           <AccountData v-else-if="active === 'data'" />
           <AppSettingsPanel v-else-if="active === 'app'" />

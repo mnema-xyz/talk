@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/go-containerregistry/pkg/v1/remote"
-	"github.com/mnema-xyz/talk/v3/internal/imageverify"
+	"github.com/mnema-xyz/talk/v4/internal/imageverify"
 )
 
 func TestVerifyRefusesBrokenProvenance(t *testing.T) {

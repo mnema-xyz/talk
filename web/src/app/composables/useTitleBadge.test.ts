@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, nextTick } from 'vue'
 import { useChatStore } from '../../stores/chat'
 import { useOnboardingStore } from '../../stores/onboarding'
+import { useSystemNoticesStore } from '../../stores/systemNotices'
 import { onboardingStateFixture, readStateFixture } from '../../test-fixtures.fixture'
 import { useTitleBadge } from './useTitleBadge'
 
@@ -37,6 +38,13 @@ describe('useTitleBadge', () => {
     await nextTick()
     scope.stop()
     expect(document.title).toBe('Mnema Talk')
+  })
+
+  it('counts what the system told the member like a mention', async () => {
+    scope.run(() => useTitleBadge())
+    useSystemNoticesStore().unread = 1
+    await nextTick()
+    expect(document.title).toBe('(1) Mnema Talk')
   })
 
   it('keeps the title the server sent until the community is renamed, then follows the new name', async () => {

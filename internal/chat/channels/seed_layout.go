@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 // seedLayoutJSON holds the default category and channel names per language.
@@ -85,7 +85,7 @@ func isUntouchedSeed(ctx context.Context, tx pgx.Tx, base seedLayout) (bool, err
 	}
 	var ok bool
 	err := tx.QueryRow(ctx, `
-		SELECT (SELECT COUNT(*) FROM users) = 1
+		SELECT (SELECT COUNT(*) FROM users WHERE NOT is_guest) = 1
 		   AND (SELECT COUNT(*) FROM messages) = 0
 		   AND (SELECT COUNT(*) FROM categories) = $1
 		   AND (SELECT COUNT(*) FROM channels) = $2

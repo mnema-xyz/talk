@@ -15,13 +15,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/mnema-xyz/talk/v3/internal/community"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
-	"github.com/mnema-xyz/talk/v3/internal/webbundle"
-	"github.com/mnema-xyz/talk/v3/internal/ws"
+	"github.com/mnema-xyz/talk/v4/internal/community"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/webbundle"
+	"github.com/mnema-xyz/talk/v4/internal/ws"
 )
 
 func TestHealthCachesThePing(t *testing.T) {
@@ -115,7 +115,7 @@ func TestHealthDescribesTheServerWhileStorageIsDown(t *testing.T) {
 	if body.Status != "unavailable" || !slices.Equal(body.Unavailable, []string{"storage"}) {
 		t.Fatalf("status %q, unavailable %v, want unavailable and [storage]", body.Status, body.Unavailable)
 	}
-	if body.Version != "1.2.3" || body.WebClientAPI != WebClientAPI || body.CommunityName != "talk.example.org" || !slices.Equal(body.Features, Features) {
+	if body.Version != "1.2.3" || body.WebClientAPI != WebClientAPI || body.CommunityName != "talk.example.org" || !slices.Equal(body.Features, append(slices.Clone(Features), "talks.notice")) {
 		t.Fatalf("the 503 leaves out what the 200 says about the server: %s", rec.Body)
 	}
 	if body.PublicURL != "https://talk.example.org" {

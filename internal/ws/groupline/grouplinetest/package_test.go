@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
 
 func TestAPageCanComeInWithEachPackage(t *testing.T) {

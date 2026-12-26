@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"mime/multipart"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -17,12 +18,12 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -41,6 +42,7 @@ type app struct {
 	store  *media.MemoryStore
 	events *events.Recorder
 	router *Router
+	deps   Deps // of router
 }
 
 // newApp boots the real router against the shared test database. When
@@ -95,15 +97,41 @@ func newAppWithDeps(t *testing.T, withHub bool, adjust func(*config.Config), adj
 	if adjustDeps != nil {
 		adjustDeps(&deps)
 	}
-	a.router, err = NewRouter(deps)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(a.router.Close)
-	a.srv.Config.Handler = a.router
-	a.srv.Start()
-	t.Cleanup(a.srv.Close)
+	a.deps = deps
+	a.serve()
 	return a
+}
+
+// serve builds the router and answers with it at the address of srv.
+func (a *app) serve() {
+	a.t.Helper()
+	router, err := NewRouter(a.deps)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	a.router = router
+	a.t.Cleanup(router.Close)
+	a.srv.Config.Handler = router
+	a.srv.Start()
+	a.t.Cleanup(a.srv.Close)
+}
+
+// comeBack ends the server as a stop does and starts another one with the same
+// dependencies at the same address, so the clients stay as they are.
+func (a *app) comeBack() {
+	a.t.Helper()
+	address := a.srv.Listener.Addr().String()
+	a.router.Close()
+	a.srv.CloseClientConnections()
+	a.srv.Close()
+	l, err := net.Listen("tcp", address)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	a.srv = httptest.NewUnstartedServer(nil)
+	_ = a.srv.Listener.Close()
+	a.srv.Listener = l
+	a.serve()
 }
 
 func (a *app) origin() string { return a.srv.URL }

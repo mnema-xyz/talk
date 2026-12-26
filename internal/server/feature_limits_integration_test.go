@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/emoji"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/emoji"
 )
 
 // The 1.0 features each broadcast or decode on every call, so they have a budget of their own,

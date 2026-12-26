@@ -26,6 +26,7 @@ import { copyToClipboard } from '../../shared/lib/clipboard'
 import { messageSafetyItems } from '../../dm/composables/dmMenuItems'
 import { boxOf, type AnchorBox } from '../../shared/lib/floatingPosition'
 import { buildAuthorModerationItems } from './useNavMenus'
+import { guestMessageItems } from '../../shared/lib/guestMenu'
 import { clampChars } from '../../shared/lib/textLength'
 
 export { toggleSavedMessage }
@@ -180,6 +181,10 @@ function messageItems(msg: Message, deps: MenuDeps): ContextMenuItem[] {
 // and so no entry.
 function authorModerationItems(msg: Message, actions: MessageActions): ContextMenuItem[] {
   if (actions.isOwn(msg)) return []
+  if (msg.is_guest) {
+    const guest = guestMessageItems(msg, useChatStore().activeChannel?.type === 'voice')
+    return guest.length ? [{ type: 'separator' }, ...guest] : []
+  }
   const author = useChatStore().members.find(m => m.id === msg.user_id)
   if (!author || author.role === 'admin') return []
   const mod = buildAuthorModerationItems(author)

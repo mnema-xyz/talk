@@ -19,7 +19,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/ssrf"
+	"github.com/mnema-xyz/talk/v4/internal/ssrf"
 )
 
 const (

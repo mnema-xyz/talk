@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v4/internal/setupcheck"
 )
 
 // Env is what Run needs from the outside, replaceable in tests.

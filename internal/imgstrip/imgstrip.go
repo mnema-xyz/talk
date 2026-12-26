@@ -23,7 +23,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/mnema-xyz/talk/v3/internal/imgproc"
+	"github.com/mnema-xyz/talk/v4/internal/imgproc"
 )
 
 const (

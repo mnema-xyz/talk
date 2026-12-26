@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
 )
 
 func publicNames(t *testing.T, a *app) (health, options string) {

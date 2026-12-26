@@ -1,6 +1,6 @@
 package bot
 
-import "github.com/mnema-xyz/talk/v3/internal/userdata"
+import "github.com/mnema-xyz/talk/v4/internal/userdata"
 
 // accountData is the bots and bot tokens an account created in an account erasure. It exports nothing: the
 // rows only name the account as their creator.

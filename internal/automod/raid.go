@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/reportcount"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/reportcount"
 )
 
 const raidReason = "Automod: raid protection"
@@ -53,7 +53,8 @@ func (e *Engine) OnJoin(ctx context.Context, userID uuid.UUID) {
 
 // restrictJoiners decides, under the lock of the state row, whether a raid is
 // on, times out the joiners it covers and keeps the queue entry. started says
-// that this join began the raid.
+// that this join began the raid. Guests are no joiners: a wave of them neither
+// begins a raid nor is covered by one.
 func (e *Engine) restrictJoiners(ctx context.Context, r *compiled, userID uuid.UUID) (restricted map[uuid.UUID]time.Time, started bool, err error) {
 	err = pgx.BeginFunc(ctx, e.DB, func(tx pgx.Tx) error {
 		var active bool
@@ -61,7 +62,7 @@ func (e *Engine) restrictJoiners(ctx context.Context, r *compiled, userID uuid.U
 		var joins int
 		if err := tx.QueryRow(ctx, `
 			SELECT COALESCE(raid_until > NOW(), FALSE), raid_report,
-			       (SELECT COUNT(*) FROM users WHERE created_at > NOW() - make_interval(secs => $1) AND NOT is_bot AND deleted_at IS NULL)
+			       (SELECT COUNT(*) FROM users WHERE created_at > NOW() - make_interval(secs => $1) AND NOT is_bot AND NOT is_guest AND deleted_at IS NULL)
 			FROM automod_state FOR UPDATE`, float64(r.Config.WindowSeconds)).Scan(&active, &report, &joins); err != nil {
 			return err
 		}
@@ -74,7 +75,7 @@ func (e *Engine) restrictJoiners(ctx context.Context, r *compiled, userID uuid.U
 			UPDATE users SET timeout_reason = CASE WHEN NOW() + make_interval(secs => $3) > COALESCE(timeout_until, NOW()) THEN $4 ELSE timeout_reason END,
 			       timeout_by = CASE WHEN NOW() + make_interval(secs => $3) > COALESCE(timeout_until, NOW()) THEN NULL ELSE timeout_by END,
 			       timeout_until = GREATEST(COALESCE(timeout_until, NOW()), NOW() + make_interval(secs => $3)), updated_at = NOW()
-			WHERE role <> 'admin' AND NOT is_bot AND deleted_at IS NULL
+			WHERE role <> 'admin' AND NOT is_bot AND NOT is_guest AND deleted_at IS NULL
 			  AND (id = $1 OR ($2 AND created_at > NOW() - make_interval(secs => $5)))
 			RETURNING id, timeout_until`, userID, started, float64(r.Config.RestrictSeconds), raidReason, float64(r.Config.WindowSeconds))
 		if err != nil {

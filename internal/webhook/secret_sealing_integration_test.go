@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/secretbox"
+	"github.com/mnema-xyz/talk/v4/internal/secretbox"
 )
 
 // signatureServer records the X-Mnema-Signature of the last request.

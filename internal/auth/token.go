@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -90,4 +91,46 @@ func ParseToken(tokenString, secret string) (*Claims, error) {
 		return nil, errors.New("token has no user id")
 	}
 	return claims, nil
+}
+
+// A guest (internal/guest) has a session in a cookie of their own, signed with
+// the same key as a member's. The key does not tell the two apart: who takes a
+// token must ask the account. sessionUser refuses guests, and the guests' door
+// refuses everybody else.
+
+// guestCookieName is CookieName for guests.
+func (s *Sessions) guestCookieName() string {
+	if s.Secure {
+		return "__Host-mnema_guest"
+	}
+	return "mnema_guest"
+}
+
+// StartGuest issues a session for a new guest and sets the guest cookie.
+func (s *Sessions) StartGuest(w http.ResponseWriter, id uuid.UUID, ttl time.Duration) error {
+	token, err := IssueToken(id, 0, s.Secret, ttl) // the account is new: its token version is 0
+	if err != nil {
+		return err
+	}
+	http.SetCookie(w, s.cookie(s.guestCookieName(), token, int(ttl.Seconds())))
+	return nil
+}
+
+// EndGuest clears the guest cookie.
+func (s *Sessions) EndGuest(w http.ResponseWriter) {
+	http.SetCookie(w, s.cookie(s.guestCookieName(), "", -1))
+}
+
+// GuestClaims returns what the request's guest cookie claims, nil without a
+// valid one. Nothing about the account has been checked yet.
+func (s *Sessions) GuestClaims(r *http.Request) *Claims {
+	c, err := r.Cookie(s.guestCookieName())
+	if err != nil || c.Value == "" {
+		return nil
+	}
+	claims, err := s.parseToken(c.Value)
+	if err != nil {
+		return nil
+	}
+	return claims
 }

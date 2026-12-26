@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/turnrelay"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/turnrelay"
 )
 
 // wireTURN installs the built-in TURN relay's checks, when it runs: the member
@@ -25,10 +25,16 @@ func (c *components) wireTURN(relay *turnrelay.Server) {
 
 // turnSessionAlive reports whether a TURN credential's session is still
 // signed in: not signed out, the token version unchanged, the account active.
+// A guest has no session of a member's: their credential lives as long as the
+// visit it was handed out for.
 func (c *components) turnSessionAlive(user uuid.UUID, sess turnrelay.Session) (bool, error) {
 	ctx, cancel := context.WithTimeout(c.ctx, 2*time.Second)
 	defer cancel()
-	return c.sessions.SessionAlive(ctx, user, sess.ID, sess.TokenVersion)
+	alive, err := c.sessions.SessionAlive(ctx, user, sess.ID, sess.TokenVersion)
+	if err != nil || alive || !perm.WasGuest(user) {
+		return alive, err
+	}
+	return c.guests.RelayAlive(ctx, user, sess.TokenVersion)
 }
 
 // relayLive is the hub as the account handlers see it, which also tells the

@@ -8,15 +8,15 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/mentions"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/secretbox"
-	"github.com/mnema-xyz/talk/v3/internal/ssrf"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/mentions"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/secretbox"
+	"github.com/mnema-xyz/talk/v4/internal/ssrf"
 )
 
 // Handler serves the webhook management API (under /api/admin) and the
@@ -215,6 +215,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if readsAsSystem(name) {
+		return httpx.ErrSystemName
+	}
 	rec, token, err := create(r.Context(), h.DB, ch, auth.UserFrom(r.Context()).ID, name, req.apply(DefaultSettings))
 	if err != nil {
 		return err
@@ -257,6 +260,9 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) error {
 		n, err := cleanName("name", *req.Name)
 		if err != nil {
 			return err
+		}
+		if n != rec.Name && readsAsSystem(n) {
+			return httpx.ErrSystemName
 		}
 		name = &n
 	}

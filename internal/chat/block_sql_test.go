@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/dm"
-	"github.com/mnema-xyz/talk/v3/internal/chat/forum"
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
-	"github.com/mnema-xyz/talk/v3/internal/chat/search"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/dm"
+	"github.com/mnema-xyz/talk/v4/internal/chat/forum"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/chat/search"
 )
 
 func TestBlockedAuthorsStayOutOfCounts(t *testing.T) {

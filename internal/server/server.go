@@ -4,33 +4,34 @@ package server
 
 import (
 	"context"
-	"github.com/mnema-xyz/talk/v3/internal/chat/expiry"
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/chat/expiry"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
 	"log/slog"
 	"net/http"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
-	"github.com/mnema-xyz/talk/v3/internal/automod"
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/community"
-	"github.com/mnema-xyz/talk/v3/internal/communityevents"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/gateway"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/later"
-	"github.com/mnema-xyz/talk/v3/internal/media"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/push"
-	"github.com/mnema-xyz/talk/v3/internal/setupcheck"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
-	"github.com/mnema-xyz/talk/v3/internal/turnrelay"
-	"github.com/mnema-xyz/talk/v3/internal/update"
-	"github.com/mnema-xyz/talk/v3/internal/webhook"
-	"github.com/mnema-xyz/talk/v3/internal/ws"
+	"github.com/mnema-xyz/talk/v4/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v4/internal/automod"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/community"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/gateway"
+	"github.com/mnema-xyz/talk/v4/internal/guest"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/later"
+	"github.com/mnema-xyz/talk/v4/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/push"
+	"github.com/mnema-xyz/talk/v4/internal/setupcheck"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/turnrelay"
+	"github.com/mnema-xyz/talk/v4/internal/update"
+	"github.com/mnema-xyz/talk/v4/internal/webhook"
+	"github.com/mnema-xyz/talk/v4/internal/ws"
 )
 
 // Deps are the collaborators the router needs. Tests build them with a test
@@ -82,6 +83,8 @@ type Deps struct {
 type Router struct {
 	// accounts is drained on Close (tests also run its sweeps).
 	accounts *authn.Handler
+	// guests is kept for tests, which run its clean-up.
+	guests *guest.API
 	http.Handler
 	Hub *ws.Hub
 	// Webhooks is the incoming webhook handler (tests adjust its limits).
@@ -90,6 +93,8 @@ type Router struct {
 	Bots *bot.Authenticator
 	// Gateway is the bot gateway (tests adjust its timings).
 	Gateway *gateway.Gateway
+	// Push sends web pushes; nil while push is off (tests end its windows).
+	Push *push.Service
 	// Later runs reminders and scheduled messages (tests call Sweep).
 	Later *later.Service
 	// Expiry deletes messages at the end of their lifetime (tests call
@@ -152,6 +157,7 @@ func NewRouter(d Deps) (*Router, error) {
 		Webhooks:        c.webhookH,
 		Bots:            c.botAuthn,
 		Gateway:         c.gw,
+		Push:            c.pushH.Service,
 		Later:           c.later,
 		Expiry:          c.expiry,
 		Events:          c.eventsH,
@@ -164,6 +170,7 @@ func NewRouter(d Deps) (*Router, error) {
 		outgoing: c.outgoing,
 		recount:  c.recount,
 		accounts: c.authH,
+		guests:   c.guests,
 	}, nil
 }
 

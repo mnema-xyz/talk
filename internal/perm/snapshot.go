@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Subject is who a permission question is about. Owner comes from the
@@ -103,6 +103,9 @@ type Snapshot struct {
 	// stripImageMetadata is the Owner's switch for removing metadata from
 	// uploaded pictures (default on).
 	stripImageMetadata bool
+	// activityStats is the community's switch for showing members' activity
+	// totals (default on).
+	activityStats bool
 	// timeouts are the running timeouts; an entry whose time has passed no
 	// longer counts, so expiry needs no reload.
 	timeouts map[uuid.UUID]Timeout
@@ -118,6 +121,17 @@ type Snapshot struct {
 	// each member joined; it is only filled while a gate is on.
 	newMember NewMemberRules
 	joined    map[uuid.UUID]time.Time
+	// guests are the visits that have not ended, formerGuests the members who
+	// once were guests; linkKinds says what a guest link to a channel would be,
+	// guestsOpen which kinds work at all (see guest.go).
+	guests       map[uuid.UUID]GuestVisit
+	formerGuests map[uuid.UUID]bool
+	linkKinds    map[uuid.UUID]GuestKind
+	guestsOpen   GuestsOpen
+	// inactive are the creators of open links who are disabled, banned or erased.
+	inactive map[uuid.UUID]bool
+	// guestLinksOff and guestLinksManagersOnly are the community's settings.
+	guestLinksOff, guestLinksManagersOnly bool
 }
 
 // Timeout is a member's timeout: they keep reading but lose TimeoutMask.
@@ -185,10 +199,22 @@ func (s *Snapshot) Global(sub Subject) Set {
 	return s.hold(sub.ID, s.globalUnheld(sub))
 }
 
+// NewMember is what every new member holds server-wide once they have accepted
+// the rules and waited: @everyone's permissions.
+func (s *Snapshot) NewMember() Set {
+	if s.everyone.Has(Administrator) {
+		return All
+	}
+	return s.everyone & All
+}
+
 // globalUnheld is Global before the waits of new members apply.
 func (s *Snapshot) globalUnheld(sub Subject) Set {
 	if s.IsOwner(sub) {
 		return All
+	}
+	if s.isGuest(sub) {
+		return 0
 	}
 	p := s.everyone
 	if s.bots[sub.ID] {
@@ -234,8 +260,11 @@ func (s *Snapshot) silence(userID uuid.UUID, p Set) Set {
 
 // RulesPending reports whether the member still has to accept the community's
 // rules before they may post, react, upload or join a Talk. The Owner and
-// bots never do.
+// bots never do, and a guest accepted them at the door for the whole visit.
 func (s *Snapshot) RulesPending(userID uuid.UUID) bool {
+	if _, visiting := s.guests[userID]; visiting {
+		return false
+	}
 	return s.rulesVersion > 0 && s.rulesAccepted[userID] < s.rulesVersion && !s.owners[userID] && !s.bots[userID]
 }
 

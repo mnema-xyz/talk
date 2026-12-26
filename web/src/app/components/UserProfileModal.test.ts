@@ -490,3 +490,17 @@ describe('UserProfileModal unsaved edits', () => {
     expect(wrapper.emitted('close')).toEqual([[]])
   })
 })
+
+describe('UserProfileModal of a guest', () => {
+  const guest = { ...stub, id: '00000000-0000-4000-8000-ffffffffffff', username: 'guest-1', display_name: 'Max', is_guest: true }
+  it.each([
+    { name: 'a member', invited: { at: '2026-12-01T10:00:00Z', by: { id: stub.id, display_name: 'Anna' } }, says: 'Gast, eingeladen von Anna ·' },
+    { name: 'somebody whose account is deleted', invited: { at: '2026-12-01T10:00:00Z' }, says: 'Gast, eingeladen von einem gelöschten Mitglied ·' }
+  ])('says who invited, for $name', async ({ invited, says }) => {
+    mockApi.mockResolvedValue({ ...guest, invited })
+    chat.selectedUserProfile = userFixture({ ...guest, invited })
+    wrapper = mount(UserProfileModal, { attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="profile-guest-invited"]').text()).toContain(says)
+  })
+})

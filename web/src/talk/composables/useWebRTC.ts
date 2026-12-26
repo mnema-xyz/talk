@@ -1,57 +1,23 @@
 import { useVoiceStore } from '../../stores/voice'
 import { useChatStore } from '../../stores/chat'
-import { lazyBrowserMediaCall, preloadCallMedia } from '../../lib/media/lazyCall'
-import { installMediaCallFactory } from '../../lib/media/api'
+import { preloadCallMedia } from '../../lib/media/lazyCall'
 import type { StreamQuality } from '../lib/streamQuality'
-import { onMediaUnprotected } from './webrtc/mediaRoom'
-import { createRtcState, type Cx } from './webrtc/state'
-import { onPageLeave } from '../lib/audioHealth'
-import { recoverContext, recoverFilter, applyAudioSettings } from './webrtc/audioSettings'
-import { refreshAudioDevices, teardownMicPipeline } from './webrtc/micPipeline'
+import { applyAudioSettings } from './webrtc/audioSettings'
+import { pageCall, rtc, setGamingPttLease } from './webrtc/call'
+import { installMediaRightsWatchers } from './webrtc/mediaRights'
+import { refreshAudioDevices } from './webrtc/micPipeline'
 import { startMicTest, stopMicTest, toggleMicTest } from './webrtc/micTest'
-import { cleanupVoiceAudio, setGamingPttLease as setLease } from './webrtc/voiceAudio'
 import { getScreenCaptureSettings, getScreenSendStats, replaceScreenShare, startScreenShare, stopScreenShare, toggleScreenShare } from './webrtc/screen'
 import { startCamera, stopCamera, toggleCamera, restartCamera } from './webrtc/camera'
 import { joinVoiceChannel, leaveVoiceChannel, rejoinAfterReconnect, resumeRemoteAudio, resumeVoiceSession } from './webrtc/session'
-import { installWatchers } from './webrtc/watchers'
 
-export { preloadCallMedia }
+export { preloadCallMedia, setGamingPttLease }
 export { CAPTURE_POLL_MS, CAPTURE_SETTLE_MS } from './webrtc/layers'
 export { CAMERA_MAX_BITRATE, SCREEN_MAX_BITRATE, screenAudioConstraints } from './webrtc/senderTuning'
 
-// Tests install a double first. This only supplies the call when none is installed.
-installMediaCallFactory(() => lazyBrowserMediaCall())
-
-// Shared by every component that calls useWebRTC(): one call, one state.
-const rtc = createRtcState()
-let leaveHooked = false
-
-export function setGamingPttLease(pressed: boolean): void {
-  setLease(rtc, pressed)
-}
-
+/** The call of the members' page. */
 export function useWebRTC() {
-  const cx: Cx = {
-    voice: useVoiceStore(),
-    chat: useChatStore(),
-    st: rtc,
-    hooks: {
-      filterFailed: (audio, model, test) => recoverFilter(cx, audio, model, test),
-      contextStalled: audio => recoverContext(cx, audio)
-    }
-  }
-  // Leaving the page (reload, navigation) takes the workers and worklets down in
-  // order, instead of the browser cancelling their module imports mid-flight.
-  if (!leaveHooked) {
-    leaveHooked = true
-    onPageLeave(() => { stopMicTest(cx); teardownMicPipeline(cx) })
-  }
-  onMediaUnprotected(() => {
-    stopScreenShare(cx)
-    stopCamera(cx)
-    cleanupVoiceAudio(cx)
-  })
-  installWatchers(cx)
+  const cx = pageCall(useVoiceStore(), useChatStore(), installMediaRightsWatchers)
 
   return {
     localAudioStream: rtc.localAudioStream,

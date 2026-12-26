@@ -6,13 +6,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -26,11 +26,14 @@ const maxTalkMembers = 150
 // groupConn is a connection as the media group of its Talk sees it.
 type groupConn struct{ c *Client }
 
-func (g groupConn) Deliver(message []byte) { g.c.deliver(message) }
-func (g groupConn) Close()                 { g.c.closeSoon() }
+func (g groupConn) Deliver(ev events.Event, message []byte) { g.c.deliver(frame{ev, message}) }
+func (g groupConn) Close()                                  { g.c.closeSoon() }
 
 // enterGroup lets c into the media group of the Talk it was just seated in.
 func (h *Hub) enterGroup(c *Client, ch uuid.UUID, m groupline.Enter) {
+	if c.visit != nil {
+		m.Link = c.visit.Link.ID
+	}
 	id := h.groups.Enter(ch, c.User.ID, groupConn{c}, m, func() bool {
 		cur := c.currentVoice() // none any more when another tab took the seat over meanwhile
 		return cur != nil && *cur == ch

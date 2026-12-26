@@ -4,7 +4,7 @@ import (
 	"context"
 	"io"
 
-	"github.com/mnema-xyz/talk/v3/internal/setupwizard"
+	"github.com/mnema-xyz/talk/v4/internal/setupwizard"
 )
 
 // setupCommand is `mnema-talk setup`: it writes .env and docker-compose.yml

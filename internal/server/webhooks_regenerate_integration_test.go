@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/webhook"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/webhook"
 )
 
 // Regenerating a token changes the token and nothing else: not the settings,

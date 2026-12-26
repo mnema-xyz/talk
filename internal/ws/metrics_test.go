@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline/grouplinetest"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline/grouplinetest"
 )
 
 func TestBudgetCountsDropsAndAcceptedEvents(t *testing.T) {
@@ -53,8 +53,8 @@ func TestDeliverCountsSentAndSlowClients(t *testing.T) {
 	slow := metrics.WSDropped.With("slow_client").Load()
 	c := newClient(nil, nil, auth.User{}, 0)
 	c.send = make(chan []byte, 1)
-	c.deliver([]byte("a"))
-	c.deliver([]byte("b"))
+	c.queue([]byte("a"))
+	c.queue([]byte("b"))
 	if metrics.WSEventsSent.Load()-sent != 1 || metrics.WSDropped.With("slow_client").Load()-slow != 1 {
 		t.Fatal("delivery counters wrong")
 	}

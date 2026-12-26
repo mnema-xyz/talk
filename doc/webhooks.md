@@ -101,7 +101,7 @@ posted.
 | Discord feature | Mnema Talk |
 |---|---|
 | `content` | Supported, up to 4000 characters (Discord: 2000) |
-| `username` | Supported (1 to 80 characters, no control characters) unless the webhook's `allow_identity_override` is off |
+| `username` | Supported (1 to 80 characters, no control characters) unless the webhook's `allow_identity_override` is off. "Mnema Talk" and "System" (also in look-alike spellings) are reserved for messages from the system: the message is posted under the webhook's own name instead, and a webhook cannot be given such a name |
 | `avatar_url` | **Ignored.** Mnema Talk never loads pictures from other hosts; set the avatar on the webhook |
 | `embeds` | Subset: `title`, `description`, `url`, `color`, `timestamp`, `fields`, `footer.text`, `author.name`/`url`, `image.url`, `thumbnail.url`. Discord's limits apply (10 embeds, 25 fields, 6000 characters in total). Pictures are shown as links, not loaded. `type`, `video`, `provider` and icon URLs are accepted and dropped |
 | `allowed_mentions` | `parse` with `users`, `everyone` and `roles`, plus `users` (member IDs) and `roles` (role IDs). Default **differs from Discord**: `@username` notifies, `@all`/`@here` do not unless `parse` contains `everyone` and the webhook's `allow_everyone` setting is on (the settings can only narrow what a sender asks for). `parse` may also contain `roles` and `roles` lists role IDs (like Discord, `parse: ["roles"]` together with a `roles` list is rejected); see Mentions above. Roles are off unless asked for |

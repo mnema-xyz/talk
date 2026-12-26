@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/perm/permtest"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
 )
 
 // A panic in the timer that ends one member's seat after the grace time is
@@ -28,7 +28,7 @@ func TestPanicInOneMembersGraceTimerLeavesTheHubConsistent(t *testing.T) {
 	bad := testClient(h, auth.User{ID: uuid.New(), Username: "bad"})
 	good := testClient(h, auth.User{ID: uuid.New(), Username: "good"})
 	other := testClient(h, auth.User{ID: uuid.New(), Username: "other"})
-	h.Presence = func(user, _ uuid.UUID, joined bool) {
+	h.Presence = func(user, _ uuid.UUID, joined, _ bool) {
 		if !joined && user == bad.User.ID {
 			panic("presence hook bug")
 		}
@@ -67,7 +67,7 @@ func TestGraceTimerPanicStillTellsTheOthers(t *testing.T) {
 	ch := voiceCh()
 	bad := testClient(h, auth.User{ID: uuid.New(), Username: "bad"})
 	other := testClient(h, auth.User{ID: uuid.New(), Username: "other"})
-	h.Presence = func(user, _ uuid.UUID, joined bool) {
+	h.Presence = func(user, _ uuid.UUID, joined, _ bool) {
 		if !joined && user == bad.User.ID {
 			panic("presence hook bug")
 		}
@@ -167,7 +167,7 @@ func TestPanicInPermissionEnforcementFailsClosed(t *testing.T) {
 				h.joinVoice(c, talk)
 			}
 			var first atomic.Bool
-			h.Presence = func(_, _ uuid.UUID, joined bool) {
+			h.Presence = func(_, _ uuid.UUID, joined, _ bool) {
 				if !joined && first.CompareAndSwap(false, true) {
 					panic("enforcement bug")
 				}

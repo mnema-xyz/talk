@@ -13,9 +13,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // This file is the route-by-role matrix of the HTTP API. It walks the real
@@ -95,9 +95,15 @@ var publicRoutes = map[string]bool{
 	"GET /api/invites/{code}":               true,
 	"GET /api/join/{slug}":                  true,
 	"POST /api/webhooks/{id}/{token}":       true,
+	"POST /api/guest/challenge":             true,
+	"POST /api/guest/check":                 true,
+	"POST /api/guest/enter":                 true,
+	"POST /api/guest/wait":                  true,
 }
 
 func TestEveryRouteNeedsASessionUnlessItIsPublic(t *testing.T) {
+	openEverything(t) // or the guests' routes answer that they do not exist
+	// Shut routes answer like routes that do not exist; open them to check the session.
 	a := newApp(t, false)
 	anon := a.anon()
 	seen := map[string]bool{}
@@ -209,6 +215,8 @@ var adminMatrix = map[string]string{
 	"PATCH /api/admin/emoji/{id}":                            "Admin,Emoji",
 	"GET /api/admin/first-run":                               "",
 	"PUT /api/admin/first-run":                               "",
+	"GET /api/admin/guests":                                  "Admin",
+	"PUT /api/admin/guests/settings":                         "Admin",
 	"POST /api/admin/import/discord/apply":                   "Admin",
 	"GET /api/admin/import/discord/imports":                  "Admin",
 	"GET /api/admin/import/discord/imports/{id}":             "Admin",
@@ -237,6 +245,8 @@ var adminMatrix = map[string]string{
 	"GET /api/admin/raid":                                    "Admin",
 	"PUT /api/admin/raid":                                    "Admin",
 	"PUT /api/admin/raid/lockdown":                           "Admin",
+	"PUT /api/admin/raid/guests":                             "Admin",
+	"DELETE /api/admin/guests/{userID}":                      "Admin",
 	"GET /api/admin/reports":                                 "Admin,Rep",
 	"GET /api/admin/reports/open-count":                      "Admin,Rep",
 	"DELETE /api/admin/reports/{id}":                         "Admin,Rep",
@@ -259,6 +269,7 @@ var adminMatrix = map[string]string{
 	"GET /api/admin/upload-limit":                            "",
 	"PUT /api/admin/upload-limit":                            "",
 	"GET /api/admin/users":                                   "Admin,Roles,Memb",
+	"POST /api/admin/users/{id}/activity-view":               "", // the Owner alone, and the member is told
 	"DELETE /api/admin/users/{id}/ban":                       "Admin,Ban",
 	"POST /api/admin/users/{id}/ban":                         "Admin,Ban",
 	"POST /api/admin/users/{id}/disable":                     "Admin,Memb",

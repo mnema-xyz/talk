@@ -8,13 +8,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -51,14 +51,7 @@ func (c *Client) handle(eventType string, payload json.RawMessage) {
 	case events.ClientVoiceJoin:
 		c.handleVoiceJoin(ctx, p)
 	case events.ClientVoiceLeave:
-		// A leave is always honoured, but it spends from the same allowance
-		// as joins, so leave/join cycles stay bounded.
-		c.hub.voiceGate.take(c.User.ID, time.Now())
-		noSeat := c.currentVoice() == nil
-		c.hub.leaveCurrentVoice(c)
-		if noSeat && p.ChannelID != uuid.Nil && isTabID(p.Tab) {
-			c.hub.leaveLostVoice(c.User.ID, p.ChannelID, p.Tab, c.logger())
-		}
+		c.handleVoiceLeave(p)
 	case events.ClientTyping:
 		c.handleTyping(ctx, p.ChannelID)
 	case events.ClientVoiceSpeaking:
@@ -157,7 +150,11 @@ func isTabID(id string) bool { return id != "" && len(id) <= 64 }
 func (c *Client) handleVoiceJoin(ctx context.Context, p clientEvent) {
 	h := c.hub
 	channelID := p.ChannelID
-	if !h.voiceGate.take(c.User.ID, time.Now()) {
+	if !c.mayEnter(channelID) {
+		c.SendEvent(wire.VoiceKicked{ChannelID: channelID, Reason: "missing_permission"})
+		return
+	}
+	if !h.voiceGate.take(c.User.ID, time.Now()) || !c.mayMove() {
 		// Over the join/leave allowance: refused, and the client ends
 		// the attempt on voice_kicked. The reason lets it say "try again in a
 		// moment" instead of announcing a removal.
@@ -188,7 +185,25 @@ func (c *Client) handleVoiceJoin(ctx context.Context, p clientEvent) {
 		c.SendEvent(wire.VoiceKicked{ChannelID: channelID, Reason: kickMediaUnavailable})
 		return
 	}
+	if !c.noteJoinTime(ctx) {
+		c.SendEvent(wire.VoiceKicked{ChannelID: channelID, Reason: kickMediaUnavailable})
+		return
+	}
 	h.enterVoice(c, ch, joinMode{takeover: p.Takeover, resume: p.Resume && !p.Takeover, enter: enter, keep: p.KeepMedia})
+}
+
+// handleVoiceLeave ends the seat of c. A leave is always honoured, but it
+// spends from the same allowance as joins, so leave/join cycles stay bounded.
+func (c *Client) handleVoiceLeave(p clientEvent) {
+	c.hub.voiceGate.take(c.User.ID, time.Now())
+	noSeat := c.currentVoice() == nil
+	if !noSeat {
+		c.mayMove()
+	}
+	c.hub.leaveCurrentVoice(c)
+	if noSeat && p.ChannelID != uuid.Nil && isTabID(p.Tab) {
+		c.hub.leaveLostVoice(c.User.ID, p.ChannelID, p.Tab, c.logger())
+	}
 }
 
 func (c *Client) handleTyping(ctx context.Context, channelID uuid.UUID) {
@@ -197,12 +212,16 @@ func (c *Client) handleTyping(ctx context.Context, channelID uuid.UUID) {
 	}
 	// Only someone who could send a message shows as typing, and only to
 	// those who can see the channel.
-	if c.canTypeInChannel(channelID) {
-		c.emitApplicationEvent(wire.Typing{ChannelID: channelID, UserID: c.User.ID}, true, nil, channelID)
+	if c.canTypeInChannel(channelID) && c.mayMakeNoise() {
+		cur := c.currentVoice()
+		c.emitApplicationEvent(wire.Typing{ChannelID: channelID, UserID: c.User.ID, InTalk: cur != nil && *cur == channelID}, true, nil, channelID)
 	}
 }
 
 func (c *Client) canTypeInChannel(channelID uuid.UUID) bool {
+	if c.visit != nil {
+		return c.guestMayType(channelID)
+	}
 	snap, ok := c.hub.permSnapshot(channelID)
 	if !ok || !channelKnown(snap, channelID) {
 		return false
@@ -259,7 +278,7 @@ func (c *Client) handleCandidate(payload json.RawMessage) {
 // handleDiag logs a browser's own view of its voice connection, for
 // troubleshooting.
 func (c *Client) handleDiag(payload json.RawMessage) {
-	if len(payload) > payloadCap(events.ClientWebrtcDiag) || !c.allowDiag(time.Now()) {
+	if len(payload) > payloadCap(events.ClientWebrtcDiag) || !c.allowDiag(time.Now()) || !c.mayMakeNoise() {
 		return
 	}
 	// A browser whose ICE failed is the operator's lead for "no audio": it

@@ -34,7 +34,7 @@ Which way is available depends on the tag in `MNEMA_IMAGE` in `.env`:
 
 | `MNEMA_IMAGE` tag | Follows | One-click button | Command line |
 |---|---|---|---|
-| `:X.Y` (for example `:3.4`) | all patch releases of that line | yes, until the next minor line | `docker compose pull && docker compose up -d`; a new minor line is a deliberate tag change |
+| `:X.Y` (for example `:4.0`) | all patch releases of that line | yes, until the next minor line | `docker compose pull && docker compose up -d`; a new minor line is a deliberate tag change, and the old line gets no more fixes once it is out |
 | `:latest` | every release, breaking ones included | always | `docker compose pull && docker compose up -d` |
 | `:X.Y.Z` or `@sha256:…` | nothing (pinned) | no; the System tab shows the steps | [pinned procedure](#pinned-or-new-minor-line) |
 | `mnema-talk:local` (built on the server) | your checkout | no | `git fetch --tags && git checkout vX.Y.Z && docker compose up -d --build` |

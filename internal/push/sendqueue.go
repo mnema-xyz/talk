@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 const (
@@ -98,6 +98,33 @@ func (q *sendQueue) add(j job) bool {
 	}
 	q.append(q.line(member), j)
 	return false
+}
+
+// addIfRoom queues j, a push that can be tried again later, only into a queue
+// and a member's share that are less than half full. It never drops a push,
+// and it leaves the other half to those that add queues. It reports false when
+// there is no room.
+func (q *sendQueue) addIfRoom(j job) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	line := q.members[j.target.userID]
+	if q.size >= maxQueued/2 || (line != nil && len(line.jobs) >= memberQueued/2) {
+		return false
+	}
+	q.append(q.line(j.target.userID), j)
+	return true
+}
+
+// hasRoomFor reports whether addIfRoom can take count jobs for member now.
+func (q *sendQueue) hasRoomFor(member uuid.UUID, count int) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	line := q.members[member]
+	have := 0
+	if line != nil {
+		have = len(line.jobs)
+	}
+	return q.size+count <= maxQueued/2 && have+count <= memberQueued/2
 }
 
 // addLater queues j, which was being sent, again after wait. It is taken even

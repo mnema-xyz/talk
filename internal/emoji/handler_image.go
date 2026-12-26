@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // image handles GET /api/emoji/{id}/image.
@@ -55,6 +55,11 @@ func (h *Handler) image(w http.ResponseWriter, r *http.Request) error {
 // @Router /api/emoji/{id}/still [get]
 func (h *Handler) still(w http.ResponseWriter, r *http.Request) error {
 	return h.serve(true)(w, r)
+}
+
+// ServeImage answers with the image of the emoji {id}, for the guests' door.
+func (h *Handler) ServeImage(w http.ResponseWriter, r *http.Request) error {
+	return h.serve(false)(w, r)
 }
 
 // serve streams the image (or its still frame) of an emoji.

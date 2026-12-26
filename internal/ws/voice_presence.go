@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // dropVoiceForGrace holds c's seat when its socket goes away. Presence lingers
@@ -79,6 +79,7 @@ func (h *Hub) endPresence(userID, chID uuid.UUID, log *slog.Logger, keep func() 
 		class = h.seatClasses[key]
 		if wasIn {
 			delete(h.voiceSince, key)
+			delete(h.guestReads, key)
 			delete(h.seatClasses, key)
 			delete(h.voiceMute, key)
 			h.stage.forget(key) // under the lock: no grant can land after it
@@ -89,6 +90,7 @@ func (h *Hub) endPresence(userID, chID uuid.UUID, log *slog.Logger, keep func() 
 				delete(h.voice, chID)
 				delete(h.roomSince, chID)
 			}
+			h.noteCompanyLocked(chID)
 		}
 	})
 	if kept {
@@ -110,7 +112,7 @@ func (h *Hub) endPresence(userID, chID uuid.UUID, log *slog.Logger, keep func() 
 	}
 	defer h.BroadcastChannel(chID, wire.VoiceLeave{Action: "leave", ChannelID: chID, UserID: userID})
 	if h.Presence != nil {
-		h.Presence(userID, chID, false)
+		h.Presence(userID, chID, false, false)
 	}
 }
 

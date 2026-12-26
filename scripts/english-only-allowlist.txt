@@ -30,6 +30,7 @@ path: e2e/tests/** | Playwright specs drive the German UI through its visible la
 path: web/src/talk/composables/webrtc/mediaRoom.test.ts | asserts German UI output
 path: web/src/shared/components/LegalModal.test.ts | asserts the German privacy notice
 path: web/src/settings/components/AccountMenu.test.ts | asserts German UI output
+path: web/src/dm/components/SystemNotices.test.ts | asserts the German words of a notice
 path: web/src/admin/components/AdminLockoutAndWarnings.test.ts | asserts German UI output
 path: web/src/talk/components/AudioSettingsPanel.test.ts | asserts German UI output
 path: web/src/chat/components/ChatArea.test.ts | asserts German UI output
@@ -50,6 +51,8 @@ path: web/src/app/components/VoiceChatPanel.test.ts | asserts German UI output
 path: web/src/talk/components/ConnectionTest.test.ts | asserts German UI output
 path: web/src/admin/components/AdminCapacityPanel.test.ts | asserts German UI output
 path: web/src/talk/components/TalkOverviewDialog.test.ts | asserts German UI output
+path: web/src/talk/components/TalkNotice.test.ts | asserts German UI output
+path: web/src/settings/components/TalkNoticeSettingsPanel.test.ts | asserts German UI output
 path: web/src/app/composables/useChannelLayout.test.ts | asserts German UI output
 path: web/src/talk/composables/useWebRTC.signaling.test.ts | asserts German UI output
 path: web/src/i18n/i18n.test.ts | asserts German UI output
@@ -57,12 +60,16 @@ path: web/src/i18n/noHardcodedText.test.ts | asserts German UI output
 path: web/src/i18n/plurals.test.ts | asserts German plural forms
 path: web/src/shared/lib/api.test.ts | asserts German UI output
 path: web/src/shared/lib/deletedUser.test.ts | asserts German UI output
+path: web/src/shared/lib/guestDoor.test.ts | asserts German UI output
+path: web/src/shared/components/ShareLinkDialog.test.ts | asserts German UI output
+path: web/src/admin/components/GuestAdminSection.test.ts | asserts German UI output
 path: web/src/shared/lib/errorDetails.test.ts | asserts German UI output
 path: web/src/talk/lib/rtcStats.test.ts | asserts German UI output
 path: web/src/stores/stores.test.ts | asserts German UI output
 path: web/src/stores/toast.test.ts | asserts German UI output
 path: internal/auth/authn/mail_locale_test.go | asserts the German mail texts
 path: internal/push/payload_test.go | asserts the German push texts
+path: internal/push/talk_notice_test.go | asserts the German Talk notice push texts
 path: internal/server/account_email_integration_test.go | asserts the German mail subjects
 
 # The guard names the words it looks for.

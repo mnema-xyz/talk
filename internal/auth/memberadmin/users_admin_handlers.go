@@ -4,12 +4,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
 
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // listUsers handles GET /api/admin/users.
@@ -71,6 +71,7 @@ func (h *API) disableUser(w http.ResponseWriter, r *http.Request) error {
 	if err := h.Moderated(r, id, func(q db.Querier) error { return auth.SetDisabled(r.Context(), q, id, true) }); err != nil {
 		return err
 	}
+	h.Perms.Invalidate() // guests of their links go with them
 	if h.Live != nil {
 		h.Live.KickFromVoice(id)
 		h.Live.DisconnectUser(id)

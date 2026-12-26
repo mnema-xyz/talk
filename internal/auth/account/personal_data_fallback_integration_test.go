@@ -3,17 +3,17 @@
 package account_test
 
 import (
-	"github.com/mnema-xyz/talk/v3/internal/auth/account"
-	"github.com/mnema-xyz/talk/v3/internal/bot"
-	chataccount "github.com/mnema-xyz/talk/v3/internal/chat/account"
-	"github.com/mnema-xyz/talk/v3/internal/communityevents/accountdata"
-	"github.com/mnema-xyz/talk/v3/internal/discordimport"
-	"github.com/mnema-xyz/talk/v3/internal/emoji"
-	"github.com/mnema-xyz/talk/v3/internal/later"
-	"github.com/mnema-xyz/talk/v3/internal/push"
-	"github.com/mnema-xyz/talk/v3/internal/userdata"
-	"github.com/mnema-xyz/talk/v3/internal/webhook"
-	"github.com/mnema-xyz/talk/v3/internal/wiki"
+	"github.com/mnema-xyz/talk/v4/internal/auth/account"
+	"github.com/mnema-xyz/talk/v4/internal/bot"
+	chataccount "github.com/mnema-xyz/talk/v4/internal/chat/account"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents/accountdata"
+	"github.com/mnema-xyz/talk/v4/internal/discordimport"
+	"github.com/mnema-xyz/talk/v4/internal/emoji"
+	"github.com/mnema-xyz/talk/v4/internal/later"
+	"github.com/mnema-xyz/talk/v4/internal/push"
+	"github.com/mnema-xyz/talk/v4/internal/userdata"
+	"github.com/mnema-xyz/talk/v4/internal/webhook"
+	"github.com/mnema-xyz/talk/v4/internal/wiki"
 )
 
 // Integration tests in package auth build a Handler without the server, so

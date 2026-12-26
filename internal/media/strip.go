@@ -4,7 +4,7 @@ import (
 	"context"
 	"io"
 
-	"github.com/mnema-xyz/talk/v3/internal/imgstrip"
+	"github.com/mnema-xyz/talk/v4/internal/imgstrip"
 )
 
 // stripBufferBytes is the largest WebP rewritten in memory to remove its

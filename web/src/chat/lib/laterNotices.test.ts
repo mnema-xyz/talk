@@ -26,6 +26,12 @@ describe('reminder and scheduled message notices', () => {
     expect(useToastStore().toasts.at(-1)?.text).toBe(t('later.reminderDueChannel', { author: 'Alice', channel: 'general', text: 'call mum' }))
   })
 
+  it('says in words that the author of the message is a guest', () => {
+    const ref = entry('call mum') as { message: object }
+    noticeReminderDue({ ...ref, message: { ...ref.message, author_is_guest: true } } as never)
+    expect(useToastStore().toasts.at(-1)?.text).toBe(t('later.reminderDueChannel', { author: 'Alice (guest)', channel: 'general', text: 'call mum' }))
+  })
+
   it('offers to open the message of a reminder and lands on it', async () => {
     const go = vi.spyOn(useChatStore(), 'goToMessage').mockImplementation(() => undefined)
     noticeReminderDue(entry('call mum'))

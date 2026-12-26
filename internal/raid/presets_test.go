@@ -3,7 +3,7 @@ package raid
 import (
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/testutil/presets"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/presets"
 )
 
 // Every choice of the raid protection menus passes the validation the routes run.

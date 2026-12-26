@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/emojitext"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/emojitext"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // A live reaction is a short-lived emoji a member sends to the Talk they are
@@ -76,7 +76,7 @@ func (c *Client) handleTalkReaction(ctx context.Context, payload json.RawMessage
 		return
 	}
 	snap, ok := h.permSnapshot(*cur)
-	if !ok || !c.can(snap, *cur, perm.ViewChannel|perm.Connect|perm.AddReactions) || !h.knownEmoji(ctx, emoji) {
+	if !ok || !c.can(snap, *cur, perm.ViewChannel|perm.Connect|perm.AddReactions) || !h.knownEmoji(ctx, emoji) || !c.mayMakeNoise() {
 		return
 	}
 	h.sendToVoiceRoom(*cur, wire.TalkReaction{ChannelID: *cur, UserID: c.User.ID, Emoji: emoji})

@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Bounds of the settings.
@@ -111,7 +111,7 @@ var ErrSignupsPaused = httpx.NewAPIError(http.StatusServiceUnavailable, httpx.Co
 var ErrInvitesPaused = httpx.NewAPIError(http.StatusConflict, httpx.CodeConflict, "invites are paused during a lockdown")
 
 const columns = `join_limit, join_window_minutes, min_age_write_minutes, min_age_react_minutes, min_age_speak_minutes,
-	(SELECT COUNT(*)::int FROM users WHERE created_at > NOW() - make_interval(mins => join_window_minutes) AND NOT is_bot),
+	(SELECT COUNT(*)::int FROM users WHERE created_at > NOW() - make_interval(mins => join_window_minutes) AND NOT is_bot AND NOT is_guest),
 	COALESCE(lockdown AND (lockdown_until IS NULL OR lockdown_until > NOW()), FALSE), lockdown_pause_invites, lockdown_until, lockdown_started_at`
 
 func scan(row pgx.Row) (Settings, error) {
@@ -205,6 +205,76 @@ func CheckInvite(ctx context.Context, q db.Querier) error {
 	}
 	if s.Lockdown.Active && s.Lockdown.PauseInvites {
 		return ErrInvitesPaused
+	}
+	return nil
+}
+
+// MaxGuestPauseHours is how long guests can be paused at once.
+const MaxGuestPauseHours = 24
+
+// GuestPause is the pause of the guest links. It ends by itself.
+type GuestPause struct {
+	Active bool `json:"active"`
+	// Until is when it ends; omitted while there is none.
+	Until *time.Time `json:"until,omitempty" binding:"optional" format:"date-time"`
+}
+
+const guestPause = `COALESCE(guest_pause_until > NOW(), FALSE), CASE WHEN guest_pause_until > NOW() THEN guest_pause_until END`
+
+// GetGuestPause reads the pause. A lockdown shuts the door for guests as well
+// and is not in it.
+func GetGuestPause(ctx context.Context, q db.Querier) (p GuestPause, err error) {
+	if err = q.QueryRow(ctx, `SELECT `+guestPause+` FROM instance_settings`).Scan(&p.Active, &p.Until); err != nil {
+		return GuestPause{}, fmt.Errorf("read the pause for guests: %w", err)
+	}
+	return p, nil
+}
+
+// SetGuestPause pauses the guest links for hours from now, or ends the pause
+// with 0. It waits for whoever holds the settings (LockGuestEntry): who comes
+// in at the same moment is in before the pause, or not at all.
+func SetGuestPause(ctx context.Context, q db.Querier, hours int) (p GuestPause, err error) {
+	if hours < 0 || hours > MaxGuestPauseHours {
+		return GuestPause{}, httpx.ErrInvalidInput(fmt.Sprintf("hours must be between 1 and %d", MaxGuestPauseHours))
+	}
+	err = q.QueryRow(ctx, `UPDATE instance_settings SET updated_at = NOW(),
+		guest_pause_until = CASE WHEN $1 > 0 THEN NOW() + make_interval(hours => $1) END
+		RETURNING `+guestPause, hours).Scan(&p.Active, &p.Until)
+	if err != nil {
+		return GuestPause{}, fmt.Errorf("write the pause for guests: %w", err)
+	}
+	return p, nil
+}
+
+// ErrGuestsPaused is what making a guest link answers while guests are paused
+// or a lockdown is on.
+var ErrGuestsPaused = httpx.NewAPIError(http.StatusConflict, httpx.CodeConflict, "guest links are paused for now: try again later")
+
+const guestsPaused = `SELECT COALESCE(guest_pause_until > NOW(), FALSE)
+	OR COALESCE(lockdown AND (lockdown_until IS NULL OR lockdown_until > NOW()), FALSE) FROM instance_settings`
+
+// CheckGuestEntry answers ErrGuestsPaused while no guest may come in and no
+// guest link may be made: during a pause and during a lockdown.
+func CheckGuestEntry(ctx context.Context, q db.Querier) error {
+	return guestEntry(ctx, q, guestsPaused)
+}
+
+// LockGuestEntry is CheckGuestEntry inside the transaction that makes a link
+// or lets somebody in: it first locks the settings row, as LockSignup does, so
+// these run one after the other, each sees the links and guests of the ones
+// before it, and none overtakes a pause.
+func LockGuestEntry(ctx context.Context, tx pgx.Tx) error {
+	return guestEntry(ctx, tx, guestsPaused+` FOR UPDATE`)
+}
+
+func guestEntry(ctx context.Context, q db.Querier, sql string) error {
+	var paused bool
+	err := q.QueryRow(ctx, sql).Scan(&paused)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("check the pause for guests: %w", err)
+	}
+	if paused {
+		return ErrGuestsPaused
 	}
 	return nil
 }

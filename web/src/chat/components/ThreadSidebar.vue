@@ -26,6 +26,7 @@ import { setDraft, threadDraftKey, type DraftReply } from '../lib/drafts'
 import { useToastStore } from '../../stores/toast'
 import { t } from '../../i18n'
 import { threadOverlay } from '../../shared/lib/sideColumns'
+import GuestCourse from '../../shared/components/GuestCourse.vue'
 
 const chatStore = useChatStore()
 const toasts = useToastStore()
@@ -318,10 +319,12 @@ async function handleSendReply() {
         class="py-8 text-center text-mnema-tertiary text-sm italic"
       >
         {{ $t('thread.empty') }}
+        <GuestCourse v-if="chatStore.activeThread?.title" empty list="thread" :post-id="chatStore.activeThread.id" />
       </div>
 
       <!-- Replies List -->
-      <template v-for="reply in chatStore.threadReplies" :key="reply.id">
+      <template v-for="(reply, i) in chatStore.threadReplies" :key="reply.id">
+      <GuestCourse :index="i" :at="reply.created_at" list="thread" :post-id="chatStore.activeThread?.id">
       <BlockedMessageRow v-if="blocks.hides(reply)" :msg="reply" compact />
       <ThreadReply
         v-else
@@ -334,6 +337,7 @@ async function handleSendReply() {
         @jump="jumpToReplied(reply)"
         @edit-step="(step, e) => ownNav.step(step, e, reply)"
       />
+      </GuestCourse>
       </template>
       <PendingMessages v-if="chatStore.activeThread" :channel-id="threadChannel" :parent-id="chatStore.activeThread.id" compact />
     </div>

@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/config"
 )
 
 func TestAverageSamplesTakesRatesOverTheWindowAndStateFromTheNewest(t *testing.T) {

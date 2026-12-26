@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/communityevents"
+	"github.com/mnema-xyz/talk/v4/internal/communityevents"
 )
 
 // Roles and sign-ups through the real router: the waitlist moves up when the

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // Fixture is a hand-built permission state.
@@ -231,6 +231,30 @@ func (f *Fixture) Stage(ch uuid.UUID, on bool) *Fixture {
 		delete(f.st.Stages, ch)
 	}
 	return f.touch()
+}
+
+// GuestIn adds a guest who came into the Talk ch, or for a chat or a post to
+// ch, over a new link of creator's, and opens every kind of guest link.
+func (f *Fixture) GuestIn(kind perm.GuestKind, ch, creator uuid.UUID) (uuid.UUID, perm.GuestLink) {
+	link := perm.GuestLink{ID: uuid.New(), Kind: kind, Channel: ch, Creator: creator}
+	if kind == perm.GuestPost {
+		link.Post = uuid.New()
+	}
+	return f.GuestOver(link), link
+}
+
+// GuestOver adds another guest of link.
+func (f *Fixture) GuestOver(link perm.GuestLink) uuid.UUID {
+	id := perm.NewGuestID()
+	f.st.Guests, f.st.LinkKinds = maps.Clone(f.st.Guests), maps.Clone(f.st.LinkKinds)
+	if f.st.Guests == nil {
+		f.st.Guests, f.st.LinkKinds = map[uuid.UUID]perm.GuestVisit{}, map[uuid.UUID]perm.GuestKind{}
+	}
+	f.st.Guests[id] = perm.GuestVisit{Link: link, Since: time.Now()}
+	f.st.LinkKinds[link.Channel] = link.Kind
+	f.st.GuestsOpen = perm.GuestsOpen{Talk: true, Chat: true, Post: true, Hidden: true}
+	f.touch()
+	return id
 }
 
 func (f *Fixture) scope(channel bool, target uuid.UUID) perm.Scope {

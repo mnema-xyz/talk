@@ -1,6 +1,6 @@
 package account
 
-import "github.com/mnema-xyz/talk/v3/internal/userdata"
+import "github.com/mnema-xyz/talk/v4/internal/userdata"
 
 // soleDMs selects the direct message conversations in which nobody but $1 is.
 const soleDMs = `SELECT c.id FROM channels c WHERE c.type = 'dm'

@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // SetMemberRoles replaces the custom roles of a member. Only roles below the
@@ -109,11 +109,11 @@ func grantRoles(ctx context.Context, tx pgx.Tx, userID uuid.UUID, roleIDs []uuid
 }
 
 // loadRoleTarget loads the account whose roles change and checks that it is
-// of the kind (member or bot) the caller is editing.
+// of the kind (member or bot) the caller is editing. A guest has no roles.
 func loadRoleTarget(ctx context.Context, tx pgx.Tx, userID uuid.UUID, bot bool) (Subject, error) {
 	var role string
 	var isBot bool
-	err := tx.QueryRow(ctx, `SELECT role, is_bot FROM users WHERE id = $1 AND deleted_at IS NULL`, userID).Scan(&role, &isBot)
+	err := tx.QueryRow(ctx, `SELECT role, is_bot FROM users WHERE id = $1 AND deleted_at IS NULL AND NOT is_guest`, userID).Scan(&role, &isBot)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Subject{}, httpx.ErrNotFound("user not found")
 	}

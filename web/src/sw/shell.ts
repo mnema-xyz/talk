@@ -63,12 +63,43 @@ export async function answerPage(caches: CacheStorage, name: string, fetchPage: 
   }
 }
 
+const SCRIPT_TYPES = new Set([
+  'text/javascript',
+  'application/javascript',
+  'application/x-javascript',
+  'text/x-javascript',
+  'text/ecmascript',
+  'application/ecmascript',
+])
+
+function responseMimeType(res: Response): string {
+  const raw = res.headers.get('content-type') ?? ''
+  const semi = raw.indexOf(';')
+  return (semi === -1 ? raw : raw.slice(0, semi)).trim().toLowerCase()
+}
+
+function isScriptAsset(request: Request): boolean {
+  const dest = request.destination
+  if (dest === 'script' || dest === 'worker' || dest === 'sharedworker') return true
+  const path = new URL(request.url).pathname.toLowerCase()
+  return path.endsWith('.js') || path.endsWith('.mjs')
+}
+
+function isCacheableAsset(request: Request, res: Response): boolean {
+  if (res.status !== 200 || res.redirected) return false
+  const reqUrl = new URL(request.url)
+  if (res.url && new URL(res.url, reqUrl).origin !== reqUrl.origin) return false
+  const mime = responseMimeType(res)
+  if (isScriptAsset(request)) return SCRIPT_TYPES.has(mime)
+  return mime !== 'text/html'
+}
+
 /** Built assets carry a hash in their name, so a cached copy never goes stale. */
 export async function answerAsset(caches: CacheStorage, name: string, request: Request, fetchAsset: () => Promise<Response>): Promise<Response> {
   const cache = await caches.open(name)
   const hit = await cache.match(request)
   if (hit) return hit
   const res = await fetchAsset()
-  if (res.status === 200) await cache.put(request, res.clone())
+  if (isCacheableAsset(request, res)) await cache.put(request, res.clone())
   return res
 }

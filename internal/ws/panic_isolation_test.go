@@ -11,11 +11,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/eventstest"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/sfu"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/eventstest"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/sfu"
 )
 
 // headerAuth signs a connection in as the user its X-Test-User header names.
@@ -243,7 +243,7 @@ func TestPanickingHandlerOfASeatedMemberFreesTheSeat(t *testing.T) {
 	}, func(h *Hub) {
 		h.SFU = media
 		h.VoiceGrace = 100 * time.Millisecond
-		h.Presence = func(user, _ uuid.UUID, joined bool) {
+		h.Presence = func(user, _ uuid.UUID, joined, _ bool) {
 			if !joined {
 				left <- user
 			}
@@ -346,7 +346,7 @@ func TestPanicWhileLeavingVoiceReleasesTheVoiceLock(t *testing.T) {
 	h.mu.Lock()
 	h.voice[ch] = map[uuid.UUID]auth.User{c.User.ID: c.User}
 	h.mu.Unlock()
-	h.Presence = func(uuid.UUID, uuid.UUID, bool) { panic("presence hook bug") }
+	h.Presence = func(uuid.UUID, uuid.UUID, bool, bool) { panic("presence hook bug") }
 
 	func() {
 		defer func() {

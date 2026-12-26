@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/testutil/presets"
+	"github.com/mnema-xyz/talk/v4/internal/testutil/presets"
 )
 
 // Every choice of the rule editor is accepted when the rule is saved.

@@ -7,7 +7,7 @@
 // need moves down into shared, or the shell (app) wires them together.
 import { dirname, relative, resolve, sep } from 'node:path'
 
-export const FEATURES = ['chat', 'talk', 'dm', 'forum', 'events', 'wiki', 'admin', 'settings'] as const
+export const FEATURES = ['chat', 'talk', 'dm', 'forum', 'events', 'wiki', 'admin', 'settings', 'guest'] as const
 export type Feature = typeof FEATURES[number]
 /** A feature, the code every feature may use, or the shell that composes them. */
 export type Zone = Feature | 'shared' | 'app'
@@ -29,7 +29,9 @@ export const ALLOWED: Record<Feature, readonly Feature[]> = {
   wiki: [],
   admin: [],
   // The audio tab of the settings dialog belongs to Talk.
-  settings: ['talk']
+  settings: ['talk'],
+  // The guest page behind /j/{code} stays decoupled from the members' features.
+  guest: []
 }
 
 /**
@@ -46,6 +48,7 @@ export const EXCEPTIONS: readonly { target: string; from: readonly Zone[]; reaso
   { target: 'wiki/lib/wikiPaths', from: ['shared'], reason: 'the router owns every address, the wiki ones included' },
   { target: 'forum/components/ForumPostHeader', from: ['chat'], reason: 'the thread sidebar shows a forum post under its own header' },
   { target: 'talk/components/ConnectionTest', from: ['admin'], reason: 'the status tab offers the same connection test as the audio settings' },
+  { target: 'talk/composables/visitorCall', from: ['guest'], reason: 'a guest in a Talk is in the same call as the members; one module, loaded when somebody hops in' },
   { target: 'admin/lib/bots', from: ['settings'], reason: 'the session list uses relativeTime; goes away when it moves to shared' }
 ]
 

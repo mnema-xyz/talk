@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
 )
 
 func newSharePageApp(t *testing.T) (*app, *client) {

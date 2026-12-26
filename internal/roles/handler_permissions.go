@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // ChannelPermissions is what the caller may do in one channel.
@@ -66,6 +66,10 @@ type PermissionsInfo struct {
 	// timeout or pending rules apply).
 	DirectMessagesEnabled  bool `json:"direct_messages_enabled" binding:"optional"`
 	CanStartDirectMessages bool `json:"can_start_direct_messages" binding:"optional"`
+	// ActivityStatsEnabled is the community's switch for the activity totals
+	// (voice_seconds and message_count of members). Off: no answer carries
+	// them. It changes with permissions_changed.
+	ActivityStatsEnabled bool `json:"activity_stats_enabled" binding:"optional"`
 }
 
 // myPermissions handles GET /api/permissions.
@@ -104,6 +108,7 @@ func (h *Handler) myPermissions(w http.ResponseWriter, r *http.Request) error {
 		MaxUploadMB: snap.UploadMB(sub, h.Perms.UploadCeilingMB()),
 	}
 	info.DirectMessagesEnabled, info.CanStartDirectMessages = snap.DirectMessagesEnabled(), snap.CanStartNewDM(sub)
+	info.ActivityStatsEnabled = snap.ActivityStatsEnabled()
 	info.RulesPending = snap.RulesPending(user.ID)
 	if t, ok := snap.Timeout(user.ID); ok {
 		info.TimeoutUntil, info.TimeoutReason = &t.Until, t.Reason

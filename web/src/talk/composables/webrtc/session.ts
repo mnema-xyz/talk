@@ -2,6 +2,7 @@ import * as voiceSession from '../../lib/voiceSession'
 import { micWanted, setMicTrackEnabled } from '../../lib/micEnable'
 import { preloadNoiseSuppressor } from '../../lib/noiseSuppressor'
 import { useToastStore } from '../../../stores/toast'
+import { useTalkNoticesStore } from '../../../stores/talkNotices'
 import { myUserId } from '../../../stores/voice/state'
 import { useAuthStore } from '../../../stores/auth'
 import { usePermissionsStore } from '../../../stores/permissions'
@@ -11,7 +12,7 @@ import { within } from '../../../shared/lib/within'
 import type { ServerEventPayloads } from '../../../types/events'
 import { iceServersExpired, loadIceServersWithin } from './iceServers'
 import { withAudioSettings } from './audioNotice'
-import { attachLateMicrophone } from './audioSettings'
+import { attachLateMicrophone, closeMicrophone } from './audioSettings'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
 import { mediaConnectionAnnounced, resetMediaAnnouncements } from './mediaRoom'
@@ -91,8 +92,9 @@ const CHANNELS_WAIT_MS = 10_000
 /** Whether the join that started as `me` (generation `gen`) was replaced, ended, or its account signed out or changed. */
 type Superseded = () => boolean
 
-async function prepareAudioPipeline(cx: Cx, superseded: Superseded): Promise<MediaStream | null | false> {
-  const stream = await captureMicrophone(cx)
+/** `given`: a microphone the page asked for itself; null: this join listens only, and no microphone is opened. */
+async function prepareAudioPipeline(cx: Cx, superseded: Superseded, given?: MediaStream | null): Promise<MediaStream | null | false> {
+  const stream = given === undefined ? await captureMicrophone(cx) : given
   if (superseded()) {
     stopStreams(stream)
     return false
@@ -108,10 +110,24 @@ async function prepareAudioPipeline(cx: Cx, superseded: Superseded): Promise<Med
 /**
  * auto: a rejoin the user did not ask for (after a reload), never asks to take
  * the call over. takeover: the user already agreed to move the call here.
+ * microphone: see prepareAudioPipeline.
  */
-export interface JoinOptions { auto?: boolean, takeover?: boolean }
+export interface JoinOptions { auto?: boolean, takeover?: boolean, microphone?: MediaStream | null }
 
 export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOptions = {}): Promise<void> {
+  const handed: Handed = { microphone: opts.microphone, taken: false }
+  try {
+    await tryJoin(cx, channelId, opts, handed)
+  } finally {
+    // The join came to nothing before it took the microphone: nobody else would close it.
+    if (!handed.taken) stopStreams(handed.microphone)
+  }
+}
+
+/** A microphone the page gave to the join; once it is taken, the join closes it itself. */
+interface Handed { readonly microphone: MediaStream | null | undefined, taken: boolean }
+
+async function tryJoin(cx: Cx, channelId: string, opts: JoinOptions, handed: Handed): Promise<void> {
   if (!canJoinVoiceChannel(cx, channelId)) return
   // Every wait below can outlast a sign-out, an account switch, a leave or a
   // newer join: after each, the join goes on only if none of them happened.
@@ -147,13 +163,15 @@ export async function joinVoiceChannel(cx: Cx, channelId: string, opts: JoinOpti
   st.joinPendingGen = gen
   try {
     // Once it is sent, only the end of this call counts: another join that comes to nothing must not take the microphone that is still on its way.
-    await runJoin(cx, channelId, gen, takeover, () => gen !== st.joinGeneration || (!st.joinSent && ended()))
+    await runJoin(cx, channelId, { takeover, handed }, () => gen !== st.joinGeneration || (!st.joinSent && ended()))
   } finally {
     if (st.joinPendingGen === gen) st.joinPendingGen = null
   }
 }
 
-async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean, superseded: Superseded) {
+interface JoinRun { takeover: boolean, handed: Handed }
+
+async function runJoin(cx: Cx, channelId: string, { takeover, handed }: JoinRun, superseded: Superseded) {
   const { voice, st } = cx
   voice.setChannel(channelId)
   mediaCall().start(channelId, useAuthStore().user?.id ?? '')
@@ -161,7 +179,8 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
   await loadIceServersWithin()
   if (superseded()) return
 
-  const capture = prepareAudioPipeline(cx, superseded)
+  handed.taken = true
+  const capture = prepareAudioPipeline(cx, superseded, handed.microphone)
   const ready = await within(capture, MIC_WAIT_MS, 'late' as const)
   if (ready === false) return
   if (ready === 'late') void attachLateMicrophone(cx, capture)
@@ -195,6 +214,15 @@ async function runJoin(cx: Cx, channelId: string, gen: number, takeover: boolean
     startSpeakingDetection(cx)
     st.pushToTalk.attach(voice)
   }
+}
+
+/** Puts a microphone the page asked for onto the running call, or takes the one it has away (null): it goes on listening. */
+export async function changeMicrophone(cx: Cx, microphone: MediaStream | null): Promise<void> {
+  const { voice, st } = cx
+  if (!voice.currentChannelId) return stopStreams(microphone)
+  if (!microphone) return closeMicrophone(cx)
+  const gen = st.joinGeneration
+  await attachLateMicrophone(cx, prepareAudioPipeline(cx, () => gen !== st.joinGeneration, microphone))
 }
 
 // After the WebSocket reconnected the server holds my seat for its grace time: a join within it goes on with the call,
@@ -323,6 +351,8 @@ function handleKicked(cx: Cx, payload: ServerEventPayloads['voice_kicked']) {
   // notice for the same loss would only repeat it.
   const explained = payload.reason === 'connection_lost' && mediaConnectionAnnounced()
   endCall(cx, { notifyServer: false })
+  // The member did not leave: no "nobody else was here" for a call the server ended.
+  useTalkNoticesStore().dismissOffer()
   if (explained) return
   if (payload.reason === 'voice_taken_over') {
     announceTakenOver(payload.channel_id, id => { void joinVoiceChannel(cx, id, { takeover: true }) })

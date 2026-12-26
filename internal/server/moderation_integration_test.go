@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/auth/memberadmin"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth/memberadmin"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // moderationFixture is an Owner, a moderator who may time out and ban, and a

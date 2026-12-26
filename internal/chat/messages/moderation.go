@@ -11,12 +11,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // Message moderation limits (doc/moderation.md).
@@ -186,7 +186,7 @@ func (a *API) announceBulkDelete(ctx context.Context, rep bulkDeleteReport) {
 		defer a.Recount.Tell(chID, nil, nil) // after the deletes; their replies may be newer than any root
 	}
 	for _, m := range rep.gone {
-		a.Events.BroadcastChannel(chID, wire.MessageDelete{ID: m.id, ChannelID: chID, ParentID: m.parentID})
+		a.Events.BroadcastChannel(chID, wire.MessageDelete{ID: m.id, ChannelID: chID, ParentID: m.parentID, CreatedAt: m.createdAt})
 		d := map[string]any{
 			"channel_id": chID, "channel_name": rep.channelName, "author_id": req.UserID, "author_name": rep.targetName,
 			"content": audit.Content(m.content), "attachments": m.attachments, "sent_at": m.createdAt,

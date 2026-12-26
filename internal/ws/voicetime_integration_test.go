@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/testutil"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/testutil"
 )
 
 func TestVoiceTimeWritesAreDebouncedAndFlushedOnClose(t *testing.T) {
@@ -216,5 +216,46 @@ func TestPublicVoiceTimeCountsOnlyTalksEveryoneCanSee(t *testing.T) {
 			t.Errorf("%s: %d announcements, want %d", tc.name, announced, tc.wantAnnounced)
 		}
 		h.Close()
+	}
+}
+
+// Who hears about a new total follows the two switches: everybody who can see
+// the Talk, the member alone while they hide it, nobody while the community
+// shows none. The time itself is counted all the same.
+func TestVoiceTimeIsAnnouncedOnlyToWhoMaySeeIt(t *testing.T) {
+	p := testutil.DB(t)
+	ctx := context.Background()
+	t.Cleanup(func() {
+		_, _ = p.Exec(context.Background(), `UPDATE instance_settings SET activity_stats_enabled = TRUE`)
+	})
+	for _, tc := range []struct {
+		name              string
+		community, hidden bool
+		self, other       int
+	}{
+		{"shown", true, false, 1, 1},
+		{"hidden by the member", true, true, 1, 0},
+		{"off for the community", false, false, 0, 0},
+	} {
+		u, other := wsFixtureUser(t, p), wsFixtureUser(t, p)
+		if _, err := p.Exec(ctx, `UPDATE instance_settings SET activity_stats_enabled = $1`, tc.community); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Exec(ctx, `UPDATE users SET activity_hidden = $2 WHERE id = $1`, u.ID, tc.hidden); err != nil {
+			t.Fatal(err)
+		}
+		h := NewHub(p, nil, nil, nil, openPerms())
+		mine, theirs := testClient(h, u), testClient(h, other)
+		h.addVoiceTime(u.ID, openChannel(), 5*time.Second, seatPublic)
+		if got := len(sentEvents(t, mine, "user_stats")); got != tc.self {
+			t.Errorf("%s: the member got %d events, want %d", tc.name, got, tc.self)
+		}
+		if got := len(sentEvents(t, theirs, "user_stats")); got != tc.other {
+			t.Errorf("%s: another member got %d events, want %d", tc.name, got, tc.other)
+		}
+		var n int64
+		if err := p.QueryRow(ctx, `SELECT public_voice_seconds FROM users WHERE id = $1`, u.ID).Scan(&n); err != nil || n != 5 {
+			t.Errorf("%s: %d seconds counted (%v), want 5", tc.name, n, err)
+		}
 	}
 }

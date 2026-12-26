@@ -8,14 +8,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/community"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/mention"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
-	"github.com/mnema-xyz/talk/v3/internal/safego"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/community"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/mention"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
 )
 
 // Snapshots is the permission service as push needs it.
@@ -196,11 +196,12 @@ func (s *Service) handle(ctx context.Context, msg core.Message) {
 			chosen = append(chosen, c)
 		}
 	}
-	s.notify(ctx, msg, chosen, byName)
+	s.notify(ctx, msg, snap.IsGuest(msg.UserID), chosen, byName)
 }
 
 // notify sends (or holds, see coalescer) the push of msg to each chosen member.
-func (s *Service) notify(ctx context.Context, msg core.Message, chosen []candidate, byName map[uuid.UUID]bool) {
+// guest says whether a guest wrote it.
+func (s *Service) notify(ctx context.Context, msg core.Message, guest bool, chosen []candidate, byName map[uuid.UUID]bool) {
 	if len(chosen) == 0 {
 		return
 	}
@@ -213,13 +214,13 @@ func (s *Service) notify(ctx context.Context, msg core.Message, chosen []candida
 		slog.Warn("push: load subscriptions", "err", err)
 		return
 	}
-	content := mention.Rewrite(msg.Content, mentionLabels(ctx, s.DB, msg.Content))
+	named := mentionedNames(ctx, s.DB, msg.Content)
 	for _, c := range chosen {
 		h := held{
 			user: c.userID, locale: c.locale, preview: c.preview && s.Previews,
 			notice: Notice{
 				AuthorID: msg.UserID, ChannelID: msg.ChannelID, ChannelName: c.channelName, ChannelSlug: c.channelSlug, MessageID: msg.ID, ParentID: msg.ParentID,
-				Sender: sender(msg), Content: content, HasFiles: len(msg.Attachments) > 0 || len(msg.Embeds) > 0,
+				Sender: sender(msg), SenderGuest: guest, Content: mention.Rewrite(msg.Content, named.labels(c.locale)), HasFiles: len(msg.Attachments) > 0 || len(msg.Embeds) > 0,
 				Forwarded: msg.Forward != nil && msg.Forward.Forwarded, Poll: msg.Poll != nil,
 				DM: c.dm, Call: callKind(msg), Mention: c.mention(msg, byName), Addressed: addressed(msg, c.userID, byName), Count: 1, At: s.Now(),
 				Short: shortLived(msg),

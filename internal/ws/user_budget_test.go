@@ -13,20 +13,20 @@ func TestUserBudgetMetersAnswersPerAccount(t *testing.T) {
 	id := uuid.New()
 	now := time.Now()
 	for i := 0; i < maxUserAnswersPerSec; i++ {
-		if !u.allowEvent(id, "webrtc_answer", 8<<10, now) {
+		if !u.allowEvent(id, "webrtc_answer", 8<<10, 1, now) {
 			t.Fatalf("answer %d of a normal size was dropped", i)
 		}
 	}
-	if u.allowEvent(id, "webrtc_answer", 8<<10, now) {
+	if u.allowEvent(id, "webrtc_answer", 8<<10, 1, now) {
 		t.Fatal("answers past the per-account count were allowed")
 	}
-	if !u.allowEvent(uuid.New(), "webrtc_answer", 8<<10, now) {
+	if !u.allowEvent(uuid.New(), "webrtc_answer", 8<<10, 1, now) {
 		t.Fatal("another account was throttled")
 	}
-	if !u.allowEvent(id, "webrtc_candidate", 100, now) {
+	if !u.allowEvent(id, "webrtc_candidate", 100, 1, now) {
 		t.Fatal("candidates must not be starved by answers")
 	}
-	if !u.allowEvent(id, "webrtc_answer", 8<<10, now.Add(time.Second)) {
+	if !u.allowEvent(id, "webrtc_answer", 8<<10, 1, now.Add(time.Second)) {
 		t.Fatal("budget did not roll over")
 	}
 
@@ -34,7 +34,7 @@ func TestUserBudgetMetersAnswersPerAccount(t *testing.T) {
 	id = uuid.New()
 	allowed := 0
 	for i := 0; i < maxUserAnswersPerSec; i++ {
-		if u.allowEvent(id, "webrtc_answer", 64<<10, now) {
+		if u.allowEvent(id, "webrtc_answer", 64<<10, 1, now) {
 			allowed++
 		}
 	}

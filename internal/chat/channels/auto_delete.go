@@ -10,14 +10,14 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/chat/messages"
-	"github.com/mnema-xyz/talk/v3/internal/chat/readstate"
-	"github.com/mnema-xyz/talk/v3/internal/db"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/events/wire"
-	"github.com/mnema-xyz/talk/v3/internal/worker"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
+	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/events/wire"
+	"github.com/mnema-xyz/talk/v4/internal/worker"
 )
 
 const (
@@ -180,7 +180,7 @@ func (a *AutoDeleter) sweepBatch(ctx context.Context, c autoDeleteChannel, cutof
 	core.DeleteObjects(ctx, a.Objects, keys)
 	if a.Events != nil {
 		for _, g := range removed {
-			a.Events.BroadcastChannel(c.id, wire.MessageDelete{ID: g.id, ChannelID: c.id, ParentID: g.parent})
+			a.Events.BroadcastChannel(c.id, wire.MessageDelete{ID: g.id, ChannelID: c.id, ParentID: g.parent, CreatedAt: g.created})
 		}
 	}
 	return len(removed), len(keys), nil
@@ -197,8 +197,9 @@ func (a *AutoDeleter) recordExpired(ctx context.Context, tx pgx.Tx, channel uuid
 }
 
 type expiredMessage struct {
-	id     uuid.UUID
-	parent *uuid.UUID
+	id      uuid.UUID
+	parent  *uuid.UUID
+	created time.Time
 }
 
 // selectExpired locks the next batch of expired messages. Locking them blocks
@@ -207,7 +208,7 @@ type expiredMessage struct {
 // that must stay are then left out by dropKeptThreads.
 func selectExpired(ctx context.Context, tx pgx.Tx, c autoDeleteChannel, cutoff time.Time) ([]expiredMessage, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT m.id, m.parent_id FROM messages m
+		SELECT m.id, m.parent_id, m.created_at FROM messages m
 		WHERE m.channel_id = $1 AND m.created_at < $2 AND NOT m.is_pinned
 		  AND NOT EXISTS (SELECT 1 FROM messages r WHERE r.parent_id = m.id AND (r.created_at >= $2 OR r.is_pinned))
 		ORDER BY m.created_at
@@ -218,7 +219,7 @@ func selectExpired(ctx context.Context, tx pgx.Tx, c autoDeleteChannel, cutoff t
 	}
 	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (expiredMessage, error) {
 		var g expiredMessage
-		return g, r.Scan(&g.id, &g.parent)
+		return g, r.Scan(&g.id, &g.parent, &g.created)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("select expired messages: %w", err)

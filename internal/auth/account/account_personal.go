@@ -1,6 +1,6 @@
 package account
 
-import "github.com/mnema-xyz/talk/v3/internal/userdata"
+import "github.com/mnema-xyz/talk/v4/internal/userdata"
 
 // personalFallback is the registry integration tests install. Those tests
 // build a Handler without the server. Production leaves it nil.

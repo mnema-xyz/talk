@@ -9,6 +9,7 @@ import { isTabVisible } from '../../stores/chat/readState'
 import { platform } from '../../shared/lib/platform'
 import { pushOnThisDevice } from '../../shared/lib/webPush'
 import { isQuiet } from '../../shared/lib/presence'
+import { nameWithGuest } from '../../shared/lib/guestName'
 import { previewText } from './replies'
 
 const DUE_TOAST_MS = 12000
@@ -24,7 +25,7 @@ export function reminderText(ref: LaterMessageRef | undefined | null): string {
   const text = ref && !folded ? previewText(ref.snippet) : ''
   if (!ref || !text) return t('later.reminderDue')
   if (ref.dm) return t('later.reminderDueDm', { author: ref.author, text })
-  return t('later.reminderDueChannel', { author: ref.author, channel: ref.channel_name, text })
+  return t('later.reminderDueChannel', { author: nameWithGuest(ref.author, ref.author_is_guest), channel: ref.channel_name, text })
 }
 
 /**

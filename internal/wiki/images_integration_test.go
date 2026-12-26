@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/imgproc"
-	"github.com/mnema-xyz/talk/v3/internal/media"
+	"github.com/mnema-xyz/talk/v4/internal/imgproc"
+	"github.com/mnema-xyz/talk/v4/internal/media"
 )
 
 // addPictures marks n new media rows as wiki pictures made at the given age;

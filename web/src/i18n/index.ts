@@ -10,13 +10,13 @@ export type Locale = 'de' | 'en'
 export type TranslationParams = Readonly<Record<string, string | number | boolean | null | undefined>>
 export interface MessageTree { [key: string]: string | MessageTree }
 type MessageValue = string | MessageTree
-import de from './de.json'
-import en from './en.json'
 
 export const SUPPORTED = ['de', 'en'] as const
 const DEFAULT_LOCALE: Locale = 'de'
 
-const messages: Record<Locale, MessageTree> = { de, en }
+// Filled by whoever starts the page: ./messages has all texts of the members' app,
+// the guests' page brings the few it needs (guest/call).
+const messages: Record<Locale, MessageTree> = { de: {}, en: {} }
 
 export const locale = ref<Locale>(DEFAULT_LOCALE)
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { Channel, VoiceUser } from '../../types/domain'
 // One channel in the sidebar: the row itself, plus the people connected to
@@ -11,12 +12,16 @@ import { useVoiceStore } from '../../stores/voice'
 import { useAuthStore } from '../../stores/auth'
 import { usePermissionsStore } from '../../stores/permissions'
 import { channelDraftKey, hasDraft } from '../../chat/lib/drafts'
+import { guestFacingName } from '../../shared/lib/guestName'
 import { talkSeats } from '../../talk/lib/talks'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
 import VoiceTimer from '../../talk/components/VoiceTimer.vue'
 import MuteMarks from '../../shared/components/MuteMarks.vue'
 import TalkLeaderMark from '../../talk/components/TalkLeaderMark.vue'
 import Badge from '../../shared/components/Badge.vue'
+import { voiceRows } from '../../shared/lib/guestDoor'
+import { useGuestDoorStore } from '../../stores/guestDoor'
+import { useGuestMembershipStore } from '../../stores/guestMembership'
 
 const props = defineProps({
   channel: { type: Object as PropType<Channel>, required: true },
@@ -73,6 +78,9 @@ const voiceUsers = computed(() => {
   const users = voiceStore.channelUsers[props.channel.id]
   return users ? Object.values(users) : []
 })
+const door = useGuestDoorStore()
+const membership = useGuestMembershipStore()
+const listed = computed(() => voiceRows(voiceUsers.value, door.open))
 
 // "2/3" next to the timer of a Talk with a user limit; warm once it is full.
 const seats = computed(() => talkSeats(props.channel, voiceUsers.value.length))
@@ -242,34 +250,36 @@ const rowClass = computed(() => [
 
     <!-- Connected voice users (indented, 24px avatars, speaking ring) -->
     <div v-if="voiceUsers.length" class="pl-7 pb-1" data-drop="channel-tail" :data-id="channel.id">
+      <template v-for="row in listed" :key="row.key">
+      <p v-if="row.heading" data-testid="talk-guests-heading" class="px-2 pt-1 text-[11px] font-semibold uppercase tracking-wide text-mnema-tertiary">{{ $t('guestDoor.guestsHeading') }}</p>
       <div
-        v-for="user in voiceUsers"
-        :key="user.id"
+        v-else-if="row.user"
         class="min-h-8 max-md:min-h-11 py-1 flex items-center gap-2 px-2 rounded-md text-mnema-muted hover:bg-mnema-hover/70 hover:text-mnema-text transition-colors min-w-0 cursor-pointer focus:outline-hidden focus-ring"
         role="button"
         tabindex="0"
         aria-haspopup="menu"
         data-voice-user
-        @click="emit('voice-user-click', user)"
-        @keydown.enter.self.prevent="emit('voice-user-click', user)"
-        @keydown.space.self.prevent="emit('voice-user-click', user)"
-        @contextmenu="emit('member-menu', $event, user)"
-        @keydown.f10.shift.self.prevent="emit('member-menu', $event, user)"
-        @keydown.context-menu.self.prevent="emit('member-menu', $event, user)"
+        @click="emit('voice-user-click', row.user)"
+        @keydown.enter.self.prevent="emit('voice-user-click', row.user)"
+        @keydown.space.self.prevent="emit('voice-user-click', row.user)"
+        @contextmenu="emit('member-menu', $event, row.user)"
+        @keydown.f10.shift.self.prevent="emit('member-menu', $event, row.user)"
+        @keydown.context-menu.self.prevent="emit('member-menu', $event, row.user)"
       >
-        <UserAvatar :user="user" size="xs" :is-speaking="voiceStore.isSpeaking(user.id)" />
+        <UserAvatar :user="row.user" size="xs" :is-speaking="voiceStore.isSpeaking(row.user.id)" />
         <span class="flex min-w-0 flex-col leading-4">
-          <span class="flex min-w-0 items-center gap-1"><span v-full-text class="truncate text-sm">{{ user.display_name || user.username }}</span><TalkLeaderMark v-if="channel.leader_id === user.id" /></span>
-          <VoiceTimer :since="user.joined_at" class="text-[11px] text-mnema-tertiary" />
+          <span class="flex min-w-0 items-center gap-1"><span v-full-text class="truncate text-sm">{{ guestFacingName(row.user) }}</span><GuestMark v-if="row.user.is_guest" :size="14" /><TalkLeaderMark v-if="channel.leader_id === row.user.id" /></span>
+          <VoiceTimer :since="row.user.joined_at" class="text-[11px] text-mnema-tertiary" />
+          <span v-if="row.user.is_guest && membership.asked(row.user.id)" class="text-[11px] leading-4 text-mnema-tertiary" data-testid="guest-would-like">{{ $t('guestDoor.wouldLike') }}</span>
         </span>
         <span class="ml-auto flex shrink-0 items-center gap-1.5">
           <MuteMarks
-            :muted="voiceStore.muteStateOf(user.id).muted"
-            :deafened="voiceStore.muteStateOf(user.id).deafened"
+            :muted="voiceStore.muteStateOf(row.user.id).muted"
+            :deafened="voiceStore.muteStateOf(row.user.id).deafened"
             :size="14"
           />
           <span
-            v-if="voiceStore.mediaState[user.id]?.screen"
+            v-if="voiceStore.mediaState[row.user.id]?.screen"
             class="px-1.5 py-0.5 rounded-sm bg-mnema-danger text-mnema-accent-ink text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-xs shrink-0"
             data-testid="sidebar-live-badge"
             v-tooltip="$t('talk.liveTooltip')"
@@ -277,11 +287,12 @@ const rowClass = computed(() => [
             <Monitor class="w-3 h-3" />
             {{ $t('talk.live') }}
           </span>
-          <span v-else-if="user.role === 'admin'" class="text-xs px-1 rounded-sm bg-mnema-away/10 text-mnema-away shrink-0">
+          <span v-else-if="row.user.role === 'admin'" class="text-xs px-1 rounded-sm bg-mnema-away/10 text-mnema-away shrink-0">
             {{ $t('role.admin') }}
           </span>
         </span>
       </div>
+      </template>
     </div>
   </div>
 </template>

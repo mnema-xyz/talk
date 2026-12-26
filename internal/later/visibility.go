@@ -7,11 +7,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/chat/core"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/mdplain"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/mdplain"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // MessageRef is what a reminder shows of its message. It is only sent while the
@@ -24,6 +24,8 @@ type MessageRef struct {
 	ChannelName string `json:"channel_name"`
 	DM          bool   `json:"dm"`
 	Author      string `json:"author"`
+	// AuthorIsGuest marks an author who came in through a guest link.
+	AuthorIsGuest bool `json:"author_is_guest,omitempty" binding:"optional"`
 	// AuthorID lets the client fold a member the reader blocked.
 	AuthorID uuid.UUID `json:"author_id,omitempty" binding:"optional" format:"uuid"`
 	// Snippet is the start of the message text (the whole
@@ -45,7 +47,7 @@ func (s *Service) loadRef(ctx context.Context, id uuid.UUID) (*MessageRef, error
 // not exist is missing from the result.
 func (s *Service) loadRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*MessageRef, error) {
 	rows, err := s.DB.Query(ctx, `
-		SELECT m.id, m.channel_id, m.parent_id, c.name, m.in_dm, m.user_id, COALESCE(m.author_name, u.display_name), m.content
+		SELECT m.id, m.channel_id, m.parent_id, c.name, m.in_dm, m.user_id, COALESCE(m.author_name, u.display_name), u.is_guest, m.content
 		FROM messages m JOIN channels c ON c.id = m.channel_id JOIN users u ON u.id = m.user_id
 		WHERE m.id = ANY($1) AND `+core.LiveSQL("m"), ids)
 	if err != nil {
@@ -54,7 +56,7 @@ func (s *Service) loadRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	refs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*MessageRef, error) {
 		var m MessageRef
 		var content string
-		if err := row.Scan(&m.ID, &m.ChannelID, &m.ParentID, &m.ChannelName, &m.DM, &m.AuthorID, &m.Author, &content); err != nil {
+		if err := row.Scan(&m.ID, &m.ChannelID, &m.ParentID, &m.ChannelName, &m.DM, &m.AuthorID, &m.Author, &m.AuthorIsGuest, &content); err != nil {
 			return nil, err
 		}
 		m.Snippet = mdplain.Snippet(content, mdplain.SnippetLen)
@@ -105,6 +107,15 @@ func (s *Service) activeUser(ctx context.Context, user uuid.UUID) (*auth.User, b
 		return nil, false, fmt.Errorf("load account: %w", err)
 	}
 	return u, true, nil
+}
+
+// isGuest reports whether the author came as a guest, which a push has to say.
+func (s *Service) isGuest(ctx context.Context, author uuid.UUID) (bool, error) {
+	snap, err := s.Perms.Snapshot(ctx)
+	if err != nil {
+		return false, err
+	}
+	return snap.IsGuest(author), nil
 }
 
 // visibleRef returns the message when sub may see it now, nil otherwise.

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/ws/groupline"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
 
 func TestMembersOfATalkShareAGroupWhileTheyComeAndGo(t *testing.T) {

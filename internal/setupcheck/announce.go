@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/stunprobe"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/stunprobe"
 )
 
 // Detector finds the public IPv4 address (stunprobe.Detect in production).

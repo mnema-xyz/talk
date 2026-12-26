@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 )
 
 // Overwrite is the allow/deny of one role or member on a category or channel.
@@ -189,7 +189,7 @@ func overwriteBitsRejected(o Overwrite) error {
 }
 
 // memberAccountRoles loads the account role of every member the list names,
-// in one statement.
+// in one statement. A guest is no member: no overwrite reaches them.
 func memberAccountRoles(ctx context.Context, tx pgx.Tx, list []Overwrite) (map[uuid.UUID]string, error) {
 	var ids []uuid.UUID
 	for _, o := range list {
@@ -201,7 +201,7 @@ func memberAccountRoles(ctx context.Context, tx pgx.Tx, list []Overwrite) (map[u
 	if len(ids) == 0 {
 		return roles, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT id, role FROM users WHERE id = ANY($1::uuid[])`, ids)
+	rows, err := tx.Query(ctx, `SELECT id, role FROM users WHERE id = ANY($1::uuid[]) AND NOT is_guest`, ids)
 	if err != nil {
 		return nil, fmt.Errorf("load members: %w", err)
 	}

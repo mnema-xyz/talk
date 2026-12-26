@@ -224,6 +224,11 @@ The shipped Compose file needs nothing from this section: its health check
 calls `GET /api/health`, "healthy" means "ready for members", and plain
 Compose never restarts a container for being unhealthy.
 
+The storage container (`seaweedfs`) is healthy once it has elected its leader and
+its S3 gateway answers, usually 10 to 20 s after a start on a volume with data.
+From then on files load; uploads can take another 15 s. The app starts without
+waiting for it and connects by itself.
+
 An orchestrator that **acts** on a probe needs two different questions
 answered:
 

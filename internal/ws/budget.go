@@ -3,8 +3,8 @@ package ws
 import (
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/metrics"
 )
 
 const (
@@ -51,6 +51,17 @@ type eventBudget struct {
 	frames    int
 	events    int
 	signaling int
+	// weight is what one event counts: 2 for a guest, so they have half of
+	// what a member has. 0 is 1.
+	weight int
+}
+
+// weight is how much one event of c counts in the flood guards.
+func (c *Client) weight() int {
+	if c.visit != nil {
+		return 2
+	}
+	return 1
 }
 
 func (b *eventBudget) roll(now time.Time) {
@@ -62,7 +73,7 @@ func (b *eventBudget) roll(now time.Time) {
 // allowFrame counts a raw frame against the overall cap.
 func (b *eventBudget) allowFrame(now time.Time) bool {
 	b.roll(now)
-	b.frames++
+	b.frames += max(b.weight, 1)
 	if b.frames > maxFramesPerSec {
 		countDroppedFrame()
 		return false
@@ -103,9 +114,9 @@ func (b *eventBudget) admit(eventType string, payloadLen int, now time.Time) boo
 		return payloadLen <= payloadCap(eventType)
 	}
 	if _, ok := signalingEvents[eventType]; ok {
-		b.signaling++
+		b.signaling += max(b.weight, 1)
 		return b.signaling <= maxSignalingPerSec && payloadLen <= payloadCap(eventType)
 	}
-	b.events++
+	b.events += max(b.weight, 1)
 	return b.events <= maxEventsPerSec && payloadLen <= payloadCap(eventType)
 }

@@ -1,9 +1,11 @@
-import type { User, UserUpdate } from '../../types/domain'
+import type { Member, User, UserUpdate } from '../../types/domain'
 import { decodeUser } from '../../types/domain'
 import { isChatMember } from '../../types/rest'
 import { arrayDecoder } from '../../types/validation'
 import { api } from '../../shared/lib/api'
+import { useAuthStore } from '../auth'
 import { usePermissionsStore } from '../permissions'
+import { useServerFeaturesStore } from '../serverFeatures'
 import { applyPresenceUpdate, activityOf } from '../../shared/lib/presence'
 import type { Cx } from './state'
 import { loadedLists } from './messageWindow'
@@ -64,16 +66,54 @@ export async function fetchMembers(cx: Cx) {
   }
 }
 
+type Totals = Partial<Pick<User, 'id' | 'voice_seconds' | 'message_count'>>
+
+/**
+ * Whether there are activity totals of this member to show. A server leaves out totals of none and totals this viewer is not shown
+ * alike, so a member who hides them looks like one who has none yet. One's own are always known: missing means none. So it does on an
+ * older server, which hides nobody's.
+ */
+export function showsTotals(user: Totals): boolean {
+  if (user.voice_seconds !== undefined || user.message_count !== undefined) return true
+  if (user.id !== undefined && user.id === useAuthStore().user?.id) return true
+  const features = useServerFeaturesStore()
+  return features.loaded && !features.activityPrivacy
+}
+
+/** A member without totals was active: these may be their first. Only the server knows, and it is asked once per member. */
+function askForTotals(cx: Cx, member: Member) {
+  if (cx.cs.askedTotals.has(member.id)) return
+  cx.cs.askedTotals.add(member.id)
+  refreshMemberStats(cx)
+}
+
 export function countMessageOf(cx: Cx, userId: string) {
-  const { cs } = cx
-  const m = cs.members.value.find(x => x.id === userId)
-  if (m) m.message_count = (m.message_count || 0) + 1
+  const m = cx.cs.members.value.find(x => x.id === userId)
+  if (!m) return
+  // Counting on from nothing would show a wrong total, and show it for a member who hides theirs.
+  if (showsTotals(m)) m.message_count = (m.message_count || 0) + 1
+  else askForTotals(cx, m)
+}
+
+/** A stay in a Talk ended; the server sends the member's new talk time to those who are shown it. */
+export function onUserStats(cx: Cx, update: { user_id: string; voice_seconds: number } | undefined) {
+  const m = cx.cs.members.value.find(x => x.id === update?.user_id)
+  if (!m || !update) return
+  if (showsTotals(m)) m.voice_seconds = update.voice_seconds
+  else askForTotals(cx, m)
 }
 
 export function refreshMemberStats(cx: Cx) {
   const { cs } = cx
   clearTimeout(cs.memberStatsTimer)
   cs.memberStatsTimer = setTimeout(() => fetchMembers(cx), 3000)
+}
+
+/** The community's switch for the activity totals or a member's own moved: the list and an open profile are read again. */
+export function onMemberStatsChanged(cx: Cx) {
+  refreshMemberStats(cx)
+  const open = cx.cs.selectedUserProfile.value
+  if (open) void loadProfile(cx, open.id)
 }
 
 type DisabledUpdate = Extract<UserUpdate, { disabled: boolean }>
@@ -161,24 +201,36 @@ function buildInitialProfile(
     role
   }
   if (createdAt) profile.created_at = createdAt
+  if (candidate.is_guest || known?.is_guest) profile.is_guest = true
+  if (known?.voice_seconds !== undefined) profile.voice_seconds = known.voice_seconds
+  if (known?.message_count !== undefined) profile.message_count = known.message_count
   return profile
 }
 
 export async function openUserProfile(cx: Cx, userOrMessage: ProfileCandidate) {
   const { cs } = cx
-  const community = cs.communityGeneration
   const userId = resolveUserId(userOrMessage)
   if (!userId) return
 
   const known = cs.members.value.find(m => m.id === userId)
   cs.selectedUserProfile.value = buildInitialProfile(userId, userOrMessage, known)
+  await loadProfile(cx, userId)
+}
 
+/** Reads the profile that is open; the newest read wins. */
+async function loadProfile({ cs }: Cx, userId: string) {
+  const community = cs.communityGeneration
+  const seq = ++cs.profileFetchSeq
   try {
     const full = await api(`/api/users/${userId}`, { decode: decodeUser })
     // Closed, or another profile opened, while this one loaded.
-    const isCurrent = community === cs.communityGeneration && cs.selectedUserProfile.value?.id === userId
-    if (!isCurrent) return
-    cs.selectedUserProfile.value = { ...cs.selectedUserProfile.value, ...full }
+    const open = cs.selectedUserProfile.value
+    if (seq !== cs.profileFetchSeq || community !== cs.communityGeneration || open?.id !== userId) return
+    const next = { ...open, ...full }
+    // A total the answer leaves out is none, or not shown any more.
+    if (full.voice_seconds === undefined) delete next.voice_seconds
+    if (full.message_count === undefined) delete next.message_count
+    cs.selectedUserProfile.value = next
   } catch (e) {
     console.warn('Failed to fetch full user profile:', e)
   }

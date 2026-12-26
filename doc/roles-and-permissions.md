@@ -289,6 +289,7 @@ it is probed with a private channel or exempted with a reason.
 | Slash commands | Listing *View channels*; running *Send messages*. `/msg` also needs *Send direct messages*, `/timeout`, `/ban` and `/kick` the matching permission and a higher role than the target (each command's `Available` check, `internal/slashcmd`); a bot's commands also need the bot to view and send there |
 | Direct messages | Membership of the conversation, not a channel permission: only its members read it, and nobody else, not even the Owner or a role with *Administrator*, can browse it. Starting and writing need *Send direct messages* and the other members' privacy setting; a block stops writing in a conversation of two, while in a group it leaves unread counts, mentions and last activity untouched for the blocker. Moderators see only what a reporter shares (*Manage reports*) |
 | Blocks | Private to the blocker. The server drops the blocked member's messages from the blocker's lists, mentions, inbox and push; in any conversation (group direct messages included), unread counts, mention counts and last activity leave out messages by members the reader blocked (the mentions inbox itself excludes direct messages) |
+| Activity totals | A member's time in Talks and number of messages. Two switches, neither of them a permission: the community's and the member's own. No role, *Administrator* included, sees a total that is hidden; see [Activity totals](#activity-totals). |
 | Saved messages and forwarding | A saved row is a reference and is checked on every read. Forwarding needs to see the original and to write in the target; the original is shown to each reader only as far as that reader may see it |
 | Thread follow | Following needs *View channels*; a follower who loses access gets nothing |
 | Pins | *Manage messages*; the pin records who pinned and when |
@@ -451,3 +452,44 @@ The OpenAPI document ([`api/openapi.json`](../api/openapi.json)) has the details
 3. Add its name and description to `web/src/i18n` (`en.json`, `de.json`).
 4. Decide whether `@everyone` should hold it; changing `DefaultEveryone`
    needs a migration for existing installs, because the default is data.
+
+## Activity totals
+
+The member list and the profile show a member's time in Talks (those everyone
+can see) and number of messages. Others see them only while both switches allow
+it; the server decides, on every path that carries them (`internal/activity`):
+
+- **The community** (*Admin* > *Sign-in & messages*, on by default). Only the
+  Owner can change it; Administrators see how it stands. Off: nobody gets
+  anybody's, not even their own, and the place in the app is gone.
+- **The member** (*Settings* > *Privacy*, not hidden by default). Hidden: only
+  the member still gets theirs. For everybody else, the Owner included, the
+  answer is exactly that of a member who has none yet: the server leaves both
+  totals out, the app shows "No details" on the profile and nothing in the
+  list. So nobody is told who hides them. The event that makes open apps read
+  again names no one, and the audit log records nothing. What this cannot
+  hide: somebody who writes a lot and has no totals stands out to people who
+  read along.
+
+Hiding is about who sees the totals. They go on counting, and the member's own
+data export always holds them. Bots, webhooks and the admin member list never
+carry them.
+
+**The Owner's look.** The Owner may ask for the missing totals of one member at a
+time, after a warning (`POST /api/admin/users/{id}/activity-view`; no role gets
+this, not even *Administrator*). If the member hides nothing the server says so
+and tells nobody. Otherwise the member is told by a notice from the system with
+the time, the Owner's username and the words that it was the Owner. The display
+name is left out: it is free text, and the notice speaks with the system's
+voice. The list of notices says that it is about two numbers, not about what
+somebody wrote. The notice and the audit entry are written in
+the same transaction, before the totals go out: without them there are none.
+Nothing stays unlocked, and a new look is a new notice; looks within ten minutes
+share one that says how often. One look at a time, at most ten per hour and
+member. Nobody can
+edit, delete or block a notice. Its push keeps to the member's quiet: none while
+they are on do not disturb or focus, or have muted all direct messages; the
+notice then waits in the app. While the community switch is off the look is
+off too, and an account that is disabled or banned cannot be looked at: the
+member could not read the notice. Whoever has access to the database can read the totals without any of
+this, as with everything the server stores.

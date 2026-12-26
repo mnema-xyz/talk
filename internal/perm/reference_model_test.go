@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	. "github.com/mnema-xyz/talk/v3/internal/perm"
+	. "github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // A second, deliberately plain implementation of permission resolution, read

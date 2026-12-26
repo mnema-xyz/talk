@@ -10,12 +10,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v3/internal/audit"
-	"github.com/mnema-xyz/talk/v3/internal/auth"
-	"github.com/mnema-xyz/talk/v3/internal/community"
-	"github.com/mnema-xyz/talk/v3/internal/events"
-	"github.com/mnema-xyz/talk/v3/internal/httpx"
-	"github.com/mnema-xyz/talk/v3/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/audit"
+	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/community"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // Handler serves /api/auth/* and the profile endpoints under /api/users.
@@ -28,6 +28,9 @@ type Handler struct {
 	// change is stored: bots hold no session of the web app, so their gateway
 	// connections are closed through it. Optional.
 	OnAccountEnded func(userID uuid.UUID)
+	// OnRemoved is told when a moderator sent somebody away who may come back: a
+	// kick, or out of a Talk. That ends the visit of a guest. Optional.
+	OnRemoved func(userID uuid.UUID)
 	// HiddenMessages counts the messages of one author in channels the viewer
 	// cannot see, so a profile's total does not reveal activity there. nil
 	// subtracts nothing.

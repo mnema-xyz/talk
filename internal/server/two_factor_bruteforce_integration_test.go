@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mnema-xyz/talk/v3/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/config"
 )
 
 // restart builds a second server on the same database, as after a restart of

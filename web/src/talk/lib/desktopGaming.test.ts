@@ -37,6 +37,25 @@ describe('desktop gaming session bridge', () => {
     chat.isConnected = false; await vi.advanceTimersByTimeAsync(500)
     expect(mocks.invoke).toHaveBeenLastCalledWith('desktop_gaming_sync', expect.objectContaining({ voice: expect.objectContaining({ connected: false, members: [] }) }))
   })
+  it('says in the name that somebody in the Talk is a guest, the overlay has no icon', async () => {
+    setLocale('en')
+    const room = voice.channelUsers[channel]!
+    Object.assign(room, { max: { id: 'max', username: 'guest-1', display_name: 'Max', is_guest: true } })
+    const stop = startDesktopGaming(); await vi.advanceTimersByTimeAsync(0); stop()
+    Reflect.deleteProperty(room, 'max')
+    const sent = mocks.invoke.mock.calls.find(c => c[0] === 'desktop_gaming_sync')?.[1] as { voice: { members: { name: string }[] } }
+    expect(sent.voice.members.map(m => m.name)).toEqual(['Player', 'Guest: Max'])
+  })
+  it('keeps the guest mark in front in German, where a long name is cut at the end', async () => {
+    setLocale('de')
+    const room = voice.channelUsers[channel]!
+    Object.assign(room, { max: { id: 'max', username: 'guest-1', display_name: 'Max', is_guest: true } })
+    const stop = startDesktopGaming(); await vi.advanceTimersByTimeAsync(0); stop()
+    Reflect.deleteProperty(room, 'max')
+    const sent = mocks.invoke.mock.calls.find(c => c[0] === 'desktop_gaming_sync')?.[1] as { voice: { members: { name: string }[] } }
+    expect(sent.voice.members.map(m => m.name)).toEqual(['Player', 'Gast: Max'])
+    setLocale('en')
+  })
   it('binds queued controls to the current session and enforces PTT release', async () => {
     stop = startDesktopGaming(); await flush()
     const scope: unknown = mocks.invoke.mock.calls[0]?.[1]?.voice.scope

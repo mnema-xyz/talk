@@ -494,6 +494,258 @@
         }
       }
     ],
+    "guest_arrived": [
+      {
+        "go": "wire.GuestArrived",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "user",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "id",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  {
+                    "name": "name",
+                    "type": {
+                      "kind": "string"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "link_owner",
+              "type": {
+                "kind": "object",
+                "fields": [
+                  {
+                    "name": "id",
+                    "type": {
+                      "kind": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  {
+                    "name": "name",
+                    "type": {
+                      "kind": "string"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "post_id",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "at",
+              "type": {
+                "kind": "string",
+                "format": "date-time"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "guest_message_create": [
+      {
+        "go": "guestchat.MessageCreate",
+        "type": {
+          "kind": "ref",
+          "ref": "guestchat.Message"
+        }
+      }
+    ],
+    "guest_message_delete": [
+      {
+        "go": "guestchat.MessageDelete",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "guest_message_reaction": [
+      {
+        "go": "guestchat.MessageReaction",
+        "type": {
+          "kind": "ref",
+          "ref": "guestchat.Reactions"
+        }
+      }
+    ],
+    "guest_message_update": [
+      {
+        "go": "guestchat.MessageUpdate",
+        "type": {
+          "kind": "ref",
+          "ref": "guestchat.Message"
+        }
+      }
+    ],
+    "guest_pause": [
+      {
+        "go": "wire.GuestPause",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "active",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            {
+              "name": "until",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "format": "date-time"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "guest_request": [
+      {
+        "go": "wire.GuestRequest",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "name",
+              "type": {
+                "kind": "string"
+              }
+            },
+            {
+              "name": "scope",
+              "type": {
+                "kind": "string",
+                "enum": [
+                  "talk",
+                  "chat",
+                  "post"
+                ]
+              }
+            },
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "post_id",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "guest_request_done": [
+      {
+        "go": "wire.GuestRequestDone",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "guest_state": [
+      {
+        "go": "wire.GuestState",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "can_write",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            {
+              "name": "can_react",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            {
+              "name": "can_speak",
+              "type": {
+                "kind": "boolean"
+              }
+            },
+            {
+              "name": "ended",
+              "optional": true,
+              "type": {
+                "kind": "string",
+                "enum": [
+                  "left",
+                  "removed",
+                  "link_closed",
+                  "time_over",
+                  "nobody_here",
+                  "signed_up",
+                  "over"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
     "interaction_deferred": [
       {
         "go": "wire.InteractionDeferred",
@@ -1291,6 +1543,14 @@
               }
             }
           ]
+        }
+      }
+    ],
+    "member_stats_changed": [
+      {
+        "go": "wire.MemberStatsChanged",
+        "type": {
+          "kind": "null"
         }
       }
     ],
@@ -2262,6 +2522,14 @@
         }
       }
     ],
+    "system_notices_changed": [
+      {
+        "go": "wire.SystemNoticesChanged",
+        "type": {
+          "kind": "null"
+        }
+      }
+    ],
     "system_update": [
       {
         "go": "wire.SystemUpdate",
@@ -2492,7 +2760,8 @@
                   "media_unavailable",
                   "joined_elsewhere",
                   "voice_taken_over",
-                  "voice_busy"
+                  "voice_busy",
+                  "nobody_here"
                 ]
               }
             }
@@ -2587,6 +2856,13 @@
                   }
                 },
                 {
+                  "name": "is_guest",
+                  "optional": true,
+                  "type": {
+                    "kind": "boolean"
+                  }
+                },
+                {
                   "name": "display_name",
                   "type": {
                     "kind": "string"
@@ -2620,6 +2896,22 @@
                   "optional": true,
                   "type": {
                     "kind": "string"
+                  }
+                },
+                {
+                  "name": "taken_in_by",
+                  "optional": true,
+                  "type": {
+                    "kind": "ref",
+                    "ref": "auth.TakenInBy"
+                  }
+                },
+                {
+                  "name": "invited",
+                  "optional": true,
+                  "type": {
+                    "kind": "ref",
+                    "ref": "auth.GuestInvite"
                   }
                 },
                 {
@@ -2832,6 +3124,13 @@
                     }
                   },
                   {
+                    "name": "is_guest",
+                    "optional": true,
+                    "type": {
+                      "kind": "boolean"
+                    }
+                  },
+                  {
                     "name": "display_name",
                     "type": {
                       "kind": "string"
@@ -2865,6 +3164,22 @@
                     "optional": true,
                     "type": {
                       "kind": "string"
+                    }
+                  },
+                  {
+                    "name": "taken_in_by",
+                    "optional": true,
+                    "type": {
+                      "kind": "ref",
+                      "ref": "auth.TakenInBy"
+                    }
+                  },
+                  {
+                    "name": "invited",
+                    "optional": true,
+                    "type": {
+                      "kind": "ref",
+                      "ref": "auth.GuestInvite"
                     }
                   },
                   {

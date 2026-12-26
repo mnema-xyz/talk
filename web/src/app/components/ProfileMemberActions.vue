@@ -28,8 +28,8 @@ const roles = computed(() => permissions.rolesOf(profileId.value))
 const subject = computed(() => ({ id: profileId.value, username: props.profileUser.username, display_name: props.profileUser.display_name }))
 const rolesDialogUser = computed(() => ({ id: profileId.value, username: props.profileUser.username ?? '', display_name: props.profileUser.display_name ?? '', role: props.profileUser.role ?? 'user' }))
 const showRolesDialog = ref(false)
-// Roles are given by someone with Manage roles and a higher rank; never the Owner's, never one's own.
-const canGiveRoles = computed(() => !!profileId.value && !props.isSelf && !props.isBot && props.profileUser.role !== 'admin' && permissions.can('manage_roles') && permissions.outranksMember(profileId.value))
+// Roles are given by someone with Manage roles and a higher rank; never the Owner's, never one's own, never a guest's.
+const canGiveRoles = computed(() => !!profileId.value && !props.isSelf && !props.isBot && !props.profileUser.is_guest && props.profileUser.role !== 'admin' && permissions.can('manage_roles') && permissions.outranksMember(profileId.value))
 const offer = computed(() => moderationOffer({ id: profileId.value, role: props.profileUser.role, display_name: props.profileUser.display_name, username: props.profileUser.username }))
 const showModeration = computed(() => !props.isBot && (offer.value.timeout || offer.value.ban))
 const showBlock = computed(() => dmActions.canBlock(profileId.value) && !props.isBot)

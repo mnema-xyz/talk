@@ -8,9 +8,9 @@ import (
 	"io"
 	"time"
 
-	"github.com/mnema-xyz/talk/v3/internal/auth/authn"
-	"github.com/mnema-xyz/talk/v3/internal/config"
-	"github.com/mnema-xyz/talk/v3/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/auth/authn"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
 const unlockUsage = "usage: mnema-talk unlock <username> | mnema-talk unlock --all"
