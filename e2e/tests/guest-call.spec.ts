@@ -98,7 +98,8 @@ test.beforeAll(async ({ browser }) => {
   }
   await allHear('two members', people)
 })
-test.afterEach(async () => { for (const context of guests.splice(0)) await context.close().catch(() => undefined) })
+// Also who became a member meanwhile: a closed window keeps their seat for 30 s, and the next spec counts the seats.
+test.afterEach(() => leaveAndClose(guests))
 test.afterAll(() => leaveAndClose(people.map(p => p.context)))
 
 test('a guest and two members hear each other, also after everybody reloads and the server restarts', async ({ browser }) => {
