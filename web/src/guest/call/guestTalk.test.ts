@@ -306,6 +306,25 @@ describe('a guest in a Talk', () => {
     expect(talk.call.state).toMatchObject({ micState: 'listen_only', muted: true })
   })
 
+  it('keeps the microphone closed when the right to speak goes while the join still checks what the browser can seal', async () => {
+    let able!: (yes: boolean) => void
+    Object.assign(call, { canSeal: () => new Promise<boolean>(resolve => { able = resolve }) })
+    saveNote(TALK, { user: ME.id, muted: false, deafened: false })
+    const talk = visit()
+    talk.call.detectEnvironment()
+    talk.live.joinTalk()
+    await vi.waitFor(() => expect(able).toBeDefined())
+    talk.call.chooseListenOnly()
+    able(true)
+    // A browser that remembers the permission answers without asking.
+    const mic = await grantMic()
+    await joined()
+    await settled()
+    expect(present(mic.getAudioTracks()[0]).stop).toHaveBeenCalled()
+    expect(present(FakePC.instances[0]).senders.filter(sender => sender.track?.kind === 'audio')).toHaveLength(0)
+    expect(talk.call.state).toMatchObject({ micState: 'listen_only', muted: true })
+  })
+
   it('leaves the way back into the Talk for the page after a sign-up', () => {
     handOver(ME.id, TALK, { muted: true, deafened: false })
     window.dispatchEvent(new Event('pagehide'))

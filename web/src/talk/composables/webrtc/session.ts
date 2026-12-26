@@ -224,8 +224,8 @@ async function runJoin(cx: Cx, channelId: string, { takeover, handed, micClosed 
 /** Puts a microphone the page asked for onto the running call, or takes the one it has away (null): it goes on listening. */
 export async function changeMicrophone(cx: Cx, microphone: MediaStream | null): Promise<void> {
   const { voice, st } = cx
+  if (!microphone) return closeMicrophone(cx) // first: a join that is not in the Talk yet must hear of it as well
   if (!voice.currentChannelId) return stopStreams(microphone)
-  if (!microphone) return closeMicrophone(cx)
   const gen = st.joinGeneration
   await attachLateMicrophone(cx, prepareAudioPipeline(cx, () => gen !== st.joinGeneration, closedFromHere(cx), microphone))
 }
