@@ -223,7 +223,8 @@ func TestANameInUseGetsANumber(t *testing.T) {
 }
 
 func TestSomeNamesNobodyComesInWith(t *testing.T) {
-	for _, name := range []string{"", "  ", "System", "Mnema Talk", "S y s t e m", "a\nb", strings.Repeat("x", 25), "\u200b"} {
+	for _, name := range []string{"", "  ", "System", "Mnema Talk", "S y s t e m", "a\nb", strings.Repeat("x", 25), "\u200b",
+		"everyone", "@everyone", "@Here", "h\u0435re"} {
 		if got, err := guestName(name); err == nil {
 			t.Errorf("%q came in as %q", name, got)
 		}

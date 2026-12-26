@@ -606,6 +606,7 @@
       "srvThisRoleIsManagedIt2": "Diese Rolle wird verwaltet und kann nicht umbenannt werden.",
       "srvThisRoleIsManagedOnly": "Diese Rolle wird verwaltet. Nur Bots haben sie.",
       "srvThisRoleNameIsReserved": "Dieser Rollenname ist reserviert.",
+      "srvThisNameIsReserved": "Dieser Name kann nicht verwendet werden.",
       "srvThisTemplateDoesNotExist": "Diese Vorlage gibt es nicht oder sie wird nicht mehr geteilt.",
       "srvTimeoutSecondsMustBe0": "„timeout_seconds“ muss 0 sein oder zwischen {a} und {b} liegen.",
       "srvTitleIsRequiredForForum": "Ein Forum-Beitrag braucht einen Titel.",

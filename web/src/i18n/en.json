@@ -606,6 +606,7 @@
       "srvThisRoleIsManagedIt2": "This role is managed and can’t be renamed.",
       "srvThisRoleIsManagedOnly": "This role is managed. Only bots hold it.",
       "srvThisRoleNameIsReserved": "This role name is reserved.",
+      "srvThisNameIsReserved": "This name can’t be used.",
       "srvThisTemplateDoesNotExist": "This template doesn’t exist or is no longer shared.",
       "srvTimeoutSecondsMustBe0": "“timeout_seconds” must be 0 or between {a} and {b}.",
       "srvTitleIsRequiredForForum": "A forum post needs a title.",

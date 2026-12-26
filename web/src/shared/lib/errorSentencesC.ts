@@ -130,6 +130,7 @@ export const ROWS: readonly SentenceRow[] = [
   ['this role is managed: it cannot be renamed', 'srvThisRoleIsManagedIt2'],
   ['this role is managed: only bots hold it', 'srvThisRoleIsManagedOnly'],
   ['this role name is reserved', 'srvThisRoleNameIsReserved'],
+  ['this name is reserved', 'srvThisNameIsReserved'],
   ['this server cannot send e-mail', 'mailOff', []],
   ['this template does not exist or is no longer shared', 'srvThisTemplateDoesNotExist'],
   ['this username is reserved', 'usernameReserved', []],
