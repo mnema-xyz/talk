@@ -21,12 +21,7 @@ const heading = computed(() => {
   return t(`guest.end.${props.kind}.heading`)
 })
 
-const body = computed(() => {
-  if (props.kind === 'removed') {
-    return t(props.scope === 'talk' ? 'guest.end.removed.bodyTalk' : 'guest.end.removed.bodyOther')
-  }
-  return t(`guest.end.${props.kind}.body`)
-})
+const body = computed(() => t(`guest.end.${props.kind}.body`))
 
 const showRetry = computed(() => canRetryEnd(props.kind))
 const showRejoin = computed(() => canRejoinEnd(props.kind))

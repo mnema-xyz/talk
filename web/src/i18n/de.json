@@ -6016,8 +6016,7 @@
       "removed": {
         "headingTalk": "Du bist nicht mehr im Talk",
         "headingOther": "Dein Besuch wurde beendet",
-        "bodyTalk": "Jemand im Talk hat deinen Besuch beendet. Dieser Link funktioniert für dich nicht mehr.",
-        "bodyOther": "Jemand hat deinen Besuch beendet. Dieser Link funktioniert für dich nicht mehr."
+        "body": "Dein Besuch wurde beendet. Öffne den Link noch einmal, dann kann dich ein Mitglied wieder hereinlassen."
       },
       "link_closed": {
         "heading": "Dieser Link wurde geschlossen",

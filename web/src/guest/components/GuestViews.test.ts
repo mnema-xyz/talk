@@ -95,6 +95,13 @@ describe('GuestDoor, GuestEndScreen, GuestMicPrompt, GuestInAppHint and GuestLeg
     expect(w.emitted('openPrivacy')).toHaveLength(1)
   })
 
+  it.each(['talk', 'chat'] as const)('says after a removal that a member can let them in again, not that the link is dead (%s)', scope => {
+    setGuestLocale('en')
+    const text = track(mount(GuestEndScreen, { props: { kind: 'removed', scope }, global: globalOpts })).text()
+    expect(text).toContain('If you open the link again, a member can let you back in.')
+    expect(text).not.toContain('Someone')
+  })
+
   it('handles all GuestEndScreen variants, GuestMicPrompt and GuestInAppHint copy failure', async () => {
     for (const kind of ['link', 'full', 'empty', 'removed', 'link_closed', 'left', 'time_over', 'nobody_here', 'over'] as const) {
       const w = track(mount(GuestEndScreen, { props: { kind, scope: 'chat' }, global: globalOpts }))
