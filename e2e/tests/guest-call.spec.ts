@@ -185,6 +185,34 @@ test('a guest of a chat link gets no Talk, whatever their page sends', async ({ 
   expect(await linesHeard(owner().page)).toBe(1)
 })
 
+test('a tab that was not on a visit asks before it goes on with it, a reload does not', async ({ browser }) => {
+  const name = 'W'.repeat(24)
+  const { code } = await makeLink({ channel_id: textId })
+  const guest = await openGuest(browser, code, name)
+  await expect(guest.page.getByTestId('guest-chat-view')).toBeVisible()
+  await guest.page.reload()
+  await expect(guest.page.getByTestId('guest-chat-view')).toBeVisible()
+
+  // The same browser, another tab, on the narrowest phone and in both languages.
+  let other: Page = guest.page
+  for (const language of ['de-DE', 'en-US']) {
+    other = await guest.context.newPage()
+    await other.addInitScript(value => Object.defineProperty(navigator, 'language', { get: () => value }), language)
+    await other.setViewportSize({ width: 320, height: 640 })
+    await other.goto(`/j/${code}`)
+    await expect(other.getByTestId('guest-resume-continue')).toContainText(name)
+    await expect(other.getByTestId('guest-chat-view')).toHaveCount(0)
+    expect(await other.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-testid="guest-door"] button')]
+      .filter(button => button.getBoundingClientRect().right > window.innerWidth || button.scrollWidth > button.clientWidth).map(button => button.textContent))).toEqual([])
+  }
+
+  await other.getByTestId('guest-resume-new').focus()
+  await other.keyboard.press('Enter')
+  await expect(other.getByTestId('guest-name-input')).toHaveValue('')
+  await expect(guest.page.getByTestId('guest-end-screen')).toBeVisible()
+  expect((await apiFetch(other, 'GET', '/api/guest/me')).status).toBe(401)
+})
+
 /** The questions of guests as the member's page gets them. */
 function questionsTo(page: Page): string[] {
   const ids: string[] = []
