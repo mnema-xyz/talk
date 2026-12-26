@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.4.1](https://github.com/mnema-xyz/talk/compare/v3.4.0...v3.4.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **talk:** people hear what is said now, and calls and notifications behave after sleep, a drop or a sign-out ([#1076](https://github.com/mnema-xyz/talk/issues/1076)) ([7e0fa1d](https://github.com/mnema-xyz/talk/commit/7e0fa1d4b12bd6b397424957d412b5f10738b164))
+
 ## [3.4.0](https://github.com/mnema-xyz/talk/compare/v3.3.41...v3.4.0) (2026-12-25)
 
 
