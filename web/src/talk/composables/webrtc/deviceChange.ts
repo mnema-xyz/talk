@@ -1,12 +1,46 @@
-import { onScopeDispose } from 'vue'
+import { onScopeDispose, watch } from 'vue'
 import { applyAudioSettings } from './audioSettings'
 import { refreshAudioDevices } from './micPipeline'
+import { allowReturn, goneFor, serverHeard, TAKE_UP_MS } from './returnCall'
 import type { Cx } from './state'
 
 /** The microphone in use ended: the device was unplugged or taken away. */
 function microphoneEnded({ st }: Cx): boolean {
-  const track = (st.rawMicStream ?? st.localAudioStream.value)?.getAudioTracks()[0]
-  return track?.readyState === 'ended'
+  return microphoneTrack(st)?.readyState === 'ended'
+}
+
+function microphoneTrack(st: Cx['st']): MediaStreamTrack | undefined {
+  return (st.rawMicStream ?? st.localAudioStream.value)?.getAudioTracks()[0]
+}
+
+/**
+ * Captures again for a call whose microphone ended; a muted member stays muted
+ * and a failure says so (applyAudioSettings). The device list and the track
+ * report the same loss, so only one capture runs at a time. The rule of time
+ * holds (returnCall): a call that is over is left to it, and one gone for
+ * minutes is muted first.
+ */
+function recapturer(cx: Cx) {
+  let running = false
+  return () => {
+    if (running || !cx.voice.currentChannelId || !cx.st.localAudioStream.value || !microphoneEnded(cx)) return
+    const since = serverHeard()
+    if (goneFor(since) > TAKE_UP_MS) return
+    allowReturn(cx, since, true, () => {})
+    running = true
+    void applyAudioSettings(cx).catch(() => {}).finally(() => { running = false })
+  }
+}
+
+/**
+ * The browser ends a microphone by itself, after the computer slept for a few
+ * seconds say, with no change to the device list. A track this client stopped
+ * does not fire "ended", and one that was replaced is not the one in use.
+ */
+function watchMicrophoneEnd({ st }: Cx, recapture: () => void) {
+  watch(() => st.localAudioStream.value, () => {
+    microphoneTrack(st)?.addEventListener('ended', recapture, { once: true })
+  }, { immediate: true })
 }
 
 /**
@@ -17,11 +51,13 @@ function microphoneEnded({ st }: Cx): boolean {
  * open and sends silence.
  */
 export function installDeviceChangeWatcher(cx: Cx) {
+  const recapture = recapturer(cx)
+  watchMicrophoneEnd(cx, recapture)
   const devices = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices
   if (!devices?.addEventListener) return
   const onChange = () => {
     void refreshAudioDevices(cx)
-    if (cx.voice.currentChannelId && cx.st.localAudioStream.value && microphoneEnded(cx)) void applyAudioSettings(cx)
+    recapture()
   }
   devices.addEventListener('devicechange', onChange)
   onScopeDispose(() => devices.removeEventListener('devicechange', onChange))

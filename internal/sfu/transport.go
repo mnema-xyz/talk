@@ -224,18 +224,7 @@ func srtpBuffer(kind packetio.BufferPacketType, _ uint32) io.ReadWriteCloser {
 		return attrBuffer{b}
 	}
 	b.SetLimitSize(rtpBufferBytes)
-	return rtpBuffer{attrBuffer{b}}
-}
-
-// rtpBuffer is the buffer of an SRTP stream. Pion drops a packet that does not
-// fit without a word (srtp's ReadStreamSRTP ignores ErrFull); this counts it,
-// as reason "buffer": the track's reader fell behind its publisher.
-type rtpBuffer struct{ attrBuffer }
-
-func (b rtpBuffer) Write(p []byte) (int, error) { return countFull(b.Buffer.Write(p, nil)) }
-
-func (b rtpBuffer) WriteWithAttributes(p []byte, a packetio.Attributes) (int, error) {
-	return countFull(b.Buffer.Write(p, a))
+	return &rtpBuffer{attrBuffer: attrBuffer{b}}
 }
 
 func countFull(n int, err error) (int, error) {

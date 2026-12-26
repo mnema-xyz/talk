@@ -46,7 +46,7 @@ func TestPushWithoutPreviewNeverCarriesTheText(t *testing.T) {
 		{"fr", false, "Neue Nachricht"},
 	} {
 		n.Mention = c.mention
-		raw, err := build(n, c.locale, false).encode()
+		raw, err := build(n, c.locale, false).encode(uuid.Nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,9 +135,20 @@ func TestPushTextIsCleanedAndBounded(t *testing.T) {
 	if utf8.RuneCountInString(p.Body) > maxPreviewRunes || !strings.HasSuffix(p.Body, "…") || !strings.HasPrefix(p.Body, "line one line two ä") {
 		t.Fatalf("body %q (%d runes)", p.Body, utf8.RuneCountInString(p.Body))
 	}
-	raw, _ := p.encode()
+	raw, _ := p.encode(uuid.Nil)
 	if len(raw) > 1500 {
 		t.Fatalf("payload of %d bytes", len(raw))
+	}
+}
+
+// The service worker shows a push only to the account it names, so none may leave without it.
+func TestEveryPushNamesTheAccountItIsFor(t *testing.T) {
+	to := uuid.MustParse("99999999-9999-4999-8999-999999999999")
+	for name, p := range map[string]Payload{"message": build(notice(), "en", true), "test": testPayload("en", "x", time.UnixMilli(5)), "reminder": buildDirect(Direct{Kind: DirectReminder}, "en", true, 5)} {
+		raw, err := p.encode(to)
+		if err != nil || !strings.Contains(string(raw), `"user_id":"`+to.String()+`"`) {
+			t.Errorf("%s: %s, %v", name, raw, err)
+		}
 	}
 }
 
@@ -175,7 +186,7 @@ func TestPushGroupLineHidesSpoilersToo(t *testing.T) {
 func TestPushCarriesTheChannelSlugForTheClickAddress(t *testing.T) {
 	n := notice()
 	n.ChannelSlug = "general"
-	raw, err := build(n, "en", true).encode()
+	raw, err := build(n, "en", true).encode(uuid.Nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +194,7 @@ func TestPushCarriesTheChannelSlugForTheClickAddress(t *testing.T) {
 		t.Fatalf("payload %s lacks the slug", raw)
 	}
 	n.ChannelSlug = ""
-	raw, err = build(n, "en", true).encode()
+	raw, err = build(n, "en", true).encode(uuid.Nil)
 	if err != nil || strings.Contains(string(raw), "channel_slug") {
 		t.Fatalf("a conversation has no slug: %s, %v", raw, err)
 	}

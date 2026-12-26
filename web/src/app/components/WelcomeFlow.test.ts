@@ -8,6 +8,8 @@ import WelcomeFlow from './WelcomeFlow.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { i18nPlugin, setLocale } from '../../i18n'
+import * as webPush from '../../shared/lib/webPush'
+import { applyPushConfig, resetNotifyPreview } from '../../shared/lib/notifyPreview'
 import { tooltip } from '../../directives/tooltip'
 import { channelFixture, userFixture } from '../../test-fixtures.fixture'
 
@@ -69,7 +71,10 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/')
   useChatStore().notificationPermission = 'default'
 })
-afterEach(() => { document.body.innerHTML = '' })
+afterEach(() => {
+  document.body.innerHTML = ''
+  vi.restoreAllMocks()
+})
 
 describe('WelcomeFlow with a single step', () => {
   it('shows no "Step 1 of 1" counter', async () => {
@@ -110,6 +115,35 @@ describe('WelcomeFlow on a first run', () => {
     expect(saved()).toEqual([{ welcome_done: true }])
     expect(window.location.pathname).toBe(`/c/${START.id}`)
     w.unmount()
+  })
+
+  it('promises notifications for a closed app only where push can be turned on', async () => {
+    account()
+    const text = async () => {
+      const w = await flow()
+      for (const id of ['welcome-next', 'welcome-skip']) await click(id)
+      const shown = document.querySelector('[data-testid="welcome-notifications"]')?.textContent
+      w.unmount()
+      return shown
+    }
+    expect(await text()).toContain('while Mnema Talk runs in the background')
+    vi.spyOn(webPush, 'pushAvailability').mockReturnValue('ready')
+    applyPushConfig({ enabled: true, preview: true, preview_allowed: true })
+    expect(await text()).toContain('even while Mnema Talk is closed')
+    resetNotifyPreview()
+  })
+
+  it('turns push on with the same yes, and does not wait for it', async () => {
+    account()
+    vi.spyOn(webPush, 'pushAvailability').mockReturnValue('ready')
+    const enable = vi.spyOn(webPush, 'enablePush').mockReturnValue(new Promise(() => {}))
+    applyPushConfig({ enabled: true, preview: true, preview_allowed: true })
+    vi.spyOn(useChatStore(), 'requestNotificationPermission').mockResolvedValue('granted')
+    await flow()
+    for (const id of ['welcome-next', 'welcome-skip', 'welcome-enable']) await click(id)
+    expect(enable).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    resetNotifyPreview()
   })
 
   it('asks for notification permission once on a double click and moves on when it throws', async () => {

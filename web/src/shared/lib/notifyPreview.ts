@@ -9,26 +9,35 @@ import { decodePushConfig, type PushConfig } from '../../types/rest'
  */
 export const notifyShowsText = ref(false)
 
+/** Whether the operator has Web Push on: what the same answer says. False until it is known. */
+export const pushOffered = ref(false)
+
 // Counts every change of the setting, so an older answer never overwrites a newer one.
 let generation = 0
 
-export function applyPushConfig(config: Pick<PushConfig, 'preview' | 'preview_allowed'>) {
+type PushAnswer = Pick<PushConfig, 'enabled' | 'preview' | 'preview_allowed'>
+
+function show(config: PushAnswer | null) {
+  notifyShowsText.value = config?.preview === true && config.preview_allowed === true
+  pushOffered.value = config?.enabled === true
+}
+
+export function applyPushConfig(config: PushAnswer) {
   generation++
-  notifyShowsText.value = config.preview === true && config.preview_allowed === true
+  show(config)
 }
 
 /** Hides the text again, e.g. when the account signs out, until the next account's answer is known. */
 export function resetNotifyPreview() {
   generation++
-  notifyShowsText.value = false
+  show(null)
 }
 
 export async function loadNotifyPreview() {
   const mine = ++generation
-  let shows = false
+  let config: PushConfig | null = null
   try {
-    const config = await api('/api/push/config', { decode: decodePushConfig })
-    shows = config.preview === true && config.preview_allowed === true
-  } catch { /* the text stays hidden */ }
-  if (mine === generation) notifyShowsText.value = shows
+    config = await api('/api/push/config', { decode: decodePushConfig })
+  } catch { /* the text stays hidden, and push is not offered */ }
+  if (mine === generation) show(config)
 }

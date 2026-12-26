@@ -877,8 +877,10 @@
     "all": "Alle Nachrichten",
     "mentions": "Nur Erwähnungen",
     "mute": "Stumm",
-    "hintTitle": "Desktop-Benachrichtigungen",
+    "hintTitle": "Benachrichtigungen",
     "hintBody": "Lass dich über neue Nachrichten informieren, wenn Mnema Talk im Hintergrund läuft.",
+    "hintBodyPush": "Lass dich auf diesem Gerät über neue Nachrichten benachrichtigen, auch wenn Mnema Talk geschlossen ist.",
+    "pushMissing": "Dieses Gerät benachrichtigt dich nicht, wenn Mnema Talk geschlossen ist.",
     "enable": "Aktivieren",
     "notNow": "Nicht jetzt",
     "granted": "Benachrichtigungen sind aktiviert.",
@@ -930,7 +932,8 @@
     },
     "notifications": {
       "title": "Immer auf dem Laufenden",
-      "body": "Erhalte eine Desktop-Benachrichtigung bei neuen Nachrichten, während Mnema Talk im Hintergrund läuft. Du kannst das jederzeit pro Kanal ändern."
+      "body": "Erhalte eine Desktop-Benachrichtigung bei neuen Nachrichten, während Mnema Talk im Hintergrund läuft. Du kannst das jederzeit pro Kanal ändern.",
+      "bodyPush": "Lass dich auf diesem Gerät über neue Nachrichten benachrichtigen, auch wenn Mnema Talk geschlossen ist. Du kannst das jederzeit pro Kanal ändern."
     }
   },
   "skip": {
@@ -1380,6 +1383,11 @@
     "talkEnded": "Dieser Talk ist beendet.",
     "roomFull": "Dieser Talk ist voll. Versuche es erneut, sobald jemand den Talk verlässt.",
     "connectionLost": "Die Medienverbindung zum Talk ist abgebrochen. Tritt erneut bei, um fortzufahren.",
+    "backMuted": "Du bist jetzt stummgeschaltet.",
+    "backCameraOff": "Deine Kamera ist aus.",
+    "backScreenEnded": "Deine Bildschirmübertragung ist beendet.",
+    "backAfterMinutes": "Die Verbindung zum Talk war einige Minuten unterbrochen.",
+    "goneLong": "Die Verbindung zum Talk war lange weg. Tritt erneut bei, um fortzufahren.",
     "noMediaConnection": "Keine Medienverbindung. Dein Netzwerk blockiert vermutlich UDP zum Server, oder er ist von außen nicht erreichbar. Probiere ein anderes Netzwerk oder frage die Betreiberin oder den Betreiber des Servers.",
     "noMediaConnectionRelay": "Keine Medienverbindung. Dein Netzwerk blockiert vermutlich auch das Relay. Probiere ein anderes Netzwerk, schalte ein VPN aus oder frage die Betreiberin oder den Betreiber des Servers.",
     "mediaUnavailable": "Der Talk konnte keine Medienverbindung aufbauen. Lade die Seite neu oder starte die App neu und tritt dann wieder bei.",
@@ -1629,6 +1637,8 @@
       "builtinTurnTitle": "Integriertes Relay (TURN):",
       "builtinTurn": " Mitglieder in restriktiven Netzwerken erreichen Sprache und Video über ein Relay, das innerhalb dieses Servers läuft. Es ist Teil dieses Servers und wird vom Betreiber dieser Instanz betrieben, nicht von einem Dritten, und leitet Medien ausschließlich an den eigenen Medienserver des Servers weiter. Das Relay sieht Ihre IP-Adresse und den Port und leitet die verschlüsselten Medien (DTLS-SRTP) weiter, die es nicht lesen kann. Es verwendet kurzlebige, an Ihr Konto gebundene Zugangsdaten und speichert nichts dauerhaft: Es führt nur betriebliche Zähler (aktive Sitzungen, abgewiesene Versuche, Datenmengen) ohne IP-Adressen oder Kontonamen und schreibt IP-Adressen und Konto-IDs nur dann ins Protokoll, wenn der Betreiber die Debug-Protokollierung einschaltet. Zweck und Rechtsgrundlage entsprechen dem oben beschriebenen Sprachdienst (Vertrag, Art. 6 Abs. 1 lit. b DSGVO).",
       "noStun": "Es werden keine externen STUN- oder TURN-Server von Drittanbietern verwendet.",
+      "pushTitle": "Push-Benachrichtigungen:",
+      "push": " Wenn Sie Push auf einem Gerät einschalten, sendet der Server Benachrichtigungen verschlüsselt über den Push-Dienst Ihres Browsers, zum Beispiel von Google, Mozilla, Apple oder Microsoft (USA). Der Dienst erfährt, an welches Gerät, wann und in welcher Größe etwas gesendet wurde und, an einer Kennung, welche Benachrichtigungen zum selben Gespräch gehören, aber nicht den Inhalt. Dieser Server speichert dafür die Push-Adresse und den Namen des Geräts (Browser und Betriebssystem), bis Sie Push ausschalten oder sich abmelden, längstens bis zum Ende der Sitzung. Sie können Push jederzeit in den Einstellungen ausschalten.",
       "updateCheckTitle": "Update-Prüfung:",
       "updateCheck": " Der Server fragt etwa alle 30 Minuten bei GitHub (api.github.com, GitHub Inc., USA) nach, ob eine neue Version von Mnema Talk erschienen ist. Dabei sieht GitHub nur die IP-Adresse des Servers; Daten von Nutzerinnen und Nutzern werden nicht übertragen. Der Betreiber kann die Prüfung abschalten.",
       "dataHeading": "Kategorien & Speicherdauer",

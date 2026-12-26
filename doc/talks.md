@@ -78,6 +78,8 @@ again, neither takes it back by itself nor brings its old microphone setting wit
 knows from an id that every join leaves in `localStorage`; a browser that cannot store it does not come back by itself.
 A call that went on on another device is not known to the tab: opened again within the 30 seconds, it takes the call back.
 
+A call that comes back by itself is decided by how long the server was gone, as far as the page can tell (`AS_IT_WAS_MS` is two minutes and `TAKE_UP_MS` is ten, in `web/src/talk/composables/webrtc/returnCall.ts`). Up to two minutes it comes back as it was, camera and screen share included. After two minutes, and until ten, the microphone is muted and the camera and the screen share end, and the member is told; someone already muted stays muted, and push to talk stays push to talk. After ten minutes, or when the clock was set back, the call ends and a notice stays up, with Join. Two gaps with no answer from the server between them add up; an answer between them starts the count again. A join that waited because the socket was down, a lobby included, counts from the moment it began to wait. Joining again never starts the camera or a screen share.
+
 ## Start a Talk from a direct message
 
 A conversation has no call of its own. In the header of a direct message

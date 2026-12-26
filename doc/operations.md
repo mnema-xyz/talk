@@ -576,7 +576,8 @@ two-factor sign-in again: reset them in Admin > Members or with
 
 Mnema Talk is an installable web app (manifest, icons and a service worker at
 `/sw.js`). Members can install it from the browser (*Settings* > *Push & app*) and turn on push notifications per device, so they hear about
-messages while the app is closed. On iPhone and iPad this works for the
+messages while the app is closed. A yes to notifications in the welcome steps
+or in the hint above the messages turns push on for that device too. On iPhone and iPad this works for the
 installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
 
 - **Who is notified.** For each new message, every member with a subscribed
@@ -622,7 +623,14 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   of the message (140 characters) only if the member keeps "Show message text"
   on and `PUSH_PREVIEWS` is `user`. The payload is encrypted for the member's
   browser (RFC 8291, `aes128gcm`), so Google, Mozilla, Apple or Microsoft's push
-  service sees only that something was sent, to which device, and its size.
+  service learns to which device, when and at what size something was sent, and,
+  by a mark, which notifications belong to the same conversation, but not the
+  content.
+  It also names the account it is for: the service worker shows a push only
+  while that account is signed in in the browser. The page notes that in the
+  browser (cache `mnema-device`), so it also holds after a sign-out while the
+  server could not be reached. Where the page has not noted it yet, right after
+  an update, the worker asks `/api/auth/me`; without an answer nothing is shown.
   The page does not show its own notification while push is on and the tab is
   in the background, so nothing is shown twice.
 - **The key.** The server generates a VAPID key pair (P-256) on first start
@@ -632,7 +640,8 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   half. Whoever can read the database can read all messages anyway; the key
   adds nothing to that. If the key row is lost or replaced, all browsers keep
   their subscription but the push services refuse the server (403) and the
-  subscriptions are removed after ten failures; members turn push on again.
+  subscriptions are removed after ten failures; push comes back with the
+  member's next sign-in on that browser, or when they turn it on again.
 - **Outgoing requests.** The server posts only to the address a browser
   registered for itself, and only after checking it twice: at registration it
   must be an `https://` URL on port 443 whose host is not a private, loopback,
@@ -648,12 +657,22 @@ installed app only (iOS 16.4 or newer: Share > Add to Home Screen).
   pushes at once and is deleted within a minute. A session signed out for
   inactivity, or from "Where you are signed in", loses its devices in the same
   step.
+  The browser remembers, per account, that the member turned push on or off
+  there (local storage, `mnema.push.<account id>`). When the same account signs
+  in again on that browser or changes its password there, or the app opens and
+  the browser has lost its subscription, the web app registers the device again
+  by itself. It never does so for another account, after push was turned off on
+  that device, or without the browser's permission. A device taken off the list
+  from elsewhere stays off until the next sign-in on it. A member whose device
+  allows notifications but has no push sees that above the messages, with a
+  button to turn it on, until they do or say "Not now" on that device.
 - **Housekeeping.** A push service answering 404 or 410 removes the device at
   once; any other refusal (4xx) counts, and ten in a row remove it. A push
   service that is in trouble (429, 5xx or no answer) counts at most once a
   day per device, so an outage of some days costs nobody the subscription. An
   account has at most 10 devices. Deleting a member removes theirs. Signing out
-  in the browser removes that browser's device first; registering the same
+  in the browser ends its subscription there and with the session the server's
+  entry; registering the same
   browser under another account moves it. An endpoint held by another account
   moves only when the request carries that subscription's stored keys;
   otherwise it answers 409 and the old owner keeps it.
@@ -1723,7 +1742,7 @@ Counters only go up (use `rate()` or `increase()`); gauges are current values.
 | `mnema_sfu_bandwidth_estimate_reports_total{range}` | counter | Bandwidth estimates taken for viewers whose layer of a screen share or camera the server chooses, by range (`lt0.5m` ... `ge16m`, bits per second); `rate()` per range shows how the downlinks are distributed. |
 | `mnema_sfu_bandwidth_layer_moves_total` | counter | Moves to a lower layer caused by the bandwidth estimate (those caused by loss, round trip time or keyframe requests are only in the layer switch counters). |
 | `mnema_sfu_ice_transitions_total{state}` | counter | `connected`, `failed`, `disconnected` ICE transitions. A rising `failed` share means clients cannot reach the UDP port or TURN. |
-| `mnema_sfu_ingress_dropped_total{reason}` | counter | Publisher packets dropped on the way in: `rate` (a sender above its budget), `closed` (the peer was already closing), `buffer` (the track's receive buffer was full: the SFU read the track slower than its publisher sent it, a sign of a CPU too slow for the Talk) or `mux` (the same in front of a connection's DTLS and SRTP layers, so it also counts RTCP and DTLS packets of any member); `rtcp_ssrcs` counts media connections closed because their RTCP named too many SSRCs nothing reads, and `senders` media connections renewed because the SFU made more than 32 768 senders on them (the member reconnects and resumes the call by itself; see SECURITY.md, media connection limits). |
+| `mnema_sfu_ingress_dropped_total{reason}` | counter | Publisher packets dropped on the way in: `rate` (a sender above its budget), `closed` (the peer was already closing), `buffer` (the track's receive buffer was full: the SFU read the track slower than its publisher sent it, a sign of a CPU too slow for the Talk), `mux` (the same in front of a connection's DTLS and SRTP layers, so it also counts RTCP and DTLS packets of any member) or `late` (sound that waited in the server for more than a second, video for more than a second and a half: a server that was held up or is too slow for the Talk drops it, so that the listeners hear what is said now); `rtcp_ssrcs` counts media connections closed because their RTCP named too many SSRCs nothing reads, and `senders` media connections renewed because the SFU made more than 32 768 senders on them (the member reconnects and resumes the call by itself; see SECURITY.md, media connection limits). |
 | `mnema_sfu_peer_joins_total` | counter | Media connections created. |
 | `mnema_turn_events_total{event}` | counter | The built-in TURN relay: `allocation`, `relay_opened` and the refused attempts `auth_failed`, `forbidden`, `rate_limited`, `quota_user`, `quota_total`, `peer_denied`, `packet_blocked`, `throttled`. A steady climb of `peer_denied` or `packet_blocked` means someone is probing the relay; it cannot get anywhere. |
 | `mnema_turn_allocations` | gauge | Sessions relayed by the built-in TURN relay right now. |

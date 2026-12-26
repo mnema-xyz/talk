@@ -4,9 +4,9 @@ const reply = vi.hoisted(() => ({ pending: [] as Array<(v: unknown) => void> }))
 vi.mock('./api', () => ({ api: vi.fn(() => new Promise(resolve => { reply.pending.push(resolve) })) }))
 vi.mock('../../types/rest', () => ({ decodePushConfig: (v: unknown) => v }))
 
-import { applyPushConfig, loadNotifyPreview, notifyShowsText, resetNotifyPreview } from './notifyPreview'
+import { applyPushConfig, loadNotifyPreview, notifyShowsText, pushOffered, resetNotifyPreview } from './notifyPreview'
 
-const on = { preview: true, preview_allowed: true }
+const on = { enabled: true, preview: true, preview_allowed: true }
 
 beforeEach(() => {
   reply.pending = []
@@ -22,7 +22,7 @@ describe('notify preview', () => {
   })
   it('lets a newer choice win over an older answer still in flight', async () => {
     const loading = loadNotifyPreview()
-    applyPushConfig({ preview: false, preview_allowed: true })
+    applyPushConfig({ enabled: true, preview: false, preview_allowed: true })
     reply.pending[0]?.(on)
     await loading
     expect(notifyShowsText.value).toBe(false)
@@ -39,5 +39,17 @@ describe('notify preview', () => {
     reply.pending[0]?.(on)
     await loading
     expect(notifyShowsText.value).toBe(true)
+  })
+  it('says whether the operator offers push, and forgets it with the account', async () => {
+    const loading = loadNotifyPreview()
+    expect(pushOffered.value).toBe(false)
+    reply.pending[0]?.({ ...on, preview: false })
+    await loading
+    expect(pushOffered.value).toBe(true)
+    applyPushConfig({ ...on, enabled: false })
+    expect(pushOffered.value).toBe(false)
+    applyPushConfig(on)
+    resetNotifyPreview()
+    expect(pushOffered.value).toBe(false)
   })
 })

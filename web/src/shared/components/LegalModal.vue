@@ -176,6 +176,10 @@ onMounted(() => {
           </p>
         </div>
 
+        <p class="text-xs" data-testid="legal-push">
+          <strong class="text-mnema-text">{{ $t('legal.privacy.pushTitle') }}</strong>{{ $t('legal.privacy.push') }}
+        </p>
+
         <!-- Outbound connection of the server itself -->
         <p v-if="updateCheck" class="text-xs" data-testid="legal-update-check">
           <strong class="text-mnema-text">{{ $t('legal.privacy.updateCheckTitle') }}</strong>{{ $t('legal.privacy.updateCheck') }}

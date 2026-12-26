@@ -20,10 +20,7 @@ export const useAuthStore = defineStore('auth', () => {
   // Remove the token kept by earlier versions of the app.
   try {
     localStorage.removeItem('mnema_token')
-  } catch (error) {
-    void error
-    // storage unavailable
-  }
+  } catch { /* storage unavailable */ }
 
   async function uploadAvatar(file: File) {
     const session = core.sessionSnapshot()
@@ -72,6 +69,8 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     isAuthenticated,
     isAdmin,
+    account: core.account,
+    newSessions: core.newSessions,
     checkAuth: actions.checkAuth,
     changeLocale,
     login: actions.login,

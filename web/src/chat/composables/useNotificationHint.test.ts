@@ -5,9 +5,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { effectScope } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import { useNotificationHint } from './useNotificationHint'
+import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useToastStore } from '../../stores/toast'
 import { useOnboardingStore } from '../../stores/onboarding'
+import * as webPush from '../../shared/lib/webPush'
+import { applyPushConfig, resetNotifyPreview } from '../../shared/lib/notifyPreview'
+import { pushMissing } from '../../shared/lib/pushKeep'
+import { userFixture } from '../../test-fixtures.fixture'
 import { setLocale } from '../../i18n'
 
 vi.mock('../../shared/lib/api', async (importOriginal) => ({
@@ -94,9 +99,69 @@ describe('useNotificationHint', () => {
     expect(success).toHaveBeenCalled()
     expect(h.showNotifHint.value).toBe(false)
 
+    useOnboardingStore().state = record()
     ask.mockResolvedValueOnce('denied')
     await h.enableNotifications()
     expect(error).toHaveBeenCalled()
+  })
+
+  it('says what a yes brings: also a closed app where push can be turned on', () => {
+    const h = setup()
+    expect(h.notifHintBody.value).toBe('notifications.hintBody')
+    vi.spyOn(webPush, 'pushAvailability').mockReturnValue('ready')
+    applyPushConfig({ enabled: true, preview: true, preview_allowed: true })
+    expect(h.notifHintBody.value).toBe('notifications.hintBodyPush')
+    resetNotifyPreview()
+  })
+
+  it('turns push on with the same yes', async () => {
+    vi.spyOn(webPush, 'pushAvailability').mockReturnValue('ready')
+    const enable = vi.spyOn(webPush, 'enablePush').mockResolvedValue('enabled')
+    applyPushConfig({ enabled: true, preview: true, preview_allowed: true })
+    vi.spyOn(chat, 'requestNotificationPermission').mockResolvedValue('granted')
+    useAuthStore().user = userFixture()
+    await setup().enableNotifications()
+    await vi.waitFor(() => expect(enable).toHaveBeenCalledTimes(1))
+    resetNotifyPreview()
+  })
+
+  describe('while notifications are allowed but push is off on this device', () => {
+    beforeEach(() => {
+      chat.notificationPermission = 'granted'
+      useAuthStore().user = userFixture({ id: 'me' })
+      pushMissing.value = true
+    })
+    afterEach(() => { pushMissing.value = false })
+
+    it('says so, and not next to a Talk or over the welcome flow', () => {
+      const h = setup()
+      expect(h.showNotifHint.value).toBe(true)
+      expect(h.notifHintBody.value).toBe('notifications.pushMissing')
+      useOnboardingStore().welcomeOpen = true
+      expect(h.showNotifHint.value).toBe(false)
+      useOnboardingStore().welcomeOpen = false
+      scope?.stop()
+      expect(setup(true).showNotifHint.value).toBe(false)
+    })
+
+    it('turns push on without asking the browser again', async () => {
+      const ask = vi.spyOn(chat, 'requestNotificationPermission')
+      const enable = vi.spyOn(webPush, 'enablePush').mockResolvedValue('enabled')
+      vi.spyOn(webPush, 'loadConfig').mockResolvedValue({ enabled: true, public_key: 'AQID', preview: true, preview_allowed: true, max_devices: 10 })
+      const h = setup()
+      await h.enableNotifications()
+      expect(enable).toHaveBeenCalledTimes(1)
+      expect(ask).not.toHaveBeenCalled()
+      expect(h.showNotifHint.value).toBe(false)
+    })
+
+    it('remembers a "not now" on this device, not on the account', async () => {
+      const h = setup()
+      await h.dismissNotifHint()
+      expect(h.showNotifHint.value).toBe(false)
+      expect(localStorage.getItem('mnema.push.me')).toBe('off')
+      expect(puts).toEqual([])
+    })
   })
 
   it('builds the level menu with the stored setting ticked and a mute submenu', () => {

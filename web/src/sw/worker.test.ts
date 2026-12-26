@@ -79,7 +79,9 @@ describe('the service worker', () => {
   })
 
   it('hands pushes, clicks and subscription changes to the push handlers', async () => {
-    const { scope, listeners, raw } = fakeScope()
+    const { scope, listeners, raw, caches } = fakeScope()
+    const me = '99999999-9999-4999-8999-999999999999'
+    await (await caches.open('mnema-device')).put('/device-account', Response.json({ id: me, push: true }))
     const openWindow = vi.fn(async () => null)
     const shown: string[] = []
     Object.assign(raw, {
@@ -89,7 +91,7 @@ describe('the service worker', () => {
     installWorker(scope, config)
 
     const push = waitEvent()
-    listeners.get('push')!({ ...push.event, data: { json: () => ({ v: 1, type: 'test', title: 'Mnema Talk', body: 'hi', tag: 'test' }) } } as never)
+    listeners.get('push')!({ ...push.event, data: { json: () => ({ v: 1, user_id: me, type: 'test', title: 'Mnema Talk', body: 'hi', tag: 'test' }) } } as never)
     await push.done()
     expect(shown).toEqual(['Mnema Talk'])
 

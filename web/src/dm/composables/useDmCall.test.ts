@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useChatStore } from '../../stores/chat'
 import { useVoiceStore } from '../../stores/voice'
 import { useDmCallsStore } from '../../stores/dmCalls'
+import { usePermissionsStore } from '../../stores/permissions'
 import { fixtureId } from '../../test-fixtures.fixture'
 import { useDmCall } from './useDmCall'
 
@@ -53,5 +54,32 @@ describe('leaving a group conversation', () => {
     inCall(null)
     await useDmCall().leaveConversation({ id: conversation })
     expect(order).toEqual(['leave conversation'])
+  })
+})
+
+describe('joining a call answered at once', () => {
+  function setup(permissionsKnown: boolean) {
+    const chat = useChatStore()
+    chat.uncategorized = [{ id: talk, type: 'voice', name: 'Talk 1' }] as never
+    const permissions = usePermissionsStore()
+    const load = vi.spyOn(permissions, 'load').mockImplementation(async () => {
+      permissions.info = { permissions: 0, channels: [], role_ids: [], top_position: 0 } as never
+    })
+    if (permissionsKnown) permissions.info = { permissions: 0, channels: [{ channel_id: talk, permissions: 1 }], role_ids: [], top_position: 0 } as never
+    vi.spyOn(chat, 'fetchChannels').mockResolvedValue(undefined as never)
+    vi.spyOn(chat, 'selectChannel').mockResolvedValue(undefined as never)
+    return load
+  }
+
+  it('waits for the permissions of a Talk that is already in the channel list', async () => {
+    const load = setup(false)
+    expect(await useDmCall().join(talk)).toBe(true)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not wait when the permissions already know the Talk', async () => {
+    const load = setup(true)
+    expect(await useDmCall().join(talk)).toBe(true)
+    expect(load).not.toHaveBeenCalled()
   })
 })

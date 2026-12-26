@@ -5,7 +5,6 @@ import (
 	"io"
 	"log/slog"
 	"sync/atomic"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v3/internal/metrics"
@@ -302,11 +301,19 @@ func (r *Room) forward(remote rtpReader, local rtpWriter, key string, info *Trac
 	buf := make([]byte, 1500)
 	rtpPkt := &rtp.Packet{}
 	limit := newIngressBucket(info.Kind)
+	queue := info.publisher.mediaQueue(info.ssrc)
+	late := newLateGate(info.Kind)
 	for {
 		n, _, err := remote.Read(buf)
 		if err != nil {
 			r.removeTrack(key, info)
 			return
+		}
+		// Before the rate limit: what waited is read in one go, and must not use
+		// up what the fresh packets behind it need.
+		if late.refuses(queue.lastWait()) {
+			info.droppedLate()
+			continue
 		}
 		if !admitIngress(limit, n, info) || !parseForwardPacket(buf, n, rtpPkt) {
 			continue
@@ -346,20 +353,6 @@ func isLoggedWriteError(err error, info *TrackInfo) bool {
 		return false
 	}
 	return info.writeErrLogged.CompareAndSwap(false, true)
-}
-
-// admitIngress applies the publisher's rate limit to an n-byte packet and
-// reports whether it may be forwarded.
-func admitIngress(limit *ingressBucket, n int, info *TrackInfo) bool {
-	verdict := limit.admit(n, time.Now())
-	if verdict == ingressOK {
-		return true
-	}
-	metrics.SFUIngressDropped.With("rate").Inc()
-	if verdict == ingressAbusive {
-		ingressAbuse(info)
-	}
-	return false
 }
 
 // packetVerdict is what to do with a packet after the publisher checks.

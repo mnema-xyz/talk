@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { notificationOptions, onNotificationClick, onPush, onSubscriptionChange, openTarget, parsePush } from './push'
 import type { ClientLike, PushScope } from './push'
+import { MemoryCaches } from './cacheStorage.fixture'
+
+const ME = '99999999-9999-4999-8999-999999999999'
+const OTHER = '88888888-8888-4888-8888-888888888888'
 
 const CHANNEL = '11111111-1111-4111-8111-111111111111'
 const MESSAGE = '22222222-2222-4222-8222-222222222222'
@@ -8,7 +12,7 @@ const ROOT = '33333333-3333-4333-8333-333333333333'
 const EVENT = '44444444-4444-4444-8444-444444444444'
 
 const payload = (over: Record<string, unknown> = {}) => ({
-  v: 1, type: 'message', title: 'Alice (#general)', body: 'Hello', tag: CHANNEL, ts: 1_700_000_000_000,
+  v: 1, user_id: ME, type: 'message', title: 'Alice (#general)', body: 'Hello', tag: CHANNEL, ts: 1_700_000_000_000,
   channel_id: CHANNEL, message_id: MESSAGE, mention: false, ...over,
 })
 
@@ -16,10 +20,20 @@ function client(visibilityState: string) {
   return { visibilityState, focus: vi.fn(async () => {}), postMessage: vi.fn<(message: unknown) => void>() } satisfies ClientLike
 }
 
-function scope(options: { windows?: ClientLike[], waiting?: number, userAgent?: string } = {}) {
+/** The note the page leaves about who is signed in; null: none yet. */
+type Note = { id: string | null, push: boolean } | null
+
+function noted(note: Note): CacheStorage {
+  const caches = new MemoryCaches()
+  if (note) void caches.open('mnema-device').then(c => c.put('/device-account', new Response(JSON.stringify(note))))
+  return caches.asStorage()
+}
+
+function scope(options: { windows?: ClientLike[], waiting?: number, userAgent?: string, note?: Note } = {}) {
   const shown: Array<{ title: string, options: Record<string, unknown>, closed?: boolean }> = []
   const nav = { setAppBadge: vi.fn(async () => {}), clearAppBadge: vi.fn(async () => {}) }
   const subscribe = vi.fn(async () => ({ toJSON: () => ({ endpoint: 'https://push.example/new', keys: { p256dh: 'PUB', auth: 'SECRET' } }) }))
+  const unsubscribe = vi.fn(async () => true)
   const fetch = vi.fn(async () => new Response(null, { status: 201 }))
   const s: PushScope = {
     registration: {
@@ -28,13 +42,14 @@ function scope(options: { windows?: ClientLike[], waiting?: number, userAgent?: 
         if (filter?.tag) return shown.filter(n => n.options['tag'] === filter.tag).map(n => ({ close: () => { n.closed = true } }))
         return Array.from({ length: options.waiting ?? shown.length }, () => ({ close: () => {} }))
       },
-      pushManager: { subscribe },
+      pushManager: { subscribe, getSubscription: async () => ({ unsubscribe }) },
     },
+    caches: noted(options.note === undefined ? { id: ME, push: true } : options.note),
     clients: { matchAll: async () => options.windows ?? [], openWindow: vi.fn(async () => null) },
     navigator: { ...nav, ...(options.userAgent === undefined ? {} : { userAgent: options.userAgent }) },
     fetch,
   }
-  return { scope: s, shown, nav: s.navigator as typeof nav, subscribe, fetch }
+  return { scope: s, shown, nav: s.navigator as typeof nav, subscribe, unsubscribe, fetch }
 }
 
 const event = (data: unknown) => ({ data: data === null ? null : { json: () => data }, waitUntil: vi.fn() })
@@ -42,7 +57,7 @@ const event = (data: unknown) => ({ data: data === null ? null : { json: () => d
 describe('reading a push', () => {
   it('accepts the server payload and normalises the ids', () => {
     expect(parsePush(payload({ parent_id: ROOT.toUpperCase(), mention: true }))).toEqual({
-      type: 'message', title: 'Alice (#general)', body: 'Hello', tag: CHANNEL, timestamp: 1_700_000_000_000,
+      userId: ME, type: 'message', title: 'Alice (#general)', body: 'Hello', tag: CHANNEL, timestamp: 1_700_000_000_000,
       channelId: CHANNEL, channelSlug: null, messageId: MESSAGE, parentId: ROOT, eventId: null, mention: true,
     })
   })
@@ -145,6 +160,53 @@ describe('a push arrives', () => {
   })
 })
 
+describe('whose push it is', () => {
+  it.each<[string, Note]>([['nobody is signed in', { id: null, push: false }], ['somebody else without push is signed in', { id: OTHER, push: false }]])('shows nothing while %s, and ends the leftover subscription', async (_who, note) => {
+    const { scope: s, shown, unsubscribe, fetch } = scope({ note })
+    for (const type of ['message', 'event', 'test']) await onPush(s, event(payload({ type })))
+    expect(shown).toEqual([])
+    expect(unsubscribe).toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled() // whatever the server believes
+  })
+
+  it('shows nothing of a push for somebody else, and leaves the push of who is signed in alone', async () => {
+    const { scope: s, shown, unsubscribe } = scope({ note: { id: OTHER, push: true } })
+    await onPush(s, event(payload()))
+    expect(shown).toEqual([])
+    expect(unsubscribe).not.toHaveBeenCalled()
+  })
+
+  it('on WebKit, which insists on a notification, shows an empty one and takes it back', async () => {
+    const { scope: s, shown } = scope({ note: { id: null, push: false }, userAgent: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko)' })
+    await onPush(s, event(payload()))
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toMatchObject({ title: 'Mnema Talk', closed: true, options: { body: '', silent: true, data: null } })
+  })
+
+  it('asks the server whose session it is while the page has left no note', async () => {
+    const answers: Array<[() => Promise<Response>, number]> = [
+      [async () => Response.json({ id: ME }), 1],
+      [async () => Response.json({ id: OTHER }), 0],
+      [async () => new Response(null, { status: 401 }), 0],
+      [async () => Response.json({ error: 'busy' }, { status: 503 }), 0],
+      [async () => { throw new TypeError('offline') }, 0],
+    ]
+    for (const [answer, count] of answers) {
+      const { scope: s, shown, fetch } = scope({ note: null })
+      fetch.mockImplementationOnce(answer)
+      await onPush(s, event(payload()))
+      expect(shown).toHaveLength(count)
+      expect(fetch).toHaveBeenCalledWith('/api/auth/me', expect.objectContaining({ credentials: 'same-origin' }))
+    }
+  })
+
+  it('says only that there is something when the push does not name its account', async () => {
+    const { scope: s, shown } = scope()
+    await onPush(s, event(payload({ user_id: undefined })))
+    expect(shown.map(n => [n.title, n.options['body'], n.options['data']])).toEqual([['Mnema Talk', '', null]])
+  })
+})
+
 describe('a notification is clicked', () => {
   const click = (data: unknown) => ({ notification: { data, close: vi.fn() }, waitUntil: vi.fn() })
 
@@ -216,6 +278,13 @@ describe('the browser replaces the subscription', () => {
     expect(url).toBe('/api/push/subscriptions')
     expect(init).toMatchObject({ method: 'POST', credentials: 'same-origin' })
     expect(JSON.parse(String(init.body))).toEqual({ endpoint: 'https://push.example/new', p256dh: 'PUB', auth: 'SECRET', label: '' })
+  })
+
+  it.each<[string, Note]>([['nobody is signed in', { id: null, push: false }], ['who is signed in has no push here', { id: OTHER, push: false }], ['it cannot be told', null]])('leaves it when %s: the server would file it under them', async (_who, note) => {
+    const { scope: s, subscribe, fetch } = scope({ note })
+    await onSubscriptionChange(s, { oldSubscription: { options: {} }, waitUntil: vi.fn() })
+    expect(subscribe).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('fails loudly when the server refuses the new subscription', async () => {

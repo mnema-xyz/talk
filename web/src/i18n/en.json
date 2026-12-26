@@ -877,8 +877,10 @@
     "all": "All messages",
     "mentions": "Mentions only",
     "mute": "Mute",
-    "hintTitle": "Desktop notifications",
+    "hintTitle": "Notifications",
     "hintBody": "Get told about new messages while Mnema Talk runs in the background.",
+    "hintBodyPush": "Get notified about new messages on this device, even while Mnema Talk is closed.",
+    "pushMissing": "This device doesn’t notify you while Mnema Talk is closed.",
     "enable": "Enable",
     "notNow": "Not now",
     "granted": "Notifications are enabled.",
@@ -930,7 +932,8 @@
     },
     "notifications": {
       "title": "Stay in the loop",
-      "body": "Get a desktop notification for new messages while Mnema Talk runs in the background. You can change this per channel at any time."
+      "body": "Get a desktop notification for new messages while Mnema Talk runs in the background. You can change this per channel at any time.",
+      "bodyPush": "Get notified about new messages on this device, even while Mnema Talk is closed. You can change this per channel at any time."
     }
   },
   "skip": {
@@ -1380,6 +1383,11 @@
     "talkEnded": "This Talk has ended.",
     "roomFull": "This Talk is full. Try again when someone leaves.",
     "connectionLost": "The media connection to the Talk was lost. Join again to continue.",
+    "backMuted": "You are muted now.",
+    "backCameraOff": "Your camera is off.",
+    "backScreenEnded": "Your screen share has ended.",
+    "backAfterMinutes": "The connection to the Talk was gone for a few minutes.",
+    "goneLong": "The connection to the Talk was gone for a long time. Join again to continue.",
     "noMediaConnection": "No media connection. Your network seems to block UDP to the server, or it is not reachable from outside. Try another network, or ask the server’s operator.",
     "noMediaConnectionRelay": "No media connection. Your network seems to block the relay as well. Try another network or turn off a VPN, or ask the server’s operator.",
     "mediaUnavailable": "The Talk could not set up its media connection. Reload the page or restart the app, then join again.",
@@ -1623,6 +1631,8 @@
       "stunTitle": "STUN servers:",
       "stunBefore": " To set up the voice connection, your browser asks the following STUN servers for your public address: ",
       "stunAfter": ". Your IP address is sent to the operator of each of these servers; no conversation or message content is transmitted.",
+      "pushTitle": "Push notifications:",
+      "push": " If you turn on push on a device, the server sends notifications, encrypted, through your browser’s push service, for example from Google, Mozilla, Apple or Microsoft (USA). The service learns to which device, when and at what size something was sent, and, by a mark, which notifications belong to the same conversation, but not the content. For this, this server stores the push address and the name of the device (browser and operating system) until you turn push off or sign out, at the latest until the session ends. You can turn push off in the settings at any time.",
       "updateCheckTitle": "Update check:",
       "updateCheck": " About every 30 minutes the server asks GitHub (api.github.com, GitHub Inc., USA) whether a new version of Mnema Talk was released. GitHub only sees the server’s IP address; no user data is sent. The operator can turn the check off.",
       "turnTitle": "External TURN servers:",

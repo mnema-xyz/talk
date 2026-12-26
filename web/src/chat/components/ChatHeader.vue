@@ -28,7 +28,7 @@ import { quoteValue } from '../lib/searchQuery'
 import { memberListShown, toggleMemberList } from '../../shared/lib/sideColumns'
 
 // The channel header (48px, aligned with the side columns; 40px in the Talk's
-// chat) and the desktop notification opt-in under it, shown until answered or dismissed.
+// chat) and the notification opt-in under it, shown until answered or dismissed.
 const props = defineProps({
   panel: { type: Boolean, default: false }
 })
@@ -77,7 +77,7 @@ const channelIcon = computed<Component>(() => {
   if (props.panel) return Volume2
   return isDm.value ? MessageCircle : Hash
 })
-const { showNotifHint, dismissNotifHint, enableNotifications, notificationMenuItems } = useNotificationHint(() => props.panel)
+const { showNotifHint, notifHintBody, notifHintBusy, dismissNotifHint, enableNotifications, notificationMenuItems } = useNotificationHint(() => props.panel)
 const firstRunShown = useFirstRunShown()
 
 function searchInChannel() {
@@ -268,35 +268,40 @@ function openNotificationMenu(e: MouseEvent) {
 
   <DmInfoDialog v-if="showInfo && dm" :dm="dm" @close="showInfo = false" />
 
-  <!-- Desktop notification opt-in: shown until answered or dismissed. A short
+  <!-- Notification opt-in: shown until answered or dismissed, and again while push
+       is off on a device that allows notifications. A short
        window keeps it to one line, its title, so the messages keep their room. -->
   <div
     v-if="showNotifHint"
-    class="px-4 py-2 border-b border-mnema-hairline bg-mnema-raised flex items-center gap-3 text-sm shrink-0"
+    class="px-4 py-2 border-b border-mnema-hairline bg-mnema-raised flex flex-wrap items-center gap-3 text-sm shrink-0"
     role="region"
     :aria-label="$t('notifications.hintTitle')"
   >
     <Bell class="w-4 h-4 text-mnema-accent shrink-0" />
-    <p class="min-w-0 flex-1 text-mnema-muted">
-      <span class="font-medium text-mnema-text">{{ $t('notifications.hintTitle') }}</span>
-      <span class="ml-2 [@media(max-height:40rem)]:hidden">{{ $t('notifications.hintBody') }}</span>
+    <p class="min-w-0 flex-1 basis-40 text-mnema-muted [@media(max-height:40rem)]:basis-0">
+      <span class="font-medium text-mnema-text">{{ $t('notifications.hintTitle') }}</span>{{ ' ' }}
+      <span class="ml-1 [@media(max-height:40rem)]:hidden">{{ $t(notifHintBody) }}</span>
     </p>
-    <button
-      type="button"
-      class="btn btn-primary btn-sm shrink-0"
-      @click="enableNotifications"
-    >
-      {{ $t('notifications.enable') }}
-    </button>
-    <button
-      type="button"
-      class="btn btn-icon btn-sm hover:text-mnema-text shrink-0"
-      :aria-label="$t('notifications.notNow')"
-      v-tooltip="$t('notifications.notNow')"
-      @click="dismissNotifHint"
-    >
-      <X class="w-4 h-4" />
-    </button>
+    <!-- Together, so that both move below the text where it has no room beside them -->
+    <div class="ml-auto flex shrink-0 items-center gap-3">
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        :disabled="notifHintBusy"
+        @click="enableNotifications"
+      >
+        {{ $t('notifications.enable') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-icon btn-sm hover:text-mnema-text"
+        :aria-label="$t('notifications.notNow')"
+        v-tooltip="$t('notifications.notNow')"
+        @click="dismissNotifHint"
+      >
+        <X class="w-4 h-4" />
+      </button>
+    </div>
   </div>
 
   <!-- One feature tip at a time, never next to the notification hint or the Owner's checklist -->

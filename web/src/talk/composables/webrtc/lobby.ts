@@ -7,6 +7,7 @@ import { navigate } from '../../../shared/lib/router'
 import type { ServerEventPayloads } from '../../../types/events'
 import type { Cx } from './state'
 import { tabId } from './joinMessage'
+import { allowReturn, stamp } from './returnCall'
 import { socketUp } from './socketGap'
 
 // Create-a-Talk lobbies. Joining a lobby seats nobody: the server opens a
@@ -82,8 +83,12 @@ export async function joinViaLobby(cx: Cx, lobbyId: string, join: (talkId: strin
   // A second lobby replaces the first: the first must not join anything when it is settled.
   cancelPendingLobby(cx)
   const generation = lobbyGeneration
-  // A request sent before the socket is up would be dropped: it waits.
-  if (!cx.chat.isConnected) await socketUp(cx)
+  // A request sent before the socket is up would be dropped: it waits. The wait has the same limit as any other return.
+  if (!cx.chat.isConnected) {
+    const asked = stamp()
+    await socketUp(cx)
+    if (generation !== lobbyGeneration || !allowReturn(cx, asked, true, () => { void join(lobbyId) })) return
+  }
   if (generation !== lobbyGeneration) return
   const talk = await openFromLobby(cx, lobbyId)
   if (!talk || generation !== lobbyGeneration) return

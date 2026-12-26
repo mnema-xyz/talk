@@ -135,6 +135,7 @@ describe('ordered HttpOnly cookie mutations', () => {
     const login = beginLogin(auth, bob)
     await started('/api/auth/logout'); expect(requests.some(item => item.path === '/api/auth/login')).toBe(false)
     await answer('/api/auth/logout', null, status); await outcome
+    if (status === 503) await answer('/api/auth/logout', null, 204, 1) // still owed: made up for first
     await answer('/api/auth/login', { user: bob }); await login
     expect(auth.user).toEqual(bob); expect(serverCookie?.user).toEqual(bob)
   })

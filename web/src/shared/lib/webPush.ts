@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { api } from './api'
+import { within } from './within'
 import { isIosDevice, isStandalone, serviceWorkerAllowed } from './pwa'
 import {
   decodePushConfig, decodePushSubscription, decodePushSubscriptions, decodePushTestResult,
@@ -71,6 +72,11 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
   }
 }
 
+/** Waits (not for long) until the worker runs: on a first visit the app asks about push before its worker is installed. */
+export async function workerStarted(): Promise<void> {
+  if (pushAvailability() === 'ready') await within(navigator.serviceWorker.ready, WORKER_WAIT_MS, null)
+}
+
 /** This browser's push subscription, if it has one. */
 export async function currentSubscription(): Promise<globalThis.PushSubscription | null> {
   if (pushAvailability() !== 'ready') return null
@@ -81,9 +87,8 @@ export async function loadConfig(): Promise<PushConfig> {
   return api('/api/push/config', { decode: decodePushConfig })
 }
 
-/** quiet: a refused session is not reported to the app (used while signing out). */
-export async function loadDevices(quiet = false): Promise<PushSubscription[]> {
-  const reply = await api('/api/push/subscriptions', { decode: decodePushSubscriptions, ...(quiet ? { shouldNotifyUnauthorized: () => false } : {}) })
+export async function loadDevices(): Promise<PushSubscription[]> {
+  const reply = await api('/api/push/subscriptions', { decode: decodePushSubscriptions })
   return reply.subscriptions
 }
 
@@ -95,40 +100,77 @@ export async function thisDevice(devices: readonly PushSubscription[]): Promise<
   return devices.find(d => d.fingerprint === fingerprint) ?? null
 }
 
-/** Re-reads whether this device receives push; call after sign-in and after changing it. */
+/** What the server and this browser hold about push here. */
+export interface PushState {
+  /** The server sends this browser the account's pushes. */
+  registered: boolean
+  /** The browser has a subscription, whether or not the server knows it. */
+  subscribed: boolean
+}
+
+/** Reads the state of this device; null where there is nothing to read (no permission, no worker). Throws when the server does not say. */
+export async function readPushState(): Promise<PushState | null> {
+  if (pushAvailability() !== 'ready' || Notification.permission !== 'granted') return null
+  const devices = await loadDevices()
+  const worker = await registration()
+  if (!worker) return null
+  return { registered: !!await thisDevice(devices), subscribed: !!await worker.pushManager.getSubscription() }
+}
+
+/** Re-reads whether this device receives push; call after changing it. */
 export async function refreshPushState(): Promise<boolean> {
-  try {
-    const known = pushAvailability() === 'ready' && Notification.permission === 'granted' && !!(await thisDevice(await loadDevices()))
-    pushOnThisDevice.value = known
-    return known
-  } catch {
-    pushOnThisDevice.value = false
-    return false
-  }
+  const state = await readPushState().catch(() => null)
+  pushOnThisDevice.value = state?.registered === true
+  return pushOnThisDevice.value
 }
 
 export type EnableResult = 'enabled' | 'denied' | 'unavailable'
 
-/** Turns push on for this browser: asks for permission (call from a click), subscribes and registers the device with the server. */
-export async function enablePush(config: PushConfig): Promise<EnableResult> {
+/** How long the push service and the server may take together to register this browser. */
+const REGISTER_LIMIT_MS = 20_000
+
+/**
+ * Turns push on for this browser: asks for permission (call from a click unless it stands), subscribes and registers the
+ * device with the server. `wanted` (is the member who asked still signed in, and have they not said no since?) is asked
+ * right before the server is told, because the request counts for whoever is signed in by then, and once more after its
+ * answer; a no ends it there. After the limit the answer is no: the member has been told that it failed.
+ */
+export async function enablePush(config: PushConfig, wanted: () => boolean): Promise<EnableResult> {
   if (pushAvailability() !== 'ready' || !config.enabled || !config.public_key) return 'unavailable'
   const worker = await registration()
   if (!worker) return 'unavailable'
   if (await Notification.requestPermission() !== 'granted') return 'denied'
-  const manager = worker.pushManager
-  const key = keyBytes(config.public_key)
+  let tooLate = false
+  const result = await within(register(worker.pushManager, keyBytes(config.public_key), () => !tooLate && wanted()), REGISTER_LIMIT_MS, null)
+  tooLate = true
+  if (!result) throw new Error('registering for push took too long')
+  return result
+}
+
+// The newest attempt to turn push on: only that one may undo, a later one stands on the same subscription.
+let attempts = 0
+
+async function register(manager: PushManager, key: Uint8Array<ArrayBuffer>, wanted: () => boolean): Promise<EnableResult> {
+  const attempt = ++attempts
   let sub = await manager.getSubscription()
   if (sub && !sameKey(sub, key)) {
     await sub.unsubscribe() // made for another server key: useless now
     sub = null
   }
   sub ??= await manager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+  /** Nobody wants it any more: the subscription ends, and with it whatever the server was told. */
+  const drop = async (unwanted: globalThis.PushSubscription): Promise<EnableResult> => {
+    if (attempt === attempts) await unwanted.unsubscribe().catch(() => false)
+    return 'unavailable'
+  }
+  if (!wanted()) return drop(sub)
   const json = sub.toJSON()
   await api('/api/push/subscriptions', {
     method: 'POST',
     json: { endpoint: json.endpoint ?? sub.endpoint, p256dh: json.keys?.['p256dh'] ?? '', auth: json.keys?.['auth'] ?? '', label: deviceLabel() },
     decode: decodePushSubscription,
   })
+  if (!wanted()) return drop(sub)
   pushOnThisDevice.value = true
   return 'enabled'
 }
@@ -140,14 +182,14 @@ function sameKey(sub: globalThis.PushSubscription, key: Uint8Array): boolean {
   return bytes.length === key.length && bytes.every((b, i) => b === key[i])
 }
 
-/** Removes a device from the account. When it is this browser, its subscription ends too. */
-export async function removeDevice(device: PushSubscription, quiet = false): Promise<void> {
-  // The server's entry goes first, so a stuck worker never keeps a device on the list.
-  await api(`/api/push/subscriptions/${device.id}`, { method: 'DELETE', ...(quiet ? { shouldNotifyUnauthorized: () => false } : {}) })
-  const mine = await thisDevice([device])
-  if (mine) {
-    await (await currentSubscription())?.unsubscribe()
-    pushOnThisDevice.value = false
+/** Removes a device from the account. When it is this browser, its subscription ends too, whether or not the server can be told. */
+export async function removeDevice(device: PushSubscription): Promise<void> {
+  // Side by side: a stuck worker never keeps a device on the list, and a server that is away never keeps push on here.
+  const here = thisDevice([device]).then(mine => mine ? releaseThisDevice() : undefined).catch(() => {})
+  try {
+    await api(`/api/push/subscriptions/${device.id}`, { method: 'DELETE' })
+  } finally {
+    await here
   }
 }
 
@@ -159,21 +201,26 @@ export async function setPreview(on: boolean): Promise<void> {
   await api('/api/push/preferences', { method: 'PUT', json: { preview: on } })
 }
 
-const SIGN_OUT_WAIT_MS = 2000
+const RELEASE_WAIT_MS = 2000
 
 /**
- * Ends push for this browser before the account signs out, so the next person
- * who signs in here is not sent the previous account's messages. Never throws
- * and never holds sign-out up for long.
+ * Ends push for this browser in the browser itself, without asking the server:
+ * it must hold when the server cannot be reached. The server drops its entry
+ * with the session, or when the push service says the address is gone. Never
+ * throws and never holds a sign-out up for long.
  */
 export async function releaseThisDevice(): Promise<void> {
   if (pushAvailability() !== 'ready') return
-  const work = (async () => {
-    const device = await thisDevice(await loadDevices(true))
-    if (device) await removeDevice(device, true)
-  })().catch(() => {})
-  await Promise.race([work, new Promise(resolve => setTimeout(resolve, SIGN_OUT_WAIT_MS))])
+  await within(currentSubscription().then(sub => sub?.unsubscribe()), RELEASE_WAIT_MS, null).catch(() => {})
   pushOnThisDevice.value = false
+}
+
+/** Takes back the notifications the worker has on show: they are the previous account's. Never throws. */
+export async function closeShownPushes(): Promise<void> {
+  if (pushAvailability() !== 'ready') return
+  try {
+    for (const shown of await (await registration())?.getNotifications() ?? []) shown.close()
+  } catch { /* they then stay until somebody closes them */ }
 }
 
 /** What the service worker posts after a click on a notification. */

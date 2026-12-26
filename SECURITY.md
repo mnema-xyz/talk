@@ -777,14 +777,22 @@ details and the limits.
   registration, and at every send the same resolve-vet-connect guard
   (`internal/ssrf`) with no allowlist, no redirects and no response shown, so
   the server cannot be used as a request proxy or to scan the network. Failed
-  or gone subscriptions are removed; a browser signing out removes its own, and
+  or gone subscriptions are removed; a browser signing out ends its own without
+  needing the server, and
   registering a browser under another account moves it, so the next person on a
   shared browser is not sent the previous account's messages. A device is
   bound to the session that registered it: once that session is signed out,
   expired or revoked (password change or reset, "log out everywhere", admin
   revoke, disabled account: the user's `token_version` moves on), the device is
   no longer sent anything, checked on every send, and removed within a minute.
-  At most 10 devices per account; registering and testing are rate limited.
+  Every push names the account it is for, and the service worker shows it only
+  while that account is signed in in the browser (the page notes who is, also
+  when a sign-out does not reach the server); otherwise nothing of it is shown.
+  A sign-out the server did not hear of is made up for before the page lets
+  anybody in again and before the next sign-in in that browser.
+  Push comes back by itself only for the same account on a browser where it had
+  push on, after it signed in or changed its password there or when the browser
+  lost its subscription. At most 10 devices per account; registering and testing are rate limited.
 - **Custom emoji.** An uploaded emoji is never stored as sent: the server sniffs
   PNG, GIF or WebP by content, refuses SVG, JPEG and animated WebP, bounds the
   canvas (1024 px) and the pixel budget of an animation (canvas times frames)

@@ -90,7 +90,7 @@ func (s *Service) pushToMember(ctx context.Context, user uuid.UUID, opts Options
 	if len(targets[user]) == 0 {
 		return nil
 	}
-	body, err := compose(locale, preview && s.Previews).encode()
+	body, err := compose(locale, preview && s.Previews).encode(user)
 	if err != nil {
 		return fmt.Errorf("encode payload: %w", err)
 	}

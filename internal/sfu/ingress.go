@@ -96,6 +96,20 @@ func (b *ingressBucket) admit(n int, now time.Time) ingressVerdict {
 	return ingressDrop
 }
 
+// admitIngress applies the publisher's rate limit to an n-byte packet and
+// reports whether it may be forwarded.
+func admitIngress(limit *ingressBucket, n int, info *TrackInfo) bool {
+	verdict := limit.admit(n, time.Now())
+	if verdict == ingressOK {
+		return true
+	}
+	metrics.SFUIngressDropped.With("rate").Inc()
+	if verdict == ingressAbusive {
+		ingressAbuse(info)
+	}
+	return false
+}
+
 // ingressAbuse closes the connection of a publisher that kept exceeding its
 // limits for many seconds.
 func ingressAbuse(info *TrackInfo) {
@@ -171,6 +185,9 @@ type rtcpStreamCap struct {
 	retiredRing                [rtcpRetiredSSRCs]uint32
 	retiredNext                int
 	buffered, quiet            int
+	// media are the open buffers of the member's RTP streams by SSRC, so that a
+	// forwarding loop finds the one its track is read from.
+	media map[uint32]*rtpBuffer
 	// lines is the most m-lines an answer of the client had.
 	lines int
 	// senders counts the senders made on the connection, up to senderCap
@@ -180,7 +197,7 @@ type rtcpStreamCap struct {
 
 func newRTCPStreamCap(logs logging.LoggerFactory, log *slog.Logger) *rtcpStreamCap {
 	return &rtcpStreamCap{logs: logs, log: log, sent: map[uint32]bool{}, senderCap: maxSentTracks,
-		declared: map[uint32]struct{}{}, retired: map[uint32]struct{}{}, unknown: map[uint32]struct{}{}}
+		declared: map[uint32]struct{}{}, retired: map[uint32]struct{}{}, unknown: map[uint32]struct{}{}, media: map[uint32]*rtpBuffer{}}
 }
 
 // bind names the connection to close. Join binds it before the connection can
@@ -254,7 +271,9 @@ func (c *rtcpStreamCap) forgiveNewLines(declared map[uint32]struct{}, lines int)
 // lock, for every stream it opens or the client's RTCP makes.
 func (c *rtcpStreamCap) buffer(kind packetio.BufferPacketType, ssrc uint32) io.ReadWriteCloser {
 	if kind != packetio.RTCPBufferPacket {
-		return srtpBuffer(kind, ssrc)
+		b := srtpBuffer(kind, ssrc).(*rtpBuffer)
+		c.keepMedia(ssrc, b)
+		return b
 	}
 	if c.closing.Load() {
 		return closedBuffer{}

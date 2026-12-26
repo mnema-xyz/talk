@@ -8,13 +8,14 @@ const lib = vi.hoisted(() => ({
   listener: null as null | ((request: { channel_id: string, message_id: string, parent_id: string | null }) => void),
   eventListener: null as null | ((eventId: string) => void),
   stop: vi.fn(),
-  refresh: vi.fn(async () => true),
+  keep: vi.fn(async (_session: { accountId: string, isNew: boolean, isCurrent: () => boolean }) => {}),
+  forget: vi.fn(async (_accountId?: string) => {}),
 }))
 
 vi.mock('../../shared/lib/webPush', () => ({
   listenForOpenRequests: (open: typeof lib.listener, openEvent: typeof lib.eventListener) => { lib.listener = open; lib.eventListener = openEvent; return lib.stop },
-  refreshPushState: lib.refresh,
 }))
+vi.mock('../../shared/lib/pushKeep', () => ({ keepPush: lib.keep, forgetPushSession: lib.forget }))
 
 import { usePushBridge } from './usePushBridge'
 import { useAuthStore } from '../../stores/auth'
@@ -28,7 +29,8 @@ beforeEach(() => {
   setActivePinia(createPinia())
   lib.listener = null
   lib.stop.mockClear()
-  lib.refresh.mockClear()
+  lib.keep.mockClear()
+  lib.forget.mockClear()
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -83,12 +85,36 @@ describe('the push bridge', () => {
     w.unmount()
   })
 
-  it('asks whether this device receives push once the account is known, not before', async () => {
+  it('looks after push once the account is known, and again with every new session', async () => {
     const w = mount(Host)
-    expect(lib.refresh).not.toHaveBeenCalled()
-    useAuthStore().user = userFixture({ id: 'me' })
+    const auth = useAuthStore()
+    expect(lib.keep).not.toHaveBeenCalled()
+    auth.user = userFixture({ id: 'me' }) // the page was opened with a session
     await nextTick()
-    expect(lib.refresh).toHaveBeenCalledTimes(1)
+    auth.user = userFixture({ id: 'me', display_name: 'New name' })
+    await nextTick()
+    expect(lib.keep.mock.calls.map(([s]) => [s.accountId, s.isNew])).toEqual([['me', false]])
+
+    auth.newSessions++ // a password change: the same account, a new session
+    await nextTick()
+    const [first, second] = lib.keep.mock.calls.map(([s]) => s)
+    expect(second).toMatchObject({ accountId: 'me', isNew: true })
+    expect([first?.isCurrent(), second?.isCurrent()]).toEqual([false, true])
+
+    auth.resetLocalSession()
+    await nextTick()
+    expect(lib.forget.mock.calls).toEqual([['me']])
+    expect(second?.isCurrent()).toBe(false)
+    w.unmount()
+  })
+
+  it('tells nobody that nobody is signed in while the server has not said so', async () => {
+    const w = mount(Host) // the page was just opened, perhaps without a connection
+    await nextTick()
+    expect(lib.forget).not.toHaveBeenCalled()
+    useAuthStore().resetLocalSession()
+    await nextTick()
+    expect(lib.forget.mock.calls).toEqual([[undefined]])
     w.unmount()
   })
 })

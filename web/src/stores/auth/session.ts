@@ -1,5 +1,5 @@
-import type { Ref } from 'vue'
-import { onScopeDispose } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import { onUnauthorized, type ApiError } from '../../shared/lib/api'
 import { clearAllDrafts, suspendDrafts } from '../../chat/lib/drafts'
 import type { User } from '../../types/domain'
@@ -26,6 +26,12 @@ type SessionSnapshot = { generation: number; userId: string | null }
 
 export interface SessionCore {
   s: SessionState
+  /** How many sessions the server started for this page (sign-in, registration, password change). What belongs to one session, like push on this device, begins again with each. */
+  newSessions: Ref<number>
+  /** The signed-in account; null once nobody is; undefined while that is not known (the page was just opened, or the server cannot be reached). */
+  account: ComputedRef<string | null | undefined>
+  /** Nobody is signed in any more. */
+  dropUser(): void
   advanceSession(): number
   sessionSnapshot(): SessionSnapshot
   isCurrentSession(snapshot: SessionSnapshot): boolean
@@ -43,6 +49,15 @@ export function createSessionCore(user: Ref<User | null>): SessionCore {
     removeUnauthorized: () => false
   }
 
+  const newSessions = ref(0)
+  const signedOut = ref(false)
+  const account = computed(() => user.value?.id ?? (signedOut.value ? null : undefined))
+
+  function dropUser() {
+    user.value = null
+    signedOut.value = true
+  }
+
   function advanceSession() {
     s.generation++
     s.unauthorizedGeneration = null
@@ -58,7 +73,7 @@ export function createSessionCore(user: Ref<User | null>): SessionCore {
       // drops the header, a cookie that is gone), and a message that silently disappears is never noticed.
       const expired = sessionRanOut(error)
       if (expired) suspendDrafts()
-      user.value = null
+      dropUser()
       if (!expired) clearAllDrafts()
     })
     return s.generation
@@ -78,7 +93,7 @@ export function createSessionCore(user: Ref<User | null>): SessionCore {
     // previous account's UI; a fresh /me can establish the actual session.
     if (isCurrentSession(session) && s.cookieAccountId !== undefined && s.cookieAccountId !== session.userId) {
       advanceSession()
-      user.value = null
+      dropUser()
       clearAllDrafts()
     }
   }
@@ -97,5 +112,5 @@ export function createSessionCore(user: Ref<User | null>): SessionCore {
     s.removeUnauthorized()
   })
 
-  return { s, advanceSession, sessionSnapshot, isCurrentSession, clearMismatchedCookieAccount, queueCookieRequest }
+  return { s, newSessions, account, dropUser, advanceSession, sessionSnapshot, isCurrentSession, clearMismatchedCookieAccount, queueCookieRequest }
 }

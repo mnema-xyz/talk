@@ -21,10 +21,15 @@ export function useDmCall() {
   const toasts = useToastStore()
   const { joinVoiceChannel, leaveVoiceChannel } = useWebRTC()
 
-  /** Opens the Talk of a call on screen and joins it. A Talk this client has not heard of yet is waited for. */
+  /**
+   * Opens the Talk of a call on screen and joins it. A Talk this client has not
+   * heard of yet is waited for, and so are the permissions for it: the join
+   * checks Connect, and before the answer arrives that check can only say no.
+   * A Talk the member really may not join still says so after the wait.
+   */
   async function join(talkId: string): Promise<boolean> {
     let talk = chat.allChannels.find(c => c.id === talkId && c.type === 'voice')
-    if (!talk) {
+    if (!talk || !permissions.knowsChannel(talkId)) {
       await Promise.all([chat.fetchChannels(), permissions.load()])
       talk = chat.allChannels.find(c => c.id === talkId && c.type === 'voice')
     }

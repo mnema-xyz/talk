@@ -68,8 +68,10 @@ export function createSocketState() {
     reconnectCheckSeq: 0,
     stopPing: undefined as (() => void) | undefined,
     lastPongAt: 0,
+    // When the server was last known to be there: the moment the newest ping it answered was sent. A fresh page has not asked yet.
+    lastHeard: { mono: clock.now(), wall: clock.wall() },
     // The pings of this connection that the server has not answered yet, oldest first: what they say, and when I sent them.
-    pings: [] as { t: number, at: number }[],
+    pings: [] as { t: number, at: number, wall: number }[],
     lastPingAt: 0,
     reconnectTimer: undefined as Timer | undefined,
     connectTimer: undefined as Timer | undefined,
@@ -97,7 +99,7 @@ function detachSocket(socket: PlatformSocket) {
 /** Asks the server whether it is there, and keeps when that was. */
 function ping(s: SocketState) {
   const t = Date.now()
-  s.pings.push({ t, at: clock.now() })
+  s.pings.push({ t, at: clock.now(), wall: clock.wall() })
   sendSocketEvent(s, 'ping', { t })
 }
 
@@ -111,7 +113,10 @@ export function pingAnswered(s: SocketState, t: number): number | null {
   const sent = s.pings.findIndex(ping => ping.t === t)
   if (sent < 0) return null
   const [answered] = s.pings.splice(0, sent + 1).slice(-1)
-  return answered?.at ?? null
+  if (!answered) return null
+  // There when I sent it, not when I read the answer: a wake reads old answers first.
+  s.lastHeard = { mono: answered.at, wall: answered.wall }
+  return answered.at
 }
 
 function startPingHeartbeat(s: SocketState, session: SocketSession) {
