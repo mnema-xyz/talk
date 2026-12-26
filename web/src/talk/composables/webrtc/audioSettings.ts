@@ -149,9 +149,10 @@ export function closedFromHere({ st }: Cx): () => boolean {
 /** The call goes on without the microphone: it is closed, and nothing is sent any more. */
 export function closeMicrophone(cx: Cx) {
   cx.st.micClosings++
-  if (!cx.st.localAudioStream.value) return
+  const onCall = cx.st.localAudioStream.value
+  // Also one that a join has set up and not yet put onto the call.
   teardownCurrentAudio(cx)
-  forgetMicrophone(cx)
+  if (onCall) forgetMicrophone(cx)
 }
 
 // The new pipeline could not be built after the old one was released: the

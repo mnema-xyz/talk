@@ -200,12 +200,14 @@ async function runJoin(cx: Cx, channelId: string, { takeover, handed, micClosed 
     return cannotTakePart(cx)
   }
 
-  // A microphone that came late is there already (attachLateMicrophone).
-  if (sendStream) {
+  // A microphone that came late is there already (attachLateMicrophone). One that was closed during the waits stays off.
+  const mic = micClosed() ? null : sendStream
+  if (!mic) stopStreams(sendStream)
+  if (mic) {
     // Closed for a muted member, or with push to talk, before anything can send it, not only with the first tick of the speaking detection.
-    setMicTrackEnabled(sendStream.getAudioTracks()[0], micWanted(voice), voice)
-    st.localAudioStream.value = sendStream
-    voice.localAudioStream = sendStream
+    setMicTrackEnabled(mic.getAudioTracks()[0], micWanted(voice), voice)
+    st.localAudioStream.value = mic
+    voice.localAudioStream = mic
   }
   setupPeerConnection(cx)
   st.joinPendingGen = null
@@ -213,7 +215,7 @@ async function runJoin(cx: Cx, channelId: string, { takeover, handed, micClosed 
   st.leaveUnsent = null
   sendJoin(cx, channelId, group, takeover ? { takeover: true } : {})
 
-  if (sendStream) {
+  if (mic) {
     startSpeakingDetection(cx)
     st.pushToTalk.attach(voice)
   }
