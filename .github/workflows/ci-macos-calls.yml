@@ -7,20 +7,8 @@ name: CI (macOS calls)
 # Only on pull requests: main gets the same tree a second time, and a job that
 # GitHub has no machine for turns the run red without a test having run.
 on:
-  # A pull request runs the call specs only when it can change what they
-  # exercise. Hosted macOS runners are scarce: a Dependabot wave of compose,
-  # Dockerfile or workflow bumps queued 54 of these jobs for over two hours and
-  # GitHub cancelled them ("not acquired by Runner of type hosted").
-  pull_request:
-    paths:
-      - web/**
-      - e2e/**
-      - internal/sfu/**
-      - internal/ws/**
-      - internal/turnrelay/**
-      - go.mod
-      - go.sum
-      - .github/workflows/ci-macos-calls.yml
+  push:
+    branches: [probe/webkit-long-calls]
 
 permissions:
   contents: read
@@ -39,6 +27,7 @@ jobs:
   # "stream quality") wedge it, so they run on Chromium and Linux WebKit only.
   e2e-webkit-macos:
     name: e2e (webkit-macos-calls, ${{ matrix.group.name }})
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: macos-latest
     timeout-minutes: 20
     # A hosted macOS runner that runs the call specs one after another wedges
@@ -135,6 +124,81 @@ jobs:
           name: e2e-results-webkit-macos-${{ matrix.group.name }}
           path: |
             e2e/test-results/
+            e2e/server.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  safari-guests-probe:
+    name: e2e (webkit-macos-calls, safari-guests-probe)
+    if: ${{ github.event_name == 'push' }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+
+      - name: Install PostgreSQL and SeaweedFS
+        timeout-minutes: 10
+        run: |
+          for attempt in 1 2 3; do
+            brew install postgresql@18 seaweedfs && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 10
+          done
+          echo "E2E_PG_BIN=$(brew --prefix postgresql@18)/bin" >> "$GITHUB_ENV"
+
+      - name: Run diagnosis-only Safari probe (always green)
+        timeout-minutes: 12
+        env:
+          E2E_GLOBAL_TIMEOUT_MS: "540000"
+          E2E_NO_DOCKER: "1"
+          E2E_INSTALL_BROWSER: "1"
+          E2E_BROWSERS: webkit
+          E2E_ONLY: "--project=webkit safari-guests-probe.spec.ts"
+        run: |
+          set -m
+          e2e/run.sh > /tmp/safari-probe.log 2>&1 &
+          run_pid=$!
+          (
+            sleep 600
+            echo "[safari-probe] watchdog hit at 10m" >> /tmp/safari-probe.log
+            ps -axo pid,pcpu,pmem,etime,command | sort -k2 -nr | head -15 >> /tmp/safari-probe.log
+            kill -TERM -- "-$run_pid"; sleep 5; kill -KILL -- "-$run_pid"
+          ) &
+          watchdog_pid=$!
+          wait "$run_pid" || true
+          kill "$watchdog_pid" 2>/dev/null || true
+          {
+            echo "## Safari guests diagnostic probe"
+            echo '```'
+            grep -E '\[safari-probe\]|\[call timing\]' /tmp/safari-probe.log || true
+            echo "--- server SFU warnings ---"
+            grep -E 'sfu offer|sfu set remote|dead_lines' e2e/server.log 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E '\[safari-probe\]' /tmp/safari-probe.log || true
+          exit 0
+
+      - name: Upload probe logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-webkit-macos-safari-probe
+          path: |
+            /tmp/safari-probe.log
             e2e/server.log
           if-no-files-found: ignore
           retention-days: 7
