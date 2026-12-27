@@ -126,13 +126,44 @@ export async function linesHeard(page: Page): Promise<number> {
   }).length
 }
 
-/** Polls until every page hears `lines` lines or `limitS` passes; the seconds (or null) and what each heard last. */
+const STALL_REPORT_TIMEOUT_MS = 10_000
+
+/** Polls each page independently until every page hears `lines` lines or `limitS` passes; one stalled page never hides the others. */
 export async function waitUntilHeard(people: Person[], lines: number, limitS: number, from: number): Promise<{ seconds: number | null, heard: Record<string, number> }> {
-  const heard: Record<string, number> = {}
-  while ((Date.now() - from) / 1000 < limitS) {
-    const counts = await Promise.all(people.map(async p => [p.name, await linesHeard(p.page).catch(() => -1)] as const))
-    for (const [name, n] of counts) heard[name] = n
-    if (counts.every(([, n]) => n >= lines)) return { seconds: Math.round((Date.now() - from) / 100) / 10, heard }
+  const heard: Record<string, number> = Object.fromEntries(people.map(p => [p.name, -1]))
+  const deadline = from + limitS * 1000
+  let done = false
+  let solvedAt: number | null = null
+  let stopWait: () => void = () => undefined
+  const finished = new Promise<void>((resolve) => { stopWait = resolve })
+  const timer = setTimeout(stopWait, Math.max(0, deadline - Date.now()))
+
+  const pollOne = async (p: Person) => {
+    while (!done && Date.now() < deadline) {
+      const n = await linesHeard(p.page).catch(() => -1)
+      if (done) return
+      heard[p.name] = n
+      if (people.every(other => (heard[other.name] ?? -1) >= lines)) {
+        done = true
+        solvedAt = Date.now()
+        stopWait()
+        return
+      }
+    }
+  }
+
+  const tasks = people.map(pollOne)
+  await finished
+  done = true
+  clearTimeout(timer)
+  if (solvedAt !== null) {
+    let settleTimer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      Promise.allSettled(tasks),
+      new Promise<void>((resolve) => { settleTimer = setTimeout(resolve, 5000) }),
+    ])
+    clearTimeout(settleTimer)
+    return { seconds: Math.round((solvedAt - from) / 100) / 10, heard }
   }
   await reportSilence(people)
   return { seconds: null, heard }
@@ -143,8 +174,9 @@ export async function waitUntilHeard(people: Person[], lines: number, limitS: nu
  * packets still go out, and what its senders hold. It tells a stalled audio engine from a fault of the call.
  */
 async function reportSilence(people: Person[]) {
-  for (const p of people) {
-    const found = await p.page.evaluate(async () => {
+  await Promise.all(people.map(async (p) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const probe = p.page.evaluate(async () => {
       const wait = (ms: number) => new Promise(done => setTimeout(done, ms))
       const open = () => window.__pcs.filter(pc => pc.connectionState !== 'closed')
       const packetsSent = async () => {
@@ -166,8 +198,11 @@ async function reportSilence(people: Person[]) {
       void fresh.close()
       return report
     }).catch((error: unknown) => String(error))
+    const timeout = new Promise<string>((resolve) => { timer = setTimeout(() => resolve('timed out'), STALL_REPORT_TIMEOUT_MS) })
+    const found = await Promise.race([probe, timeout])
+    clearTimeout(timer)
     console.log(`[stall] ${p.name} ${JSON.stringify(found)}`)
-  }
+  }))
 }
 
 /** One JSON line per run in RELOAD_OUT, and for a run that did not heal the group's messages of every member in RELOAD_TRACE_DIR. */

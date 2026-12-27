@@ -258,7 +258,11 @@ func (c *Client) handleAnswer(payload json.RawMessage) {
 		return
 	}
 	if err := peer.SetAnswer(answer); err != nil {
-		c.logger().Warn("sfu set remote description, the offer is sent again", "user", c.User.ID, "err", err)
+		if peer.PC != nil && peer.PC.SignalingState() == webrtc.SignalingStateHaveLocalOffer {
+			c.logger().Warn("sfu set remote description, the offer is sent again", "user", c.User.ID, "err", err)
+			return
+		}
+		c.logger().Debug("sfu ignored answer without pending offer", "user", c.User.ID, "err", err)
 	}
 }
 
