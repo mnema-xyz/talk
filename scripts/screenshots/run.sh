@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Regenerates the README screenshots (doc/images/*.png) on a throwaway stack
-# with invented demo data: builds the app, starts PostgreSQL and SeaweedFS on
-# loopback ports, seeds users/channels/messages, captures with Playwright and
-# tears everything down. Same pattern as e2e/run.sh.
-#   SKIP_BUILD=1   reuse web/dist and bin/mnema-talk-shots
-#   SHOTS_ONLY="chat roles"   capture only these (chat thread unread roles webhooks pins poll emoji-picker two-factor phone talk safety-code operations)
+# Regenerates screenshots (doc/images/*.png at 1x, or website shots at 2x + clips)
+# on a throwaway stack with invented demo data: builds the app, starts PostgreSQL
+# and SeaweedFS on loopback ports, seeds Lantern Fox Studio, captures with headless
+# Chromium (fake devices, muted audio) and tears everything down.
+#
+#   SKIP_BUILD=1              reuse web/dist and bin/mnema-talk-shots
+#   SHOTS_SCALE=2             deviceScaleFactor for desktop shots (default 1)
+#   SHOTS_OUT=/path/to/dir    output dir for PNGs (default doc/images)
+#   SHOTS_CLIPS_OUT=/path     output dir for MP4/WebM clips (skipped if unset)
+#   SHOTS_ONLY="chat roles"   capture only these targets (empty = default README set)
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -17,8 +21,9 @@ S3_PORT="${SHOTS_S3_PORT:-$(free_port "$UDP_MIN-$((UDP_MIN + 50))" "$PG_PORT")}"
 APP_PORT="${SHOTS_APP_PORT:-$(free_port "$UDP_MIN-$((UDP_MIN + 50))" "$PG_PORT" "$S3_PORT")}"
 BIN="$ROOT/bin/mnema-talk-shots"
 LOG="$(mktemp)"
-COMPOSE=(docker compose -p mnema-shots -f "$ROOT/e2e/docker-compose.yml")
-export E2E_PG_PORT="$PG_PORT" E2E_S3_PORT="$S3_PORT"
+COMPOSE_PROJECT="${SHOTS_COMPOSE_PROJECT:-mnema-shots}"
+COMPOSE=(docker compose -p "$COMPOSE_PROJECT" -f "$ROOT/e2e/docker-compose.yml")
+export E2E_PG_PORT="$PG_PORT" E2E_S3_PORT="$S3_PORT" SHOTS_COMPOSE_PROJECT="$COMPOSE_PROJECT"
 PASSWORD="shots-$(openssl rand -hex 8)"
 SERVER_PID=""
 
@@ -37,7 +42,9 @@ if [ "${SKIP_BUILD:-0}" != "1" ]; then
   mkdir -p bin
   CGO_ENABLED=0 go build -ldflags="-X github.com/mnema-xyz/talk/v4/internal/version.Version=$(cat version.txt)" -o "$BIN" ./cmd/server
 fi
-(cd e2e && npm ci --ignore-scripts --no-audit --no-fund)
+if [ "${SKIP_BUILD:-0}" != "1" ] || [ ! -d e2e/node_modules ]; then
+  (cd e2e && npm ci --ignore-scripts --no-audit --no-fund)
+fi
 "${COMPOSE[@]}" up -d --wait postgres seaweedfs
 
 # env -i keeps a developer's .env/shell secrets out of the demo server.
