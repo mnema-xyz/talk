@@ -129,10 +129,21 @@ jobs:
           retention-days: 7
 
   safari-guests-probe:
-    name: e2e (webkit-macos-calls, safari-guests-probe)
+    name: e2e (webkit-macos-calls, probe-${{ matrix.leg.name }})
     if: ${{ github.event_name == 'push' }}
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        leg:
+          - name: guest-and-serial
+            grep: "leg-c-guest|leg-f-serial"
+          - name: restart
+            grep: "leg-d-restart"
+          - name: stubborn
+            grep: "leg-e-stubborn"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,7 +162,7 @@ jobs:
             e2e/package-lock.json
 
       - name: Install PostgreSQL and SeaweedFS
-        timeout-minutes: 10
+        timeout-minutes: 6
         run: |
           for attempt in 1 2 3; do
             brew install postgresql@18 seaweedfs && break
@@ -161,20 +172,20 @@ jobs:
           echo "E2E_PG_BIN=$(brew --prefix postgresql@18)/bin" >> "$GITHUB_ENV"
 
       - name: Run diagnosis-only Safari probe (always green)
-        timeout-minutes: 12
+        timeout-minutes: 10
         env:
-          E2E_GLOBAL_TIMEOUT_MS: "540000"
+          E2E_GLOBAL_TIMEOUT_MS: "420000"
           E2E_NO_DOCKER: "1"
           E2E_INSTALL_BROWSER: "1"
           E2E_BROWSERS: webkit
-          E2E_ONLY: "--project=webkit safari-guests-probe.spec.ts"
+          E2E_ONLY: "--project=webkit --grep=${{ matrix.leg.grep }} safari-guests-probe.spec.ts"
         run: |
           set -m
           e2e/run.sh > /tmp/safari-probe.log 2>&1 &
           run_pid=$!
           (
-            sleep 600
-            echo "[safari-probe] watchdog hit at 10m" >> /tmp/safari-probe.log
+            sleep 480
+            echo "[safari-probe] watchdog hit at 8m" >> /tmp/safari-probe.log
             ps -axo pid,pcpu,pmem,etime,command | sort -k2 -nr | head -15 >> /tmp/safari-probe.log
             kill -TERM -- "-$run_pid"; sleep 5; kill -KILL -- "-$run_pid"
           ) &
@@ -182,7 +193,7 @@ jobs:
           wait "$run_pid" || true
           kill "$watchdog_pid" 2>/dev/null || true
           {
-            echo "## Safari guests diagnostic probe"
+            echo "## Safari guests diagnostic probe (${{ matrix.leg.name }})"
             echo '```'
             grep -E '\[safari-probe\]|\[call timing\]' /tmp/safari-probe.log || true
             echo "--- server SFU warnings ---"
@@ -196,7 +207,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-results-webkit-macos-safari-probe
+          name: e2e-results-webkit-macos-probe-${{ matrix.leg.name }}
           path: |
             /tmp/safari-probe.log
             e2e/server.log
