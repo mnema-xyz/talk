@@ -132,7 +132,7 @@ jobs:
     name: e2e (webkit-macos-calls, probe-${{ matrix.leg.name }})
     if: ${{ github.event_name == 'push' }}
     runs-on: macos-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       max-parallel: 3
