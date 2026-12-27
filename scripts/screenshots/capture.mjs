@@ -485,7 +485,7 @@ if (wanted('wiki-history')) {
   await page.context().close()
 }
 
-// 4h. Phone chat (#dev-log at 390x844 @ 2x, showing code block, @mention and thread link)
+// 4h. Phone chat (#dev-log at 390x844 @ 2x, scrolled to the real end so the last message sits above the composer)
 if (wanted('phone') || wanted('phone-chat')) {
   const ctx = await newContext({ viewport: phoneSize, scale: 2, isMobile: true, hasTouch: true })
   const page = await ctx.newPage()
@@ -493,8 +493,15 @@ if (wanted('phone') || wanted('phone-chat')) {
   await page.goto(BASE + '/')
   await page.getByTestId('open-nav').tap()
   await channel(page, 'text', 'dev-log').tap()
-  await alignMessageList(page, 'for batch in lights.chunks')
-  await page.waitForTimeout(600)
+  await page.waitForSelector('[data-msg-id]')
+  await page.waitForTimeout(500)
+  await page.evaluate(() => {
+    const first = document.querySelector('[data-msg-id]')
+    let list = first.parentElement
+    while (list && !/(auto|scroll)/.test(getComputedStyle(list).overflowY)) list = list.parentElement
+    list.scrollTop = list.scrollHeight
+  })
+  await page.waitForTimeout(400)
   if (wanted('phone')) await shot(page, 'phone')
   if (wanted('phone-chat')) await shot(page, 'phone-chat')
   await ctx.close()
