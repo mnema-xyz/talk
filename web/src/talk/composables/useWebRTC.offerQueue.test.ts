@@ -154,4 +154,22 @@ describe('useWebRTC queued offer coalescing', () => {
     await vi.waitFor(() => expect(sent.filter(e => e.type === 'webrtc_answer')).toHaveLength(1))
     expect(secondPc.remoteDescription?.sdp).toContain('o=- 300 2 ')
   })
+
+  it('answers on the new connection while a step of the closed one never ends', async () => {
+    const { rtc, chat, sent } = setup()
+    const firstJoin = rtc.joinVoiceChannel('ch-1')
+    await grantMic()
+    await firstJoin
+    const held = holdNextRemoteDescription(present(FakePC.instances.at(-1)))
+    chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: offerWithOrigin(400, 2) } })
+    await vi.waitFor(() => expect(held.seen).toHaveLength(1))
+
+    // A browser never settles what a closed connection was doing.
+    rtc.leaveVoiceChannel()
+    const secondJoin = rtc.joinVoiceChannel('ch-2')
+    await grantMic()
+    await secondJoin
+    chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: offerWithOrigin(500, 2) } })
+    await vi.waitFor(() => expect(sent.filter(e => e.type === 'webrtc_answer')).toHaveLength(1))
+  })
 })

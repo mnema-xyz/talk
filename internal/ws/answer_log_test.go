@@ -1,9 +1,9 @@
 package ws
 
 import (
-	"bytes"
 	"encoding/json"
 	"log/slog"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -35,10 +35,15 @@ func answerFromBrowser(t *testing.T, offer webrtc.SessionDescription) webrtc.Ses
 }
 
 func TestHandleAnswerLogsWarnOnlyWhenOfferIsPending(t *testing.T) {
-	var logs bytes.Buffer
 	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() { slog.SetDefault(previous) })
+	// The SFU logs from its own goroutines, so the capture needs the lock of logCapture.
+	record := func() *logCapture {
+		l := &logCapture{}
+		slog.SetDefault(slog.New(slog.NewTextHandler(l, &slog.HandlerOptions{Level: slog.LevelDebug})))
+		return l
+	}
+	logs := record()
 
 	s, err := sfu.NewSFU(0, 0, []string{"127.0.0.1"}, nil)
 	if err != nil {
@@ -73,12 +78,11 @@ func TestHandleAnswerLogsWarnOnlyWhenOfferIsPending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logs.Reset()
 	c.handleAnswer(rawAnswer)
 	if peer.PC.SignalingState() != webrtc.SignalingStateStable {
 		t.Fatalf("signaling state = %s, want stable", peer.PC.SignalingState())
 	}
-	logs.Reset()
+	logs = record()
 	c.handleAnswer(rawAnswer)
 
 	out := logs.String()
@@ -90,5 +94,39 @@ func TestHandleAnswerLogsWarnOnlyWhenOfferIsPending(t *testing.T) {
 	}
 	if !strings.Contains(out, `level=DEBUG msg="sfu ignored answer without pending offer"`) {
 		t.Fatalf("expected debug log for stale answer, got: %s", out)
+	}
+}
+
+// An answer Pion takes and then fails on leaves no offer to repeat: the operator must see it.
+func TestHandleAnswerWarnsWhenTheAnswerIsAppliedOnlyInPart(t *testing.T) {
+	logs := captureLog(t)
+	s, err := sfu.NewSFU(0, 0, []string{"127.0.0.1"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	offers := make(chan webrtc.SessionDescription, 4)
+	userID := uuid.New()
+	_, peer, err := s.Join(uuid.New(), userID, "", func(o webrtc.SessionDescription) { offers <- o }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var offer webrtc.SessionDescription
+	select {
+	case offer = <-offers:
+	case <-time.After(5 * time.Second):
+		t.Fatal("initial offer missing")
+	}
+	answer := answerFromBrowser(t, offer)
+	answer.SDP = regexp.MustCompile(`a=fingerprint:[^\r]*\r\n`).ReplaceAllString(answer.SDP, "")
+	raw, err := json.Marshal(answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Client{User: auth.User{ID: userID, Username: "marvin"}}
+	c.setPeer(peer)
+	c.handleAnswer(raw)
+	if got := logs.attr("sfu applied the answer only in part", "level"); len(got) != 1 || got[0] != "WARN" {
+		t.Fatalf("half applied answer not reported at WARN: %s", logs.String())
 	}
 }

@@ -131,6 +131,10 @@ const STALL_REPORT_TIMEOUT_MS = 10_000
 /** Polls each page independently until every page hears `lines` lines or `limitS` passes; one stalled page never hides the others. */
 export async function waitUntilHeard(people: Person[], lines: number, limitS: number, from: number): Promise<{ seconds: number | null, heard: Record<string, number> }> {
   const heard: Record<string, number> = Object.fromEntries(people.map(p => [p.name, -1]))
+  const spans = new Map<Person, { from: number, to: number }>()
+  // One moment lies in every page's last reading: a page that froze, or two that hear in turns, never pass on an old one.
+  const together = () => spans.size === people.length
+    && Math.max(...[...spans.values()].map(s => s.from)) < Math.min(...[...spans.values()].map(s => s.to))
   const deadline = from + limitS * 1000
   let done = false
   let solvedAt: number | null = null
@@ -140,10 +144,12 @@ export async function waitUntilHeard(people: Person[], lines: number, limitS: nu
 
   const pollOne = async (p: Person) => {
     while (!done && Date.now() < deadline) {
+      const began = Date.now()
       const n = await linesHeard(p.page).catch(() => -1)
       if (done) return
       heard[p.name] = n
-      if (people.every(other => (heard[other.name] ?? -1) >= lines)) {
+      spans.set(p, { from: began, to: Date.now() })
+      if (together() && people.every(other => (heard[other.name] ?? -1) >= lines)) {
         done = true
         solvedAt = Date.now()
         stopWait()
