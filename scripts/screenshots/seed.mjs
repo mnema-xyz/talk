@@ -1,9 +1,10 @@
 /* global process */
 // Seeds a throwaway Mnema Talk instance with one invented community for the
-// README screenshots: Lantern Fox Studio, a small indie game studio with eight
-// members, roles, channels, a conversation about its game, custom emoji, a
-// poll, pins, a thread and a build-bot webhook. Nobody in it is real; the
-// avatars, emoji and the game picture are drawn here. See capture.mjs.
+// README and website screenshots: Lantern Fox Studio, a small indie game studio
+// with eight members, roles, channels, a forum, an event with roles and a
+// waitlist, a wiki with revisions, a Stage, custom emoji, a poll, pins, a
+// thread and a build-bot webhook. Nobody in it is real; the avatars, emoji and
+// the game picture are drawn here. See capture.mjs.
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 // Playwright comes from e2e/ (one install, one pinned version).
@@ -145,6 +146,11 @@ const DRAW = {
 }
 
 const bit = n => 2 ** n
+const VIEW_CHANNEL = bit(1)
+const MANAGE_CHANNELS = bit(11)
+const CREATE_INVITES = bit(13)
+const MANAGE_STAGE = bit(24)
+const EDIT_WIKI = bit(27)
 
 async function makeMembers(admin, ctx) {
   const pages = {}
@@ -180,9 +186,10 @@ async function makeLayout(admin) {
   const dev = await cat('Development', 1)
   const community = await cat('Community', 2)
   const talks = await cat('Talks', 3)
-  const ch = async (name, type, category_id, sort_order, topic = '') =>
-    must(await api(admin, 'POST', '/api/admin/channels', { name, type, category_id, sort_order, topic }), `channel ${name}`).id
+  const ch = async (name, type, category_id, sort_order, topic = '', extra = {}) =>
+    must(await api(admin, 'POST', '/api/admin/channels', { name, type, category_id, sort_order, topic, ...extra }), `channel ${name}`).id
   const ids = {
+    catDev: dev,
     announcements: await ch('announcements', 'text', studio, 0, 'News, rules and the release schedule'),
     general: await ch('general', 'text', studio, 1, 'Everything about Emberfall and the studio'),
     playtests: await ch('playtests', 'text', studio, 2, 'Sign-ups and notes for playtest nights'),
@@ -191,9 +198,12 @@ async function makeLayout(admin) {
     artWip: await ch('art-wip', 'text', dev, 2, 'Work in progress from the art side'),
     screenshots: await ch('screenshots', 'text', community, 0, 'Your best moments in Emberfall'),
     offTopic: await ch('off-topic', 'text', community, 1, 'Music, food and everything else'),
+    lfg: await ch('lfg', 'text', community, 2, 'Looking for group: co-op runs, boss rush, playtest partners'),
+    mods: await ch('mods', 'forum', community, 3, 'Maps, tools and mods made by players'),
     lounge: await ch('Lounge', 'voice', talks, 0),
     standup: await ch('Stand-up', 'voice', talks, 1),
     playtestNight: await ch('Playtest night', 'voice', talks, 2),
+    devQa: await ch('Dev Q&A', 'voice', talks, 3, '', { is_stage: true }),
   }
   for (const c of before.categories) {
     for (const x of c.channels ?? []) must(await api(admin, 'DELETE', `/api/admin/channels/${x.id}`), 'delete default channel')
@@ -203,18 +213,40 @@ async function makeLayout(admin) {
   return ids
 }
 
-async function makeRoles(admin) {
+async function makeRoles(admin, ids) {
   const role = async (name, color, permissions, hoist) =>
     must(await api(admin, 'POST', '/api/admin/roles', { name, color, permissions, hoist }), `role ${name}`)
-  await role('Devs', 0x2da771, bit(11) + bit(13), true)
+  await role('Devs', 0x2da771, MANAGE_CHANNELS + CREATE_INVITES + MANAGE_STAGE + EDIT_WIKI, true)
   await role('Artists', 0x9b7ede, 0, true)
+  await role('Player', 0x5a9de8, 0, false)
   const list = must(await api(admin, 'GET', '/api/roles'), 'roles')
   const all = list.roles ?? list
-  const idOf = n => all.find(r => r.name === n).id
+  const roleOf = n => all.find(r => r.name === n)
+  const idOf = n => roleOf(n).id
+  const everyoneId = all.find(r => r.is_everyone).id
+
+  // Let Moderator edit the wiki too so Ines can author Revision 2 of Modding guide.
+  const mod = roleOf('Moderator')
+  const modPerms = Number(BigInt(mod.permissions || 0) | BigInt(EDIT_WIKI))
+  must(await api(admin, 'PATCH', `/api/admin/roles/${mod.id}`, { permissions: modPerms }), 'mod edit wiki')
+
+  // Hide the Development category from @everyone / Player; keep it visible to Moderator, Devs and Artists.
+  must(await api(admin, 'PUT', `/api/admin/categories/${ids.catDev}/overwrites`, {
+    overwrites: [
+      { id: everyoneId, type: 'role', allow: 0, deny: VIEW_CHANNEL },
+      { id: mod.id, type: 'role', allow: VIEW_CHANNEL, deny: 0 },
+      { id: idOf('Devs'), type: 'role', allow: VIEW_CHANNEL, deny: 0 },
+      { id: idOf('Artists'), type: 'role', allow: VIEW_CHANNEL, deny: 0 },
+    ],
+  }), 'dev category overwrites')
+
   const members = must(await api(admin, 'GET', '/api/members'), 'members')
   const users = members.members ?? members
   const uid = n => users.find(u => u.username === n).id
-  for (const [who, roleName] of [['ines', 'Moderator'], ['theo', 'Devs'], ['priya', 'Devs'], ['kai', 'Artists']]) {
+  for (const [who, roleName] of [
+    ['ines', 'Moderator'], ['theo', 'Devs'], ['priya', 'Devs'], ['kai', 'Artists'],
+    ['leo', 'Player'], ['sam', 'Player'], ['noor', 'Player'],
+  ]) {
     must(await api(admin, 'PUT', `/api/admin/users/${uid(who)}/roles`, { role_ids: [idOf(roleName)] }), 'assign')
   }
 }
@@ -226,6 +258,110 @@ async function makeCommunityTexts(admin, ids) {
     rules_text: '1. Be kind. We are all here for the same game.\n2. Spoilers go behind spoiler tags.\n3. Bug reports belong in #bugs.\n4. No advertising.',
     start_channel_id: ids.general, require_reacceptance: false,
   }), 'onboarding')
+  // Ensure guest links are enabled for members who may create invites.
+  must(await api(admin, 'PUT', '/api/admin/guests/settings', { enabled: true, who: 'create_invites' }), 'guest settings')
+}
+
+async function makeForum(admin, pages, ids) {
+  const who = n => (n === 'maren' ? admin : pages[n])
+  const mapsTag = must(await api(admin, 'POST', `/api/channels/${ids.mods}/tags`, { name: 'Maps', emoji: '🗺️', color: 'teal', moderated: false }), 'tag Maps')
+  const toolsTag = must(await api(admin, 'POST', `/api/channels/${ids.mods}/tags`, { name: 'Tools', emoji: '🔧', color: 'blue', moderated: false }), 'tag Tools')
+  const solvedTag = must(await api(admin, 'POST', `/api/channels/${ids.mods}/tags`, { name: 'Solved', emoji: '✅', color: 'green', moderated: true }), 'tag Solved')
+
+  // Create oldest to newest so Latest activity puts Save file inspector at top.
+  const post = async (author, title, content, tag_ids) =>
+    must(await api(who(author), 'POST', `/api/channels/${ids.mods}/posts`, { title, content, tag_ids }), `post ${title}`)
+  const reply = async (author, parent_id, content) =>
+    must(await api(who(author), 'POST', `/api/channels/${ids.mods}/messages`, { content, parent_id }), 'forum reply')
+
+  await post('kai', 'Palette swap pack: warm, cold and night',
+    'Three recolours of the cave tileset. Drag the .pak file into mods/textures. The night palette makes the lanterns glow properly.',
+    [toolsTag.id])
+
+  const p3 = await post('noor', 'Mods do not show up after 0.9.1',
+    'My maps folder is full, but the level list stays empty since the last patch. Anyone else?',
+    [mapsTag.id])
+  await reply('priya', p3.id, '0.9.1 moved maps from `maps/` to `mods/maps/`. Move the folder over and restart the game.')
+  await reply('noor', p3.id, 'That fixed it right away, thank you!')
+  must(await api(admin, 'PATCH', `/api/channels/${ids.mods}/posts/${p3.id}`, { is_resolved: true, tag_ids: [mapsTag.id, solvedTag.id] }), 'resolve post')
+
+  const p2 = await post('leo', 'Ember Caves: a 12-room community map',
+    'I built a twelve-room cave map with three lantern puzzles and a hidden boss at the end. Drop the folder into mods/maps and pick it in the level list. Feedback on the difficulty curve is very welcome!',
+    [mapsTag.id])
+  await reply('sam', p2.id, 'Played through room 7 tonight, the second lantern puzzle is brilliant.')
+
+  const p1 = await post('priya', 'Save file inspector (small CLI)',
+    'A tiny command line tool that reads an Emberfall save and prints your lantern count, deaths and unlocked rooms. Handy when a save looks wrong before you report it in #bugs.',
+    [toolsTag.id])
+  await reply('theo', p1.id, 'Handy! Linked it from the modding guide.')
+}
+
+async function makeEvent(admin, pages, ids) {
+  const who = n => (n === 'maren' ? admin : pages[n])
+  // Tomorrow 18:00 to 20:00 local time.
+  const start = new Date(Date.now() + 24 * 3600 * 1000)
+  start.setHours(18, 0, 0, 0)
+  const end = new Date(start.getTime() + 2 * 3600 * 1000)
+  const ev = must(await api(admin, 'POST', '/api/events', {
+    title: 'Playtest night',
+    description: 'Our third playtest of **Emberfall**: two hours in the second world, together in the Talk. We watch, take notes and fix what breaks.\n- Bring a controller or keyboard\n- Please attach your save file if something goes wrong\n- Pizza is on you',
+    channel_id: ids.playtestNight,
+    start_time: start.toISOString(),
+    end_time: end.toISOString(),
+  }), 'create event')
+  const rolesRes = must(await api(admin, 'PUT', `/api/events/${ev.id}/roles`, {
+    roles: [
+      { name: 'Co-op players', emoji: '🎮', capacity: 3 },
+      { name: 'Note takers', emoji: '📝', capacity: 2 },
+    ],
+  }), 'event roles')
+  const roles = rolesRes.roles ?? rolesRes
+  const coop = roles.find(r => r.name === 'Co-op players').id
+  const notes = roles.find(r => r.name === 'Note takers').id
+  for (const name of ['sam', 'leo', 'noor', 'priya', 'kai']) {
+    must(await api(who(name), 'PUT', `/api/events/${ev.id}/signup`, { role_id: coop }), `signup ${name}`)
+  }
+  for (const name of ['ines', 'theo']) {
+    must(await api(who(name), 'PUT', `/api/events/${ev.id}/signup`, { role_id: notes }), `signup ${name}`)
+  }
+  must(await api(admin, 'PUT', `/api/events/${ev.id}/rsvp`, { response: 'going' }), 'owner rsvp')
+}
+
+async function makeWiki(admin, pages) {
+  const rev1 = [
+    '# Modding guide',
+    '',
+    'Emberfall loads community content from the `mods` folder when the game starts. Nothing needs to be installed.',
+    '',
+    '## Folder layout',
+    '',
+    '- Maps go in `mods/maps`',
+    '- Textures go in `mods/textures`',
+  ].join('\n')
+  const rev2 = [
+    rev1,
+    '- Every pack needs a `manifest.json` next to its files',
+    '',
+    '```json',
+    '{ "name": "Ember Caves", "version": "1.0", "type": "map" }',
+    '```',
+    '',
+    '## Sharing',
+    '',
+    'Post your pack in the **mods** forum and tag it with *Maps* or *Tools*.',
+  ].join('\n')
+  const rev3 = rev2.replace('- Maps go in `mods/maps`', '- Maps go in `mods/maps` (before 0.9.1 this was `maps/`)') + '\n\n## Troubleshooting\n\nIf a map does not appear in the level list, check that `manifest.json` is valid JSON and sits directly inside the map folder.'
+
+  const created = must(await api(admin, 'POST', '/api/wiki/pages', {
+    title: 'Modding guide', slug: 'modding-guide', content: rev1, summary: 'First draft',
+  }), 'wiki rev1')
+  const slug = created.slug || 'modding-guide'
+  must(await api(pages.ines, 'PATCH', `/api/wiki/pages/${slug}`, {
+    title: 'Modding guide', content: rev2, summary: 'Folder layout and the manifest', base_rev: 1,
+  }), 'wiki rev2')
+  must(await api(admin, 'PATCH', `/api/wiki/pages/${slug}`, {
+    title: 'Modding guide', content: rev3, summary: 'Troubleshooting section', base_rev: 2,
+  }), 'wiki rev3')
 }
 
 export async function seed(browser) {
@@ -236,7 +372,7 @@ export async function seed(browser) {
   const pages = await makeMembers(admin, ctx)
   const emoji = await makeEmoji(admin)
   const ids = await makeLayout(admin)
-  await makeRoles(admin)
+  await makeRoles(admin, ids)
   await makeCommunityTexts(admin, ids)
   // Members accept the rules before they may post, like anyone joining.
   for (const page of Object.values(pages)) {
@@ -244,6 +380,9 @@ export async function seed(browser) {
     if (state.rules_pending) must(await api(page, 'POST', '/api/onboarding/accept', { version: state.rules_version }), 'accept rules')
   }
   await converse(admin, pages, ids, emoji)
+  await makeForum(admin, pages, ids)
+  await makeEvent(admin, pages, ids)
+  await makeWiki(admin, pages)
   spreadOverADay()
   return { admin, pages, ids }
 }
@@ -272,7 +411,7 @@ async function converse(admin, pages, ids, emoji) {
   await say('priya', ids.devlog, 'Yes, `save.tmp` survives and is complete. So we can recover from it on the next start instead of showing the corrupt file.', { parent_id: save.id })
   await say('theo', ids.devlog, 'I can write the recovery path tomorrow morning. It is about 30 lines.', { parent_id: save.id })
   await say('maren', ids.devlog, `Perfect, that goes into 0.9.2. ${e('bug')} squashed`, { parent_id: save.id })
-  await react('maren', light, '🚀'); await react('priya', light, '🚀'); await react('kai', light, '🚀'); await react('ines', light, '🔥'); await react('leo', light, '🎉')
+  await react('maren', light, '🚀'); await react('priya', light, '🚀'); await react('kai', light, '🚀'); await react('ines', light, '🔥'); await react('theo', light, '🎉')
   await react('theo', save, '👀'); await react('kai', save, '👍')
 
   // #screenshots: a picture from the game
@@ -301,13 +440,22 @@ async function converse(admin, pages, ids, emoji) {
     must(await api(who(name), 'PUT', `/api/channels/${ids.playtests}/messages/${poll.id}/poll/votes`, { option_ids: [opt[pick].id] }), 'vote')
   }
 
-  // #bugs, #art-wip, #off-topic: a little life
-  await say('leo', ids.bugs, '**Windows 11**, controller: the second lantern does not light when I jump while pressing interact. Happens about every third try.')
-  await say('ines', ids.bugs, 'Thanks Leo, I could reproduce it. Moved to the tracker as EMB-212.')
+  // #bugs, #art-wip, #off-topic, #lfg: a little life
+  await say('kai', ids.bugs, '**Windows 11**, controller: the second lantern does not light when I jump while pressing interact. Happens about every third try.')
+  await say('ines', ids.bugs, 'Thanks Kai, I could reproduce it. Moved to the tracker as EMB-212.')
   await say('kai', ids.artWip, 'New rock texture set for the cave: three variants, tileable. Feedback on the colour welcome, I pushed the warm tones a bit.')
   await say('theo', ids.artWip, 'They look great under the new lights. Could the darkest variant be 10% lighter? Right now it swallows the lantern glow.')
   await say('noor', ids.offTopic, 'What do you all listen to while working? I need new focus music.')
   await say('priya', ids.offTopic, 'Lo-fi with the occasional synthwave. Today it is an album of rain sounds, which is surprisingly good for debugging.')
+
+  const lfg1 = await say('leo', ids.lfg, 'Me! I just beat the cave boss, so I can carry you through the second cave')
+  await react('noor', lfg1, '👍'); await react('sam', lfg1, '👍')
+  await say('sam', ids.lfg, 'Boss rush tonight at 9 pm? Four slots, controller only, no hints')
+  await say('noor', ids.lfg, `@leo perfect, invite me when you are in. I will bring snacks ${e('coffee')}`)
+  const lfg4 = await say('priya', ids.lfg, 'I am in for the boss rush, but I only have the keyboard. Is that ok?')
+  await react('sam', lfg4, '🔥'); await react('leo', lfg4, '🎉')
+  await say('sam', ids.lfg, 'Keyboard is fine, we are not speedrunning. 9 pm, the code is in the Playtest night Talk')
+  await say('kai', ids.lfg, `Count me in as the fourth! ${e('fox')}`)
 
   await webhooks(admin, ids)
 }
@@ -340,10 +488,17 @@ function spreadOverADay() {
         + row_number() OVER (ORDER BY created_at, number) * interval '3 minutes'
         + (abs(hashtext(id::text)) % 3) * interval '20 seconds' AS ts
       FROM messages) t WHERE m.id = t.id;
+    -- Backdate wiki revisions over the last few days so history timestamps look natural.
+    UPDATE wiki_revisions SET created_at = CASE rev
+      WHEN 1 THEN date_trunc('day', now()) - interval '5 days' + interval '13 hours 56 minutes'
+      WHEN 2 THEN date_trunc('day', now()) - interval '3 days' + interval '11 hours 56 minutes'
+      ELSE date_trunc('day', now()) - interval '1 day' + interval '20 hours 56 minutes'
+    END;
+    UPDATE wiki_pages SET updated_at = date_trunc('day', now()) - interval '1 day' + interval '20 hours 56 minutes';
     -- Everyone joined a few days ago, so unread counts start there. The Owner has
     -- read the announcements and #dev-log, and #general up to Ines' answer about
     -- the controller; the other channels are unread.
-    UPDATE users SET created_at = now() - interval '3 days';
+    UPDATE users SET created_at = now() - interval '6 days';
     DELETE FROM channel_reads WHERE user_id = (SELECT id FROM users WHERE username = :'owner');
     INSERT INTO channel_reads (user_id, channel_id, last_read_at)
       SELECT u.id, c.id, CASE WHEN c.name = 'general'
@@ -356,7 +511,7 @@ function spreadOverADay() {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ headless: true, args: ['--mute-audio'] })
   await seed(browser)
   await browser.close()
   console.log('seeded')
