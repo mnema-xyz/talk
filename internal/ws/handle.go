@@ -257,8 +257,17 @@ func (c *Client) handleAnswer(payload json.RawMessage) {
 	if peer == nil {
 		return
 	}
-	if err := peer.SetAnswer(answer); err != nil {
+	waiting := peer.PC.SignalingState() == webrtc.SignalingStateHaveLocalOffer
+	err := peer.SetAnswer(answer)
+	switch {
+	case err == nil:
+	case !waiting:
+		c.logger().Debug("sfu ignored answer without pending offer", "user", c.User.ID, "err", err)
+	case peer.PC.SignalingState() == webrtc.SignalingStateHaveLocalOffer:
 		c.logger().Warn("sfu set remote description, the offer is sent again", "user", c.User.ID, "err", err)
+	default:
+		// Pion took the answer and failed on it afterwards: nothing is sent again.
+		c.logger().Warn("sfu applied the answer only in part", "user", c.User.ID, "err", err)
 	}
 }
 

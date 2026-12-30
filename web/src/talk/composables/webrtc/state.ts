@@ -11,6 +11,10 @@ import { setGamingPttLease } from './voiceAudio'
 
 /** A lower layer's own copy of the capture (camera or screen share), and the capture it copies. */
 export interface LayerClone { source: MediaStreamTrack; clone: MediaStreamTrack }
+/** The newest remote offer waiting to run after the current negotiation finishes. */
+export interface PendingOffer { offer: RTCSessionDescriptionInit; generation: number; expectedConnection: RTCPeerConnection | null }
+/** The remote offer currently being negotiated, until its answer has been sent. */
+export interface ActiveOffer { key: string; generation: number; connection: RTCPeerConnection | null }
 import type { PendingLobby } from './lobby'
 
 type VoiceStore = ReturnType<typeof useVoiceStore>
@@ -105,8 +109,11 @@ export interface RtcState {
   /** applyAudioSettings runs one at a time; busy counts queued and running ones. */
   audioSettingsChain: Promise<void>
   audioSettingsBusy: number
-  /** Offers are applied one after another; candidates that arrive before the remote description is set wait in pendingCandidates. */
+  /** Offers drain one at a time, keeping only the newest waiting offer; candidates before the remote description wait in pendingCandidates. */
   signalingChain: Promise<void>
+  offerDrain: Promise<void> | null
+  pendingOffer: PendingOffer | null
+  activeOffer: ActiveOffer | null
   pendingCandidates: RTCIceCandidateInit[]
   /** Bumped by every join and leave: an older join that is still awaiting the microphone sees the change and backs out instead of finishing. */
   joinGeneration: number
@@ -208,8 +215,7 @@ export function createRtcState(): RtcState {
     inputVolumeTimer: undefined,
     audioSettingsChain: Promise.resolve(),
     audioSettingsBusy: 0,
-    signalingChain: Promise.resolve(),
-    pendingCandidates: [],
+    signalingChain: Promise.resolve(), offerDrain: null, pendingOffer: null, activeOffer: null, pendingCandidates: [],
     joinGeneration: 0, micClosings: 0, joinAttempt: 0, joinPendingGen: null, joinSent: false, leaveUnsent: null, renewals: { count: 0, at: 0 }, dtx: null,
     pendingLobby: null,
     screenAudioGuard: null,
