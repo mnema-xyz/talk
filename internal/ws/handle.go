@@ -302,6 +302,9 @@ func (c *Client) handleDiag(payload json.RawMessage) {
 			slog.Warn("webrtc lines carried nothing, a page renewed its call", "lines", d.Lines, "renewal", d.Renewal)
 		}
 	}
+	if d.Event == "stream" {
+		c.logShares(payload, time.Now())
+	}
 	c.logger().Log(context.Background(), level, "webrtc client diag", "user", c.User.Username, "diag", json.RawMessage(payload))
 }
 

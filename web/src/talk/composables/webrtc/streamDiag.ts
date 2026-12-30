@@ -53,11 +53,18 @@ function formatFrameDimensions(width?: number, height?: number): string {
   return width ? `${width}x${height}` : ''
 }
 
+/** The pictures a second the capture delivers to an encoder, so that a slow source is told from a slow encoder. */
+function captureRate(s: MediaStat, sources: Map<string, number | undefined>): number | undefined {
+  const rate = sources.get(s.mediaSourceId || '')
+  return rate === undefined ? undefined : Math.round(rate)
+}
+
 function buildStreamEntry(
   s: MediaStat,
   codecs: Map<string, string | undefined>,
   previousBytes: Map<string, number>,
-  seconds: number
+  seconds: number,
+  about: { sources: Map<string, number | undefined>; screenMids: ReadonlySet<string> }
 ) {
   const sending = s.type === 'outbound-rtp'
   const bytes = sending ? s.bytesSent : s.bytesReceived
@@ -66,10 +73,12 @@ function buildStreamEntry(
   previousBytes.set(s.id, bytes)
   return {
     dir: sending ? 'out' : 'in',
+    screen: about.screenMids.has(s.mid || ''),
     codec: codecs.get(s.codecId || '') || '',
     size: formatFrameDimensions(s.frameWidth, s.frameHeight),
     fps: Math.round(s.framesPerSecond || 0),
     kbps: kbpsSince(bytes, before, seconds),
+    src: captureRate(s, about.sources),
     ...directionFields(s, sending)
   }
 }
@@ -77,15 +86,25 @@ function buildStreamEntry(
 /**
  * What a shared screen looks like on the wire, for the server log: per video
  * stream its codec, size, frame rate, bitrate, losses and, when sending, why
- * the browser holds the quality back (cpu, bandwidth). Never addresses.
+ * the browser holds the quality back (cpu, bandwidth). `screenMids` are the
+ * lines that carry a screen, so a camera is not taken for one. Never addresses.
  */
-export function streamDiag(stats: Iterable<MediaStat>, previousBytes = new Map<string, number>(), seconds = 10) {
+export function streamDiag(stats: Iterable<MediaStat>, previousBytes = new Map<string, number>(), seconds = 10, screenMids: ReadonlySet<string> = new Set()) {
   const codecs = collectCodecs(stats)
+  const about = { screenMids, sources: new Map([...stats].filter(s => s.type === 'media-source').map(s => [s.id, s.framesPerSecond])) }
   const out = []
   for (const s of stats) {
     if (!isVideoRtp(s)) continue
-    const entry = buildStreamEntry(s, codecs, previousBytes, seconds)
+    const entry = buildStreamEntry(s, codecs, previousBytes, seconds, about)
     if (entry) out.push(entry)
   }
   return out
+}
+
+/** What the browser believes the connection can send, in kbit/s; undefined while it does not say. */
+export function availableKbps(stats: Iterable<MediaStat>): number | undefined {
+  for (const s of stats) {
+    if (s.type === 'candidate-pair' && s.nominated && s.availableOutgoingBitrate) return Math.round(s.availableOutgoingBitrate / 1000)
+  }
+  return undefined
 }

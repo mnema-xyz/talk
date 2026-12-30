@@ -4,11 +4,12 @@
 import { watch } from 'vue'
 import { summarizeStats } from '../../lib/rtcStats'
 import type { RTCStatsSample } from '../../lib/rtcStats'
+import type { MediaStat } from '../../lib/mediaStats'
 import type { MicState, SendLine, SendLines } from '../../lib/rtcFlows'
 import { pageHidden, visibleInterval } from '../../../shared/lib/pageVisibility'
 import type { useVoiceStore } from '../../../stores/voice'
 import type { JsonValue } from '../../../types/events'
-import { streamDiag } from './streamDiag'
+import { availableKbps, streamDiag } from './streamDiag'
 
 type SenderLines = ReadonlyArray<readonly [SendLine, RTCRtpSender | null]>
 type VoiceStore = ReturnType<typeof useVoiceStore>
@@ -53,18 +54,31 @@ export function micStateOf(sender: RTCRtpSender | null | undefined): MicState {
   return track.enabled ? 'sending' : 'paused'
 }
 
+/** The mids of the lines that carry a screen: mine, and those of the screens I watch. */
+function screenMidsOf(conn: RTCPeerConnection, lines: SendLines, voiceStore: VoiceStore): Set<string> {
+  const mids = new Set([...lines].filter(([, line]) => line === 'screen').map(([mid]) => mid))
+  const watched = new Set(Object.values(voiceStore.remoteScreenStreams).flatMap(stream => stream.getVideoTracks().map(track => track.id)))
+  for (const { mid, receiver } of conn.getTransceivers?.() ?? []) {
+    if (mid && receiver && watched.has(receiver.track.id)) mids.add(mid)
+  }
+  return mids
+}
+
 function emitStreamDiagnostics(
   report: RTCStatsReport,
+  screenMids: ReadonlySet<string>,
   voiceStore: VoiceStore,
   lastVideoBytes: Map<string, number>,
   screenAudioGuard: () => string | null,
   diagSink: (payload: Record<string, JsonValue | undefined>) => void,
 ) {
-  const video = streamDiag([...report.values()], lastVideoBytes, DIAG_EVERY_MS / 1000)
+  const stats: MediaStat[] = [...report.values()]
+  const video = streamDiag(stats, lastVideoBytes, DIAG_EVERY_MS / 1000, screenMids)
   if (!video.length) return
   diagSink({
     event: 'stream',
     video,
+    avail: availableKbps(stats),
     screen_audio: Boolean(voiceStore.hasScreenAudio),
     own_audio: voiceStore.isScreenSharing ? screenAudioGuard() : undefined,
     sharing: Boolean(voiceStore.isScreenSharing),
@@ -114,7 +128,7 @@ export function createStatsPolling({ connection, screenAudioGuard, senders }: St
         if (elapsedMs >= nextDiagMs) {
           nextDiagMs += DIAG_EVERY_MS
           // A hidden page receives no video, and the ticks are not DIAG-spaced.
-          if (!pageHidden.value && sharesOrWatchesScreen(voiceStore)) emitStreamDiagnostics(report, voiceStore, lastVideoBytes, screenAudioGuard, diagSink)
+          if (!pageHidden.value && sharesOrWatchesScreen(voiceStore)) emitStreamDiagnostics(report, screenMidsOf(conn, lines, voiceStore), voiceStore, lastVideoBytes, screenAudioGuard, diagSink)
         }
       } catch (err) {
         void err

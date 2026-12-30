@@ -128,6 +128,9 @@ type Client struct {
 	diagCount  int
 	// deadLinesLogged: this connection's one line about a renewed call is written.
 	deadLinesLogged bool
+	// sharesLogged is when this connection's last line about a shared screen was
+	// written, by direction (shareDiag). Only the read loop uses it.
+	sharesLogged map[string]time.Time
 }
 
 func newClient(h *Hub, conn *websocket.Conn, user auth.User, tokenVersion int) *Client {
