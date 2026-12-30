@@ -109,7 +109,7 @@ async function frames(page: Page) {
 const videoSize = (page: Page) => page.getByTestId('stage').locator('video').evaluate(
   v => (v instanceof HTMLVideoElement ? `${v.videoWidth}x${v.videoHeight}` : ''))
 
-// Engines round a scaled-down width differently (852 or 853 of 1280 / 1.5).
+// Engines round a scaled-down width differently (853 or 854 of 1280 / 1.5).
 function sameSize(actual: string, expected: string): boolean {
   const [w, h] = actual.split('x').map(Number)
   const [ew, eh] = expected.split('x').map(Number)
@@ -218,7 +218,7 @@ test('viewers pick their own layer of a shared screen and switch mid-stream', as
   // Switching while the stream runs never stalls it for long.
   await watchFrames(a)
   // Auto after a pick carries on from the picked layer and climbs from there.
-  const sizes: Array<['auto' | 0 | 1 | 2, string]> = [[1, '852x480'], [0, '1280x720'], [2, '640x360'], ['auto', '640x360'], [1, '852x480']]
+  const sizes: Array<['auto' | 0 | 1 | 2, string]> = [[1, '854x480'], [0, '1280x720'], [2, '640x360'], ['auto', '640x360'], [1, '854x480']]
   for (const [layer, size] of sizes) {
     await chooseLayer(a, layer)
     await expect.poll(async () => sameSize(await videoSize(a), size), { timeout: 30_000 }).toBe(true)

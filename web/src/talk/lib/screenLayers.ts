@@ -6,7 +6,7 @@
 // exactly one layer to each viewer and never decodes anything.
 import type { ScreenLayer } from '../../types/events'
 import { MAX_SCREEN_LAYERS } from '../../types/events'
-import { bitrateFor, normalizeQuality, sentSize, streamEncoding } from './streamQuality'
+import { bitrateFor, evenScale, normalizeQuality, sentSize, streamEncoding } from './streamQuality'
 
 /** Heights the lower layers aim for, best first. */
 const SCREEN_LAYER_HEIGHTS = [1080, 720, 480, 360] as const
@@ -24,14 +24,9 @@ export interface LayerPlan extends ScreenLayer {
   maxBitrate: number
 }
 
-// Encoders round a scaled picture down to an even size.
-function evenWidth(width: number): number {
-  return Math.max(2, Math.floor(width / 2) * 2)
-}
-
 function buildLowerLayerPlan(captureHeight: number, captureWidth: number, height: number, fps: number): LayerPlan {
-  const scale = Math.round((captureHeight / height) * 1000) / 1000
-  const width = evenWidth(captureWidth / scale)
+  const scale = evenScale(captureWidth, captureHeight, Math.round((captureHeight / height) * 1000) / 1000)
+  const width = Math.max(2, Math.round(captureWidth / scale))
   return {
     width, height, fps,
     scale,

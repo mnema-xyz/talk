@@ -18,13 +18,13 @@ describe('planScreenLayers', () => {
 
   it('follows the quality when the encoder has to scale the capture', () => {
     const plans = planScreenLayers({ resolution: 1080, fps: 30 }, capture(3840, 2160))
-    expect(plans.map(p => [p.width, p.height])).toEqual([[1920, 1080], [1280, 720], [852, 480]])
-    expect(plans.map(p => p.scale)).toEqual([2, 3, 4.5])
+    expect(plans.map(p => [p.width, p.height])).toEqual([[1920, 1080], [1280, 720], [854, 480]])
+    expect(plans.map(p => p.scale)).toEqual([2, 3, 3840 / 854])
   })
 
-  it('rounds the width of a scaled picture down to an even size, as encoders do', () => {
+  it('gives a scaled picture an even size, which hardware encoders need', () => {
     const plans = planScreenLayers({ resolution: 'source', fps: 30 }, capture(1280, 720))
-    expect(plans.map(p => [p.width, p.height])).toEqual([[1280, 720], [852, 480], [640, 360]])
+    expect(plans.map(p => [p.width, p.height])).toEqual([[1280, 720], [854, 480], [640, 360]])
   })
 
   it('leaves out layers that are not meaningfully smaller', () => {

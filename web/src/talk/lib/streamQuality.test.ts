@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
+import { evenScale,
   normalizeQuality, streamModeOf, trackConstraints, streamBitrate, streamEncoding, streamTuning,
   summarizeSendStats, formatSendStats, DEFAULT_STREAM_QUALITY, STREAM_PRESETS, STREAM_MIN_BITRATE,
   STREAM_MAX_BITRATE, SCREEN_QUALITY_STORAGE_KEY, formatStreamDiagnostics
@@ -77,6 +77,25 @@ describe('encoding parameters', () => {
     expect(streamEncoding({ resolution: 1440, fps: 60 }, { width: 1920, height: 1080 }).scaleResolutionDownBy).toBe(1)
     expect(streamEncoding({ resolution: 'source', fps: 60 }, UHD)).toMatchObject({ maxFramerate: 60, scaleResolutionDownBy: 1 })
     expect(streamEncoding({ resolution: 720, fps: 30 }, {}).scaleResolutionDownBy).toBe(1)
+  })
+
+  it.each([
+    ['a 14-inch MacBook at 1080p', 1663, 1080, 1], ['the same at 720p', 1109, 720, 1], ['a window of any size', 1553, 873, 1],
+    ['the 480p layer of a 1080p share', 1920, 1080, 2.25], ['its 720p layer from an odd capture', 1663, 1080, 1.5]
+  ])('sends %s in even numbers, which hardware encoders need', (_, width, height, scale) => {
+    const got = evenScale(width, height, scale)
+    const [w, h] = [Math.round(width / got), Math.round(height / got)]
+    expect([w % 2, h % 2]).toEqual([0, 0])
+    expect(got).toBeGreaterThanOrEqual(1)
+    // Close to what was asked for: nobody sees the difference.
+    expect(Math.abs(w - width / scale)).toBeLessThanOrEqual(8)
+  })
+
+  it('leaves an even size as it is, and a size nothing fits', () => {
+    expect(evenScale(1920, 1080, 1)).toBe(1)
+    expect(evenScale(3840, 2160, 1.5)).toBe(1.5)
+    expect(evenScale(1, 1, 1)).toBe(1)
+    expect(streamEncoding({ resolution: 1080, fps: 30 }, { width: 1663, height: 1080 }).scaleResolutionDownBy).toBeCloseTo(1663 / 1660, 10)
   })
 
   it('60 fps is encoded as motion, the rest keeps text sharp', () => {
