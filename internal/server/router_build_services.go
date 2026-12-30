@@ -30,7 +30,6 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 	"github.com/mnema-xyz/talk/v4/internal/poll"
 	"github.com/mnema-xyz/talk/v4/internal/push"
-	"github.com/mnema-xyz/talk/v4/internal/round"
 	"github.com/mnema-xyz/talk/v4/internal/safego"
 	"github.com/mnema-xyz/talk/v4/internal/sysnotice"
 	"github.com/mnema-xyz/talk/v4/internal/wiki"
@@ -116,14 +115,14 @@ func (c *components) newLater(pusher later.Notifier) {
 // newSystemNotices builds what the server tells members itself; pusher is nil
 // when Web Push is off.
 func (c *components) newSystemNotices(pusher sysnotice.Pusher) {
-	c.noticeH = &sysnotice.Handler{DB: c.d.DB, Events: c.pub, Audit: c.auditLog, Push: pusher}
+	c.noticeH = &sysnotice.Handler{DB: c.d.DB, Perms: c.permSvc, Events: c.pub, Audit: c.auditLog, Push: pusher}
 }
 
-// newRounds builds "Who's in?". Its routes (mountAuthenticated) and its tick
-// exist only while messages.rounds is on. It takes the push service from
-// newPush, so it runs after it.
-func (c *components) newRounds() {
-	c.rounds = round.NewService(&round.Service{DB: c.d.DB, Perms: c.permSvc, Events: c.pub, Online: c.hub})
+// startRounds gives "Who's in?" (newBots builds it, for /whosin) its pushes
+// and starts its tick. The tick and the routes (mountAuthenticated) exist only
+// while messages.rounds is on. It takes the push service from newPush, so it
+// runs after it.
+func (c *components) startRounds() {
 	if c.pushH.Service != nil {
 		c.rounds.Push = c.pushH.Service
 	}

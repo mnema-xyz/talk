@@ -6746,22 +6746,26 @@ export const decodeSysnoticeList = decoder("sysnotice.List", isSysnoticeList)
 
 export type SysnoticeNotice = {
   actor_name: string
+  channel_id?: string
   count: number
   created_at: string
   id: string
   kind: string
   last_at: string
+  message_id?: string
   read: boolean
 }
 
 export function isSysnoticeNotice(value: unknown): value is SysnoticeNotice {
   return isRecord(value)
     && (hasOwn(value, "actor_name") && isString(value["actor_name"]))
+    && (!hasOwn(value, "channel_id") || isIdentifier(value["channel_id"]))
     && (hasOwn(value, "count") && (isInteger(value["count"]) && value["count"] >= 1))
     && (hasOwn(value, "created_at") && isTimestamp(value["created_at"]))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (hasOwn(value, "kind") && isString(value["kind"]))
     && (hasOwn(value, "last_at") && isTimestamp(value["last_at"]))
+    && (!hasOwn(value, "message_id") || isIdentifier(value["message_id"]))
     && (hasOwn(value, "read") && typeof value["read"] === 'boolean')
 }
 

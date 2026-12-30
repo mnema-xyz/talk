@@ -45,8 +45,6 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/round"
 	"github.com/mnema-xyz/talk/v4/internal/safego"
 	"github.com/mnema-xyz/talk/v4/internal/secretbox"
-	"github.com/mnema-xyz/talk/v4/internal/slash"
-	"github.com/mnema-xyz/talk/v4/internal/slashcmd"
 	"github.com/mnema-xyz/talk/v4/internal/ssrf"
 	"github.com/mnema-xyz/talk/v4/internal/sysnotice"
 	"github.com/mnema-xyz/talk/v4/internal/talknotice"
@@ -281,7 +279,8 @@ func (c *components) newBots() {
 	c.botH = bot.NewHandler(bot.Handler{DB: d.DB, Perms: c.permSvc, Media: c.mediaH, Events: c.pub, Audit: c.auditLog})
 	c.botAuthn = bot.NewAuthenticator(d.DB, c.permSvc)
 	c.pollSvc = poll.NewService(poll.Service{DB: d.DB, Perms: c.permSvc, Events: c.pub, Online: hub, Audit: c.auditLog})
-	c.cmds = bot.NewCommands(bot.Commands{DB: d.DB, Perms: c.permSvc, Events: c.pub, Online: hub, Builtins: builtinCommands(c.pollSvc, slashcmd.Services{DB: d.DB, Perms: c.permSvc, Events: c.pub, Posts: c.chatH.Posts(), Members: c.members, Chat: c.chatH, Audit: c.auditLog})})
+	c.rounds = round.NewService(&round.Service{DB: d.DB, Perms: c.permSvc, Events: c.pub, Online: hub})
+	c.cmds = bot.NewCommands(bot.Commands{DB: d.DB, Perms: c.permSvc, Events: c.pub, Online: hub, Builtins: c.builtinCommands()})
 	gw := gateway.New(gateway.Config{Auth: c.botAuthn, Perms: c.permSvc, DB: d.DB, PublicURL: c.cfg.PublicURL})
 	c.gw = gw
 	c.botH.OnRevoke = c.cmds.ForgettingOnRevoke(gw.Revoke)
@@ -385,16 +384,4 @@ func (c *components) newLinkPreviews() {
 		safego.Go("link_preview_deny", safego.Crash, func() { refreshPreviewDeny(c.ctx, denyRefresh, deny) })
 	}
 	c.previewH = &linkpreview.Handler{Fetcher: fetcher}
-}
-
-// builtinCommands is the server's own slash commands, in menu order. Adding a
-// command means implementing slash.Builtin and listing it here.
-func builtinCommands(polls *poll.Service, svc slashcmd.Services) *slash.Registry {
-	reg := slash.NewRegistry()
-	for _, b := range append([]slash.Builtin{poll.Command{Service: polls}}, slashcmd.Commands(svc)...) {
-		if err := reg.Add(b); err != nil {
-			panic(err) // a malformed built-in definition is a programming error
-		}
-	}
-	return reg
 }

@@ -11604,6 +11604,11 @@
             "description": "ActorName is the username of who did it, never the display name, which is\nfree text; empty once that account was erased. For activity_viewed it is\nalways the Owner, and a client says so beside the name; for a round it is empty.",
             "type": "string"
           },
+          "channel_id": {
+            "description": "ChannelID and MessageID lead to the message a round_ready or round_off is\nabout. Left out once it was deleted, for a member who can no longer view\nthe channel, and for every other kind.",
+            "format": "uuid",
+            "type": "string"
+          },
           "count": {
             "description": "Count is how often it happened within ten minutes, LastAt when last.",
             "minimum": 1,
@@ -11624,6 +11629,10 @@
           },
           "last_at": {
             "format": "date-time",
+            "type": "string"
+          },
+          "message_id": {
+            "format": "uuid",
             "type": "string"
           },
           "read": {
