@@ -4,7 +4,7 @@ import type { PropType } from 'vue'
 import type { DraftReply } from '../lib/drafts'
 import type { ContextMenuItem } from '../../shared/components/menuTypes'
 import { computed, ref } from 'vue'
-import { ArrowUp, ChartNoAxesColumn, ChevronDown, CalendarClock, Paperclip } from '@lucide/vue'
+import { ArrowUp, ChartNoAxesColumn, ChevronDown, CalendarClock, Mic, Paperclip } from '@lucide/vue'
 import { useChatStore } from '../../stores/chat'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { usePermissionsStore } from '../../stores/permissions'
@@ -22,6 +22,10 @@ import SlashCommandBar from './SlashCommandBar.vue'
 import PollDialog from './PollDialog.vue'
 import LifetimeButton from './LifetimeButton.vue'
 import ComposerLeadTools from './ComposerLeadTools.vue'
+import ComposerVoice from './ComposerVoice.vue'
+import VoiceProblem from './VoiceProblem.vue'
+import VoiceRecordButton from './VoiceRecordButton.vue'
+import { useVoiceRecorder } from '../composables/useVoiceRecorder'
 import { useLifetimeStore } from '../../stores/lifetime'
 import { lifetimeLabel } from '../../shared/lib/lifetime'
 import { useCompactLayout } from '../../shared/composables/useCompactLayout'
@@ -48,7 +52,7 @@ const props = defineProps({
   // What limits writing right now (slow mode wait, message length); null when nothing does.
   limit: { type: Object as PropType<ComposerHint | null>, default: null }
 })
-const emit = defineEmits<{ 'update:modelValue': [text: string]; send: []; 'cancel-reply': []; 'arrow-up': [event: KeyboardEvent]; posted: [] }>()
+const emit = defineEmits<{ 'update:modelValue': [text: string]; send: []; 'cancel-reply': []; 'arrow-up': [event: KeyboardEvent]; posted: []; refused: [error: unknown] }>()
 
 const chatStore = useChatStore()
 const features = useServerFeaturesStore()
@@ -67,6 +71,17 @@ const { multiline } = useAutoGrow(textAreaEl, text)
 // Files wait in the tray and go out with the message; nothing is sent by attaching.
 const tray = useAttachmentTray(() => (chatStore.activeChannel ? { slot: chatStore.activeChannel.id, channelId: chatStore.activeChannel.id } : null))
 const { attachFiles, onPaste, onPick } = useComposerFiles({ add: tray.add, canAttach: () => props.canAttach, busy: () => props.sending })
+// A voice message is recorded where the field is, and only while nothing is typed or attached.
+const voice = useVoiceRecorder(
+  () => (chatStore.activeChannel ? { slot: chatStore.activeChannel.id, channelId: chatStore.activeChannel.id, parentId: null } : null),
+  () => props.canSend && props.canAttach
+)
+const nothingToSend = computed(() => !messageText(text.value) && !tray.count.value)
+function onVoiceSent() {
+  emit('cancel-reply')
+  emit('posted')
+  if (chatStore.hasMoreAfter) void chatStore.jumpToLatest()
+}
 const pollOpen = ref(false)
 const slash = useSlashCommands(text, () => chatStore.activeChannel?.id, () => { pollOpen.value = true })
 // "Send later" sits in a small menu next to the send button.
@@ -95,7 +110,8 @@ const { isCompact } = useCompactLayout()
 const plusItems = computed<ContextMenuItem[]>(() => [
   ...(props.canAttach ? [{ label: t('chat.upload'), icon: Paperclip, disabled: props.sending, action: () => fileInput.value?.click() }] : []),
   ...(props.canSend ? [{ label: t('poll.create'), icon: ChartNoAxesColumn, disabled: props.sending, action: () => { pollOpen.value = true } }] : []),
-  ...(laterEnabled.value ? [{ ...laterItem.value, disabled: !canScheduleLater.value || props.sending }] : [])
+  ...(laterEnabled.value ? [{ ...laterItem.value, disabled: !canScheduleLater.value || props.sending }] : []),
+  ...(voice.needsNewerIos.value ? [{ label: t('voiceRecorder.needsNewerIos'), icon: Mic, disabled: true, note: true }] : [])
 ])
 // One combobox, two lists: the textarea points at whichever is open.
 const slashOpen = computed(() => slash.open.value && props.canSend)
@@ -130,9 +146,21 @@ function handleKeyDown(e: KeyboardEvent) {
       @run="slash.run()"
       @cancel="slash.cancel(); textAreaEl?.focus()"
     />
+    <VoiceProblem v-if="voice.problem.value" :problem="voice.problem.value" @close="voice.dismiss" />
     <ReplyComposerBar v-if="replyingTo" :target="replyingTo" @cancel="emit('cancel-reply')" />
     <AttachmentTray :items="tray.items.value" @remove="tray.remove" @retry="tray.retry" @view="tray.view" />
+    <ComposerVoice
+      v-if="chatStore.activeChannel && (voice.offered.value || voice.open.value)"
+      :joined="!!replyingTo || tray.count.value > 0"
+      :slot-key="chatStore.activeChannel.id"
+      :reply-to-id="replyingTo?.id ?? null"
+      :locked="canSend && canAttach ? '' : canSend ? $t('chat.noAttach') : placeholder"
+      :hold="!!limit?.blocks"
+      @sent="onVoiceSent"
+      @refused="emit('refused', $event)"
+    />
     <div
+      v-show="!voice.open.value"
       ref="row"
       :class="[
         'relative min-h-[52px] bg-mnema-elevated border border-mnema-border pl-2 pr-2.5 py-2.5 max-md:py-1 max-md:pr-1 flex @max-[32rem]:flex-wrap gap-1 sm:gap-2 shadow-xs field-focus-within transition',
@@ -205,10 +233,19 @@ function handleKeyDown(e: KeyboardEvent) {
 
       <LifetimeButton v-if="chatStore.activeChannel && canSend" :memory-key="chatStore.activeChannel.id" :disabled="sending" />
 
-      <!-- Send Button -->
+      <!-- With nothing to send, the microphone; else the send button -->
+      <VoiceRecordButton
+        v-if="voice.offered.value && nothingToSend"
+        class="@max-[32rem]:ml-auto"
+        :busy="voice.asking.value"
+        :in-talk="voice.inTalk.value"
+        @start="voice.start"
+        @release="voice.release"
+      />
       <button
+        v-else
         @click="emit('send')"
-        :disabled="!canSend || (!messageText(text) && !tray.count.value) || sending || !!limit?.blocks"
+        :disabled="!canSend || nothingToSend || sending || !!limit?.blocks"
         class="btn btn-primary focus-ring w-8 h-8 max-md:w-11 max-md:h-11 @max-[32rem]:ml-auto flex items-center justify-center shrink-0 disabled:bg-mnema-surface disabled:text-mnema-tertiary p-0"
         v-tooltip="$t('chat.send')"
       >
@@ -216,7 +253,7 @@ function handleKeyDown(e: KeyboardEvent) {
       </button>
 
       <!-- Send later -->
-      <template v-if="laterEnabled && !isCompact">
+      <template v-if="laterEnabled && !isCompact && !(voice.offered.value && nothingToSend)">
         <button
           ref="laterButton"
           type="button"

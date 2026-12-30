@@ -19,6 +19,7 @@ import { clearAllWikiDrafts } from '../../wiki/lib/wikiDraft'
 import { useWikiStore } from '../wiki'
 import { useVoiceTextStore } from '../voiceText'
 import { clearAllTrays } from '../../chat/composables/attachmentTrayState'
+import { clearRecordings } from '../../chat/composables/voiceCapture'
 import { emptyWindow } from '../../chat/lib/messageWindow'
 import { emptyNotificationSettings, type Cx } from './state'
 import { resetWindow, setWindow } from './messageWindow'
@@ -43,6 +44,7 @@ function resetMemberStores() {
   useGuestRequestsStore().reset()
   clearAllWikiDrafts()
   clearAllTrays()
+  clearRecordings()
 }
 
 /** Removes one ephemeral note. */

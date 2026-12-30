@@ -10,6 +10,10 @@ import EmojiButton from '../../shared/components/EmojiButton.vue'
 import MarkdownHelp from '../../shared/components/MarkdownHelp.vue'
 import MentionSuggestions from './MentionSuggestions.vue'
 import LifetimeButton from './LifetimeButton.vue'
+import ComposerVoice from './ComposerVoice.vue'
+import VoiceProblem from './VoiceProblem.vue'
+import VoiceRecordButton from './VoiceRecordButton.vue'
+import { useVoiceRecorder } from '../composables/useVoiceRecorder'
 import { threadLifetimeKey, useLifetimeStore } from '../../stores/lifetime'
 import { lifetimeLabel } from '../../shared/lib/lifetime'
 import { useDraftModel } from '../composables/useDraftModel'
@@ -47,6 +51,13 @@ const tray = useAttachmentTray(() => (chatStore.activeThread && chatStore.active
   ? { slot: `thread:${chatStore.activeThread.id}`, channelId: chatStore.activeChannel.id }
   : null))
 const { attachFiles, onPaste, onPick } = useComposerFiles({ add: tray.add, canAttach: () => props.canAttach, busy: () => props.sending })
+// A voice message is recorded where the field is, and only while nothing is typed or attached.
+const voice = useVoiceRecorder(() => {
+  const thread = chatStore.activeThread
+  const channelId = thread?.channel_id ?? chatStore.activeChannel?.id
+  return thread && channelId ? { slot: `thread:${thread.id}`, channelId, parentId: thread.id } : null
+}, () => props.canSend && props.canAttach)
+const nothingToSend = computed(() => !messageText(text.value) && !tray.count.value)
 defineExpose({ tray, attachFiles, focus: () => textAreaEl.value?.focus() })
 // A thread keeps a lifetime of its own, apart from its channel's.
 const lifetimes = useLifetimeStore()
@@ -61,9 +72,19 @@ function handleKeyDown(e: KeyboardEvent) {
 <template>
   <!-- A container: in a narrow panel the field takes the first row and the tools the second, so typing never wraps a word per line -->
   <div class="@container px-4 pb-6 pt-1 shrink-0">
+    <VoiceProblem v-if="voice.problem.value" :problem="voice.problem.value" @close="voice.dismiss" />
     <ReplyComposerBar v-if="replyingTo" :target="replyingTo" @cancel="emit('cancel-reply')" />
     <AttachmentTray :items="tray.items.value" @remove="tray.remove" @retry="tray.retry" @view="tray.view" />
+    <ComposerVoice
+      v-if="chatStore.activeThread && (voice.offered.value || voice.open.value)"
+      :joined="!!replyingTo || tray.count.value > 0"
+      :slot-key="`thread:${chatStore.activeThread.id}`"
+      :reply-to-id="replyingTo?.id ?? null"
+      :locked="canSend && canAttach ? '' : $t(canSend ? 'chat.noAttach' : 'chat.readOnly')"
+      @sent="emit('cancel-reply')"
+    />
     <div
+      v-show="!voice.open.value"
       :class="[
         'relative min-h-[52px] bg-mnema-elevated border border-mnema-border pl-2 pr-2.5 py-2.5 flex @max-[28rem]:flex-wrap gap-2 shadow-xs focus-within:border-mnema-accent focus-within:ring-1 focus-within:ring-mnema-accent transition',
         multiline ? 'items-end' : 'items-center',
@@ -127,9 +148,18 @@ function handleKeyDown(e: KeyboardEvent) {
 
       <LifetimeButton v-if="lifetimeKey && canSend" :memory-key="lifetimeKey" :disabled="sending" icon-only />
 
+      <VoiceRecordButton
+        v-if="voice.offered.value && nothingToSend"
+        class="@max-[28rem]:ml-auto"
+        :busy="voice.asking.value"
+        :in-talk="voice.inTalk.value"
+        @start="voice.start"
+        @release="voice.release"
+      />
       <button
+        v-else
         @click="emit('send')"
-        :disabled="!canSend || (!messageText(text) && !tray.count.value) || sending"
+        :disabled="!canSend || nothingToSend || sending"
         class="btn btn-primary w-8 h-8 @max-[28rem]:ml-auto flex items-center justify-center shrink-0 disabled:bg-mnema-surface disabled:text-mnema-tertiary p-0"
         v-tooltip="$t('chat.send')"
       >

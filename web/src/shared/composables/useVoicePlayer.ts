@@ -242,3 +242,8 @@ export function useVoicePlayer(url: () => string, seconds: () => number, talk: (
     nextSpeed: () => nextSpeed(player)
   }
 }
+
+/** Silences whatever plays: a microphone is about to record. */
+export function pauseVoicePlayback() {
+  if (active) pause(active)
+}

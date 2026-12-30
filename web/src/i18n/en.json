@@ -94,6 +94,31 @@
     "fileRemoved": "File removed",
     "fileRemovedNamed": "File removed: {name}"
   },
+  "voiceRecorder": {
+    "record": "Record a voice message",
+    "stop": "Stop recording",
+    "delete": "Delete the recording",
+    "listen": "Listen to the recording",
+    "pause": "Pause the recording",
+    "position": "Position in the recording",
+    "notSent": "Not sent yet.",
+    "sending": "Sending…",
+    "playFailed": "Couldn’t play the recording.",
+    "endsSoon": {
+      "one": "{count} second left. Then the recording stops and is kept.",
+      "other": "{count} seconds left. Then the recording stops and is kept."
+    },
+    "running": "Recording.",
+    "recorded": "{length} recorded.",
+    "ended": "Recording stopped: {length}.",
+    "inTalk": "You are in a Talk. Leave it to record a voice message.",
+    "blocked": "The microphone is blocked. Allow it in your browser’s settings.",
+    "missing": "No microphone found. Connect one and try again.",
+    "busy": "Another app is using the microphone. Close it and try again.",
+    "failed": "Couldn’t start recording. Try again.",
+    "empty": "Nothing was recorded. Try again.",
+    "needsNewerIos": "Recording needs iOS 18.4 or newer."
+  },
   "voiceMessage": {
     "label": "Voice message, {length}",
     "play": "Play voice message",
