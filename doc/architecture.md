@@ -484,6 +484,15 @@ the first codec, and viewers could not decode it. The client still reorders
 its own screen line so screen shares prefer H.264 (hardware encoding) and get
 a higher start bitrate ([`tuneScreenOffer`](../web/src/talk/composables/useWebRTC.ts)).
 
+**What a sharer's line carries.** The sharer's browser estimates it from the
+transport-wide feedback the SFU sends, and tries it with padding on the
+retransmission streams of its video lines, also while people only talk. The SFU
+reads those streams from the moment they exist (`repairReader` in
+[`waiting.go`](../internal/sfu/waiting.go)): Pion alone would begin when the
+line's media does, everything sent before would count as lost, and the browser
+would start the next share from an estimate of about 90 kbit/s and stay there.
+`e2e/tests/talk-estimate.spec.ts` holds this.
+
 **Layers of a screen share (0.8).** A sharer can send its screen as up to three
 separate encodings of the same capture ("layers", best first), and each viewer
 receives exactly one of them. The SFU offers three more receive lines for this,

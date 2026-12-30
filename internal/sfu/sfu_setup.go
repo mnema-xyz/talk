@@ -255,6 +255,8 @@ func buildInterceptors(mediaEngine *webrtc.MediaEngine, load *peerLoad, dropConn
 		return nil, fmt.Errorf("failed to register WebRTC interceptors: %w", err)
 	}
 	registry.Add(nackResponderFactory{load: load, names: names})
+	// Around the feedback to the publishers, which counts what is read.
+	registry.Add(repairReaderFactory{drop: dropConn, names: names})
 	// Outermost: a panic of anything listed above stays with its connection.
 	registry.Add(viewerGuardFactory{drop: dropConn, names: names})
 	return registry, nil
