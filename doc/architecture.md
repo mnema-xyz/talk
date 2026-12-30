@@ -481,7 +481,9 @@ re-offers every video line in the order of the client's screen line, where the
 web client puts H.264 first; a browser would then switch a running camera
 from VP8 to H.264 at the next renegotiation while the forwarded track keeps
 the first codec, and viewers could not decode it. The client still reorders
-its own screen line so screen shares prefer H.264 (hardware encoding) and get
+its own screen line so that screen shares prefer H.264 in a profile this
+device encodes in hardware, VP8 where none is
+([`h264Support.ts`](../web/src/talk/composables/webrtc/h264Support.ts)), and get
 a higher start bitrate ([`tuneScreenOffer`](../web/src/talk/composables/useWebRTC.ts)).
 
 **What a sharer's line carries.** The sharer's browser estimates it from the

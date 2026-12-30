@@ -5,6 +5,9 @@ import { enableMicDtx, publishMids, restrictVideoCodecs, tuneScreenLines, tuneSc
 import { wantsDtx } from './dtx'
 import { installHarness, installRecordingCall, FakePC, SFU_LAYER_OFFER, grantMic, setup } from '../useWebRTC.harness.fixture'
 
+// Every profile the server offers, as when the browser cannot say which one has a hardware encoder.
+const ANY_H264 = ['42e01f', '42001f', '4d001f', '64001f']
+
 vi.mock('../../lib/noiseSuppressor', async () => (await import('../useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
 vi.mock('../../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
 
@@ -104,14 +107,20 @@ describe('tuneScreenOffer', () => {
   const extra = `x-google-start-bitrate=${SCREEN_START_KBPS};x-google-min-bitrate=${SCREEN_MIN_KBPS}`
 
   it('puts H.264 first on the screen line only', () => {
-    const out = tuneScreenOffer(offer, '1', { h264: true })
+    const out = tuneScreenOffer(offer, '1', { h264: ANY_H264 })
     expect(section(out, '1')[0]).toBe('video 9 UDP/TLS/RTP/SAVPF 106 102 104 96 98 97 103 105 107')
     expect(section(out, '2')[0]).toBe('video 9 UDP/TLS/RTP/SAVPF 96 97 102 103 104 105 106 107 98')
     expect(out.endsWith('\r\n')).toBe(true)
   })
 
+  it('puts the profile that is wanted first at the front, whatever its level', () => {
+    // 102 is plain baseline and 106 constrained baseline; 104 has no packetization mode the encoders use.
+    expect(section(tuneScreenOffer(offer, '1', { h264: ['42001f', '42e01f'] }), '1')[0]).toMatch(/^video 9 UDP\/TLS\/RTP\/SAVPF 102 106 /)
+    expect(section(tuneScreenOffer(offer, '1', { h264: ['420034'] }), '1')[0]).toMatch(/^video 9 UDP\/TLS\/RTP\/SAVPF 102 /)
+  })
+
   it('raises the start and floor bitrate of every video codec on the screen line', () => {
-    const screen = section(tuneScreenOffer(offer, '1', { h264: false }), '1')
+    const screen = section(tuneScreenOffer(offer, '1', { h264: [] }), '1')
     expect(screen[0]).toBe('video 9 UDP/TLS/RTP/SAVPF 96 97 102 103 104 105 106 107 98')
     expect(screen).toContain(`a=fmtp:96 ${extra}`)
     expect(screen.indexOf(`a=fmtp:96 ${extra}`)).toBe(screen.indexOf('a=rtpmap:96 VP8/90000') + 1)
@@ -122,8 +131,8 @@ describe('tuneScreenOffer', () => {
   })
 
   it('leaves the offer alone without a screen line', () => {
-    expect(tuneScreenOffer(offer, null, { h264: true })).toBe(offer)
-    expect(tuneScreenOffer(offer, '9', { h264: true })).toBe(offer)
+    expect(tuneScreenOffer(offer, null, { h264: ANY_H264 })).toBe(offer)
+    expect(tuneScreenOffer(offer, '9', { h264: ANY_H264 })).toBe(offer)
     expect(tuneScreenOffer('', '1')).toBe('')
   })
 })
@@ -136,7 +145,7 @@ describe('SDP capability edge cases', () => {
 
   it('preserves LF, existing Google codec hints and ranks unconstrained H264 after baseline', () => {
     const sdp = ['v=0', 'm=video 9 UDP 96 102 103 104 105 106', 'a=mid:screen', 'a=rtpmap:96 VP8/90000', 'a=fmtp:96 x-google-start-bitrate=2000', 'a=rtpmap:102 H264/90000', 'a=fmtp:102 packetization-mode=1;profile-level-id=64001f', 'a=rtpmap:103 H264/90000', 'a=fmtp:103 packetization-mode=1', 'a=rtpmap:104 H264/90000', 'a=rtpmap:105 red/90000', ''].join('\n')
-    const out = tuneScreenOffer(sdp, 'screen', { h264: true })
+    const out = tuneScreenOffer(sdp, 'screen', { h264: ANY_H264 })
     expect(out.split('\n')[1]).toBe('m=video 9 UDP 102 103 104 96 105 106')
     expect(out).toContain('a=fmtp:96 x-google-start-bitrate=2000\n')
     expect(out).not.toContain('\r\n')
@@ -167,12 +176,12 @@ describe('screen lines of an SFU offer', () => {
   it('tuneScreenLines gives every layer line the screen line tuning', () => {
     const line = (mid: string) => ['m=video 9 UDP/TLS/RTP/SAVPF 96 102', `a=mid:${mid}`, 'a=rtpmap:96 VP8/90000', 'a=rtpmap:102 H264/90000', 'a=fmtp:102 packetization-mode=1;profile-level-id=42e01f']
     const sdp = ['v=0', ...line('1'), ...line('2'), ...line('4'), ...line('5'), ''].join('\r\n')
-    const out = tuneScreenLines(sdp, { video: ['1', '2', '4', '5'] }, true)
+    const out = tuneScreenLines(sdp, { video: ['1', '2', '4', '5'] }, ANY_H264)
     const sections = out.split('m=video').slice(1)
     // Screen and both layer lines now start with H.264; the camera line does not.
     expect(sections.map(s => s.split('\r\n')[0])).toEqual([' 9 UDP/TLS/RTP/SAVPF 102 96', ' 9 UDP/TLS/RTP/SAVPF 96 102', ' 9 UDP/TLS/RTP/SAVPF 102 96', ' 9 UDP/TLS/RTP/SAVPF 102 96'])
     expect(out).toContain(`x-google-start-bitrate=${SCREEN_START_KBPS}`)
-    expect(tuneScreenLines(sdp, { video: ['1'] }, false).split('m=video')[1]).toContain('x-google-start-bitrate')
+    expect(tuneScreenLines(sdp, { video: ['1'] }, []).split('m=video')[1]).toContain('x-google-start-bitrate')
   })
 })
 

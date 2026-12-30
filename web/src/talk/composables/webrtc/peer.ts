@@ -1,6 +1,6 @@
 import { mediaCall } from '../../../lib/media/api'
 import { SOURCE_CAMERA, SOURCE_MIC, SOURCE_SCREEN, SOURCE_SCREEN_AUDIO } from '../../../lib/media/frame'
-import { canSendH264 } from './h264Support'
+import { screenH264Profiles } from './h264Support'
 import { callDtx } from './dtx'
 import { enableMicDtx, publishMids, restrictVideoCodecs, tuneScreenLines } from './sdp'
 import { iceServers, relayOffered } from './iceServers'
@@ -172,6 +172,7 @@ function openConnection(cx: Cx) {
   }
   st.pc = new RTCPeerConnection(rtcConfig)
   st.mediaEnded = false
+  st.screenProfiles = screenH264Profiles()
   const conn = st.pc
   st.statsPolling.start(voice, payload => chat.sendWSEvent('webrtc_diag', payload), watchDeadLines(cx))
   wireIceDiagnostics(cx, conn)
@@ -233,10 +234,10 @@ function ensurePeerConnection(cx: Cx): RTCPeerConnection {
   return cx.st.pc || setupPeerConnection(cx)
 }
 
-function prepareRemoteSdp(offerSdp: string | undefined, layerLines: number, cameraLayerLines: number, dtx: boolean): string {
+function prepareRemoteSdp(offerSdp: string | undefined, layerLines: number, cameraLayerLines: number, dtx: boolean, h264: readonly string[]): string {
   const raw = offerSdp || ''
   const mids = publishMids(raw, layerLines, cameraLayerLines)
-  const tuned = tuneScreenLines(restrictVideoCodecs(raw), mids, canSendH264())
+  const tuned = tuneScreenLines(restrictVideoCodecs(raw), mids, h264)
   return dtx ? enableMicDtx(tuned, mids.audio) : tuned
 }
 
@@ -298,7 +299,10 @@ async function executeOfferNegotiation(
 ): Promise<void> {
   const layerLines = Math.max(0, cx.voice.serverScreenLayers - 1)
   const cameraLayerLines = Math.max(0, cx.voice.serverCameraLayers - 1)
-  const sdp = prepareRemoteSdp(offer.sdp, layerLines, cameraLayerLines, callDtx(cx))
+  // Asked once per connection: all its offers, and all layers of a share, need the same codec.
+  const h264 = await (cx.st.screenProfiles ?? [])
+  if (!isCurrent()) return
+  const sdp = prepareRemoteSdp(offer.sdp, layerLines, cameraLayerLines, callDtx(cx), h264)
   await conn.setRemoteDescription(new RTCSessionDescription({ type: offer.type, sdp }))
   if (!isCurrent()) return
   const bound = bindPublishSenders(cx, conn, offer.sdp || '', layerLines, cameraLayerLines)

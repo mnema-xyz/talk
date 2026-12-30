@@ -51,15 +51,15 @@ export const SCREEN_MIN_KBPS = 1000
 // Payload types that carry no video of their own.
 const AUX_CODECS = new Set(['rtx', 'red', 'ulpfec', 'flexfec-03'])
 
-// H.264 first, preferring constrained baseline (what the hardware encoders on
-// Mac and Windows handle everywhere), then baseline, then other profiles.
-function h264Rank(name: string, fmtp: string) {
-  if (name !== 'h264') return 4
-  if (!/packetization-mode=1/.test(fmtp)) return 3
+/** Where a payload type goes: the wanted H.264 profiles in their order, then other H.264, then everything else. */
+function h264Rank(name: string, fmtp: string, profiles: readonly string[]) {
+  const others = profiles.length
+  if (name !== 'h264') return others + 2
+  if (!/packetization-mode=1/.test(fmtp)) return others + 1
+  // The level (the last byte) is only a floor both sides may exceed.
   const profile = (/profile-level-id=([0-9a-f]{4})/i.exec(fmtp)?.[1] || '').toLowerCase()
-  if (profile === '42e0') return 0
-  if (profile === '4200') return 1
-  return 2
+  const at = profiles.findIndex(p => p.startsWith(profile))
+  return profile && at >= 0 ? at : others
 }
 
 // Sealed video needs framing that keeps what the network path parses readable,
@@ -156,7 +156,7 @@ export function restrictVideoCodecs(sdp: string) {
  * every video codec on the line gets the start and floor bitrate above. The
  * SFU forwards whatever arrives, so viewers decode the same codec.
  */
-export function tuneScreenOffer(sdp: string, mid: string | null | undefined, { h264 = false, startKbps = SCREEN_START_KBPS, minKbps = SCREEN_MIN_KBPS } = {}) {
+export function tuneScreenOffer(sdp: string, mid: string | null | undefined, { h264 = [] as readonly string[], startKbps = SCREEN_START_KBPS, minKbps = SCREEN_MIN_KBPS } = {}) {
   if (!sdp || mid === null || mid === undefined) return sdp
   const eol = sdp.includes('\r\n') ? '\r\n' : '\n'
   const lines = sdp.split(/\r?\n/)
@@ -182,7 +182,7 @@ function fmtpParams(section: string[]) {
 interface TuneContext {
   names: Map<string, string>
   fmtps: Map<string, string>
-  h264: boolean
+  h264: readonly string[]
   startKbps: number
   minKbps: number
 }
@@ -194,7 +194,7 @@ const isMediaCodec = (c: TuneContext, pt: string) => c.names.has(pt) && !AUX_COD
 function preferH264(line: string, c: TuneContext) {
   const parts = line.split(' ')
   const pts = parts.slice(3)
-  const rank = (pt: string) => (isMediaCodec(c, pt) ? h264Rank(c.names.get(pt) || '', c.fmtps.get(pt) || '') : 5)
+  const rank = (pt: string) => (isMediaCodec(c, pt) ? h264Rank(c.names.get(pt) || '', c.fmtps.get(pt) || '', c.h264) : c.h264.length + 3)
   const sorted = pts.map((pt, i): [string, number] => [pt, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(e => e[0])
   return [...parts.slice(0, 3), ...sorted].join(' ')
 }
@@ -215,7 +215,7 @@ function tuneRtpmapLine(l: string, c: TuneContext, bitrate: string): string[] | 
 
 /** One line of the section, with the start and floor bitrate added to the codecs that send video. */
 function tuneLine(l: string, c: TuneContext): string[] {
-  if (l.startsWith('m=') && c.h264) return [preferH264(l, c)]
+  if (l.startsWith('m=') && c.h264.length) return [preferH264(l, c)]
   if (!c.startKbps) return [l]
   const bitrate = `x-google-start-bitrate=${c.startKbps};x-google-min-bitrate=${c.minKbps}`
   const tunedFmtp = tuneFmtpLine(l, c, bitrate)
@@ -225,13 +225,13 @@ function tuneLine(l: string, c: TuneContext): string[] {
   return [l]
 }
 
-function tuneVideoSection(section: string[], h264: boolean, startKbps: number, minKbps: number) {
+function tuneVideoSection(section: string[], h264: readonly string[], startKbps: number, minKbps: number) {
   const c: TuneContext = { names: codecNames(section), fmtps: fmtpParams(section), h264, startKbps, minKbps }
   return section.flatMap(l => tuneLine(l, c))
 }
 
 /** tuneScreenOffer for the screen line and the lines of its lower layers. */
-export function tuneScreenLines(sdp: string, mids: { video: string[] }, h264: boolean) {
+export function tuneScreenLines(sdp: string, mids: { video: string[] }, h264: readonly string[]) {
   let tuned = sdp
   for (const mid of [mids.video[0], ...mids.video.slice(2)]) tuned = tuneScreenOffer(tuned, mid, { h264 })
   return tuned

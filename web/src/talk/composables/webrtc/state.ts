@@ -62,6 +62,8 @@ export interface RtcState {
   keeping: boolean
   /** The server ended my media together with the socket: the next join needs a new connection. */
   mediaEnded: boolean
+  /** The H.264 profiles this connection sends a screen in, best first (h264Support.ts); asked when it opens. */
+  screenProfiles: Promise<readonly string[]> | null
   /**
    * Senders of the four fixed outgoing lines, created with the connection:
    * mic, screen share, camera and the screen share's sound. Tracks are swapped
@@ -186,7 +188,7 @@ export function createRtcState(): RtcState {
     noAudioStart: 0,
     noAudioDismissed: false,
     noAudioWarned: false,
-    pc: null, keeping: false, mediaEnded: false,
+    pc: null, keeping: false, mediaEnded: false, screenProfiles: null,
     audioSender: null,
     screenSender: null,
     cameraSender: null,
