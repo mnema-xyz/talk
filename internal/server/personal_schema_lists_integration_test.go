@@ -48,7 +48,6 @@ var exportOmits = map[string]string{
 	"message_mentions":       "other members' messages that mention the member",
 	"forum_post_reads":       "read positions the client derives, like the channel read markers",
 	"slow_mode_posts":        "the time of the last post for the slow mode limit, overwritten on every post",
-	"voice_texts":            "a program's text of a file; uploads.json holds the text of the member's own files, and asked_by only names who waits for one, emptied when the job is done and at erasure",
 	"upload_usage":           "byte bookings of the daily upload budget; uploads.json lists the files",
 	"message_nonces":         "retry ids of sent messages, pruned after a day; messages.json holds the messages",
 	"events":                 "community content made with Manage events; the event stays at erasure with its creator set to empty (doc/events.md), and the export lists RSVPs, sign-ups and comments only",
