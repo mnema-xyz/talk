@@ -11618,7 +11618,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "Kind says what happened: activity_viewed, round_ready (a \"Who's in?\" the\nmember said yes to takes place) or round_off (it does not). More kinds\nmay follow; a client shows one it does not know without details.",
+            "description": "Kind says what happened: activity_viewed, round_ready (a \"Who's in?\" the\nmember asked or said yes to takes place) or round_off (it does not). More kinds\nmay follow; a client shows one it does not know without details.",
             "example": "activity_viewed",
             "type": "string"
           },
@@ -42091,7 +42091,7 @@
     },
     "/api/me/system-notices": {
       "get": {
-        "description": "The caller's own notices from the server, the latest first (at most 200), and how many are unread. Kind `activity_viewed`: the Owner looked at the activity totals the caller hides; `count` says how often within ten minutes. Kinds `round_ready` and `round_off`: a \"Who's in?\" the caller said yes to takes place, or does not. Notices cannot be answered, edited or deleted by anybody. Nobody can read another member's.",
+        "description": "The caller's own notices from the server, the latest first (at most 200), and how many are unread. Kind `activity_viewed`: the Owner looked at the activity totals the caller hides; `count` says how often within ten minutes. Kinds `round_ready` and `round_off`: a \"Who's in?\" the caller asked or said yes to takes place, or does not. Notices cannot be answered, edited or deleted by anybody. Nobody can read another member's.",
         "operationId": "listSystemNotices",
         "responses": {
           "200": {

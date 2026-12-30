@@ -242,7 +242,7 @@ func TestWhoSaidYesHearsWhatBecomesOfARound(t *testing.T) {
 	if _, ok := live.expect("system_notices_changed", patience); !ok {
 		t.Error("the open app was not told of the notice")
 	}
-	waitFor(t, "the push of enough people", func() bool { return len(fake.received()) == 1 })
+	waitFor(t, "the pushes of enough people, to both", func() bool { return len(fake.received()) == 2 })
 	if got := noticesOf(t, alice); len(got.Items) != 1 || got.Unread != 1 || got.Items[0].Kind != "round_ready" || got.Items[0].ActorName != "" {
 		t.Errorf("alice's notices: %+v", got)
 	}
@@ -251,12 +251,12 @@ func TestWhoSaidYesHearsWhatBecomesOfARound(t *testing.T) {
 	if err := a.router.Rounds.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the push of the call-off", func() bool { return len(fake.received()) == 2 })
+	waitFor(t, "the push of the call-off", func() bool { return len(fake.received()) == 3 })
 	if got := noticesOf(t, alice); len(got.Items) != 2 || got.Items[0].Kind != "round_off" {
 		t.Errorf("alice's notices: %+v", got)
 	}
-	if got := noticesOf(t, bob); len(got.Items) != 0 {
-		t.Errorf("who asked is told of their own round: %+v", got)
+	if got := noticesOf(t, bob); len(got.Items) != 1 || got.Items[0].Kind != "round_ready" {
+		t.Errorf("the notices of bob, who asked: %+v", got)
 	}
 }
 

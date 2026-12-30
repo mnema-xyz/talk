@@ -3,7 +3,7 @@ import { t } from '../../i18n'
 
 /**
  * The sentence for a notice, in the member's language. The server sends only what happened and the username of who did it; the
- * sentence says beside it that this is the Owner. About a "Who's in?" the member said yes to it
+ * sentence says beside it that this is the Owner. About a "Who's in?" the member is part of it
  * only says what became of it. A kind of a newer server that this app does not
  * know is named without details.
  */

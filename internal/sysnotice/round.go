@@ -10,7 +10,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/events/wire"
 )
 
-// Kinds about a "Who's in?" (internal/round) the member said yes to. Such a
+// Kinds about a "Who's in?" (internal/round) the member asked or said yes to. Such a
 // notice holds the kind and the round, no name and no text of anybody.
 const (
 	// KindRoundReady: it takes place.

@@ -135,10 +135,10 @@ describe('the words of a notice', () => {
   it('say what became of a round, in words of the system alone', async () => {
     setLocale('de')
     expect(noticeText(notice({ kind: 'round_ready', actor_name: '' }))).toBe('Ein „Wer ist dabei?“, bei dem du dabei bist, findet statt.')
-    expect(noticeText(notice({ kind: 'round_off', actor_name: '' }))).toBe('Ein „Wer ist dabei?“, bei dem du dabei sein wolltest, findet nicht statt.')
+    expect(noticeText(notice({ kind: 'round_off', actor_name: '' }))).toBe('Ein „Wer ist dabei?“, bei dem du dabei bist, findet nicht statt.')
     setLocale('en')
-    expect(noticeText(notice({ kind: 'round_ready', actor_name: '' }))).toBe('A “Who’s in?” you said yes to is taking place.')
-    expect(noticeText(notice({ kind: 'round_off', actor_name: '' }))).toBe('A “Who’s in?” you said yes to isn’t taking place.')
+    expect(noticeText(notice({ kind: 'round_ready', actor_name: '' }))).toBe('A “Who’s in?” you’re part of is taking place.')
+    expect(noticeText(notice({ kind: 'round_off', actor_name: '' }))).toBe('A “Who’s in?” you’re part of isn’t taking place.')
     // The words about the Owner's look do not stand above notices of rounds.
     http.api.mockResolvedValue(listed(notice({ kind: 'round_off', actor_name: '', read: true })))
     const w = sidebar()

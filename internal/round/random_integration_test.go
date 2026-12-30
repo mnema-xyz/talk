@@ -67,7 +67,10 @@ func (m *model) answer(now int, who string, in bool) []string {
 	if len(m.in) < m.needed {
 		return nil
 	}
-	return m.enough(now)
+	if told := m.enough(now); told != nil {
+		return append(told, "ready asker")
+	}
+	return nil
 }
 
 func (m *model) tick(now int) []string {
@@ -83,8 +86,8 @@ func (m *model) tick(now int) []string {
 		}
 	case now >= m.closes():
 		m.ended = true
-		if !m.ready {
-			return m.toAll("too_few")
+		if !m.ready && now < m.start+120 {
+			return append(m.toAll("too_few"), "too_few asker")
 		}
 	case m.planned && !m.reminded && now >= m.start-15:
 		m.reminded = true

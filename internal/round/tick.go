@@ -100,8 +100,8 @@ func (s *Service) settle(ctx context.Context, id uuid.UUID) (*row, error) {
 			return fmt.Errorf("claim a round: %w", err)
 		}
 		if step.kind != "" {
-			n, err = r.compose(ctx, tx, snap, step.kind)
-			n.round.Missing = r.needed - r.in
+			n, err = r.compose(ctx, tx, snap, step.kind, step.to)
+			n.round.Missing, n.late = r.needed-r.in, step.late
 		}
 		return err
 	})
@@ -116,11 +116,14 @@ func (s *Service) settle(ctx context.Context, id uuid.UUID) (*row, error) {
 }
 
 // due is what a tick does to a round: the claim, and what is told (kind empty:
-// nothing). ends says that the card changes with it.
+// nothing), to whom. ends says that the card changes with it, late that it is
+// too late for a push.
 type due struct {
 	claim string
 	kind  push.RoundKind
+	to    crowd
 	ends  bool
+	late  bool
 }
 
 const (
@@ -134,13 +137,17 @@ const (
 // nothing due.
 func lockDue(ctx context.Context, tx pgx.Tx, id uuid.UUID) (row, due, error) {
 	var r row
-	var gone, closed, inTime bool
+	if err := lockAsker(ctx, tx, `id = $1`, id); err != nil {
+		return r, due{}, err
+	}
+	var gone, closed, inTime, late bool
 	// inTime: called off before the start, or before a round asked for now
 	// ends. Later, those who came together know already.
 	err := tx.QueryRow(ctx, `
 		SELECT `+rowSQL+`, `+goneSQL+`, `+closedSQL+`,
-		       COALESCE(off_at, clock_timestamp()) < CASE WHEN `+core.RoundPlannedSQL+` THEN start_time ELSE start_time + INTERVAL '2 hours' END
-		FROM rounds WHERE id = $1 AND `+dueSQL+` FOR NO KEY UPDATE`, id).Scan(append(r.targets(), &gone, &closed, &inTime)...)
+		       COALESCE(off_at, clock_timestamp()) < CASE WHEN `+core.RoundPlannedSQL+` THEN start_time ELSE start_time + INTERVAL '2 hours' END,
+		       clock_timestamp() >= start_time + INTERVAL '2 hours'
+		FROM rounds WHERE id = $1 AND `+dueSQL+` FOR NO KEY UPDATE`, id).Scan(append(r.targets(), &gone, &closed, &inTime, &late)...)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return r, due{}, nil
@@ -152,15 +159,15 @@ func lockDue(ctx context.Context, tx pgx.Tx, id uuid.UUID) (row, due, error) {
 	}
 	switch {
 	case gone && (inTime || !r.announced):
-		return r, due{claimOff, push.RoundCalledOff, true}, nil
+		return r, due{claim: claimOff, kind: push.RoundCalledOff, to: whoSaidYes, ends: true}, nil
 	case gone:
-		return r, due{claimOff, "", true}, nil
+		return r, due{claim: claimOff, ends: true}, nil
 	case closed && !r.announced:
-		return r, due{claimEnd, push.RoundTooFew, true}, nil
+		return r, due{claim: claimEnd, kind: push.RoundTooFew, to: everybody, ends: true, late: late}, nil
 	case closed:
-		return r, due{claimEnd, "", true}, nil
+		return r, due{claim: claimEnd, ends: true}, nil
 	case r.in >= r.needed:
-		return r, due{claimReminder, push.RoundSoon, false}, nil
+		return r, due{claim: claimReminder, kind: push.RoundSoon, to: whoSaidYes}, nil
 	}
-	return r, due{claimReminder, push.RoundMissing, false}, nil
+	return r, due{claim: claimReminder, kind: push.RoundMissing, to: theAsker}, nil
 }

@@ -57,7 +57,7 @@ func (s *Service) Answer(ctx context.Context, user *auth.User, channel, message 
 		}
 		t = Tally{In: r.in, Needed: r.needed, Announce: !r.announced && r.in >= r.needed}
 		if t.Announce {
-			n, err = r.claimReady(ctx, tx, snap)
+			n, err = r.claimReady(ctx, tx, snap, everybody)
 		}
 		return err
 	})

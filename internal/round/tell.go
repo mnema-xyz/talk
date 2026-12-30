@@ -40,18 +40,30 @@ type news struct {
 	snap     *perm.Snapshot
 	// noticed: the members were also written a system notice.
 	noticed bool
+	// late: too late for a push.
+	late bool
 }
+
+// crowd is which of the people of a round are told. Nobody is told what they
+// did themselves.
+type crowd int
+
+const (
+	whoSaidYes crowd = iota
+	theAsker
+	everybody
+)
 
 // compose works out what is told about r and to whom, and writes the system
 // notices that go with it.
-func (r row) compose(ctx context.Context, tx pgx.Tx, snap *perm.Snapshot, kind push.RoundKind) (news, error) {
+func (r row) compose(ctx context.Context, tx pgx.Tx, snap *perm.Snapshot, kind push.RoundKind, to crowd) (news, error) {
 	n := news{snap: snap, talk: r.talk, round: push.Round{Kind: kind, ID: r.id, ChannelID: r.channel, MessageID: r.message, Start: r.start}}
 	err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT content FROM messages WHERE id = $1), ''), COALESCE((SELECT name FROM channels WHERE id = $2), '')`,
 		r.message, r.talk).Scan(&n.round.Question, &n.talkName)
 	if err != nil {
 		return n, fmt.Errorf("load the question of a round: %w", err)
 	}
-	if n.to, err = r.audience(ctx, tx, snap, kind == push.RoundMissing); err != nil {
+	if n.to, err = r.audience(ctx, tx, snap, to); err != nil {
 		return n, err
 	}
 	switch kind {
@@ -63,18 +75,17 @@ func (r row) compose(ctx context.Context, tx pgx.Tx, snap *perm.Snapshot, kind p
 	return n, err
 }
 
-// audience is who is told: the asker alone, or the members who said yes. Left
-// out is who cannot sign in, who blocked the asker or was blocked by them, and
+// audience is who of the crowd is told. Left out is who cannot sign in, who blocked the asker or was blocked by them, and
 // who may not see the channel any more. When the channel itself is gone its
 // permissions are too, and everybody who said yes hears that nothing comes of
 // it; no word of the round is left to tell them.
-func (r row) audience(ctx context.Context, tx pgx.Tx, snap *perm.Snapshot, asker bool) ([]uuid.UUID, error) {
+func (r row) audience(ctx context.Context, tx pgx.Tx, snap *perm.Snapshot, to crowd) ([]uuid.UUID, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT u.id FROM users u
-		WHERE CASE WHEN $3 THEN u.id = $2 ELSE EXISTS (SELECT 1 FROM round_answers a WHERE a.round_id = $1 AND a.user_id = u.id) END
+		WHERE (($3 AND u.id = $2) OR ($4 AND EXISTS (SELECT 1 FROM round_answers a WHERE a.round_id = $1 AND a.user_id = u.id)))
 		  AND u.disabled_at IS NULL AND NOT u.is_bot AND NOT u.is_guest
 		  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = u.id AND b.blocked_id = $2) OR (b.blocker_id = $2 AND b.blocked_id = u.id))
-		ORDER BY u.id`, r.id, r.asker, asker)
+		ORDER BY u.id`, r.id, r.asker, to != whoSaidYes, to != theAsker)
 	if err != nil {
 		return nil, fmt.Errorf("load who hears of a round: %w", err)
 	}
@@ -82,13 +93,13 @@ func (r row) audience(ctx context.Context, tx pgx.Tx, snap *perm.Snapshot, asker
 	if err != nil {
 		return nil, fmt.Errorf("load who hears of a round: %w", err)
 	}
-	to := all[:0]
+	told := all[:0]
 	for _, id := range all {
 		if r.channel == nil || snap.Channel(perm.Subject{ID: id}, *r.channel).Has(perm.ViewChannel) {
-			to = append(to, id)
+			told = append(told, id)
 		}
 	}
-	return to, nil
+	return told, nil
 }
 
 // tell sends the news once they are stored: at once to open apps, and the
@@ -97,7 +108,7 @@ func (s *Service) tell(ctx context.Context, n news) {
 	if n.noticed {
 		sysnotice.Changed(s.Events, n.to)
 	}
-	if s.Push == nil || len(n.to) == 0 {
+	if s.Push == nil || n.late || len(n.to) == 0 {
 		return
 	}
 	bg := context.WithoutCancel(ctx)

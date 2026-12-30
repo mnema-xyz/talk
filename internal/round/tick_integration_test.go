@@ -4,6 +4,7 @@ package round
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -98,8 +99,8 @@ func TestAPlannedRoundTellsThreeTimesAtMost(t *testing.T) {
 	f.say(anna, msg, true)
 	f.expect("one of two is in", f.tick(names), "")
 	f.say(ben, msg, true)
-	f.expect("enough", f.told(names), "ready anna, ready ben")
-	if f.notices(anna, "round_ready") != 1 || f.notices(ben, "round_ready") != 1 || f.notices(f.asker, "round_ready") != 0 {
+	f.expect("enough", f.told(names), "ready anna, ready asker, ready ben")
+	if f.notices(anna, "round_ready") != 1 || f.notices(ben, "round_ready") != 1 || f.notices(f.asker, "round_ready") != 1 {
 		t.Error("the notices of a round with enough people")
 	}
 	f.pass(2*time.Hour + 44*time.Minute)
@@ -116,7 +117,7 @@ func TestAPlannedRoundTellsThreeTimesAtMost(t *testing.T) {
 	if c := f.card(msg); c.State != "over" {
 		t.Errorf("two hours after the start: %+v", c)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM system_notices`); n != 2 {
+	if n := f.count(`SELECT COUNT(*) FROM system_notices`); n != 3 {
 		t.Errorf("%d notices", n)
 	}
 }
@@ -127,7 +128,7 @@ func TestEnoughInTheLastQuarterOfAnHourIsTheReminder(t *testing.T) {
 	msg := f.askFor(f.asker, time.Hour, 1)
 	f.pass(50 * time.Minute)
 	f.say(anna, msg, true)
-	f.expect("enough", f.told(names), "ready anna")
+	f.expect("enough", f.told(names), "ready anna, ready asker")
 	f.expect("ten minutes before", f.tick(names), "")
 }
 
@@ -148,7 +149,11 @@ func TestTheAskerIsAskedWhetherToGoAheadWithTooFew(t *testing.T) {
 	s = f.service()
 	f.must(s.GoAhead(context.Background(), f.asker, f.text, msg))
 	s.Wait()
+	// Not the asker: they did it themselves.
 	f.expect("going ahead", f.told(names), "ready anna, ready ben")
+	if f.notices(anna, "round_ready") != 1 || f.notices(f.asker, "round_ready") != 0 {
+		t.Error("the notices of going ahead")
+	}
 	f.must(f.service().GoAhead(context.Background(), f.asker, f.text, msg))
 	f.pass(15 * time.Minute)
 	f.expect("the start", f.tick(names), "")
@@ -183,8 +188,8 @@ func TestTooFewAtTheStart(t *testing.T) {
 	f.expect("the reminder", f.tick(names), "missing asker")
 	f.pass(15 * time.Minute)
 	f.seen.Take()
-	f.expect("the start", f.tick(names), "too_few anna, too_few ben")
-	if f.notices(anna, "round_off") != 1 || f.notices(f.asker, "round_off") != 0 {
+	f.expect("the start", f.tick(names), "too_few anna, too_few asker, too_few ben")
+	if f.notices(anna, "round_off") != 1 || f.notices(f.asker, "round_off") != 1 {
 		t.Error("the notices of a round with too few people")
 	}
 	cards, changed := 0, 0
@@ -196,7 +201,7 @@ func TestTooFewAtTheStart(t *testing.T) {
 				t.Errorf("the card: %+v", e)
 			}
 		default:
-			if e.Type == events.SystemNoticesChanged && len(e.Recipients) == 2 {
+			if e.Type == events.SystemNoticesChanged && len(e.Recipients) == 3 {
 				changed++
 			}
 		}
@@ -220,9 +225,13 @@ func TestARoundForNow(t *testing.T) {
 			f.pass(in + time.Hour + 55*time.Minute)
 			f.expect("before the two hours are over", f.tick(names), "")
 			f.say(ben, enough, true)
-			f.expect("somebody comes late", f.tick(names), "ready ben")
+			f.expect("somebody comes late", f.tick(names), "ready asker, ready ben")
 			f.pass(10 * time.Minute)
-			f.expect("after them", f.tick(names), "too_few anna")
+			// Two hours after the start is too late for a push; the notice stays.
+			f.expect("after them", f.tick(names), "")
+			if f.notices(anna, "round_off") != 1 || f.notices(f.asker, "round_off") != 1 || f.notices(ben, "round_off") != 0 {
+				t.Error("the notices of a round for now with too few people")
+			}
 			if a, b := f.card(few), f.card(enough); a.State != "too_few" || b.State != "over" {
 				t.Errorf("%q and %q", a.State, b.State)
 			}
@@ -239,8 +248,10 @@ func TestTheServerWasAway(t *testing.T) {
 		"over the reminder, enough":           {1, 3*time.Hour + 110*time.Minute, "soon anna"},
 		"over the reminder and two hours":     {1, 5*time.Hour + time.Minute, ""},
 		"over the reminder, too few":          {2, 2*time.Hour + 55*time.Minute, "missing asker"},
-		"over the start, too few":             {2, 3*time.Hour + time.Minute, "too_few anna"},
-		"over everything, too few, for a day": {2, 24 * time.Hour, "too_few anna"},
+		"over the start, too few":             {2, 3*time.Hour + time.Minute, "too_few anna, too_few asker"},
+		"nearly two hours over the start":     {2, 4*time.Hour + 59*time.Minute, "too_few anna, too_few asker"},
+		"two hours over the start":            {2, 5*time.Hour + time.Minute, ""},
+		"over everything, too few, for a day": {2, 24 * time.Hour, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
@@ -250,6 +261,11 @@ func TestTheServerWasAway(t *testing.T) {
 			f.told(names)
 			f.pass(c.away)
 			f.expect("back again", f.tick(names), c.want)
+			// Too late for a push is not too late for the notice.
+			ended := map[bool]int{true: 1, false: 0}[c.needed == 2 && c.away > 3*time.Hour]
+			if a, b := f.notices(anna, "round_off"), f.notices(f.asker, "round_off"); a != ended || b != ended {
+				t.Errorf("%d and %d notices, want %d each", a, b, ended)
+			}
 		})
 	}
 }
@@ -277,7 +293,7 @@ func TestCallingOffTellsWhoIsIn(t *testing.T) {
 		"the message is deleted, too few, at once": {time.Hour, 2, 61 * time.Minute, remove, "called_off anna"},
 		"the channel is deleted":                   {time.Hour, 1, 0, func(f *fixture, _ uuid.UUID) { f.exec(`DELETE FROM channels WHERE id = $1`, f.text) }, "called_off anna"},
 		"the asker is erased":                      {time.Hour, 1, 0, func(f *fixture, _ uuid.UUID) { f.must(f.erase(context.Background(), f.asker.ID)) }, ""},
-		"anna is erased":                           {time.Hour, 2, 61 * time.Minute, func(f *fixture, _ uuid.UUID) { f.must(f.erase(context.Background(), f.whoIsIn())) }, ""},
+		"anna is erased":                           {time.Hour, 2, 61 * time.Minute, func(f *fixture, _ uuid.UUID) { f.must(f.erase(context.Background(), f.whoIsIn())) }, "too_few asker"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
@@ -389,7 +405,7 @@ func TestTwoServersAtOnceTellOnce(t *testing.T) {
 	}) {
 		f.must(err)
 	}
-	f.expect("two servers", f.told(names), "too_few anna, too_few ben")
+	f.expect("two servers", f.told(names), "too_few anna, too_few asker, too_few ben")
 }
 
 func TestFiftyYesesAtOnceTellEachOfThemOnce(t *testing.T) {
@@ -408,10 +424,10 @@ func TestFiftyYesesAtOnceTellEachOfThemOnce(t *testing.T) {
 	for _, p := range f.phone.take() {
 		seen[p.to]++
 	}
-	if len(seen) != 50 || slices.ContainsFunc(users, func(u *auth.User) bool { return seen[u.ID] != 1 }) {
+	if len(seen) != 51 || seen[f.asker.ID] != 1 || slices.ContainsFunc(users, func(u *auth.User) bool { return seen[u.ID] != 1 }) {
 		t.Fatalf("told %d people: %v", len(seen), seen)
 	}
-	if n := f.count(`SELECT COUNT(*) FROM system_notices WHERE kind = 'round_ready'`); n != 50 {
+	if n := f.count(`SELECT COUNT(*) FROM system_notices WHERE kind = 'round_ready'`); n != 51 {
 		t.Fatalf("%d notices", n)
 	}
 }
@@ -431,16 +447,16 @@ func TestARoundThatFailsHoldsUpNoOtherAndStaysDue(t *testing.T) {
 	broken, fine := f.askFor(f.asker, time.Hour, 2), f.askFor(f.asker, 2*time.Hour, 2)
 	f.say(anna, broken, true)
 	f.say(ben, fine, true)
-	f.pass(3 * time.Hour)
+	f.pass(150 * time.Minute)
 	allow := f.refuse(`BEFORE INSERT ON system_notices FOR EACH ROW WHEN (NEW.user_id = '`+anna.ID.String()+`')`, "system_notices")
 	s := f.service()
 	if err := s.Tick(context.Background()); err == nil {
 		t.Error("the tick did not say that a round failed")
 	}
 	s.Wait()
-	f.expect("the other round", f.told(names), "too_few ben")
+	f.expect("the other round", f.told(names), "too_few asker, too_few ben")
 	allow()
-	f.expect("the broken one, later", f.tick(names), "too_few anna")
+	f.expect("the broken one, later", f.tick(names), "too_few anna, too_few asker")
 	stopped, stop := context.WithCancel(context.Background())
 	stop()
 	if err := f.service().Tick(stopped); err == nil {
@@ -464,7 +480,7 @@ func TestAYesThatCannotBeAnnouncedIsNotStored(t *testing.T) {
 	}
 	allow()
 	f.say(anna, msg, true)
-	f.expect("once more", f.told(names), "ready anna")
+	f.expect("once more", f.told(names), "ready anna, ready asker")
 }
 
 func TestWithoutThePermissionsNobodyIsToldAndItStaysDue(t *testing.T) {
@@ -479,7 +495,7 @@ func TestWithoutThePermissionsNobodyIsToldAndItStaysDue(t *testing.T) {
 	}
 	blind.Wait()
 	f.expect("without permissions", f.told(names), "")
-	f.expect("with them", f.tick(names), "too_few anna")
+	f.expect("with them", f.tick(names), "too_few anna, too_few asker")
 }
 
 // The tick has read who is in when the erasure of one of them commits.
@@ -508,5 +524,51 @@ func TestErasingAMemberWhileTheyAreTold(t *testing.T) {
 	}
 	if f.notices(ben, "round_off") != 1 || f.notices(anna, "round_off") != 0 {
 		t.Errorf("told %q, and the notices are wrong", f.told(names))
+	}
+}
+
+// An erasure holds the asker's account and then deletes their rounds; telling
+// the asker needs both, too. Neither may end up waiting for the other.
+func TestErasingTheAskerWhileTheyWouldBeTold(t *testing.T) {
+	for name, tell := range map[string]func(*fixture, *Service, *auth.User, uuid.UUID) error{
+		"at the end": func(_ *fixture, s *Service, _ *auth.User, _ uuid.UUID) error { return s.Tick(context.Background()) },
+		"enough are in": func(f *fixture, s *Service, u *auth.User, msg uuid.UUID) error {
+			_, err := s.Answer(context.Background(), u, f.text, msg, true)
+			if errors.Is(err, errNotFound) { // the round went with the asker
+				return nil
+			}
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			ctx := context.Background()
+			anna, ben, names := f.cast()
+			msg := f.askFor(f.asker, time.Hour, 2)
+			f.say(anna, msg, true)
+			if name == "at the end" {
+				f.pass(90 * time.Minute)
+			}
+			tx, err := f.p.Begin(ctx)
+			f.must(err)
+			defer func() { _ = tx.Rollback(ctx) }()
+			_, err = tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, f.asker.ID)
+			f.must(err)
+			for _, err := range together(2, func(i int) error {
+				if i == 1 {
+					f.waiting(1)
+					if err := eraseIn(ctx, tx, f.asker.ID); err != nil {
+						return err
+					}
+					return tx.Commit(ctx)
+				}
+				s := f.service()
+				defer s.Wait()
+				return tell(f, s, ben, msg)
+			}) {
+				f.must(err)
+			}
+			f.expect("the round is gone silently", f.told(names), "")
+		})
 	}
 }

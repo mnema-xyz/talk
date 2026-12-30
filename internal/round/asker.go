@@ -31,7 +31,7 @@ func (s *Service) GoAhead(ctx context.Context, user *auth.User, channel, message
 			return nil
 		}
 		var err error
-		n, err = r.claimReady(ctx, tx, snap)
+		n, err = r.claimReady(ctx, tx, snap, whoSaidYes) // not to the asker, who did it
 		return err
 	})
 	if err != nil {

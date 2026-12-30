@@ -138,6 +138,7 @@ internal/push/store.go pruneEnded 1 accounts with a push subscription; guests ha
 internal/push/store.go setPreview 1 the caller's own row behind a member's session, which refuses guests
 internal/push/store.go targetsFor 1 accounts with a push subscription; guests have none
 internal/push/store.go upsertTx 1 the caller's own row behind a member's session, which refuses guests
+internal/round/row.go lockAsker 1 only locks the account of who asked a round; a guest cannot ask one
 internal/server/audit_presence.go writePresence 1 the audit log itself puts in the name a guest came in with
 internal/server/system_mail.go testMailRecipient 1 the Owner's row only, and a guest is never the Owner (users_guest_is_plain)
 internal/server/turn_session.go currentTokenVersion 1 by id: ends relay credentials, a guest's as well
