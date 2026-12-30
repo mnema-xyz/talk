@@ -110,7 +110,22 @@
     },
     "speed": "Tempo {rate}×",
     "failed": "Die Sprachnachricht konnte nicht geladen werden.",
-    "gone": "Diese Sprachnachricht wurde gelöscht."
+    "gone": "Diese Sprachnachricht wurde gelöscht.",
+    "text": {
+      "show": "Text anzeigen",
+      "waiting": "Der Text wird geschrieben. Du kannst schon hören.",
+      "byProgram": "Von einem Programm geschrieben, kann Fehler haben.",
+      "none": "Für diese Nachricht gibt es keinen Text. Hör dir die Nachricht an.",
+      "later": "Der Text konnte nicht erstellt werden. Hör dir die Nachricht an.",
+      "removed": "Du hast den Text entfernt.",
+      "unavailable": "Diese Community hat keinen Text für Sprachnachrichten.",
+      "remove": "Text für alle entfernen",
+      "removeTitle": "Text für alle entfernen?",
+      "removeBody": "Der Text verschwindet für alle und lässt sich für diese Sprachnachricht nie wieder erstellen. Die Sprachnachricht bleibt.",
+      "removeConfirm": "Für alle entfernen",
+      "askFailed": "Der Text konnte nicht angefragt werden. Versuch es noch einmal.",
+      "removeFailed": "Der Text konnte nicht entfernt werden. Versuch es noch einmal."
+    }
   },
   "menu": {
     "adminConsole": "Admin-Konsole",

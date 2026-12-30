@@ -110,7 +110,22 @@
     },
     "speed": "Speed {rate}×",
     "failed": "Couldn’t load the voice message.",
-    "gone": "This voice message was deleted."
+    "gone": "This voice message was deleted.",
+    "text": {
+      "show": "Show text",
+      "waiting": "The text is being written. You can already listen.",
+      "byProgram": "Written by a program, may contain mistakes.",
+      "none": "There is no text for this message. Listen to it instead.",
+      "later": "The text couldn’t be made. Listen to the message instead.",
+      "removed": "You removed the text.",
+      "unavailable": "This community has no text for voice messages.",
+      "remove": "Remove text for everyone",
+      "removeTitle": "Remove the text for everyone?",
+      "removeBody": "The text disappears for everyone and can never be made again for this voice message. The voice message stays.",
+      "removeConfirm": "Remove for everyone",
+      "askFailed": "Couldn’t ask for the text. Try again.",
+      "removeFailed": "Couldn’t remove the text. Try again."
+    }
   },
   "menu": {
     "adminConsole": "Admin console",

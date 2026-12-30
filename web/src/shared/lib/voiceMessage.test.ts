@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { setLocale } from '../../i18n'
+import { setLocale, t } from '../../i18n'
 import { peaksOf, voiceAttachment } from '../voiceMessage.fixture'
 import { BAR_COUNT, spokenLength, voiceFile } from './voiceMessage'
 
@@ -41,10 +41,10 @@ describe('which files are voice messages', () => {
   })
 
   it('says a length in words, in both languages', () => {
-    expect(spokenLength(0)).toBe('0 seconds')
-    expect(spokenLength(61.9)).toBe('1 minute 1 second')
-    expect(spokenLength(120)).toBe('2 minutes')
+    expect(spokenLength(0, t)).toBe('0 seconds')
+    expect(spokenLength(61.9, t)).toBe('1 minute 1 second')
+    expect(spokenLength(120, t)).toBe('2 minutes')
     setLocale('de')
-    expect(spokenLength(61)).toBe('1 Minute 1 Sekunde')
+    expect(spokenLength(61, t)).toBe('1 Minute 1 Sekunde')
   })
 })

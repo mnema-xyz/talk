@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, provide, shallowRef } from 'vue'
 import { HeadphoneOff, Headphones, MessageSquare, Mic, MicOff, PhoneOff, Volume2 } from '@lucide/vue'
 import type { GuestMe, GuestchatMessage } from '../../types/rest'
 import type { GuestLiveStatus, GuestVoiceParticipant } from '../lib/guestLive'
@@ -10,6 +10,7 @@ import GuestMark from '../../shared/components/GuestMark.vue'
 import GuestAvatar from './GuestAvatar.vue'
 import GuestMessageFeed from './GuestMessageFeed.vue'
 import GuestComposer from './GuestComposer.vue'
+import { GUEST_TALK } from '../lib/guestTalkKey'
 
 const props = defineProps<{
   me: GuestMe
@@ -54,6 +55,9 @@ const emit = defineEmits<{
 }>()
 
 const showDesktopChat = shallowRef(true)
+
+// A voice message in the Talk's chat plays only by a tap, and pauses on joining.
+provide(GUEST_TALK, () => (props.seated ? props.me.channel_id : ''))
 
 const communityLabel = computed(() => props.communityName || 'Mnema Talk')
 const communityInitial = computed(() => initialsOf(communityLabel.value).slice(0, 1))

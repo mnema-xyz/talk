@@ -1,23 +1,28 @@
 <script setup lang="ts">
 // A voice message in a message: play, the loudness bars (one slider), time and
-// speed. What the text of it will need (D3) goes into the default slot, below.
-import { computed, watch } from 'vue'
+// speed. The text of it goes into the default slot, below. The members' page and
+// the guests' page both use it: its words come from the app's own `$t`.
+import { computed, getCurrentInstance, ref, watch } from 'vue'
 import type { PropType } from 'vue'
 import { FileX, LoaderCircle, Pause, Play, RotateCw } from '@lucide/vue'
-import { locale, t } from '../../i18n'
-import { formatClock } from '../../shared/lib/clock'
-import type { MediaAttachment } from '../../types/domain'
+import { useKeepFocus } from '../composables/useKeepFocus'
 import { useVoicePlayer } from '../composables/useVoicePlayer'
+import { formatClock } from '../lib/clock'
+import type { MediaAttachment } from '../../types/domain'
 import { spokenLength, type VoiceFile } from '../lib/voiceMessage'
 
 const STEP_SECONDS = 5
 
 const props = defineProps({
-  attachment: { type: Object as PropType<MediaAttachment>, required: true },
-  voice: { type: Object as PropType<VoiceFile>, required: true }
+  attachment: { type: Object as PropType<Pick<MediaAttachment, 'url' | 'is_deleted'>>, required: true },
+  voice: { type: Object as PropType<VoiceFile>, required: true },
+  // The Talk the reader is in, or '' outside one.
+  talk: { type: String, default: '' }
 })
 
-const { status, position, duration, speed, toggle, seek, release, nextSpeed } = useVoicePlayer(() => props.attachment.url, () => props.voice.seconds)
+const { status, position, duration, speed, toggle, seek, release, nextSpeed } = useVoicePlayer(() => props.attachment.url, () => props.voice.seconds, () => props.talk)
+
+const { $t: say, $i18nLocale: language } = getCurrentInstance()!.appContext.config.globalProperties
 
 // Deleted while it plays: it falls silent and lets go of the file.
 watch(() => props.attachment.is_deleted, deleted => { if (deleted) release() })
@@ -28,8 +33,14 @@ const running = computed(() => status.value === 'playing' || status.value === 'l
 const played = computed(() => Math.round(position.value / duration.value * props.voice.bars.length))
 // The length at rest, the place once it was started or jumped into.
 const clock = computed(() => formatClock(status.value === 'playing' || position.value > 0 ? position.value : duration.value))
-const spoken = computed(() => t('voiceMessage.positionText', { current: spokenLength(position.value), total: spokenLength(duration.value) }))
-const rate = computed(() => new Intl.NumberFormat(locale.value).format(speed.value))
+const length = (seconds: number) => spokenLength(seconds, say)
+const spoken = computed(() => say('voiceMessage.positionText', { current: length(position.value), total: length(duration.value) }))
+const rate = computed(() => new Intl.NumberFormat(language.value).format(speed.value))
+
+// What had the focus may vanish under the reader (the file is removed, "try
+// again" goes): the message keeps it.
+const root = ref<HTMLElement | null>(null)
+useKeepFocus(root, () => `${gone.value}|${status.value === 'failed'}`)
 
 function onKey(e: KeyboardEvent) {
   if (e.altKey || e.ctrlKey || e.metaKey) return
@@ -54,16 +65,18 @@ const onInput = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
 
 <template>
   <div
-    class="@container w-full max-w-80 rounded-xl border border-mnema-border bg-mnema-raised py-2.5 pl-2.5 pr-3"
+    ref="root"
+    tabindex="-1"
+    class="focus-ring focus:outline-hidden @container w-full max-w-80 rounded-xl border border-mnema-border bg-mnema-raised py-2.5 pl-2.5 pr-3"
     role="group"
-    :aria-label="$t('voiceMessage.label', { length: spokenLength(duration) })"
+    :aria-label="$t('voiceMessage.label', { length: length(duration) })"
     data-voice-message
   >
     <!-- Too narrow for one line (a small phone, large text): the bars go above and get the whole width. -->
     <div v-if="!gone" class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <button
         type="button"
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mnema-accent text-mnema-black hover:bg-mnema-accent-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-text"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mnema-accent text-mnema-accent-ink hover:bg-mnema-accent-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-text"
         :aria-label="running ? $t('voiceMessage.pause') : $t('voiceMessage.play')"
         :aria-busy="busy || undefined"
         data-voice-play
@@ -124,6 +137,6 @@ const onInput = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
     >
       <RotateCw class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="min-w-0 wrap-break-word hyphens-auto">{{ $t('media.retry') }}</span>
     </button>
-    <slot />
+    <slot :gone="gone" />
   </div>
 </template>

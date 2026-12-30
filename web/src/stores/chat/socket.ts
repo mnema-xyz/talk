@@ -11,6 +11,7 @@ import { useReportsOpenStore } from '../reportsOpen'
 import { useServerFeaturesStore } from '../serverFeatures'
 import { useLaterStore } from '../later'
 import { useSavedStore } from '../saved'
+import { useVoiceTextStore } from '../voiceText'
 import { closeSocket, installSocketRetry, openSocket, renewSocket, retrySocketNow, sendSocketEvent, type SocketHost, type SocketState } from '../socket'
 import { uninstallGlobalSearch } from '../../chat/lib/globalSearch'
 import type { Cx, WebRTCHandlers } from './state'
@@ -48,6 +49,8 @@ function resyncState(cx: Cx) {
   void fetchDms(cx)
   // Blocks only reach this member's own sessions; a first open follows the sign-in snapshot by an instant.
   if (cs.reconnectCount.value > 0) void useBlocksStore().load()
+  // A voice_text event may be missing.
+  if (cs.reconnectCount.value > 0) void useVoiceTextStore().resync()
   void useSystemNoticesStore().load()
   void fetchFollowedThreads(cx)
   // The member's own lists change only through events to their sessions. Lists already asked for are read

@@ -3,6 +3,7 @@ import { expect } from '../fixtures'
 import type { Combo } from './matrix'
 import { IMAGE, LONG_WORD, type World } from './seed'
 import { type Socket, joinTalk, seatParticipants } from './talk'
+import { voiceScenes } from './voice'
 
 // Every view and state the sweep audits, as a table: a name, whether it runs
 // in the smoke subset, and how to get there from a signed-in page. A scene
@@ -386,5 +387,5 @@ export function talkScenes(): Scene[] {
 }
 
 export function allScenes(): Scene[] {
-  return [...chatScenes, ...otherScenes, ...talkScenes()]
+  return [...chatScenes, ...voiceScenes({ openChat, messageMenu }), ...otherScenes, ...talkScenes()]
 }

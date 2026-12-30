@@ -6,9 +6,10 @@ import type { ContextMenuItem } from '../../shared/components/menuTypes'
 import type { useMessageActions } from './useMessageActions'
 import {
   MessageSquare, Pencil, Trash2, SmilePlus, Reply,
-  Link as LinkIcon, Copy, Bookmark, BookmarkPlus, BookmarkX, Forward, Pin, PinOff, Eraser, History, AlarmClock
+  Link as LinkIcon, Copy, Bookmark, BookmarkPlus, BookmarkX, Forward, Pin, PinOff, Eraser, History, AlarmClock, AlignLeft
 } from '@lucide/vue'
 import { openEditHistory } from '../lib/editHistory'
+import { voiceFile } from '../../shared/lib/voiceMessage'
 import { openForward } from '../lib/forwardDialog'
 import { openLater } from '../lib/laterDialog'
 import { useChatStore } from '../../stores/chat'
@@ -66,6 +67,14 @@ function savedItem(msg: Message): ContextMenuItem {
   }
 }
 
+// A community without the program has no "Show text"; a voice message's menu says so, so a deaf member knows whom to ask.
+function noVoiceTextItems(msg: Message): ContextMenuItem[] {
+  const features = useServerFeaturesStore()
+  if (!features.loaded || features.has('messages.voice_text')) return []
+  if (!msg.attachments?.some(a => !a.is_deleted && voiceFile(a))) return []
+  return [{ label: t('voiceMessage.text.unavailable'), icon: AlignLeft, disabled: true, note: true }]
+}
+
 /** Reply, react, thread, edit, copy and mark unread: what everyone gets. */
 function basicItems(msg: Message, { actions, reply, copy }: MenuDeps): ContextMenuItem[] {
   const chatStore = useChatStore()
@@ -101,6 +110,7 @@ function basicItems(msg: Message, { actions, reply, copy }: MenuDeps): ContextMe
   if (features.has('forward') && !msg.expires_at) {
     items.push({ label: t('forward.menu'), icon: Forward, action: () => openForward({ messageId: msg.id, excerpt: previewText(msg.content) || t('chat.attachment') }) })
   }
+  items.push(...noVoiceTextItems(msg))
   const safety = messageSafetyItems(msg)
   if (safety.length) items.push({ type: 'separator' }, ...safety)
   return items

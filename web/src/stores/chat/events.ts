@@ -7,6 +7,7 @@ import { useEmojiStore } from '../emoji'
 import { useSavedStore } from '../saved'
 import { useLaterStore } from '../later'
 import { useForwardQuotesStore } from '../forwardQuotes'
+import { useVoiceTextStore } from '../voiceText'
 import { usePermissionsStore } from '../permissions'
 import { useAppVersionStore } from '../appVersion'
 import { useBlocksStore } from '../blocks'
@@ -219,6 +220,7 @@ function onMessageDelete(cx: Cx, p: Payload<'message_delete'>) {
   const { cs } = cx
   if (!p?.id) return
   closeViewerFor(p.id)
+  useVoiceTextStore().dropMessage(p.id)
   removeFromWindow(cx, p.id)
   onPinnedMaybeDeleted(cx, p.channel_id)
   refreshMemberStats(cx)
@@ -324,9 +326,9 @@ const HANDLERS: Handlers = {
     if (p?.message_id) applyToMessage(cx, p.message_id, m => { m.reactions = p.reactions })
   },
   poll_update: (cx, p) => { if (p?.message_id) applyPoll(cx, p.message_id, p.poll) },
-  // The text of a voice message: the page shows none yet ("Show text" is not built).
-  voice_text: () => {},
-  round_update: (cx, p) => { if (p?.message_id) applyToMessage(cx, p.message_id, m => { m.round = p.round }) },
+  // The text of a voice message, for who asked for it here.
+  voice_text: (_cx, p) => useVoiceTextStore().heard(p),
+  round_update: (cx, p) => applyToMessage(cx, p.message_id, m => { m.round = p.round }),
   interaction_response: onInteractionResponse,
   interaction_modal: ({ cs }, p) => {
     if (!p?.channel_id) return

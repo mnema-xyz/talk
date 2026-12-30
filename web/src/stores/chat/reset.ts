@@ -17,6 +17,7 @@ import { useAccountStore } from '../account'
 import { useDmCallsStore } from '../dmCalls'
 import { clearAllWikiDrafts } from '../../wiki/lib/wikiDraft'
 import { useWikiStore } from '../wiki'
+import { useVoiceTextStore } from '../voiceText'
 import { clearAllTrays } from '../../chat/composables/attachmentTrayState'
 import { emptyWindow } from '../../chat/lib/messageWindow'
 import { emptyNotificationSettings, type Cx } from './state'
@@ -25,10 +26,11 @@ import { closeWebSocket } from './socket'
 import { closeThread } from './threads'
 import { resetOutbox } from './outbox'
 
-/** Drops what the stores keep of the signed-in member: saved list, quotes, events, onboarding record, first-run checklist, account dialog, guest links. */
+/** Drops what the stores keep of the signed-in member: saved list, quotes, voice texts, events, onboarding record, first-run checklist, account dialog, guest links. */
 function resetMemberStores() {
   useSavedStore().reset()
   useForwardQuotesStore().reset()
+  useVoiceTextStore().reset()
   useEventsStore().reset()
   useOnboardingStore().reset()
   useFirstRunStore().reset()

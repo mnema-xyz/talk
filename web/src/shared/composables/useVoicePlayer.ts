@@ -1,14 +1,21 @@
 // The playback of one voice message. The file is asked for on the first tap
 // and not before; one message plays at a time; joining a Talk pauses it, and
-// nothing here ever starts it by itself.
+// nothing here ever starts it by itself. The members' page and the guests'
+// page say which Talk they are in; this file knows neither's stores.
 
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { classifyMediaFailure, knownGone } from '../../shared/lib/mediaStatus'
-import { useVoiceStore } from '../../stores/voice'
+import { classifyMediaFailure, knownGone } from '../lib/mediaStatus'
 
 export const SPEEDS = [1, 1.5, 2] as const
 /** How long a tap may wait for sound, without a byte arriving, before it failed. */
 export const STALL_MS = 20_000
+/**
+ * How many paused messages keep their file, besides the one that plays. Each is
+ * a media player of the browser, which has a limit per page (about 75, shared
+ * with every video). A reader goes back and forth between a few; the others ask
+ * for the file again and go on from the same place.
+ */
+export const KEPT_PAUSED = 3
 
 // 'gone': the file was deleted or is not there; 'failed': anything else.
 export type VoiceStatus = 'idle' | 'loading' | 'playing' | 'failed' | 'gone'
@@ -34,6 +41,21 @@ const total = (player: Player) => Math.max(player.seconds(), player.measured.val
 
 // The player that may be heard; starting another stops it.
 let active: Player | null = null
+// Paused players that still hold their file, the longest paused first.
+const paused: Player[] = []
+
+function forget(player: Player) {
+  const at = paused.indexOf(player)
+  if (at >= 0) paused.splice(at, 1)
+}
+
+/** A paused player keeps its file until enough others were paused after it. */
+function keep(player: Player) {
+  forget(player)
+  if (!player.audio?.getAttribute('src')) return
+  paused.push(player)
+  while (paused.length > KEPT_PAUSED) drop(paused.shift()!)
+}
 
 function armStall(player: Player) {
   clearTimeout(player.stall)
@@ -55,6 +77,7 @@ function pause(player: Player) {
   audio.pause()
   // Stopped before anything arrived: do not go on loading behind the back.
   if (audio.readyState === 0) drop(player)
+  keep(player)
   if (player.status.value === 'loading' || player.status.value === 'playing') player.status.value = 'idle'
 }
 
@@ -105,6 +128,7 @@ function onPause(player: Player) {
   player.wanted = false
   clearTimeout(player.stall)
   if (player.status.value === 'loading' || player.status.value === 'playing') player.status.value = 'idle'
+  keep(player)
 }
 
 function onEnded(player: Player) {
@@ -113,6 +137,7 @@ function onEnded(player: Player) {
   player.position.value = 0
   player.status.value = 'idle'
   drop(player)
+  forget(player)
   if (active === player) active = null
 }
 
@@ -191,19 +216,20 @@ function toggle(player: Player) {
 function release(player: Player) {
   pause(player)
   drop(player)
+  forget(player)
   if (active === player) active = null
 }
 
-export function useVoicePlayer(url: () => string, seconds: () => number) {
-  const voice = useVoiceStore()
+/** `talk` names the Talk the reader is in, or '' outside one. */
+export function useVoicePlayer(url: () => string, seconds: () => number, talk: () => string) {
   const player: Player = {
-    url, seconds, inTalk: () => Boolean(voice.currentChannelId),
+    url, seconds, inTalk: () => Boolean(talk()),
     status: ref<VoiceStatus>(knownGone(url()) ? 'gone' : 'idle'),
     position: ref(0), measured: ref(0), speed: ref<Speed>(SPEEDS[0]),
     audio: null, wanted: false, attempt: 0, stall: undefined
   }
   const duration = computed(() => total(player))
-  watch(() => voice.currentChannelId, channel => { if (channel) pause(player) })
+  watch(talk, channel => { if (channel) pause(player) })
   onBeforeUnmount(() => release(player))
   return {
     status: player.status,

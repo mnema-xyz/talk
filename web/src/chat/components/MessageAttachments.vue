@@ -9,8 +9,8 @@ import type { MediaAttachment, Message } from '../../types/domain'
 import { computed } from 'vue'
 import { FileText, FileX, Maximize2 } from '@lucide/vue'
 import AttachmentImage from './AttachmentImage.vue'
-import VoiceMessage from './VoiceMessage.vue'
-import { voiceFile, type VoiceFile } from '../lib/voiceMessage'
+import MemberVoiceMessage from './MemberVoiceMessage.vue'
+import { voiceFile, type VoiceFile } from '../../shared/lib/voiceMessage'
 import MediaPlaceholder from '../../shared/components/MediaPlaceholder.vue'
 import { formatFileSize } from '../../shared/lib/fileSize'
 import { locale } from '../../i18n'
@@ -130,7 +130,7 @@ const sizeText = (att: MediaAttachment) => formatFileSize(att.size_bytes, locale
     </div>
     <template v-for="att in listed" :key="att.id">
       <div v-if="voices.has(att.id)" data-attachment="voice">
-        <VoiceMessage :attachment="att" :voice="voices.get(att.id)!" />
+        <MemberVoiceMessage :attachment="att" :voice="voices.get(att.id)!" v-bind="message ? { message } : {}" />
       </div>
       <div
         v-else
