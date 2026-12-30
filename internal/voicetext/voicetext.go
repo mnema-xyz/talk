@@ -1,8 +1,11 @@
 // Package voicetext is the text under a voice message: a member asks for it,
 // the queue in voice_texts holds the job, one worker hands the file to the
 // optional program (cmd/transcriber) and stores what comes back. There is one
-// text per file for ever, and the program runs at most twice for it. No sound
-// and no text ever reaches a log.
+// text per file, made once. Two runs that worked on a file and failed leave it
+// without one for ever. A run that could not work (program missing, busy, out
+// of memory, badly set up) is not counted, so the program may get a file more
+// often than twice, also after "later" and after a stop of the server. No
+// sound and no text ever reaches a log.
 package voicetext
 
 import (
@@ -25,7 +28,7 @@ const (
 	// How many texts may be waiting or in work, for one member and in all.
 	waitingPerMember = 2
 	waitingInAll     = 20
-	// maxTries is how often the program runs for one file.
+	// maxTries is how many counted runs one file gets.
 	maxTries = 2
 )
 
@@ -43,8 +46,13 @@ type Timing struct {
 	// while it goes on.
 	Pause, MaxPause time.Duration
 	// GiveUp is how long the program may be out of reach before the waiting
-	// jobs are dropped, so members can ask again later.
+	// jobs are dropped, so members can ask again later. One job that cannot
+	// run for this long is dropped too.
 	GiveUp time.Duration
+	// Read is how long storage may take to give a file.
+	Read time.Duration
+	// Retry is the least time between the two counted runs of a file.
+	Retry time.Duration
 	// Idle is how often an empty queue is read again without being asked.
 	Idle time.Duration
 }
@@ -59,6 +67,8 @@ func (t Timing) withDefaults() Timing {
 	or(&t.Pause, 5*time.Second)
 	or(&t.MaxPause, time.Minute)
 	or(&t.GiveUp, time.Hour)
+	or(&t.Read, time.Minute)
+	or(&t.Retry, 10*time.Minute)
 	or(&t.Idle, time.Minute)
 	return t
 }
@@ -83,12 +93,15 @@ type Service struct {
 	stopped chan struct{}
 	// downSince is when the program was first out of reach; the worker's own.
 	downSince time.Time
+	// failing is since when a job could not run; the worker's own.
+	failing map[uuid.UUID]time.Time
 }
 
 // New builds the service; Run works the queue.
 func New(c Config) *Service {
 	c.Timing = c.Timing.withDefaults()
-	return &Service{Config: c, program: newProgram(c.URL, c.Token), wake: make(chan struct{}, 1), stopped: make(chan struct{})}
+	return &Service{Config: c, program: newProgram(c.URL, c.Token), wake: make(chan struct{}, 1), stopped: make(chan struct{}),
+		failing: map[uuid.UUID]time.Time{}}
 }
 
 // Wait waits until Run has returned, at most for d.

@@ -21,23 +21,19 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/media"
 )
 
-func TestAProgramThatDoesNotAnswerGetsTwoRunsAndNoMore(t *testing.T) {
+func TestAProgramThatDoesNotFinishGetsTwoRunsAndNoMore(t *testing.T) {
 	for name, tc := range map[string]struct {
 		answer func(int, http.ResponseWriter, *http.Request)
 		calls  int
 	}{
-		"killed":        {die, 2},
-		"silent":        {func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, 2},
-		"too slow":      {fail(http.StatusGatewayTimeout), 2},
-		"out of memory": {fail(http.StatusInsufficientStorage), 2},
-		"model failed":  {fail(http.StatusBadGateway), 2},
-		"not JSON":      {func(_ int, w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>")) }, 2},
-		"endless": {func(_ int, w http.ResponseWriter, _ *http.Request) {
-			_, _ = w.Write([]byte(`{"text":"` + strings.Repeat("a", 1<<20) + `"}`))
-		}, 2},
+		"killed":       {die, 2},
+		"silent":       {func(_ int, _ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }, 2},
+		"too slow":     {fail(http.StatusGatewayTimeout), 2},
 		"nothing said": {fail(http.StatusUnprocessableEntity), 1},
 		"too large":    {fail(http.StatusRequestEntityTooLarge), 1},
 		"empty text":   {say(" \n "), 1},
+		// Zero-width space, word joiner, Hangul filler, variation selector.
+		"only invisible signs": {say("\u200b \u2060\u3164\ufe0f"), 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			timing := quick
@@ -61,13 +57,23 @@ func TestAProgramThatDoesNotAnswerGetsTwoRunsAndNoMore(t *testing.T) {
 	}
 }
 
-func TestABusyProgramCostsNoRun(t *testing.T) {
-	for name, status := range map[string]int{"busy": http.StatusServiceUnavailable, "another token": http.StatusUnauthorized, "another address": http.StatusNotFound} {
+func TestAProgramThatCannotWorkCostsNoRun(t *testing.T) {
+	for name, broken := range map[string]func(int, http.ResponseWriter, *http.Request){
+		"busy":            fail(http.StatusServiceUnavailable),
+		"another token":   fail(http.StatusUnauthorized),
+		"another address": fail(http.StatusNotFound),
+		"out of memory":   fail(http.StatusInsufficientStorage),
+		"model failed":    fail(http.StatusBadGateway),
+		"not JSON":        func(_ int, w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>")) },
+		"endless": func(_ int, w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"text":"` + strings.Repeat("a", 1<<20) + `"}`))
+		},
+	} {
 		t.Run(name, func(t *testing.T) {
 			a := newTextApp(t, false, "", quick)
 			a.program.does(func(n int, w http.ResponseWriter, r *http.Request) {
 				if n <= 5 {
-					fail(status)(n, w, r)
+					broken(n, w, r)
 					return
 				}
 				say("at last")(n, w, r)

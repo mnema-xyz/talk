@@ -61,10 +61,13 @@ func (s *Service) step(ctx context.Context) next {
 	var id uuid.UUID
 	var tries int
 	err := s.DB.QueryRow(ctx, `UPDATE voice_texts SET state = 'running', tries = tries + 1
-		WHERE media_id = (SELECT media_id FROM voice_texts WHERE state = 'waiting'
+		WHERE media_id = (SELECT media_id FROM voice_texts WHERE state = 'waiting' AND made_at <= now()
 			ORDER BY made_at, media_id LIMIT 1 FOR UPDATE SKIP LOCKED)
 		RETURNING media_id, tries`).Scan(&id, &tries)
 	if errors.Is(err, pgx.ErrNoRows) {
+		// Nothing is due: a later outage counts from its own start.
+		s.downSince = time.Time{}
+		clear(s.failing)
 		return rest
 	}
 	if err != nil {
@@ -85,8 +88,9 @@ func (s *Service) broken(ctx context.Context, err error) next {
 func (s *Service) recover(ctx context.Context) error {
 	rows, err := s.DB.Query(ctx, `UPDATE voice_texts SET
 			state = CASE WHEN tries >= $1 THEN 'none' ELSE 'waiting' END,
-			asked_by = CASE WHEN tries >= $1 THEN NULL ELSE asked_by END
-		WHERE state = 'running' RETURNING media_id, state`, maxTries)
+			asked_by = CASE WHEN tries >= $1 THEN NULL ELSE asked_by END,
+			made_at = now() + make_interval(secs => $2)
+		WHERE state = 'running' RETURNING media_id, state`, maxTries, s.Timing.Retry.Seconds())
 	if err != nil {
 		return err
 	}
@@ -100,7 +104,7 @@ func (s *Service) recover(ctx context.Context) error {
 		return nil
 	})
 	for _, id := range over {
-		s.announce(ctx, id, StateNone, "")
+		s.announce(ctx, id, StateNone)
 	}
 	return err
 }
@@ -134,6 +138,10 @@ func (s *Service) work(ctx context.Context, id uuid.UUID, tries int) next {
 }
 
 func (s *Service) read(ctx context.Context, file voiceFile) ([]byte, error) {
+	// A storage that takes the request and then says nothing must not hold the
+	// only worker.
+	ctx, cancel := context.WithTimeout(ctx, s.Timing.Read)
+	defer cancel()
 	body, err := s.Store.GetObjectFrom(ctx, file.key, 0)
 	if err != nil {
 		return nil, err
@@ -144,7 +152,7 @@ func (s *Service) read(ctx context.Context, file voiceFile) ([]byte, error) {
 
 // judge asks automod. Words that could not be typed are not shown either.
 func (s *Service) judge(ctx context.Context, id uuid.UUID, file voiceFile, text string) next {
-	s.downSince = time.Time{}
+	s.ran(id)
 	if text != "" {
 		refused, err := s.Automod.Refuses(ctx, automod.Post{ChannelID: file.channel, UserID: file.uploader, Content: text})
 		if err != nil {
@@ -171,21 +179,31 @@ func (s *Service) settle(ctx context.Context, id uuid.UUID, text string) next {
 	if err != nil {
 		return s.broken(ctx, err)
 	}
-	if tag.RowsAffected() == 1 {
-		s.announce(ctx, id, state, text)
+	if tag.RowsAffected() == 0 {
+		// Its message ended while the program ran, or the author removed it.
+		return s.write(ctx, `DELETE FROM voice_texts WHERE media_id = $1 AND state = 'running'`, id)
 	}
+	s.announce(ctx, id, state)
 	return goOn
 }
 
-// failed counts a run of the program that gave no answer. The second one is
-// the last; the first goes to the end of the queue.
-func (s *Service) failed(ctx context.Context, id uuid.UUID, tries int, reason string) next {
+// ran notes that the program worked on a file, so it is not out of reach.
+func (s *Service) ran(id uuid.UUID) {
 	s.downSince = time.Time{}
+	delete(s.failing, id)
+}
+
+// failed counts a run of the program that gave no answer. The second one is
+// the last. After the first the job is due again only after Retry; others
+// that are due run meanwhile.
+func (s *Service) failed(ctx context.Context, id uuid.UUID, tries int, reason string) next {
+	s.ran(id)
 	slog.Warn("voice text: the program failed", "media", id, "reason", reason, "try", tries)
 	if tries >= maxTries {
 		s.settle(ctx, id, "")
 	} else {
-		s.write(ctx, `UPDATE voice_texts SET state = 'waiting', made_at = now() WHERE media_id = $1 AND state = 'running'`, id)
+		s.write(ctx, `UPDATE voice_texts SET state = 'waiting', made_at = now() + make_interval(secs => $2)
+			WHERE media_id = $1 AND state = 'running'`, id, s.Timing.Retry.Seconds())
 	}
 	return pause
 }
@@ -202,19 +220,31 @@ func (s *Service) unreached(ctx context.Context, id uuid.UUID, reason string) ne
 		return pause
 	}
 	slog.Warn("voice text: not now", "reason", reason)
+	now := time.Now()
 	if s.downSince.IsZero() {
-		s.downSince = time.Now()
-	} else if time.Since(s.downSince) >= s.Timing.GiveUp {
-		s.dropWaiting(ctx)
+		s.downSince = now
+	}
+	if _, known := s.failing[id]; !known {
+		s.failing[id] = now
+	}
+	switch {
+	case now.Sub(s.downSince) >= s.Timing.GiveUp:
+		// Nothing works the queue: empty it, so the limits are free again.
+		s.drop(ctx, `DELETE FROM voice_texts WHERE state = 'waiting' RETURNING media_id`)
 		s.downSince = time.Time{}
+		clear(s.failing)
+	case now.Sub(s.failing[id]) >= s.Timing.GiveUp:
+		// The others work, this one never does.
+		s.drop(ctx, `DELETE FROM voice_texts WHERE media_id = $1 AND state = 'waiting' RETURNING media_id`, id)
+		delete(s.failing, id)
 	}
 	return pause
 }
 
-// dropWaiting empties a queue that nothing works, so that no member waits for
-// ever and the limits are free again.
-func (s *Service) dropWaiting(ctx context.Context) {
-	rows, err := s.DB.Query(ctx, `DELETE FROM voice_texts WHERE state = 'waiting' RETURNING media_id`)
+// drop takes jobs out of the queue, so no member waits for ever; they may ask
+// again.
+func (s *Service) drop(ctx context.Context, sql string, args ...any) {
+	rows, err := s.DB.Query(ctx, sql, args...)
 	if err != nil {
 		s.broken(ctx, err)
 		return
@@ -225,14 +255,14 @@ func (s *Service) dropWaiting(ctx context.Context) {
 		return
 	}
 	for _, id := range ids {
-		s.announce(ctx, id, StateLater, "")
+		s.announce(ctx, id, StateLater)
 	}
 }
 
-func (s *Service) write(ctx context.Context, sql string, id uuid.UUID) next {
+func (s *Service) write(ctx context.Context, sql string, args ...any) next {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storeTimeout)
 	defer cancel()
-	if _, err := s.DB.Exec(ctx, sql, id); err != nil {
+	if _, err := s.DB.Exec(ctx, sql, args...); err != nil {
 		return s.broken(ctx, err)
 	}
 	return goOn

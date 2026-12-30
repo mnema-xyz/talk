@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
-	"net"
 	"net/http"
+	"net/http/httptrace"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 )
@@ -24,9 +24,11 @@ const (
 	// answered: the program is done with this file. An empty text means there
 	// is none.
 	answered kind = iota
-	// gaveUp: it ran and did not get there. That costs a try.
+	// gaveUp: it worked on the file and did not get there (too slow, silent,
+	// killed). That costs a try.
 	gaveUp
-	// unreachable: it did not run for this file. That costs nothing.
+	// unreachable: it could not work (missing, busy, out of memory, badly set
+	// up). That costs nothing.
 	unreachable
 )
 
@@ -60,7 +62,9 @@ func newProgram(url, token string) *program {
 func (p *program) transcribe(ctx context.Context, timeout time.Duration, sound []byte) result {
 	job, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(job, http.MethodPost, p.url, bytes.NewReader(sound))
+	var connected atomic.Bool
+	trace := &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected.Store(true) }}
+	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(job, trace), http.MethodPost, p.url, bytes.NewReader(sound))
 	if err != nil {
 		return result{kind: unreachable, reason: "address"}
 	}
@@ -68,11 +72,10 @@ func (p *program) transcribe(ctx context.Context, timeout time.Duration, sound [
 	req.Header.Set("Content-Type", "audio/mp4")
 	res, err := p.client.Do(req)
 	if err != nil {
-		var op *net.OpError
 		switch {
 		case ctx.Err() != nil:
 			return result{kind: unreachable, reason: "shutting down"}
-		case errors.As(err, &op) && op.Op == "dial":
+		case !connected.Load(): // no address, nothing listens, no TLS
 			return result{kind: unreachable, reason: "not reached"}
 		}
 		return result{kind: gaveUp, reason: "no answer"}
@@ -89,19 +92,21 @@ func read(res *http.Response) result {
 			Text string `json:"text"`
 		}
 		if err := json.NewDecoder(io.LimitReader(res.Body, maxAnswer)).Decode(&body); err != nil {
-			return result{kind: gaveUp, reason: "unreadable answer"}
+			return result{kind: unreachable, reason: "unreadable answer"}
 		}
 		return result{kind: answered, text: oneLine(body.Text)}
 	case http.StatusUnprocessableEntity, http.StatusRequestEntityTooLarge:
 		return result{kind: answered, reason: status}
-	case http.StatusServiceUnavailable, http.StatusUnauthorized, http.StatusNotFound:
-		return result{kind: unreachable, reason: status}
+	case http.StatusGatewayTimeout:
+		return result{kind: gaveUp, reason: status}
 	}
-	return result{kind: gaveUp, reason: status}
+	// 503 busy, 507 no memory, 502 no model, 401 and 404 and all the rest.
+	return result{kind: unreachable, reason: status}
 }
 
 // oneLine keeps valid text on one line, without control characters (the
-// database takes no NUL) and without the marks that turn its direction.
+// database takes no NUL) and without the marks that turn its direction. A
+// text that shows nothing is none.
 func oneLine(s string) string {
 	s = strings.Map(func(r rune) rune {
 		switch {
@@ -112,5 +117,18 @@ func oneLine(s string) string {
 		}
 		return r
 	}, strings.ToValidUTF8(s, ""))
+	if !strings.ContainsFunc(s, shows) {
+		return ""
+	}
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// shows says whether r can be seen: a letter, number, punctuation or symbol,
+// but not one with a blank glyph (Hangul fillers, braille blank).
+func shows(r rune) bool {
+	switch r {
+	case 0x115f, 0x1160, 0x2800, 0x3164, 0xffa0:
+		return false
+	}
+	return unicode.In(r, unicode.L, unicode.N, unicode.P, unicode.S)
 }

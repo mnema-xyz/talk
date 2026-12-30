@@ -61,7 +61,7 @@ func (s *Service) deleteText(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if changed {
-		s.announce(r.Context(), id, StateNone, "")
+		s.announce(r.Context(), id, StateNone)
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

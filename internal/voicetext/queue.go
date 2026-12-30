@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/events/wire"
 	"github.com/mnema-xyz/talk/v4/internal/httpx"
@@ -34,20 +36,35 @@ func tooMany(msg string) error {
 
 // locked runs f in a transaction that holds the lock of the queue: every new
 // row is written under it, so askers and authors who come at once are served
-// one after the other.
+// one after the other. No lock is waited for longer than 2 s, so a row that is
+// held cannot line up every asker, each with a database connection.
 func (s *Service) locked(ctx context.Context, f func(pgx.Tx) error) error {
-	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SET LOCAL lock_timeout = '2s'`); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('mnema.voice_texts', 0))`); err != nil {
 			return err
 		}
 		return f(tx)
 	})
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "55P03" { // lock_not_available
+		busy := httpx.ErrUnavailable("the server is busy, try again shortly")
+		busy.RetryAfter = 5 * time.Second
+		return busy
+	}
+	return err
 }
 
 // ask returns what there is for the file, and queues it for user when there
 // is nothing yet. Counting and writing happen under one lock, so askers who
 // come at once cannot pass the limits together.
 func (s *Service) ask(ctx context.Context, media, user uuid.UUID) (answer Answer, err error) {
+	// What is there already is told without waiting for the lock.
+	if answer, found, err := lookUp(ctx, s.DB, media); err != nil || found {
+		return answer, err
+	}
 	err = s.locked(ctx, func(tx pgx.Tx) error {
 		var found bool
 		if answer, found, err = lookUp(ctx, tx, media); err != nil || found {
@@ -58,9 +75,14 @@ func (s *Service) ask(ctx context.Context, media, user uuid.UUID) (answer Answer
 	return answer, err
 }
 
-func lookUp(ctx context.Context, tx pgx.Tx, media uuid.UUID) (Answer, bool, error) {
+// rowQuerier is the pool or a transaction.
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func lookUp(ctx context.Context, db rowQuerier, media uuid.UUID) (Answer, bool, error) {
 	var state, text string
-	err := tx.QueryRow(ctx, `SELECT state, COALESCE(text, '') FROM voice_texts WHERE media_id = $1`, media).Scan(&state, &text)
+	err := db.QueryRow(ctx, `SELECT state, COALESCE(text, '') FROM voice_texts WHERE media_id = $1`, media).Scan(&state, &text)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return Answer{}, false, nil
@@ -103,6 +125,11 @@ func enqueue(ctx context.Context, tx pgx.Tx, media, user uuid.UUID, answer *Answ
 // remove leaves a row that says so: nobody can ask for this file again.
 // changed is false when it was removed already, so nobody is told twice.
 func (s *Service) remove(ctx context.Context, media uuid.UUID) (changed bool, err error) {
+	var removed bool
+	if err := s.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM voice_texts WHERE media_id = $1 AND state = 'removed')`, media).
+		Scan(&removed); err != nil || removed {
+		return false, err
+	}
 	err = s.locked(ctx, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `INSERT INTO voice_texts (media_id, state)
 			SELECT id, 'removed' FROM media WHERE id = $1 AND NOT is_deleted FOR SHARE
@@ -138,14 +165,17 @@ func (s *Service) file(ctx context.Context, media uuid.UUID) (voiceFile, error) 
 }
 
 // announce tells the members who see the channel. The event goes to no
-// webhook, bot, push or guest: none of them knows it.
-func (s *Service) announce(ctx context.Context, media uuid.UUID, state, text string) {
+// webhook, bot, push or guest: none of them knows it. The text is read here,
+// so one the author removed meanwhile is not told after its removal.
+func (s *Service) announce(ctx context.Context, media uuid.UUID, state string) {
 	var channel, message uuid.UUID
-	err := s.DB.QueryRow(ctx, `SELECT md.channel_id, md.message_id FROM media md, messages m
-		WHERE md.id = $1 AND NOT md.is_deleted AND md.channel_id IS NOT NULL AND m.id = md.message_id AND `+core.LiveSQL("m"), media).
-		Scan(&channel, &message)
-	if err != nil {
-		return // gone: there is nobody to tell
+	var now, text string
+	err := s.DB.QueryRow(ctx, `SELECT md.channel_id, md.message_id, COALESCE(v.state, ''), COALESCE(v.text, '')
+		FROM media md JOIN messages m ON m.id = md.message_id LEFT JOIN voice_texts v ON v.media_id = md.id
+		WHERE md.id = $1 AND NOT md.is_deleted AND md.channel_id IS NOT NULL AND `+core.LiveSQL("m"), media).
+		Scan(&channel, &message, &now, &text)
+	if err != nil || state == StateDone && now != "done" {
+		return // gone: there is nobody to tell, or whoever removed it tells them
 	}
 	s.Events.BroadcastChannel(channel, wire.VoiceText{ChannelID: channel, MessageID: message, MediaID: media, State: state, Text: text})
 }

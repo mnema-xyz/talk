@@ -143,19 +143,21 @@ func TestARedirectOfTheProgramIsNotFollowed(t *testing.T) {
 	var reached atomic.Int32
 	elsewhere := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
 	t.Cleanup(elsewhere.Close)
-	a := newTextApp(t, false, "", quick)
+	timing := quick
+	timing.GiveUp = 300 * time.Millisecond
+	a := newTextApp(t, false, "", timing)
 	a.program.does(func(_ int, w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, elsewhere.URL, http.StatusTemporaryRedirect)
 	})
 	file := a.voiceFile(a.admin, a.channel)
 	a.admin.text(file)
-	a.settles(file, "none")
+	until(t, "given up", func() bool { return a.program.calls() > 1 && a.textRow(file).state == "" })
 	if reached.Load() != 0 {
 		t.Fatal("the redirect was followed")
 	}
 }
 
-var quick = voicetext.Timing{Job: 5 * time.Second, Pause: 5 * time.Millisecond, MaxPause: 20 * time.Millisecond, GiveUp: time.Hour, Idle: 50 * time.Millisecond}
+var quick = voicetext.Timing{Job: 5 * time.Second, Pause: 5 * time.Millisecond, MaxPause: 20 * time.Millisecond, GiveUp: time.Hour, Idle: 50 * time.Millisecond, Retry: 10 * time.Millisecond}
 
 type textApp struct {
 	*app
@@ -633,6 +635,9 @@ func TestNoSoundAndNoTextReachesALog(t *testing.T) {
 			_, _ = w.Write([]byte(secret + " is not JSON"))
 		case 2:
 			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte(`{"error":"` + secret + `"}`))
+		case 3, 4:
+			w.WriteHeader(http.StatusGatewayTimeout)
 			_, _ = w.Write([]byte(`{"error":"` + secret + `"}`))
 		default:
 			say(secret)(n, w, r)
