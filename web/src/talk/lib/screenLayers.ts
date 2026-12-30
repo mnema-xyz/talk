@@ -2,17 +2,18 @@
 // ("layers", best first), each on a sending line of its own, so every viewer
 // can receive the one that suits their connection (see doc/architecture.md,
 // "Layers of a screen share"). Layer 0 is the share as the streamer chose it;
-// the others are smaller and capped at 30 frames per second. The SFU forwards
+// the others are smaller, and capped at 30 frames per second unless the share
+// is smooth video (Gaming), whose frames every viewer is to get. The SFU forwards
 // exactly one layer to each viewer and never decodes anything.
 import type { ScreenLayer } from '../../types/events'
 import { MAX_SCREEN_LAYERS } from '../../types/events'
-import { bitrateFor, normalizeQuality, sentSize, streamEncoding } from './streamQuality'
+import { bitrateFor, evenScale, favoursMotion, normalizeQuality, sentSize, streamEncoding } from './streamQuality'
 
 /** Heights the lower layers aim for, best first. */
 const SCREEN_LAYER_HEIGHTS = [1080, 720, 480, 360] as const
 /** A lower layer must be at least this much smaller than the one above it, or it adds nothing. */
 export const MIN_LAYER_STEP = 1.25
-/** Frame rate cap of the lower layers. */
+/** Frame rate cap of the lower layers of a share that favours sharpness. */
 const LOWER_LAYER_FPS = 30
 
 /** A layer as declared to the server, plus what the sender needs to produce it. */
@@ -24,14 +25,9 @@ export interface LayerPlan extends ScreenLayer {
   maxBitrate: number
 }
 
-// Encoders round a scaled picture down to an even size.
-function evenWidth(width: number): number {
-  return Math.max(2, Math.floor(width / 2) * 2)
-}
-
 function buildLowerLayerPlan(captureHeight: number, captureWidth: number, height: number, fps: number): LayerPlan {
-  const scale = Math.round((captureHeight / height) * 1000) / 1000
-  const width = evenWidth(captureWidth / scale)
+  const scale = evenScale(captureWidth, captureHeight, Math.round((captureHeight / height) * 1000) / 1000)
+  const width = Math.max(2, Math.round(captureWidth / scale))
   return {
     width, height, fps,
     scale,
@@ -62,7 +58,8 @@ export function planScreenLayers(q: unknown, settings?: MediaTrackSettings): Lay
     width: top.width, height: top.height, fps: quality.fps,
     scale: encoding.scaleResolutionDownBy, maxFramerate: encoding.maxFramerate, maxBitrate: encoding.maxBitrate
   }]
-  const fps = Math.min(quality.fps, LOWER_LAYER_FPS)
+  // A viewer on an ordinary screen gets a lower layer: smooth video stays smooth there.
+  const fps = favoursMotion(quality) ? quality.fps : Math.min(quality.fps, LOWER_LAYER_FPS)
   for (const height of SCREEN_LAYER_HEIGHTS) {
     if (plans.length >= MAX_SCREEN_LAYERS) break
     const above = plans[plans.length - 1]

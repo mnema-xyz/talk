@@ -45,12 +45,12 @@ describe('layers of my screen share', () => {
     expect(low1.track).toBe(screenCopy1)
     expect(low2.track).toBe(screenCopy2)
     expect(screen.track).toBe(track)
-    expect(declared(sent)).toEqual([{ layers: [{ width: 1920, height: 1080, fps: 30 }, { width: 1280, height: 720, fps: 30 }, { width: 852, height: 480, fps: 30 }] }])
+    expect(declared(sent)).toEqual([{ layers: [{ width: 1920, height: 1080, fps: 30 }, { width: 1280, height: 720, fps: 30 }, { width: 854, height: 480, fps: 30 }] }])
     // The best layer is the share as chosen (1080p30 of a 4K capture, scaled by the encoder).
     expect(encodingOf(screen)).toMatchObject({ active: true, scaleResolutionDownBy: 2, maxFramerate: 30 })
     // The lower layers scale the same capture further and wait until they are wanted.
     expect(encodingOf(low1)).toMatchObject({ active: false, scaleResolutionDownBy: 3, maxFramerate: 30 })
-    expect(encodingOf(low2)).toMatchObject({ active: false, scaleResolutionDownBy: 4.5, maxFramerate: 30 })
+    expect(encodingOf(low2)).toMatchObject({ active: false, scaleResolutionDownBy: 3840 / 854, maxFramerate: 30 })
     expect(present(encodingOf(low1).maxBitrate)).toBeLessThan(present(encodingOf(screen).maxBitrate))
     expect(present(encodingOf(low2).maxBitrate)).toBeLessThan(present(encodingOf(low1).maxBitrate))
   })

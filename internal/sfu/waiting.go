@@ -4,9 +4,13 @@ import (
 	"errors"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mnema-xyz/talk/v4/internal/metrics"
+	"github.com/mnema-xyz/talk/v4/internal/safego"
+	"github.com/pion/interceptor"
+	"github.com/pion/rtp"
 	"github.com/pion/transport/v5/packetio"
 	"github.com/pion/webrtc/v4"
 )
@@ -181,4 +185,103 @@ func (p *Peer) mediaQueue(ssrc uint32) *rtpBuffer {
 	p.rtcp.mu.Lock()
 	defer p.rtcp.mu.Unlock()
 	return p.rtcp.media[ssrc]
+}
+
+// A browser finds out how much its line carries by sending padding on the
+// retransmission streams of its video lines, also on lines that carry no
+// picture yet, and by reading in the transport-wide feedback which of it
+// arrived. That feedback only knows packets somebody read. Pion reads the
+// retransmissions of a line once its media is read, or from the start when no
+// BufferFactory is set, and the SFU sets one (srtpBuffer): every probe sent
+// before a share began then counted as lost. The browser took a perfect line
+// for one that loses most of what it is given, kept its estimate at a few
+// hundred kbit/s and stopped probing, and a share started after a minute of
+// talking stayed a slideshow. So the SFU reads these streams from the start.
+const (
+	// maxRepairReaders bounds the streams read ahead per connection: an honest
+	// client has one for each of its six video lines.
+	maxRepairReaders = 16
+	// repairQueue is how many retransmissions wait for Pion to take them, as
+	// many as Pion's own queue behind it holds.
+	repairQueue = 50
+)
+
+// repairReaderFactory adds a repairReader to every connection, around the
+// interceptor that writes the feedback.
+type repairReaderFactory struct {
+	// drop and names are those of viewerGuardFactory.
+	drop  func(connID string)
+	names *connNames
+}
+
+func (f repairReaderFactory) NewInterceptor(connID string) (interceptor.Interceptor, error) {
+	return &repairReader{connID: connID, drop: f.drop, names: f.names}, nil
+}
+
+type repairReader struct {
+	interceptor.NoOp
+	connID string
+	drop   func(connID string)
+	names  *connNames
+	// readers counts the streams being read ahead.
+	readers atomic.Int32
+}
+
+// BindRemoteStream reads a retransmission stream from now until it closes and
+// hands Pion what is a retransmission; padding has done its work once read.
+func (r *repairReader) BindRemoteStream(info *interceptor.StreamInfo, reader interceptor.RTPReader) interceptor.RTPReader {
+	if info.MimeType != webrtc.MimeTypeRTX {
+		return reader
+	}
+	if r.readers.Add(1) > maxRepairReaders {
+		r.readers.Add(-1)
+		return reader
+	}
+	queue := make(chan []byte, repairQueue)
+	safego.GoConn(r.names.of(r.connID), "sfu_repair_read", func() { r.drop(r.connID) }, func() {
+		defer r.readers.Add(-1)
+		defer close(queue)
+		readRepairs(reader, queue)
+	})
+	return interceptor.RTPReaderFunc(func(b []byte, _ interceptor.Attributes) (int, interceptor.Attributes, error) {
+		packet, ok := <-queue
+		if !ok {
+			return 0, nil, io.EOF
+		}
+		return copy(b, packet), nil, nil
+	})
+}
+
+// readRepairs empties a retransmission stream into queue until it closes. A
+// retransmission that finds the queue full is dropped, as Pion drops it.
+func readRepairs(reader interceptor.RTPReader, queue chan<- []byte) {
+	buf := make([]byte, 1500)
+	for {
+		n, _, err := reader.Read(buf, nil)
+		if err != nil {
+			return
+		}
+		if isPadding(buf[:n]) {
+			continue
+		}
+		select {
+		case queue <- append([]byte(nil), buf[:n]...):
+		default:
+		}
+	}
+}
+
+// isPadding reports whether a packet of a retransmission stream repairs
+// nothing: a repair starts with the two bytes of the number it stands for.
+func isPadding(raw []byte) bool {
+	var header rtp.Header
+	start, err := header.Unmarshal(raw)
+	if err != nil {
+		return true
+	}
+	payload := len(raw) - start
+	if header.Padding && payload > 0 {
+		payload -= int(raw[len(raw)-1])
+	}
+	return payload < 2
 }

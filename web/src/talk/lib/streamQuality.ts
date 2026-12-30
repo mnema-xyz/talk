@@ -123,29 +123,56 @@ export function streamBitrate(q: unknown, settings: MediaTrackSettings = {}) {
   return bitrateFor(size.width, size.height, fps)
 }
 
+const even = (n: number) => n % 2 === 0
+
+/**
+ * The scale nearest to `scale` at which both sides of the picture come out
+ * even. Hardware encoders take no odd size: the browser then encodes in
+ * software, and a moving picture that is to stay sharp becomes a slideshow of
+ * key frames. A screen scaled to a height by its aspect ratio has an odd width
+ * half of the time (3024x1964 at 1080p is 1663 wide). A size that is even
+ * already is left alone.
+ */
+export function evenScale(width: number, height: number, scale: number): number {
+  const target = width / scale
+  // The browser rounds the scaled sides.
+  if (even(Math.round(target)) && even(Math.round(height / scale))) return scale
+  const nearest = 2 * Math.round(target / 2)
+  const widths = Array.from({ length: 41 }, (_, i) => nearest + 2 * (i - 20))
+  const fitting = widths.filter(w => w > 0 && w <= width && even(Math.round(height * w / width)))
+  const best = fitting.sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0]
+  return best ? width / best : scale
+}
+
 /**
  * Encoding parameters for the screen sender. scaleResolutionDownBy only does
  * something where the browser could not scale the capture itself (the track
  * is still taller than chosen after applyConstraints); then the encoder
- * scales it down.
+ * scales it down; and where the capture has an odd size (see evenScale).
  */
 export function streamEncoding(q: unknown, settings: MediaTrackSettings = {}) {
   const { resolution, fps } = normalizeQuality(q)
+  const w = Number(settings.width) || 0
   const h = Number(settings.height) || 0
   const scale = resolution !== 'source' && h > resolution ? Math.round((h / resolution) * 1000) / 1000 : 1
-  return { maxBitrate: streamBitrate(q, settings), maxFramerate: fps, scaleResolutionDownBy: scale }
+  return { maxBitrate: streamBitrate(q, settings), maxFramerate: fps, scaleResolutionDownBy: w && h ? evenScale(w, h, scale) : scale }
+}
+
+/** Whether the frames matter more than the sharpness: as chosen, else from 60 fps on (Gaming). */
+export function favoursMotion(q: unknown): boolean {
+  const { fps, optimize } = normalizeQuality(q)
+  return optimize ? optimize === 'motion' : fps >= 60
 }
 
 /**
- * Smooth video (60 fps, Gaming) is encoded as motion and may give up some
- * resolution under load; everything else is encoded as detail and keeps its
- * resolution, dropping frames instead, so text stays readable.
+ * Smooth video is encoded as motion and gives up size under load, never
+ * frames: 'balanced' gives up both, and Chrome then holds a small picture at
+ * 10 or 15 frames a second. Everything else is encoded as detail and keeps
+ * its resolution, dropping frames instead, so text stays readable.
  */
 export function streamTuning(q: unknown): { contentHint: string; degradationPreference: RTCDegradationPreference } {
-  const { fps, optimize } = normalizeQuality(q)
-  const motion = optimize ? optimize === 'motion' : fps >= 60
-  return motion
-    ? { contentHint: 'motion', degradationPreference: 'balanced' }
+  return favoursMotion(q)
+    ? { contentHint: 'motion', degradationPreference: 'maintain-framerate' }
     : { contentHint: 'detail', degradationPreference: 'maintain-resolution' }
 }
 

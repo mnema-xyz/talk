@@ -1,6 +1,7 @@
 package sfu
 
 import (
+	"errors"
 	"io"
 	"sync/atomic"
 	"testing"
@@ -10,7 +11,9 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/metrics"
 	"github.com/pion/interceptor"
 	"github.com/pion/logging"
+	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
+	"github.com/pion/sdp/v3"
 	"github.com/pion/transport/v5/packetio"
 	"github.com/pion/webrtc/v4"
 )
@@ -222,4 +225,151 @@ func TestAStallOverARealConnectionIsNotHeardLater(t *testing.T) {
 	close(listener.held)
 	waitSFUCondition(t, "the old sound is dropped", func() bool { return metrics.SFUIngressDropped.Sum(0, "late")-late > 0 })
 	waitSFUCondition(t, "the speaker is heard again", func() bool { return listener.arrived.Load() > 0 })
+}
+
+// repairStream is a browser's retransmission stream: what the test sends comes
+// out of its reader, until it is closed.
+type repairStream struct{ packets chan []byte }
+
+func (s repairStream) Read(b []byte, a interceptor.Attributes) (int, interceptor.Attributes, error) {
+	raw, ok := <-s.packets
+	if !ok {
+		return 0, nil, io.EOF
+	}
+	return copy(b, raw), a, nil
+}
+
+const testTransportCCID = 5
+
+// send puts one packet with transport-wide number seq on the stream.
+func (s repairStream) send(t *testing.T, seq uint16, payload []byte, padding byte) {
+	t.Helper()
+	p := &rtp.Packet{Header: rtp.Header{Version: 2, SSRC: 77, SequenceNumber: seq, PayloadType: 97}, Payload: payload}
+	ext, err := rtp.TransportCCExtension{TransportSequence: seq}.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SetExtension(testTransportCCID, ext); err != nil {
+		t.Fatal(err)
+	}
+	p.Padding, p.PaddingSize = padding > 0, padding
+	raw, err := p.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.packets <- raw
+}
+
+func repairInfo() *interceptor.StreamInfo {
+	return &interceptor.StreamInfo{SSRC: 77, MimeType: webrtc.MimeTypeRTX, RTPHeaderExtensions: []interceptor.RTPHeaderExtension{{ID: testTransportCCID, URI: sdp.TransportCCURI}}}
+}
+
+// A browser probes the line with padding on the retransmission streams of video
+// lines that carry nothing yet, and Pion reads those only once their media is
+// read. Unread probes counted as lost: the browser held its estimate at a few
+// hundred kbit/s, and a share started later in the call stuttered for good.
+func TestProbesOnALineWithoutMediaCountAsReceived(t *testing.T) {
+	mediaEngine := &webrtc.MediaEngine{}
+	if err := mediaEngine.RegisterDefaultCodecs(); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := buildInterceptors(mediaEngine, &peerLoad{}, func(string) {}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, err := registry.Build("pc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	received := make(chan int, 64)
+	chain.BindRTCPWriter(interceptor.RTCPWriterFunc(func(pkts []rtcp.Packet, _ interceptor.Attributes) (int, error) {
+		for _, pkt := range pkts {
+			if fb, ok := pkt.(*rtcp.TransportLayerCC); ok {
+				received <- len(fb.RecvDeltas)
+			}
+		}
+		return 0, nil
+	}))
+	stream := repairStream{packets: make(chan []byte)}
+	t.Cleanup(func() { close(stream.packets); _ = chain.Close() })
+	// Nobody reads what this returns: the line has no media.
+	chain.BindRemoteStream(repairInfo(), stream)
+
+	const probes = 12
+	sent := make(chan struct{})
+	go func() {
+		defer close(sent)
+		for seq := range uint16(probes) {
+			stream.send(t, seq, nil, 200)
+		}
+	}()
+	select {
+	case <-sent:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the probes are not read")
+	}
+	for got := 0; got < probes; {
+		select {
+		case n := <-received:
+			got += n
+		case <-time.After(10 * time.Second):
+			t.Fatalf("the feedback reports %d of %d probes as received", got, probes)
+		}
+	}
+}
+
+func TestReadAheadHandsOnRetransmissionsWithoutThePadding(t *testing.T) {
+	made, err := repairReaderFactory{}.NewInterceptor("pc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := repairStream{packets: make(chan []byte)}
+	reader := made.BindRemoteStream(repairInfo(), stream)
+	stream.send(t, 1, nil, 100)
+	stream.send(t, 2, []byte{0, 9, 1, 2}, 0)
+	stream.packets <- []byte{1, 2, 3} // not RTP
+	stream.send(t, 3, []byte{0, 10, 3}, 4)
+	close(stream.packets)
+
+	buf := make([]byte, 1500)
+	for _, want := range []uint16{2, 3} {
+		n, _, err := reader.Read(buf, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var p rtp.Packet
+		if err := p.Unmarshal(buf[:n]); err != nil || p.SequenceNumber != want {
+			t.Fatalf("got packet %d (%v), want %d", p.SequenceNumber, err, want)
+		}
+	}
+	if _, _, err := reader.Read(buf, nil); !errors.Is(err, io.EOF) {
+		t.Fatalf("after the stream closed: %v, want EOF", err)
+	}
+}
+
+// Media is left to Pion, and a member cannot make the SFU read any number of
+// streams ahead: past the bound a stream is read by Pion alone.
+func TestReadAheadIsBoundedPerConnection(t *testing.T) {
+	made, err := repairReaderFactory{}.NewInterceptor("pc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := made.(*repairReader)
+	r.BindRemoteStream(&interceptor.StreamInfo{MimeType: webrtc.MimeTypeVP8}, repairStream{})
+	if got := r.readers.Load(); got != 0 {
+		t.Fatalf("%d media streams read ahead, want none", got)
+	}
+	var streams []repairStream
+	for range maxRepairReaders + 5 {
+		s := repairStream{packets: make(chan []byte)}
+		streams = append(streams, s)
+		r.BindRemoteStream(repairInfo(), s)
+	}
+	if got := r.readers.Load(); got != maxRepairReaders {
+		t.Fatalf("%d streams read ahead, want %d", got, maxRepairReaders)
+	}
+	for _, s := range streams {
+		close(s.packets)
+	}
+	waitSFUCondition(t, "the readers to end with their streams", func() bool { return r.readers.Load() == 0 })
 }

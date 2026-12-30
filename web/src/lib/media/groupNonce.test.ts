@@ -37,10 +37,10 @@ describe('the nonce bound of one epoch key', () => {
   })
 
   it('takes its frame rates from the layers the code plans', () => {
-    // 100 audio, a camera of three layers (60, 30, 15) and a screen of three (60, 30, 30): a change of layers or rates changes this.
+    // 100 audio, a camera of three layers (60, 30, 15) and a screen of smooth video in three (60 each): a change of layers or rates changes this.
     expect(CAMERA_FPS).toBeGreaterThan(60)
     expect(SCREEN_FPS).toBeGreaterThan(60)
-    expect(FRAMES_PER_SECOND_PER_MEMBER).toBeLessThan(340)
+    expect(FRAMES_PER_SECOND_PER_MEMBER).toBeLessThan(390)
   })
 
   it('keeps a key under 2^27 frames in a room of 100 senders that all stream everything for the longest key life', () => {

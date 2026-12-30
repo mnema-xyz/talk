@@ -1,6 +1,6 @@
 import { mediaCall } from '../../../lib/media/api'
 import { SOURCE_CAMERA, SOURCE_MIC, SOURCE_SCREEN, SOURCE_SCREEN_AUDIO } from '../../../lib/media/frame'
-import { canSendH264 } from './h264Support'
+import { screenH264Profiles } from './h264Support'
 import { callDtx } from './dtx'
 import { enableMicDtx, publishMids, restrictVideoCodecs, tuneScreenLines } from './sdp'
 import { iceServers, relayOffered } from './iceServers'
@@ -27,6 +27,9 @@ function closeConnection(cx: Cx) {
   stopCaptureWatch(cx)
   st.statsPolling.stop(voice)
   st.signalingChain = Promise.resolve()
+  st.offerDrain = null
+  st.pendingOffer = null
+  st.activeOffer = null
   st.pendingCandidates = []
   if (st.pc) {
     try { st.pc.close() } catch (err) { void err }
@@ -172,6 +175,7 @@ function openConnection(cx: Cx) {
   }
   st.pc = new RTCPeerConnection(rtcConfig)
   st.mediaEnded = false
+  st.screenProfiles = screenH264Profiles()
   const conn = st.pc
   st.statsPolling.start(voice, payload => chat.sendWSEvent('webrtc_diag', payload), watchDeadLines(cx))
   wireIceDiagnostics(cx, conn)
@@ -185,14 +189,59 @@ function openConnection(cx: Cx) {
   return st.pc
 }
 
-// Queue only within the connection that received the offer. An old task
-// must never bind tracks or send an answer into a replacement connection.
+// An SFU offer retry carries the same SDP origin line (session id and version)
+// even after newly gathered ICE candidates are appended.
+function offerKey(sdp: string | undefined): string {
+  if (!sdp) return ''
+  return sdp.split(/\r?\n/).find(line => line.startsWith('o=')) ?? sdp
+}
+
+function isDuplicateInFlightOffer(cx: Cx, key: string, generation: number, expected: RTCPeerConnection | null): boolean {
+  const { st } = cx
+  return st.offerDrain !== null
+    && st.pendingOffer === null
+    && st.activeOffer !== null
+    && st.activeOffer.key === key
+    && st.activeOffer.generation === generation
+    && st.activeOffer.connection === expected
+}
+
+async function drainOffers(cx: Cx, isOwnDrain: () => boolean): Promise<void> {
+  const { st } = cx
+  try {
+    while (isOwnDrain() && st.pendingOffer) {
+      const next = st.pendingOffer
+      st.pendingOffer = null
+      st.activeOffer = { key: offerKey(next.offer.sdp), generation: next.generation, connection: next.expectedConnection }
+      await applyRemoteOffer(cx, next.offer, next.generation, next.expectedConnection)
+      if (!isOwnDrain()) return
+      st.activeOffer = null
+    }
+  } finally {
+    if (isOwnDrain()) {
+      st.offerDrain = null
+      st.activeOffer = null
+    }
+  }
+}
+
+// Queue only within the connection that received the offer, keeping only the
+// newest waiting offer. Duplicate resends of the offer currently being answered
+// are dropped; a resend arriving after the answer went out runs again.
 export function handleRemoteOffer(cx: Cx, offer: RTCSessionDescriptionInit) {
   const { st } = cx
   replaceKeptConnection(cx)
   const generation = st.joinGeneration
   const expectedConnection = st.pc
-  st.signalingChain = st.signalingChain.then(() => applyRemoteOffer(cx, offer, generation, expectedConnection))
+  const key = offerKey(offer.sdp)
+  if (isDuplicateInFlightOffer(cx, key, generation, expectedConnection)) return st.signalingChain
+  st.pendingOffer = { offer, generation, expectedConnection }
+  if (!st.offerDrain) {
+    let drain: Promise<void> | null = null
+    drain = Promise.resolve().then(() => drainOffers(cx, () => st.offerDrain === drain))
+    st.offerDrain = drain
+    st.signalingChain = drain
+  }
   return st.signalingChain
 }
 
@@ -233,10 +282,10 @@ function ensurePeerConnection(cx: Cx): RTCPeerConnection {
   return cx.st.pc || setupPeerConnection(cx)
 }
 
-function prepareRemoteSdp(offerSdp: string | undefined, layerLines: number, cameraLayerLines: number, dtx: boolean): string {
+function prepareRemoteSdp(offerSdp: string | undefined, layerLines: number, cameraLayerLines: number, dtx: boolean, h264: readonly string[]): string {
   const raw = offerSdp || ''
   const mids = publishMids(raw, layerLines, cameraLayerLines)
-  const tuned = tuneScreenLines(restrictVideoCodecs(raw), mids, canSendH264())
+  const tuned = tuneScreenLines(restrictVideoCodecs(raw), mids, h264)
   return dtx ? enableMicDtx(tuned, mids.audio) : tuned
 }
 
@@ -246,12 +295,14 @@ function prepareTransceiverTransforms(conn: RTCPeerConnection) {
   }
 }
 
-async function publishAnswer(conn: RTCPeerConnection, chat: Cx['chat'], isCurrent: () => boolean): Promise<boolean> {
+async function publishAnswer(cx: Cx, conn: RTCPeerConnection, isCurrent: () => boolean): Promise<boolean> {
   const answer = await conn.createAnswer()
   if (!isCurrent()) return false
   await conn.setLocalDescription(answer)
   if (!isCurrent()) return false
-  chat.sendWSEvent('webrtc_answer', answer)
+  cx.chat.sendWSEvent('webrtc_answer', answer)
+  // Once the answer is sent, a later resend of the same offer means the server did not receive it and must be answered again.
+  cx.st.activeOffer = null
   return true
 }
 
@@ -298,13 +349,16 @@ async function executeOfferNegotiation(
 ): Promise<void> {
   const layerLines = Math.max(0, cx.voice.serverScreenLayers - 1)
   const cameraLayerLines = Math.max(0, cx.voice.serverCameraLayers - 1)
-  const sdp = prepareRemoteSdp(offer.sdp, layerLines, cameraLayerLines, callDtx(cx))
+  // Asked once per connection: all its offers, and all layers of a share, need the same codec.
+  const h264 = await (cx.st.screenProfiles ?? [])
+  if (!isCurrent()) return
+  const sdp = prepareRemoteSdp(offer.sdp, layerLines, cameraLayerLines, callDtx(cx), h264)
   await conn.setRemoteDescription(new RTCSessionDescription({ type: offer.type, sdp }))
   if (!isCurrent()) return
   const bound = bindPublishSenders(cx, conn, offer.sdp || '', layerLines, cameraLayerLines)
   prepareTransceiverTransforms(conn)
   if (!(await flushQueuedCandidates(cx, conn, isCurrent))) return
-  if (!(await publishAnswer(conn, cx.chat, isCurrent))) return
+  if (!(await publishAnswer(cx, conn, isCurrent))) return
   await finishOfferNegotiation(cx, bound, isCurrent)
 }
 
@@ -316,6 +370,7 @@ async function applyRemoteOffer(
 ) {
   if (!shouldApplyOffer(cx, generation, expectedConnection)) return
   const conn = ensurePeerConnection(cx)
+  if (cx.st.activeOffer) cx.st.activeOffer.connection = conn
   const isCurrent = createCurrentChecker(cx, conn, generation, cx.voice.currentChannelId || '')
 
   try {

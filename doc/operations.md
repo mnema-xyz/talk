@@ -2048,6 +2048,24 @@ symptom table. The reference steps follow.
   If a viewer's browser can't decode it, the stage stays black; try another
   browser on the viewer side.
 
+### A screen share stutters or looks poor
+
+While a member shares or watches a screen, the log says once a minute how it
+does, with the `conn_id` of the connection and without names (nothing is
+logged for guests):
+
+- `shared screen sent`: codec, size, `fps`, `kbps`, `capture_fps` (what the
+  screen delivers), `limit` (what the browser says holds it back: `none`,
+  `bandwidth`, `cpu`), `available_kbps` (what the browser believes its line
+  carries) and `hardware` (whether a hardware encoder works).
+- `shared screen watched`: codec, size, `fps`, `kbps` and `freezes` since the
+  picture started.
+
+`capture_fps` low: the program or the capture is slow, not the call. `limit`
+`cpu` or `hardware` false: the sharer's computer. `available_kbps` far below
+the line: look at the sharer's network. The sender fine and the viewer not:
+the viewer's line or computer.
+
 ### Login or every request fails with 403
 
 `PUBLIC_URL` / `CORS_ALLOWED_ORIGINS` don't match the URL in the browser

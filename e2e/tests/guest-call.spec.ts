@@ -82,25 +82,33 @@ const bytesOut = (page: Page) => page.evaluate(async () => {
   return bytes
 })
 
-test.beforeAll(async ({ browser }) => {
-  test.setTimeout(240_000)
+async function seatMembers(browser: Browser) {
+  await leaveAndClose(people.map(p => p.context))
   people = await openPeople(browser, 2, () => start)
-  talk = `Hop ${Date.now().toString(36)}`
-  const { page } = owner()
-  expect((await apiFetch(page, 'PUT', '/api/admin/guests/settings', { enabled: true, who: 'create_invites' })).status).toBeLessThan(300)
-  const voice = await apiFetch(page, 'POST', '/api/admin/channels', { name: talk, type: 'voice' })
-  talkId = responseString(voice, 'id')
-  textId = responseString(await apiFetch(page, 'POST', '/api/admin/channels', { name: `text-${Date.now().toString(36)}`, type: 'text' }), 'id')
+  if (!talkId) {
+    talk = `Hop ${Date.now().toString(36)}`
+    const { page } = owner()
+    expect((await apiFetch(page, 'PUT', '/api/admin/guests/settings', { enabled: true, who: 'create_invites' })).status).toBeLessThan(300)
+    const voice = await apiFetch(page, 'POST', '/api/admin/channels', { name: talk, type: 'voice' })
+    talkId = responseString(voice, 'id')
+    textId = responseString(await apiFetch(page, 'POST', '/api/admin/channels', { name: `text-${Date.now().toString(36)}`, type: 'text' }), 'id')
+  }
   for (const p of people) {
     await p.page.reload()
     await joinTalk(p.page)
     await expectCallConnected(p.page, 20_000)
   }
   await allHear('two members', people)
-})
+}
 // Also who became a member meanwhile: a closed window keeps their seat for 30 s, and the next spec counts the seats.
 test.afterEach(() => leaveAndClose(guests))
 test.afterAll(() => leaveAndClose(people.map(p => p.context)))
+
+test.describe('call and listener', () => {
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(240_000)
+    await seatMembers(browser)
+  })
 
 test('a guest and two members hear each other, also after everybody reloads and the server restarts', async ({ browser }) => {
   test.setTimeout(420_000)
@@ -142,6 +150,13 @@ test('who only listens sends nothing and is not asked for a microphone, until th
   await expect.poll(() => linesHeard(guest.page), { timeout: 45_000 }).toBe(2)
   expect(await guest.page.evaluate(() => window.__micAsked)).toBe(0)
 })
+})
+
+test.describe('removal', () => {
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(240_000)
+    await seatMembers(browser)
+  })
 
 for (const way of ['is sent away', 'has the link closed', 'is sent away with all guests'] as const) {
   test(`a guest who ${way} gets nothing more, even from a page that does not let go, and the others go on with new keys`, async ({ browser }) => {
@@ -168,6 +183,13 @@ for (const way of ['is sent away', 'has the link closed', 'is sent away with all
     if (way === 'is sent away with all guests') expect((await apiFetch(page, 'PUT', '/api/admin/raid/guests', { active: false })).status).toBeLessThan(300)
   })
 }
+})
+
+test.describe('chat and membership', () => {
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(240_000)
+    await seatMembers(browser)
+  })
 
 test('a guest of a chat link gets no Talk, whatever their page sends', async ({ browser }) => {
   const guest = await openGuest(browser, (await makeLink({ channel_id: textId })).code, 'Kim')
@@ -251,4 +273,5 @@ test('a guest who asks is let in, asks to become a member, signs up and goes on 
   await guest.page.getByTestId('guest-member-back').click()
   await expect(guest.page).toHaveURL(/\/v\//)
   await allHear('back as a member', [...people, guest])
+})
 })

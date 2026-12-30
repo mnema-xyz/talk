@@ -481,8 +481,19 @@ re-offers every video line in the order of the client's screen line, where the
 web client puts H.264 first; a browser would then switch a running camera
 from VP8 to H.264 at the next renegotiation while the forwarded track keeps
 the first codec, and viewers could not decode it. The client still reorders
-its own screen line so screen shares prefer H.264 (hardware encoding) and get
+its own screen line so that screen shares prefer H.264 in a profile this
+device encodes in hardware, VP8 where none is
+([`h264Support.ts`](../web/src/talk/composables/webrtc/h264Support.ts)), and get
 a higher start bitrate ([`tuneScreenOffer`](../web/src/talk/composables/useWebRTC.ts)).
+
+**What a sharer's line carries.** The sharer's browser estimates it from the
+transport-wide feedback the SFU sends, and tries it with padding on the
+retransmission streams of its video lines, also while people only talk. The SFU
+reads those streams from the moment they exist (`repairReader` in
+[`waiting.go`](../internal/sfu/waiting.go)): Pion alone would begin when the
+line's media does, everything sent before would count as lost, and the browser
+would start the next share from an estimate of about 90 kbit/s and stay there.
+`e2e/tests/talk-estimate.spec.ts` holds this.
 
 **Layers of a screen share (0.8).** A sharer can send its screen as up to three
 separate encodings of the same capture ("layers", best first), and each viewer
@@ -556,7 +567,10 @@ arriving per layer, measured once a second per share, smoothed; a layer the
 sender switched off keeps its last size). Delivery that keeps up makes the
 estimate about 1.5 times the bitrate sent, so an estimate below 1.2 times the
 current layer's bitrate for four reports in a row counts as trouble and moves
-the viewer down one layer. The estimate cannot rise above 1.5 times what is
+the viewer down one layer, but only while the round trip time is at least 50 ms
+above its recent minimum: a line that is given more than it carries and loses
+nothing has a queue, and without one the estimate is merely behind (it needs
+seconds to follow a share that starts at full bitrate). The estimate cannot rise above 1.5 times what is
 being sent, so it can never show that a better layer fits; a viewer moved down
 this way therefore stays put for a minute unless the estimate is above 1.5
 times the better layer's bitrate for four reports, and then tries once more
@@ -573,9 +587,11 @@ sender an encoder).
 The web client ([`talk/lib/screenLayers.ts`](../web/src/talk/lib/screenLayers.ts),
 `syncLayers` in [`useWebRTC.ts`](../web/src/talk/composables/useWebRTC.ts)) sends
 the share as the streamer chose it on layer 0 and up to two smaller ones
-(1080p, 720p, 480p or 360p, at most 30 fps, at least a quarter smaller than the
-layer above) from the same capture with `scaleResolutionDownBy` on the extra
-lines. The lower layers stay switched off (`active=false`) until the server
+(1080p, 720p, 480p or 360p, at least a quarter smaller than the layer above, at
+most 30 fps unless the share is smooth video such as Gaming, whose frame rate
+every layer keeps) from the same capture with `scaleResolutionDownBy` on the
+extra lines. Every size that goes out is even (`evenScale`): hardware encoders
+take no odd one, and the browser would encode in software. The lower layers stay switched off (`active=false`) until the server
 says a viewer needs them, and layer 0 is switched off when everybody watches
 a lower one. It uses these lines only when `server_info.screen_layers` says the
 server has them. Viewers pick Auto or a layer in a menu on the stage, labelled

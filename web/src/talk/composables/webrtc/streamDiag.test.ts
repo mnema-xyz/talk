@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { streamDiag } from './streamDiag'
+import { availableKbps, streamDiag } from './streamDiag'
 import type { MediaStat } from '../../lib/mediaStats'
 
 describe('streamDiag', () => {
@@ -41,5 +41,22 @@ describe('streamDiag sparse browser statistics', () => {
     expect(rows[0]).toMatchObject({ dir: 'out', codec: '', size: '', fps: 0, kbps: null, limit: '', encoder: '', lost: 0, nacks: 0, plis: 0 })
     expect(rows[1]).toMatchObject({ dir: 'in', codec: '', decoder: 'hardware', dropped: 0, freezes: 0 })
     expect(streamDiag([{ id: 'minimal', type: 'inbound-rtp', kind: 'video', bytesReceived: 10 }])[0]).toMatchObject({ decoder: '', dropped: 0, freezes: 0 })
+  })
+})
+
+describe('streamDiag of a screen', () => {
+  it('marks the lines that carry a screen and says how fast the capture is', () => {
+    const rows = streamDiag([
+      { id: 'src', type: 'media-source', kind: 'video', framesPerSecond: 59.7 },
+      { id: 'screen', type: 'outbound-rtp', kind: 'video', mid: '1', mediaSourceId: 'src', bytesSent: 10 },
+      { id: 'camera', type: 'outbound-rtp', kind: 'video', mid: '2', bytesSent: 10 }
+    ], new Map(), 10, new Set(['1']))
+    expect(rows).toMatchObject([{ screen: true, src: 60 }, { screen: false, src: undefined }])
+  })
+
+  it('reads the estimate of the connection in use', () => {
+    const pair = (id: string, nominated: boolean, availableOutgoingBitrate?: number): MediaStat => ({ id, type: 'candidate-pair', nominated, ...(availableOutgoingBitrate ? { availableOutgoingBitrate } : {}) })
+    expect(availableKbps([pair('a', false, 9_000_000), pair('b', true, 5_200_400)])).toBe(5200)
+    expect(availableKbps([pair('b', true)])).toBeUndefined()
   })
 })

@@ -29,3 +29,17 @@ file named by `NETSIM_OUT`.
 
 Without `NETSIM=1` the spec skips itself. Run it on a quiet machine: the
 encoder of three 720p layers starves under load and the adaptation follows.
+
+## What a viewer gets of a shared screen (on demand)
+
+`e2e/tests/share-quality.spec.ts` shares a moving 1440p60 scene and prints,
+second by second, what the viewer gets (size, frames, bitrate, freezes) and what
+the sharer's browser says about it (encoder, limit, estimate), with the load
+average beside it. `SHARE_CASES` picks the cases (`default`, `gaming`,
+`macbook`, ...); a suffix puts one side behind the relay: `+line` (30 ms round
+trip, jitter), `+loss` (1 % on the way to the viewer), `+uloss` (on the way from
+the sharer), `+up2000` (an uplink of 2000 kbit/s). `SHARE_CHANNEL=chrome` uses
+Chrome, which has the hardware encoder Chromium lacks.
+
+    SHARE_QUALITY=1 SHARE_CASES=default,gaming+line SHARE_CHANNEL=chrome \
+      E2E_ONLY="--project=chromium share-quality" e2e/run.sh

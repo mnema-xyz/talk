@@ -115,6 +115,39 @@ describe('stats polling', () => {
   })
 })
 
+describe('stream diagnostics', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.useFakeTimers()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('tells the screen I send and the screen I watch from the cameras', async () => {
+    const [screen, camera] = [sender(null), sender(null)]
+    const [watched, face] = [{ id: 'their-screen' }, { id: 'their-face' }] as unknown as [MediaStreamTrack, MediaStreamTrack]
+    const video = (mid: string, type: string): MediaStat => ({ id: `v${mid}`, type, kind: 'video', mid, ...(type === 'outbound-rtp' ? { bytesSent: 10 } : { bytesReceived: 10 }) })
+    const stats = [video('1', 'outbound-rtp'), video('2', 'outbound-rtp'), video('7', 'inbound-rtp'), video('8', 'inbound-rtp')]
+    const conn = {
+      getTransceivers: () => [{ mid: '1', sender: screen }, { mid: '2', sender: camera }, { mid: '7', receiver: { track: watched } }, { mid: '8', receiver: { track: face } }],
+      getStats: async () => new Map([...stats, { id: 'cp', type: 'candidate-pair', nominated: true, availableOutgoingBitrate: 5_000_000 }].map(s => [s.id, s]))
+    }
+    const polling = createStatsPolling({
+      connection: () => conn as unknown as RTCPeerConnection,
+      screenAudioGuard: () => null,
+      senders: () => [['screen', screen], ['camera', camera]]
+    })
+    const voice = useVoiceStore()
+    voice.isScreenSharing = true
+    voice.remoteScreenStreams = { u2: { getVideoTracks: () => [watched] } as unknown as MediaStream }
+    const reports: Record<string, unknown>[] = []
+    polling.start(voice, payload => reports.push(payload))
+    await vi.advanceTimersByTimeAsync(10_000)
+    polling.stop(voice)
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toMatchObject({ event: 'stream', avail: 5000, video: [{ dir: 'out', screen: true }, { dir: 'out', screen: false }, { dir: 'in', screen: true }, { dir: 'in', screen: false }] })
+  })
+})
+
 describe('line helpers', () => {
   it('maps mids to what the sender carries and ignores empty slots', () => {
     const mic = sender(null)

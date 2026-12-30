@@ -22,6 +22,7 @@ export interface MediaStat {
   dtlsCipher?: string
   srtpCipher?: string
   currentRoundTripTime?: number
+  availableOutgoingBitrate?: number
   packetsReceived?: number
   packetsLost?: number
   packetsSent?: number

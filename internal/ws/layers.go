@@ -2,6 +2,9 @@ package ws
 
 import (
 	"encoding/json"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v4/internal/events"
@@ -156,3 +159,100 @@ func (c *Client) handleCameraBatch(ids []uuid.UUID, on bool) {
 		c.logger().Debug("sfu camera batch rejected", "user", c.User.ID, "err", err)
 	}
 }
+
+// shareLogEvery is how often a connection's numbers of a shared screen reach
+// the default log level: a member who says "it stutters" is heard of later, and
+// at debug nothing would be left to judge it by.
+const shareLogEvery = time.Minute
+
+// shareDiag is what a page says about one video line. Codec and Limit go into
+// the log only as values the browsers use.
+type shareDiag struct {
+	Dir     string   `json:"dir"`
+	Screen  bool     `json:"screen"`
+	Codec   string   `json:"codec"`
+	Size    string   `json:"size"`
+	Limit   string   `json:"limit"`
+	HW      *bool    `json:"hw"`
+	FPS     float64  `json:"fps"`
+	Source  float64  `json:"src"`
+	Kbps    *float64 `json:"kbps"` // nil in a page's first report, which has nothing to compare with
+	Freezes float64  `json:"freezes"`
+}
+
+var shareCodecs = map[string]string{"video/VP8": "VP8", "video/VP9": "VP9", "video/H264": "H264", "video/H265": "H265", "video/AV1": "AV1"}
+
+// logShares writes how a screen this page sends and one it watches are doing,
+// each at most once per shareLogEvery: the picture, its rate, what holds it
+// back and how often it froze. No name, no address, no content; the line
+// carries the connection's id as every other. A guest's page is not logged.
+func (c *Client) logShares(payload json.RawMessage, now time.Time) {
+	var d struct {
+		Video     []shareDiag `json:"video"`
+		Available float64     `json:"avail"`
+	}
+	if c.visit != nil || json.Unmarshal(payload, &d) != nil {
+		return
+	}
+	for _, dir := range []string{"out", "in"} {
+		s := largestShare(d.Video, dir)
+		if s == nil || now.Sub(c.sharesLogged[dir]) < shareLogEvery {
+			continue
+		}
+		if c.sharesLogged == nil {
+			c.sharesLogged = map[string]time.Time{}
+		}
+		c.sharesLogged[dir] = now
+		width, height := s.size()
+		attrs := []any{"codec", shareCodecs[s.Codec], "width", width, "height", height, "fps", logNumber(s.FPS), "kbps", logNumber(*s.Kbps)}
+		if dir == "in" {
+			c.logger().Info("shared screen watched", append(attrs, "freezes", logNumber(s.Freezes))...)
+			continue
+		}
+		c.logger().Info("shared screen sent", append(attrs, "capture_fps", logNumber(s.Source), "limit", s.limit(),
+			"available_kbps", logNumber(d.Available), "hardware", s.HW != nil && *s.HW)...)
+	}
+}
+
+// largestShare is the screen with the most pixels in the given direction, of
+// those that carry something now: a layer nobody needs is switched off.
+func largestShare(video []shareDiag, dir string) *shareDiag {
+	const flowing = 1 << 41 // more than the pixels of any size that is logged
+	var best *shareDiag
+	most := -1
+	for i := range video {
+		s := &video[i]
+		if s.Dir != dir || !s.Screen || s.Kbps == nil {
+			continue
+		}
+		w, h := s.size()
+		rank := w * h
+		if *s.Kbps > 0 {
+			rank += flowing
+		}
+		if rank > most {
+			best, most = s, rank
+		}
+	}
+	return best
+}
+
+// size is the picture's width and height, zero when the page sent no size.
+func (s *shareDiag) size() (width, height int) {
+	w, h, _ := strings.Cut(s.Size, "x")
+	width, _ = strconv.Atoi(w)
+	height, _ = strconv.Atoi(h)
+	return logNumber(float64(width)), logNumber(float64(height))
+}
+
+// limit is what the browser says holds the picture back.
+func (s *shareDiag) limit() string {
+	switch s.Limit {
+	case "none", "cpu", "bandwidth", "other":
+		return s.Limit
+	}
+	return ""
+}
+
+// logNumber keeps a page's number within what a line about media can say.
+func logNumber(n float64) int { return int(min(max(n, 0), 1_000_000)) }
