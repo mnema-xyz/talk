@@ -30,6 +30,7 @@ const (
 	JobPushSweep       = "push_sweep"
 	JobAvatarReencode  = "avatar_reencode"
 	JobGuestCleanUp    = "guest_clean_up"
+	JobRounds          = "rounds"
 )
 
 // Tick runs fn and always records its duration under job.

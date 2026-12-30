@@ -326,6 +326,7 @@ const HANDLERS: Handlers = {
   poll_update: (cx, p) => { if (p?.message_id) applyPoll(cx, p.message_id, p.poll) },
   // The text of a voice message: the page shows none yet ("Show text" is not built).
   voice_text: () => {},
+  round_update: (cx, p) => { if (p?.message_id) applyToMessage(cx, p.message_id, m => { m.round = p.round }) },
   interaction_response: onInteractionResponse,
   interaction_modal: ({ cs }, p) => {
     if (!p?.channel_id) return

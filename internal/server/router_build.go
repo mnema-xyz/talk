@@ -42,6 +42,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/poll"
 	"github.com/mnema-xyz/talk/v4/internal/push"
 	"github.com/mnema-xyz/talk/v4/internal/roles"
+	"github.com/mnema-xyz/talk/v4/internal/round"
 	"github.com/mnema-xyz/talk/v4/internal/safego"
 	"github.com/mnema-xyz/talk/v4/internal/secretbox"
 	"github.com/mnema-xyz/talk/v4/internal/slash"
@@ -119,6 +120,7 @@ type components struct {
 	botAuthn *bot.Authenticator
 	cmds     *bot.Commands
 	pollSvc  *poll.Service
+	rounds   *round.Service
 	gw       *gateway.Gateway
 
 	mail    *mailer.Mailer // nil: SMTP not configured

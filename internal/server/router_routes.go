@@ -119,6 +119,9 @@ func (c *components) mountAuthenticated(authed chi.Router) {
 		c.chatH.Mount(j)
 		c.cmds.MountMember(j)
 		c.pollSvc.Mount(j)
+		if core.RoundsOn() {
+			c.rounds.Mount(j)
+		}
 		c.later.Mount(j)
 		c.mediaH.Mount(j)
 		if c.voiceText != nil {

@@ -48,7 +48,7 @@ func (a *app) sessionToken(id uuid.UUID) string {
 }
 
 func TestAGuestsSessionOpensNoRouteForMembers(t *testing.T) {
-	defer perm.OpenGuestsForTests(perm.GuestsOpen{Talk: true, Chat: true, Post: true, Hidden: true})()
+	openEverything(t)
 	a := newAppWith(t, true, func(c *config.Config) { c.TrustedProxies = []string{"127.0.0.1/32"} })
 	admin := a.seedAdmin()
 	guest := a.newGuest(admin)

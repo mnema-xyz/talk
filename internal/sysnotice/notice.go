@@ -1,6 +1,6 @@
-// Package sysnotice is what the server itself tells a member, and the one
-// action that writes such a notice today: the Owner looking at activity totals
-// a member hides (activity_view.go).
+// Package sysnotice is what the server itself tells a member: that the Owner
+// looked at activity totals they hide (activity_view.go), and what became of a
+// "Who's in?" they asked or said yes to (round.go).
 //
 // A notice is not a message. It lives in a table of its own that only this
 // package writes, there is no route that creates, edits or deletes one, and
@@ -55,12 +55,13 @@ type Handler struct {
 // client writes the sentence for its kind in the member's language.
 type Notice struct {
 	ID uuid.UUID `json:"id" format:"uuid"`
-	// Kind says what happened: activity_viewed. More kinds may follow; a
-	// client shows one it does not know without details.
+	// Kind says what happened: activity_viewed, round_ready (a "Who's in?" the
+	// member asked or said yes to takes place) or round_off (it does not). More kinds
+	// may follow; a client shows one it does not know without details.
 	Kind string `json:"kind" example:"activity_viewed"`
 	// ActorName is the username of who did it, never the display name, which is
 	// free text; empty once that account was erased. For activity_viewed it is
-	// always the Owner, and a client says so beside the name.
+	// always the Owner, and a client says so beside the name; for a round it is empty.
 	ActorName string `json:"actor_name"`
 	// Count is how often it happened within ten minutes, LastAt when last.
 	Count     int       `json:"count" minimum:"1"`
@@ -93,7 +94,7 @@ func (h *Handler) Mount(r chi.Router) {
 // list handles GET /api/me/system-notices.
 //
 // @Summary List what the system told the caller
-// @Description The caller's own notices from the server, the latest first (at most 200), and how many are unread. Kind `activity_viewed`: the Owner looked at the activity totals the caller hides; `count` says how often within ten minutes. Notices cannot be answered, edited or deleted by anybody. Nobody can read another member's.
+// @Description The caller's own notices from the server, the latest first (at most 200), and how many are unread. Kind `activity_viewed`: the Owner looked at the activity totals the caller hides; `count` says how often within ten minutes. Kinds `round_ready` and `round_off`: a "Who's in?" the caller asked or said yes to takes place, or does not. Notices cannot be answered, edited or deleted by anybody. Nobody can read another member's.
 // @ID listSystemNotices
 // @Tags Users
 // @Produce json

@@ -38,6 +38,7 @@ const (
 
 var (
 	errStart       = httpx.ErrInvalidInput("a round starts between now and 7 days from now")
+	errGoneFirst   = httpx.ErrConflict("this channel deletes its messages before the round would start: pick an earlier time")
 	errTooOften    = httpx.NewAPIError(http.StatusTooManyRequests, httpx.CodeRateLimited, "you asked 3 rounds within 10 minutes: try again later")
 	errMemberLimit = httpx.ErrConflict("you have 3 open rounds already")
 	errChannelFull = httpx.ErrConflict("this channel has 10 open rounds already")
@@ -65,23 +66,29 @@ func (in Input) clean() (Input, error) {
 	return in, nil
 }
 
-// Create asks a round in the channel as user and returns the id of its
-// message. It needs what sending a message there needs, so slow mode, waiting
-// times, automod and the mention rules hold.
-func (s *Service) Create(ctx context.Context, user *auth.User, channel uuid.UUID, in Input) (uuid.UUID, error) {
+// Create asks a round in the channel as user and announces its message like
+// any other. It needs what sending a message there needs, so slow mode,
+// waiting times, automod and the mention rules hold.
+func (s *Service) Create(ctx context.Context, user *auth.User, channel uuid.UUID, in Input) (*core.Message, error) {
 	c, err := in.clean()
 	if err != nil {
-		return uuid.Nil, err
+		return nil, err
 	}
 	send, err := messages.SendContextFor(s.Perms, auth.WithUser(ctx, user), channel, perm.SendMessages)
 	if err != nil {
-		return uuid.Nil, err
+		return nil, err
 	}
 	if err := s.checkPlace(ctx, user, channel, c.TalkID); err != nil {
-		return uuid.Nil, err
+		return nil, err
 	}
-	return messages.InsertMessage(send, s.DB, s.Online, messages.NewMessage{ChannelID: channel, UserID: user.ID, Content: c.Text},
+	msg, err := messages.InsertStoredMessage(send, s.DB, s.Online, messages.NewMessage{ChannelID: channel, UserID: user.ID, Content: c.Text},
 		func(tx pgx.Tx, messageID uuid.UUID) error { return insert(send, tx, user.ID, channel, messageID, c) })
+	if err != nil {
+		return nil, err
+	}
+	s.Events.BroadcastChannel(channel, (*core.MessageCreate)(msg))
+	messages.MarkReadAfterSend(ctx, s.DB, s.Events, msg)
+	return msg, nil
 }
 
 // checkPlace refuses who is no member, a channel that takes no round, and a
@@ -137,6 +144,9 @@ func insert(ctx context.Context, tx pgx.Tx, user, channel, messageID uuid.UUID, 
 	if err := checkLimits(ctx, tx, user, channel); err != nil {
 		return err
 	}
+	if err := checkKept(ctx, tx, channel, c.Start); err != nil {
+		return err
+	}
 	// A start a moment in the past is a page asking for "now".
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO rounds (message_id, channel_id, created_by, talk_id, needed, start_time)
@@ -156,8 +166,8 @@ func checkLimits(ctx context.Context, tx pgx.Tx, user, channel uuid.UUID) error 
 	var recent, open, here int
 	err := tx.QueryRow(ctx, `
 		SELECT COUNT(*) FILTER (WHERE created_at > clock_timestamp() - make_interval(secs => $2)),
-		       COUNT(*) FILTER (WHERE `+openSQL+`),
-		       (SELECT COUNT(*) FROM rounds WHERE channel_id = $3 AND `+openSQL+`)
+		       COUNT(*) FILTER (WHERE `+core.RoundOpenSQL+`),
+		       (SELECT COUNT(*) FROM rounds WHERE channel_id = $3 AND `+core.RoundOpenSQL+`)
 		FROM rounds WHERE created_by = $1`, user, createWindow.Seconds(), channel).Scan(&recent, &open, &here)
 	switch {
 	case err != nil:
@@ -168,6 +178,24 @@ func checkLimits(ctx context.Context, tx pgx.Tx, user, channel uuid.UUID) error 
 		return errMemberLimit
 	case here >= openPerChannel:
 		return errChannelFull
+	}
+	return nil
+}
+
+// checkKept refuses a start that the message of the round would not live to
+// see, because the channel deletes messages of that age. A period that is set
+// or shortened later ends the round with its message, like any deletion.
+func checkKept(ctx context.Context, tx pgx.Tx, channel uuid.UUID, start time.Time) error {
+	var gone bool
+	err := tx.QueryRow(ctx, `
+		SELECT hours > 0 AND scope = $3 AND $2::timestamptz > clock_timestamp() + make_interval(hours => hours)
+		FROM (SELECT `+core.AutoDeleteSQL("c")+` FROM channels c WHERE c.id = $1) a(hours, scope, follows)`,
+		channel, start, core.AutoDeleteScopeAll).Scan(&gone)
+	if err != nil {
+		return fmt.Errorf("read auto-delete for a round: %w", err)
+	}
+	if gone {
+		return errGoneFirst
 	}
 	return nil
 }

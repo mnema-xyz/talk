@@ -2198,6 +2198,37 @@
         }
       }
     ],
+    "round_update": [
+      {
+        "go": "round.Update",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "message_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "round",
+              "type": {
+                "kind": "ref",
+                "ref": "chat.Round"
+              }
+            }
+          ]
+        }
+      }
+    ],
     "saved_updated": [
       {
         "go": "saved.SavedUpdated",

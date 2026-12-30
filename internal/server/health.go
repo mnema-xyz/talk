@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/community"
 	"github.com/mnema-xyz/talk/v4/internal/db"
 	"github.com/mnema-xyz/talk/v4/internal/httpx"
@@ -243,7 +244,10 @@ func health(hc *healthCheck, version string, names *community.Names, more ...str
 	return func(w http.ResponseWriter, r *http.Request) {
 		features := Features
 		if talknotice.IsOpen() {
-			features = append(slices.Clone(Features), "talks.notice")
+			features = append(slices.Clone(features), "talks.notice")
+		}
+		if core.RoundsOn() {
+			features = append(slices.Clone(features), "messages.rounds")
 		}
 		if len(more) > 0 {
 			features = append(slices.Clone(features), more...)

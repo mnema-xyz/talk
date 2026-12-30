@@ -103,6 +103,9 @@ type Message struct {
 	Components []ActionRow `json:"components,omitempty" binding:"optional"`
 	// Poll is set when the message is a poll; its content is the question.
 	Poll *Poll `json:"poll,omitempty" binding:"optional"`
+	// Round is set when the message is a "Who's in?"; its content is the
+	// question. Only a server with the feature messages.rounds sends it.
+	Round *Round `json:"round,omitempty" binding:"optional"`
 	// PinnedAt and PinnedBy say when and by whom a pinned message was pinned;
 	// both are absent on an unpinned message (PinnedBy also when the member
 	// is gone).

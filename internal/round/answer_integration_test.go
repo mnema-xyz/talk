@@ -5,9 +5,15 @@ package round
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/mnema-xyz/talk/v4/internal/events"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 	"github.com/mnema-xyz/talk/v4/internal/userdata"
 )
 
@@ -62,6 +68,67 @@ func TestFiftyYesesAtOnceAnnounceOnce(t *testing.T) {
 	}
 	if n := f.count(`SELECT COUNT(*) FROM round_answers`); n != 50 {
 		t.Fatalf("answers: %d", n)
+	}
+}
+
+// slowSocket holds the first card it is given until release is closed.
+type slowSocket struct {
+	*events.Recorder
+	held             atomic.Bool
+	holding, release chan struct{}
+}
+
+func (s *slowSocket) BroadcastChannel(ch uuid.UUID, ev events.Event) {
+	if _, card := ev.(Update); card && s.held.CompareAndSwap(false, true) {
+		close(s.holding)
+		<-s.release
+	}
+	s.Recorder.BroadcastChannel(ch, ev)
+}
+
+// The first card was read before the second yes. Pages keep the last card they
+// get, so the second must not overtake it.
+func TestTheLastCardSentIsTheNewest(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	socket := &slowSocket{Recorder: f.seen, holding: make(chan struct{}), release: make(chan struct{})}
+	s := NewService(&Service{DB: f.p, Perms: perm.NewService(f.p), Events: socket, Push: f.phone})
+	msg := f.ask(f.asker, f.text, 5)
+	u := f.members(2)
+	f.say(u[0], msg, true)
+	f.seen.Take()
+	second := make(chan struct{})
+	for _, err := range together(3, func(i int) error {
+		if i == 0 {
+			_, err := s.publish(ctx, f.text, msg)
+			return err
+		}
+		<-socket.holding
+		if i == 1 {
+			defer close(second)
+			f.say(u[1], msg, true)
+			_, err := s.publish(ctx, f.text, msg)
+			return err
+		}
+		select { // it overtakes, or it waits
+		case <-second:
+		case <-time.After(time.Second):
+		}
+		close(socket.release)
+		return nil
+	}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var in []int
+	for _, e := range f.seen.Take() {
+		if c, ok := e.Payload.(Update); ok {
+			in = append(in, len(c.Round.In))
+		}
+	}
+	if !slices.Equal(in, []int{1, 2}) {
+		t.Fatalf("the cards were sent with %v in", in)
 	}
 }
 
@@ -140,6 +207,13 @@ func (f *fixture) erase(ctx context.Context, user uuid.UUID) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := eraseIn(ctx, tx, user); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func eraseIn(ctx context.Context, tx pgx.Tx, user uuid.UUID) error {
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, user); err != nil {
 		return err
 	}
@@ -150,10 +224,8 @@ func (f *fixture) erase(ctx context.Context, user uuid.UUID) error {
 			return err
 		}
 	}
-	if _, err := tx.Exec(ctx, `UPDATE users SET deleted_at = NOW(), disabled_at = NOW() WHERE id = $1`, user); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	_, err := tx.Exec(ctx, `UPDATE users SET deleted_at = NOW(), disabled_at = NOW() WHERE id = $1`, user)
+	return err
 }
 
 func TestErasingSomebodyWhileAnswersComeIn(t *testing.T) {
@@ -227,8 +299,8 @@ func TestTheExportHoldsOnesOwnRoundsAndAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	member := f.members(1)[0]
-	f.say(member, msg, true)
-	f.say(f.members(1)[0], msg, true)
+	f.say(member, msg.ID, true)
+	f.say(f.members(1)[0], msg.ID, true)
 	for _, c := range []struct {
 		user    uuid.UUID
 		role    string
@@ -250,7 +322,7 @@ func TestTheExportHoldsOnesOwnRoundsAndAnswers(t *testing.T) {
 			t.Fatalf("%s: %d entries", c.role, len(rows))
 		}
 		r := rows[0].(exportedRound)
-		if r.Role != c.role || r.Needed != 2 || *r.MessageID != msg || *r.ChannelID != f.text || (r.TalkID != nil) != c.visible.Has(f.talk) {
+		if r.Role != c.role || r.Needed != 2 || *r.MessageID != msg.ID || *r.ChannelID != f.text || (r.TalkID != nil) != c.visible.Has(f.talk) {
 			t.Fatalf("%s: %+v", c.role, r)
 		}
 	}

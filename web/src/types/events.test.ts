@@ -64,6 +64,10 @@ const examples: Record<ServerEventType, unknown[]> = {
     { message_id: id, channel_id: id, poll: { multiple: false, anonymous: true, closed: false, closes_at: FIXTURE_TIMESTAMP, total_voters: 1, options: [{ id, label: 'Yes', votes: 1 }] } },
     { message_id: id, channel_id: id, poll: { multiple: true, anonymous: false, closed: true, closes_at: FIXTURE_TIMESTAMP, total_voters: 1, options: [{ id, label: 'Yes', votes: 1, voters: [id] }] } },
   ],
+  round_update: [
+    { message_id: id, channel_id: id, round: { start_time: FIXTURE_TIMESTAMP, closes_at: FIXTURE_TIMESTAMP, needed: 3, in: [], state: 'open' } },
+    { message_id: id, channel_id: id, round: { start_time: FIXTURE_TIMESTAMP, closes_at: FIXTURE_TIMESTAMP, needed: 1, in: [id], state: 'a later state', talk_id: id } },
+  ],
   pins_changed: [{ channel_id: id, message_id: id, pinned: true, actor_id: id, actor_name: 'Mod' }, { channel_id: id, message_id: id, pinned: false, actor_id: id, actor_name: '' }],
   interaction_response: [
     { channel_id: id, bot_id: id, bot_name: 'helper', content: 'psst', embeds: null, created_at: FIXTURE_TIMESTAMP },

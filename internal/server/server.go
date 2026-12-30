@@ -26,6 +26,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/media"
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 	"github.com/mnema-xyz/talk/v4/internal/push"
+	"github.com/mnema-xyz/talk/v4/internal/round"
 	"github.com/mnema-xyz/talk/v4/internal/setupcheck"
 	"github.com/mnema-xyz/talk/v4/internal/sfu"
 	"github.com/mnema-xyz/talk/v4/internal/turnrelay"
@@ -107,7 +108,9 @@ type Router struct {
 	Events *communityevents.Handler
 	// EventsScheduler manages event activation and reminders.
 	EventsScheduler *communityevents.Scheduler
-	cancel          context.CancelFunc
+	// Rounds serves "Who's in?" (tests call Tick).
+	Rounds *round.Service
+	cancel context.CancelFunc
 	// outgoing delivers outgoing webhooks; Close waits for it to settle.
 	outgoing *webhook.Dispatcher
 	// recount sends read-state counts after deletes and edits; Close waits
@@ -170,6 +173,7 @@ func NewRouter(d Deps) (*Router, error) {
 		Expiry:          c.expiry,
 		Events:          c.eventsH,
 		EventsScheduler: c.eventsScheduler,
+		Rounds:          c.rounds,
 		cancel: func() {
 			automod.Detach(d.DB, c.engine)
 			core.DetachOutbox(d.DB, c.outgoing)
@@ -218,6 +222,7 @@ func assemble(d Deps) (*components, context.CancelFunc, error) {
 		return nil, nil, err
 	}
 	c.newEvents()
+	c.newRounds()
 	c.newWiki()
 	if err := c.newSystem(); err != nil {
 		cancel()

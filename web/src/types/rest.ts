@@ -2517,6 +2517,7 @@ export type ChatMessage = {
   reply_count: number
   reply_to?: ChatReplyPreview
   reply_to_id?: string
+  round?: ChatRound
   tags?: Array<ChatForumTag>
   title?: string
   updated_at: string
@@ -2558,6 +2559,7 @@ export function isChatMessage(value: unknown): value is ChatMessage {
     && (hasOwn(value, "reply_count") && isInteger(value["reply_count"]))
     && (!hasOwn(value, "reply_to") || isChatReplyPreview(value["reply_to"]))
     && (!hasOwn(value, "reply_to_id") || isIdentifier(value["reply_to_id"]))
+    && (!hasOwn(value, "round") || isChatRound(value["round"]))
     && (!hasOwn(value, "tags") || isArrayOf(value["tags"], item => isChatForumTag(item)))
     && (!hasOwn(value, "title") || isString(value["title"], 100))
     && (hasOwn(value, "updated_at") && isTimestamp(value["updated_at"]))
@@ -3053,6 +3055,27 @@ export function isChatResolveReportRequest(value: unknown): value is ChatResolve
 }
 
 export const decodeChatResolveReportRequest = decoder("chat.ResolveReportRequest", isChatResolveReportRequest)
+
+export type ChatRound = {
+  closes_at: string
+  in: Array<string>
+  needed: number
+  start_time: string
+  state: string
+  talk_id?: string
+}
+
+export function isChatRound(value: unknown): value is ChatRound {
+  return isRecord(value)
+    && (hasOwn(value, "closes_at") && isTimestamp(value["closes_at"]))
+    && (hasOwn(value, "in") && isArrayOf(value["in"], item => isIdentifier(item)))
+    && (hasOwn(value, "needed") && (isInteger(value["needed"]) && value["needed"] >= 1 && value["needed"] <= 50))
+    && (hasOwn(value, "start_time") && isTimestamp(value["start_time"]))
+    && (hasOwn(value, "state") && isString(value["state"]))
+    && (!hasOwn(value, "talk_id") || isIdentifier(value["talk_id"]))
+}
+
+export const decodeChatRound = decoder("chat.Round", isChatRound)
 
 export type ChatSaveRequest = {
   note?: string | null

@@ -15,6 +15,7 @@ const (
 	MessageReaction     = "message_reaction"
 	PollUpdate          = "poll_update"
 	VoiceText           = "voice_text"
+	RoundUpdate         = "round_update"
 	PinsChanged         = "pins_changed"
 	ModerationNotice    = "moderation_notice"
 	ChannelsChanged     = "channels_changed"

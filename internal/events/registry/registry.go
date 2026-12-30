@@ -24,6 +24,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/guestchat"
 	"github.com/mnema-xyz/talk/v4/internal/later"
 	"github.com/mnema-xyz/talk/v4/internal/poll"
+	"github.com/mnema-xyz/talk/v4/internal/round"
 	"github.com/mnema-xyz/talk/v4/internal/ws"
 	"github.com/mnema-xyz/talk/v4/internal/ws/groupline"
 )
@@ -77,6 +78,7 @@ func messageEvents() []Entry {
 		{Event: messages.PinsChanged{}},
 		{Event: wire.PinRemoved{}},
 		{Event: poll.Update{}},
+		{Event: round.Update{}},
 		{Event: wire.Typing{}},
 		{Event: wire.ThreadFollowUpdated{}},
 		{Event: wire.ReadStateMarked{}},

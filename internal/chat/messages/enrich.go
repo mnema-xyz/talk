@@ -12,7 +12,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/db"
 )
 
-// Enrich loads attachments, reactions, mentions, polls and components for msgs.
+// Enrich loads attachments, reactions, mentions, polls, rounds and components for msgs.
 // Its queries go to the database together, in one round trip (a pipelined
 // batch): a post reads its new message this way while it holds its channel's
 // row (insertMessageTx), and every round trip there is one more wait for the
@@ -29,7 +29,7 @@ func Enrich(ctx context.Context, p db.Batcher, msgs []core.Message) error {
 	}
 	b := &pgx.Batch{}
 	for _, queue := range []func(context.Context, *pgx.Batch, []core.Message, map[uuid.UUID]int, []uuid.UUID){
-		queueAttachments, queueReactions, queueMentions, mentions.QueueMentionRoles, queuePolls, queueForumPostDetails, core.QueueComponents,
+		queueAttachments, queueReactions, queueMentions, mentions.QueueMentionRoles, queuePolls, core.QueueRounds, queueForumPostDetails, core.QueueComponents,
 	} {
 		queue(ctx, b, msgs, idx, ids)
 	}

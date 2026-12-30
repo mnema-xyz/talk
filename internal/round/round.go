@@ -12,43 +12,56 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/mnema-xyz/talk/v4/internal/chat/mentions"
 	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
 	"github.com/mnema-xyz/talk/v4/internal/httpx"
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
-
-// openSQL is the condition "the round in rounds is still on": not called off,
-// not ended, its message there, and its start less than two hours ago. An open
-// round takes answers and counts against the limits on open rounds.
-const openSQL = `rounds.off_at IS NULL AND rounds.ended_at IS NULL AND rounds.message_id IS NOT NULL
-	AND rounds.start_time > clock_timestamp() - INTERVAL '2 hours'`
 
 var (
 	errNotFound = httpx.ErrNotFound("round not found")
 	errNoTalk   = httpx.ErrNotFound("Talk not found")
 	errOver     = httpx.ErrConflict("this round is over")
 	errOwnRound = httpx.ErrConflict("you asked this round and are counted already")
+	errNobodyIn = httpx.ErrConflict("nobody has said yes to this round yet")
 	errFull     = httpx.ErrConflict("nobody else fits into this round")
 	errPlace    = httpx.ErrInvalidInput("a round can be asked in a text channel or in the chat of a Talk")
+	errNotAsker = httpx.ErrForbidden("only the member who asked can do that")
 	errMembers  = httpx.ErrForbidden("only members can ask or answer a round")
 )
 
 // Service creates rounds and takes the answers.
 type Service struct {
-	DB    *db.Pool
-	Perms *perm.Service
+	DB     *db.Pool
+	Perms  *perm.Service
+	Events events.Publisher
 	// Online resolves @here in the question; nil means nobody is online.
 	Online mentions.OnlineSource
+	// Push tells members who are not looking; nil while push is off.
+	Push Pusher
+
+	creates *httpx.RateLimiter
+	answers *httpx.RateLimiter
+	// turn is held by whoever loads and sends a round_update, so the last one
+	// sent is the newest state.
+	turn chan struct{}
+	// pushes are the pushes being handed over.
+	pushes sync.WaitGroup
 }
 
-// NewService returns s. It panics without Perms.
-func NewService(s Service) *Service {
+// NewService returns s with its state. It panics without Perms.
+func NewService(s *Service) *Service {
 	perm.Must(s.Perms, "round service")
-	return &s
+	s.creates = httpx.NewRateLimiter(createsPerMinute, time.Minute).Named("round_create")
+	s.answers = httpx.NewRateLimiter(answersPerMinute, time.Minute).Named("round_answer")
+	s.turn = make(chan struct{}, 1)
+	return s
 }
 
 // requireMember refuses bots and guests. A guest holds rights in the chat of

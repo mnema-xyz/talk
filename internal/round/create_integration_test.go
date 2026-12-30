@@ -24,7 +24,7 @@ func TestARoundIsAMessageWithARow(t *testing.T) {
 	}
 	if n := f.count(`SELECT COUNT(*) FROM rounds r JOIN messages m ON m.id = r.message_id
 		WHERE r.message_id = $1 AND m.content = 'Among Us?' AND r.channel_id = $2 AND r.created_by = $3 AND r.talk_id = $4 AND r.needed = 3`,
-		msg, f.text, f.asker.ID, f.talk); n != 1 {
+		msg.ID, f.text, f.asker.ID, f.talk); n != 1 {
 		t.Fatalf("rounds stored: %d", n)
 	}
 }
@@ -97,6 +97,34 @@ func TestOnlyWhereAMessageCanBeSentAndOnlyWithATalkTheAskerMayJoin(t *testing.T)
 	}
 	if n := f.count(`SELECT COUNT(*) FROM rounds`); n != 0 {
 		t.Errorf("rounds: %d", n)
+	}
+}
+
+func TestARoundStartsBeforeItsMessageIsAutoDeleted(t *testing.T) {
+	f := newFixture(t)
+	off := `UPDATE channels SET auto_delete_hours = NULL`
+	for name, c := range map[string]struct {
+		set   string
+		start time.Duration
+		want  error
+	}{
+		"before the channel deletes it":  {`UPDATE channels SET auto_delete_hours = 24, auto_delete_scope = 'all'`, 23 * time.Hour, nil},
+		"after it":                       {`UPDATE channels SET auto_delete_hours = 24, auto_delete_scope = 'all'`, 25 * time.Hour, errGoneFirst},
+		"only files are deleted":         {`UPDATE channels SET auto_delete_hours = 24, auto_delete_scope = 'attachments'`, 25 * time.Hour, nil},
+		"by the community default":       {`UPDATE instance_settings SET auto_delete_default_hours = 24, auto_delete_default_scope = 'all'`, 25 * time.Hour, errGoneFirst},
+		"off here, whatever the default": {`UPDATE channels SET auto_delete_hours = 0, auto_delete_scope = 'all'`, 25 * time.Hour, nil},
+	} {
+		f.exec(off)
+		f.exec(`UPDATE instance_settings SET auto_delete_default_hours = CASE WHEN $1 THEN 24 ELSE 0 END, auto_delete_default_scope = 'all'`, name == "off here, whatever the default")
+		f.exec(c.set)
+		messages := f.count(`SELECT COUNT(*) FROM messages`)
+		_, err := f.service().Create(context.Background(), f.members(1)[0], f.text, Input{Text: "x", Needed: 1, Start: time.Now().Add(c.start)})
+		if !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+		if left := f.count(`SELECT COUNT(*) FROM messages`) - messages; (left == 1) != (c.want == nil) {
+			t.Errorf("%s: %d messages stored", name, left)
+		}
 	}
 }
 
