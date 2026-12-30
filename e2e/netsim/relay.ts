@@ -4,14 +4,16 @@
 //
 //   node relay.ts             prints {"client":<port>,"server":<port>,"ctl":<port>} on stdout
 //   POST /set {"loss":0.02,"rateKbps":800,"delayMs":30,"jitterMs":20,"queueMs":200,
-//              "burstEveryMs":10000,"burstMs":400,"serverPort":50000,"upLoss":0}   (all optional)
+//              "burstEveryMs":10000,"burstMs":400,"serverPort":50000,"upLoss":0,"upRateKbps":0,"keepOrder":1}   (all optional)
 //   GET  /state             counters and the current settings
 //
 // The browser is pointed at the "client" port instead of the server's UDP port
 // and the server at the "server" port instead of the browser's (the spec
 // rewrites the ICE candidates). Only the server-to-browser direction (media)
 // is impaired by loss, burst and rate; the browser-to-server direction (RTCP
-// feedback, transport-cc) only gets upLoss and the delay.
+// feedback, transport-cc, and what a sharer sends) gets upLoss, upRateKbps and
+// the delay. Jitter reorders packets, which a real line seldom does, unless
+// keepOrder is 1.
 import dgram from 'node:dgram'
 import http from 'node:http'
 
@@ -21,21 +23,23 @@ interface Settings {
   delayMs: number
   jitterMs: number
   rateKbps: number
+  upRateKbps: number
   queueMs: number
   burstEveryMs: number
   burstMs: number
   serverPort: number
+  keepOrder: number
 }
 type SettingName = keyof Settings
 interface Peer { address: string, port: number }
 
-const cfg: Settings = { loss: 0, upLoss: 0, delayMs: 20, jitterMs: 0, rateKbps: 0, queueMs: 200, burstEveryMs: 0, burstMs: 0, serverPort: 0 }
+const cfg: Settings = { loss: 0, upLoss: 0, delayMs: 20, jitterMs: 0, rateKbps: 0, upRateKbps: 0, queueMs: 200, burstEveryMs: 0, burstMs: 0, serverPort: 0, keepOrder: 0 }
 // What POST /set may set, with the largest value each takes. Numbers are parsed
 // once, here, and clamped: a timer is never started with a duration the caller
 // chose without a bound, and anything that is not a finite number is refused.
 const LIMITS: Readonly<Settings> = {
-  loss: 1, upLoss: 1, delayMs: 2000, jitterMs: 2000, rateKbps: 1_000_000, queueMs: 5000,
-  burstEveryMs: 600_000, burstMs: 600_000, serverPort: 65535
+  loss: 1, upLoss: 1, delayMs: 2000, jitterMs: 2000, rateKbps: 1_000_000, upRateKbps: 1_000_000, queueMs: 5000,
+  burstEveryMs: 600_000, burstMs: 600_000, serverPort: 65535, keepOrder: 1
 }
 const MAX_BODY = 4096
 
@@ -56,19 +60,36 @@ function parseSettings(input: unknown): Partial<Settings> {
   return out
 }
 
-const stat = { down: 0, downBytes: 0, dropLoss: 0, dropQueue: 0, dropBurst: 0, up: 0 }
+const stat = { down: 0, downBytes: 0, dropLoss: 0, dropQueue: 0, dropBurst: 0, up: 0, dropUp: 0 }
 let client: Peer | null = null
+// The browser tries several sockets with STUN (first byte 0 to 3) and sends media on one: from then on only media moves
+// the address, or what the server sends would land on a socket that is only being tried, and count as lost.
+let settled = false
 let busyUntil = 0
+let upBusyUntil = 0
+let lastArrival = 0
 const t0 = Date.now()
 
-const toClient = dgram.createSocket('udp4') // faces the browser
-const toServer = dgram.createSocket('udp4') // faces the SFU
+// A keyframe is a burst of a hundred packets and more: the default buffers of the system drop some of it.
+const SOCKET = { type: 'udp4', recvBufferSize: 4 << 20, sendBufferSize: 4 << 20 } as const
+const toClient = dgram.createSocket(SOCKET) // faces the browser
+const toServer = dgram.createSocket(SOCKET) // faces the SFU
 
 toClient.on('message', (msg, rinfo) => {
-  client = { address: rinfo.address, port: rinfo.port }
+  const isMedia = (msg[0] ?? 0) >= 20
+  if (isMedia || !settled) client = { address: rinfo.address, port: rinfo.port }
+  settled ||= isMedia
   stat.up++
   if (!cfg.serverPort || Math.random() < cfg.upLoss) return
-  setTimeout(() => toServer.send(msg, cfg.serverPort, '127.0.0.1'), cfg.delayMs)
+  const now = Date.now()
+  let depart = now
+  if (cfg.upRateKbps > 0) {
+    upBusyUntil = Math.max(upBusyUntil, now)
+    if (upBusyUntil - now > cfg.queueMs) { stat.dropUp++; return }
+    upBusyUntil += (msg.length * 8) / cfg.upRateKbps
+    depart = upBusyUntil
+  }
+  setTimeout(() => toServer.send(msg, cfg.serverPort, '127.0.0.1'), depart - now + cfg.delayMs)
 })
 
 toServer.on('message', (msg) => {
@@ -85,7 +106,11 @@ toServer.on('message', (msg) => {
     depart = busyUntil
   }
   stat.downBytes += msg.length
-  const wait = Math.max(0, depart - now) + cfg.delayMs + Math.random() * cfg.jitterMs
+  let wait = Math.max(0, depart - now) + cfg.delayMs + Math.random() * cfg.jitterMs
+  if (cfg.keepOrder) {
+    lastArrival = Math.max(lastArrival, now + wait)
+    wait = lastArrival - now
+  }
   const to = client
   setTimeout(() => toClient.send(msg, to.port, to.address), wait)
 })
