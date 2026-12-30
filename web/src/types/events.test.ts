@@ -59,6 +59,7 @@ const examples: Record<ServerEventType, unknown[]> = {
   message_update: [messageFixture({ is_edited: true })],
   message_delete: [{ id, channel_id: id, parent_id: null }, { id, channel_id: id, parent_id: id }],
   message_reaction: [{ message_id: id, reactions: [] }, { message_id: id, reactions: [reaction] }, { message_id: id, channel_id: id, reactions: [reaction] }],
+  voice_text: [{ channel_id: id, message_id: id, media_id: id, state: 'done', text: 'words' }, { channel_id: id, message_id: id, media_id: id, state: 'none' }, { channel_id: id, message_id: id, media_id: id, state: 'later' }],
   poll_update: [
     { message_id: id, channel_id: id, poll: { multiple: false, anonymous: true, closed: false, closes_at: FIXTURE_TIMESTAMP, total_voters: 1, options: [{ id, label: 'Yes', votes: 1 }] } },
     { message_id: id, channel_id: id, poll: { multiple: true, anonymous: false, closed: true, closes_at: FIXTURE_TIMESTAMP, total_voters: 1, options: [{ id, label: 'Yes', votes: 1, voters: [id] }] } },

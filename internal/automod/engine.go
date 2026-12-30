@@ -179,39 +179,69 @@ func (p *Pending) links() []link {
 // moderation queue then. Otherwise it returns the flags to record after the
 // message is stored, or nil.
 func (e *Engine) Check(ctx context.Context, p Post) (*Pending, error) {
-	if e == nil {
-		return nil, nil
-	}
-	set, err := e.current(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("automod rules: %w", err)
-	}
-	if len(set.rules) == 0 {
-		return nil, nil
-	}
-	snap, err := e.Perms.Snapshot(ctx)
-	if err != nil {
+	set, pend, roles, err := e.consider(ctx, p)
+	if err != nil || pend == nil {
 		return nil, err
 	}
-	// The Owner and Administrators are never held back; neither are bots.
-	if snap.IsBot(p.UserID) || snap.Global(perm.Subject{ID: p.UserID}).Has(perm.Administrator) {
-		return nil, nil
-	}
-	pend := &Pending{e: e, post: p, dm: snap.IsPrivate(p.ChannelID)}
-	if err := e.evaluate(ctx, set, pend, snap.RoleIDs(p.UserID)); err != nil || len(pend.hits) == 0 {
+	if err := e.evaluate(ctx, set, pend, roles); err != nil || len(pend.hits) == 0 {
 		return nil, err
 	}
 	return pend, nil
+}
+
+// Refuses says whether Check would refuse these words from this author, and
+// does nothing else: no queue entry, no flag, no timeout. It is for words
+// nobody typed (the text of a voice message), which may be misheard.
+func (e *Engine) Refuses(ctx context.Context, p Post) (bool, error) {
+	set, pend, roles, err := e.consider(ctx, p)
+	if err != nil || pend == nil {
+		return false, err
+	}
+	for _, r := range set.rules {
+		if r.Action == ActionBlock && e.broken(ctx, r, pend, roles) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// consider loads what judging a post needs. pend is nil when no rule can
+// hold this author back.
+func (e *Engine) consider(ctx context.Context, p Post) (*ruleSet, *Pending, []uuid.UUID, error) {
+	if e == nil {
+		return nil, nil, nil, nil
+	}
+	set, err := e.current(ctx)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("automod rules: %w", err)
+	}
+	if len(set.rules) == 0 {
+		return nil, nil, nil, nil
+	}
+	snap, err := e.Perms.Snapshot(ctx)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	// The Owner and Administrators are never held back; neither are bots.
+	if snap.IsBot(p.UserID) || snap.Global(perm.Subject{ID: p.UserID}).Has(perm.Administrator) {
+		return nil, nil, nil, nil
+	}
+	return set, &Pending{e: e, post: p, dm: snap.IsPrivate(p.ChannelID)}, snap.RoleIDs(p.UserID), nil
+}
+
+// broken reports whether rule r applies to the post and the post breaks it.
+func (e *Engine) broken(ctx context.Context, r *compiled, pend *Pending, roles []uuid.UUID) bool {
+	if pend.dm && r.Kind != KindLinks && r.Kind != KindMentions {
+		return false // in a direct message only links and mention spam are checked
+	}
+	return !exempt(r, pend.post.ChannelID, roles) && e.hit(ctx, r, pend)
 }
 
 // evaluate runs the rules in order: the first blocking hit ends it with the
 // refusal, the flagging ones are collected in pend.
 func (e *Engine) evaluate(ctx context.Context, set *ruleSet, pend *Pending, roles []uuid.UUID) error {
 	for _, r := range set.rules {
-		if pend.dm && r.Kind != KindLinks && r.Kind != KindMentions {
-			continue // in a direct message only links and mention spam are checked
-		}
-		if exempt(r, pend.post.ChannelID, roles) || !e.hit(ctx, r, pend) {
+		if !e.broken(ctx, r, pend, roles) {
 			continue
 		}
 		if r.Action == ActionBlock {

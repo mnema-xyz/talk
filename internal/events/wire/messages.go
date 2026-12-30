@@ -109,3 +109,17 @@ type ReadStateRefresh struct {
 }
 
 func (ReadStateRefresh) EventName() string { return events.ReadState }
+
+// VoiceText says what became of the text of a voice message (voice_text). It
+// goes to the members who see the channel, never to bots, webhooks or guests.
+type VoiceText struct {
+	ChannelID uuid.UUID `json:"channel_id" format:"uuid"`
+	MessageID uuid.UUID `json:"message_id" format:"uuid"`
+	MediaID   uuid.UUID `json:"media_id" format:"uuid"`
+	// State is done (with text), none (no text for this message) or later (it
+	// could not be made now; asking again is possible).
+	State string `json:"state" enums:"done,none,later"`
+	Text  string `json:"text,omitempty" binding:"optional"`
+}
+
+func (VoiceText) EventName() string { return events.VoiceText }

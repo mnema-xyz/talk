@@ -137,6 +137,8 @@ func (r *envReader) textSettings() *Config {
 		S3Bucket:              r.get("S3_BUCKET", "mnema-media"),
 		S3AccessKey:           r.get("S3_ACCESS_KEY", ""),
 		S3SecretKey:           r.get("S3_SECRET_KEY", ""),
+		TranscribeURL:         r.get("TRANSCRIBE_URL", ""),
+		TranscribeToken:       r.get("TRANSCRIBE_TOKEN", ""),
 		UpdaterURL:            r.get("UPDATER_URL", ""),
 		UpdaterToken:          r.get("UPDATER_TOKEN", ""),
 		AppImage:              r.get("MNEMA_IMAGE", ""),

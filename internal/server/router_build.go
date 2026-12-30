@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/mnema-xyz/talk/v4/internal/chat/expiry"
 	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/voicetext"
 	"log/slog"
 	"net"
 	"net/url"
@@ -94,9 +95,11 @@ type components struct {
 	onboardH *onboarding.Handler
 	noticeH  *sysnotice.Handler
 	mediaH   *media.Handler
-	emojiH   *emoji.Handler
-	modH     *moderation.Handler
-	engine   *automod.Engine
+	// voiceText is nil while the feature is off.
+	voiceText *voicetext.Service
+	emojiH    *emoji.Handler
+	modH      *moderation.Handler
+	engine    *automod.Engine
 
 	outgoing *webhook.Dispatcher
 	recount  *readstate.Recounter
@@ -200,10 +203,35 @@ func (c *components) newCore() {
 			DiskPath:     cfg.MediaDiskPath,
 		},
 	})
+	c.newVoiceText()
 	media.StartAvatarReencode(c.ctx, d.DB, d.Store, cfg.S3Bucket, &audit.Log{DB: d.DB}, c.pub)
 	c.newGuests()
 	c.wirePersonalData()
 	c.startGuestCleanUp()
+}
+
+// voiceTextOn is the messages.voice_text flag: voice messages are on, the
+// program that writes their text is set up, and there is where to read the
+// files from.
+func voiceTextOn(d Deps) bool {
+	return core.VoiceMessagesOn() && d.Config.TranscribeConfigured() && d.Store != nil && d.DB != nil
+}
+
+// newVoiceText builds the queue of voice texts and starts its worker, when
+// voice messages are on and the program is set up.
+func (c *components) newVoiceText() {
+	cfg := c.cfg
+	if !voiceTextOn(c.d) {
+		if cfg.TranscribeToken != "" && !cfg.TranscribeConfigured() {
+			slog.Warn("text for voice messages is off: TRANSCRIBE_URL must be an http(s) address and TRANSCRIBE_TOKEN at least 32 characters")
+		}
+		return
+	}
+	c.voiceText = voicetext.New(voicetext.Config{
+		DB: c.d.DB, Store: c.d.Store, Files: c.mediaH, Events: c.pub, Automod: c.engine,
+		URL: cfg.TranscribeURL, Token: cfg.TranscribeToken, Timing: c.d.VoiceText,
+	})
+	safego.Go("voice_text", safego.Crash, func() { c.voiceText.Run(c.ctx) })
 }
 
 // newMail builds the SMTP client when configured and hands it to the account

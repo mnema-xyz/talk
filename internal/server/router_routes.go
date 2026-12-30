@@ -121,6 +121,9 @@ func (c *components) mountAuthenticated(authed chi.Router) {
 		c.pollSvc.Mount(j)
 		c.later.Mount(j)
 		c.mediaH.Mount(j)
+		if c.voiceText != nil {
+			c.voiceText.Mount(j)
+		}
 		c.emojiH.Mount(j)
 		c.rolesH.Mount(j)
 		c.guests.Mount(j)

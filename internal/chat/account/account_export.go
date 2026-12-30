@@ -68,13 +68,17 @@ func uploadFile(ctx context.Context, q db.Querier, user uuid.UUID, limits userda
 		// VoiceMS is the playback length. It is left out while messages.voice
 		// is off, and for every file that is not a voice message.
 		VoiceMS *int `json:"voice_ms,omitempty" db:"voice_ms"`
+		// VoiceText is the text a program wrote of the member's voice. It is
+		// theirs also while the feature is switched off again.
+		VoiceText *string `json:"voice_text,omitempty" db:"voice_text"`
 	}
-	query := `SELECT id, original_filename, mime_type, size_bytes, message_id, is_deleted, created_at, NULL::int AS voice_ms
-		FROM media WHERE uploader_id = $1 AND NOT staged ORDER BY created_at, position LIMIT $2`
+	columns := "NULL::int AS voice_ms"
 	if core.VoiceMessagesOn() {
-		query = `SELECT id, original_filename, mime_type, size_bytes, message_id, is_deleted, created_at, voice_ms
-		FROM media WHERE uploader_id = $1 AND NOT staged ORDER BY created_at, position LIMIT $2`
+		columns = "voice_ms"
 	}
+	query := `SELECT id, original_filename, mime_type, size_bytes, message_id, is_deleted, created_at, ` + columns + `,
+		(SELECT v.text FROM voice_texts v WHERE v.media_id = media.id AND v.state = 'done') AS voice_text
+		FROM media WHERE uploader_id = $1 AND NOT staged ORDER BY created_at, position LIMIT $2`
 	return userdata.File{
 		Name: "uploads.json", Order: userdata.FileUploads,
 		Build: func() (any, bool, error) {

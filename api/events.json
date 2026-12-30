@@ -3284,6 +3284,55 @@
         }
       }
     ],
+    "voice_text": [
+      {
+        "go": "wire.VoiceText",
+        "type": {
+          "kind": "object",
+          "fields": [
+            {
+              "name": "channel_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "message_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "media_id",
+              "type": {
+                "kind": "string",
+                "format": "uuid"
+              }
+            },
+            {
+              "name": "state",
+              "type": {
+                "kind": "string",
+                "enum": [
+                  "done",
+                  "none",
+                  "later"
+                ]
+              }
+            },
+            {
+              "name": "text",
+              "optional": true,
+              "type": {
+                "kind": "string"
+              }
+            }
+          ]
+        }
+      }
+    ],
     "webrtc_candidate": [
       {
         "go": "ws.WebrtcCandidate",
