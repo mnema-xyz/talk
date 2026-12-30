@@ -73,6 +73,7 @@ func TestEveryChannelScopedRouteHidesAPrivateChannelFromOutsiders(t *testing.T) 
 		{"pin", "PUT", tb + "/messages/" + m + "/pin", nil},
 		{"unpin", "DELETE", tb + "/messages/" + m + "/pin", nil},
 		{"new poll", "POST", tb + "/polls", map[string]any{"question": "Q?", "options": []string{"a", "b"}}},
+		{"voice message", "POST", tb + "/voice-messages", nil},
 		{"round", "POST", tb + "/rounds", roundBody("in?", nil)},
 		{"round answer", "PUT", who + "/answer", map[string]any{"in": true}},
 		{"round go", "POST", who + "/go", nil},

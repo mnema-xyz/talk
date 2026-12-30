@@ -24,6 +24,7 @@ func openEverything(t *testing.T) {
 	t.Helper()
 	t.Cleanup(perm.OpenGuestsForTests(perm.GuestsOpen{Talk: true, Chat: true, Post: true, Hidden: true}))
 	t.Cleanup(core.SetRoundsForTests(true))
+	t.Cleanup(core.SetVoiceMessagesForTests(true))
 }
 
 // solved is a solved challenge, worked out as the documentation of the route
