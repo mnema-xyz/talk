@@ -8,11 +8,20 @@ import (
 // ramp models the bandwidth estimate of a connection that only carries one
 // layer: it follows 1.5 times what is delivered while the link keeps up, at
 // the pace of a congestion controller (8 % a second upwards), and falls to
-// 0.85 times what is delivered the moment the link is the limit.
+// 0.85 times what is delivered the moment the link is the limit. What the link
+// is given beyond its rate waits in a queue, up to a second of it.
 type ramp struct {
 	rates []int
 	cap   int
 	est   int
+	queue time.Duration
+}
+
+// rtt is the round trip time after a second on layer, the queue included.
+func (r *ramp) rtt(layer int) time.Duration {
+	surplus := time.Duration((float64(r.rates[layer])/float64(r.cap) - 1) * float64(time.Second))
+	r.queue = min(max(r.queue+surplus, 0), time.Second)
+	return freeRTT + r.queue
 }
 
 func (r *ramp) sample(layer int) (est, cur, next int) {
@@ -40,7 +49,7 @@ func runRamp(a *adapter, r *ramp, from time.Time, secs int) (end time.Time, move
 	for range secs {
 		end = end.Add(time.Second)
 		a.setBandwidth(r.sample(a.layer))
-		if layer, changed := a.observe(end, 0, 20*time.Millisecond); changed {
+		if layer, changed := a.observe(end, 0, r.rtt(a.layer)); changed {
 			moves = append(moves, layer)
 		}
 	}

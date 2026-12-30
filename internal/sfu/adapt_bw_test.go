@@ -7,15 +7,26 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/metrics"
 )
 
+const (
+	freeRTT = 20 * time.Millisecond
+	// queueRTT is the round trip time of a line that is given more than it carries.
+	queueRTT = 120 * time.Millisecond
+)
+
 // feedBW gives the adapter one clean report a second for n seconds, each with
 // the same bandwidth sample, and returns the time reached and the layers it
-// moved to.
+// moved to. A line whose estimate is below the layer has a queue once the first
+// seconds are over.
 func feedBW(a *adapter, from time.Time, n int, est, cur, next int) (end time.Time, changes []int) {
 	end = from
 	for range n {
 		end = end.Add(time.Second)
 		a.setBandwidth(est, cur, next)
-		if layer, changed := a.observe(end, 0, 20*time.Millisecond); changed {
+		rtt := freeRTT
+		if float64(est) < float64(cur)*adaptBWDown && end.Sub(epoch) > adaptGrace {
+			rtt = queueRTT
+		}
+		if layer, changed := a.observe(end, 0, rtt); changed {
 			changes = append(changes, layer)
 		}
 	}
@@ -73,6 +84,32 @@ func TestAdapterStaysWhenTheEstimateKeepsUpOrIsUnknown(t *testing.T) {
 	c := newAdapter(epoch, 0)
 	if _, ch := feedBW(c, epoch, 10, 100_000, 2_000_000, 0); len(ch) != 0 || c.narrowed {
 		t.Fatalf("moved below the floor: %v", ch)
+	}
+}
+
+// The estimate starts low and lags behind a share that starts at full bitrate,
+// and falls again when packets arrive unevenly (the sharer's own line loses a
+// few). Reports come about 16 a second, so a streak of low ones is there within
+// a moment. What the viewer gets arrives without a queue all the same: on such
+// a line it used to lose the best layer for a minute and more.
+func TestAdapterDoesNotBelieveALowEstimateOnALineWithoutAQueue(t *testing.T) {
+	a := newAdapter(epoch, 2)
+	for i := range 16 * 30 {
+		a.setBandwidth(3_000_000, 5_500_000, 0)
+		rtt := 30*time.Millisecond + time.Duration(i%8)*5*time.Millisecond
+		if layer, changed := a.observe(epoch.Add(time.Duration(i)*time.Second/16), 0, rtt); changed {
+			t.Fatalf("moved to layer %d after %d reports", layer, i)
+		}
+	}
+	// The same estimate with a queue behind it is a line that is too slow.
+	now := epoch.Add(31 * time.Second)
+	for range adaptBWSamples {
+		now = now.Add(time.Second / 16)
+		a.setBandwidth(3_000_000, 5_500_000, 0)
+		a.observe(now, 0, 30*time.Millisecond+2*adaptRTTQueue)
+	}
+	if a.layer != 1 || !a.narrowed {
+		t.Fatalf("layer %d on a line with a queue, narrowed %v", a.layer, a.narrowed)
 	}
 }
 
@@ -135,12 +172,16 @@ func TestAdapterFollowsASimulatedBandwidthCap(t *testing.T) {
 		for range n {
 			now = now.Add(time.Second)
 			a.setBandwidth(l.sample(a.layer))
-			if layer, changed := a.observe(now, 0, 20*time.Millisecond); changed {
+			rtt := freeRTT
+			if l.rates[a.layer] > l.cap && now.Sub(epoch) > adaptGrace {
+				rtt = queueRTT
+			}
+			if layer, changed := a.observe(now, 0, rtt); changed {
 				moves = append(moves, layer)
 			}
 		}
 	}
-	// No loss, no rise of the round trip time: only the estimate can tell.
+	// No loss, and a round trip time far below adaptRTTRise: the estimate has to tell.
 	step(30)
 	if a.layer != 2 {
 		t.Fatalf("layer %d after 30 s on a 1.5 Mbit/s link, moves %v", a.layer, moves)
@@ -230,7 +271,11 @@ func TestBandwidthEstimateMovesAnAutomaticViewerDown(t *testing.T) {
 		rig.pkt(0, seq, 1000, pad(false, 249_000)) // 2 Mbit/s
 		rig.pkt(1, seq, 1000, pad(false, 99_000))  // 0.8 Mbit/s
 		seq++
-		vt.observeReportWithBandwidth(0, 20*time.Millisecond, est)
+		rtt := freeRTT
+		if seq > 104 {
+			rtt = queueRTT
+		}
+		vt.observeReportWithBandwidth(0, rtt, est)
 	}
 	for range 3 + adaptBWSamples + 1 {
 		second(1_000_000)

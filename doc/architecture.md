@@ -567,7 +567,10 @@ arriving per layer, measured once a second per share, smoothed; a layer the
 sender switched off keeps its last size). Delivery that keeps up makes the
 estimate about 1.5 times the bitrate sent, so an estimate below 1.2 times the
 current layer's bitrate for four reports in a row counts as trouble and moves
-the viewer down one layer. The estimate cannot rise above 1.5 times what is
+the viewer down one layer, but only while the round trip time is at least 50 ms
+above its recent minimum: a line that is given more than it carries and loses
+nothing has a queue, and without one the estimate is merely behind (it needs
+seconds to follow a share that starts at full bitrate). The estimate cannot rise above 1.5 times what is
 being sent, so it can never show that a better layer fits; a viewer moved down
 this way therefore stays put for a minute unless the estimate is above 1.5
 times the better layer's bitrate for four reports, and then tries once more

@@ -29,7 +29,9 @@ import "time"
 // that stays below the current layer's bitrate times adaptBWDown moves the
 // viewer down, and a viewer that was moved down this way goes up again only
 // when the estimate is above the better layer's bitrate times adaptBWUp, or
-// after adaptCapHold, when it may try once more as usual.
+// after adaptCapHold, when it may try once more as usual. The estimate lags behind
+// a share that starts fast and takes uneven arrivals for a slow line, so it only
+// counts while the round trip time shows a queue, which every slow line has.
 const (
 	// adaptGrace is how long after a layer change the reports are ignored: a
 	// keyframe is several times the size of an ordinary frame and loses packets
@@ -55,6 +57,9 @@ const (
 	// adaptRTTRise is how far the round trip time may rise above its lowest
 	// recent value before the queues on the path count as filling up.
 	adaptRTTRise = 250 * time.Millisecond
+	// adaptRTTQueue is how far the round trip time must be above its lowest
+	// recent value for a low estimate to be believed.
+	adaptRTTQueue = 50 * time.Millisecond
 	// adaptRTTSamples is how many reports the lowest round trip time is taken from.
 	adaptRTTSamples = 60
 	// adaptMinRTTSamples is how many reports the round trip time needs before it is judged.
@@ -265,7 +270,7 @@ func (a *adapter) resetPLIs() {
 // time (zero when the report did not carry it). It returns the layer to
 // receive and whether that changed.
 func (a *adapter) observe(now time.Time, loss float64, rtt time.Duration) (int, bool) {
-	rise := a.recordRTT(rtt)
+	excess, known := a.recordRTT(rtt)
 	sample := loss >= 0
 	span := a.windowSpan(now, sample)
 	if now.Before(a.graceUntil) {
@@ -279,7 +284,9 @@ func (a *adapter) observe(now time.Time, loss float64, rtt time.Duration) (int, 
 	if sample {
 		a.lossAvg += (loss - a.lossAvg) * adaptLossSmooth
 	}
-	narrow := a.bandwidthTrouble()
+	rise := known && excess > adaptRTTRise
+	// A long queue with a low estimate needs no streak: it is a slow line, and remembered as one.
+	narrow := a.bandwidthTrouble(known && excess <= adaptRTTQueue) || (rise && a.bwLow > 0)
 	a.narrowed = false
 	sig := adaptSignals{
 		now:    now,
@@ -373,23 +380,4 @@ func (a *adapter) tryStepUp(now time.Time) bool {
 		return true
 	}
 	return false
-}
-
-// recordRTT adds a sample and reports whether the round trip time rose far
-// above its lowest recent value.
-func (a *adapter) recordRTT(rtt time.Duration) bool {
-	if rtt <= 0 {
-		return false
-	}
-	a.rtts[a.nRTT%adaptRTTSamples] = rtt
-	a.nRTT++
-	if a.nRTT < adaptMinRTTSamples {
-		return false
-	}
-	count := min(a.nRTT, adaptRTTSamples)
-	lowest := a.rtts[0]
-	for _, v := range a.rtts[:count] {
-		lowest = min(lowest, v)
-	}
-	return rtt-lowest > adaptRTTRise
 }

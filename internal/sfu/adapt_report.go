@@ -149,3 +149,22 @@ func (a *adapter) hasTrouble(s adaptSignals) bool {
 		return false
 	}
 }
+
+// recordRTT adds a sample and returns how far it is above the lowest recent
+// one; known is false without a sample and until there are enough of them.
+func (a *adapter) recordRTT(rtt time.Duration) (excess time.Duration, known bool) {
+	if rtt <= 0 {
+		return 0, false
+	}
+	a.rtts[a.nRTT%adaptRTTSamples] = rtt
+	a.nRTT++
+	if a.nRTT < adaptMinRTTSamples {
+		return 0, false
+	}
+	count := min(a.nRTT, adaptRTTSamples)
+	lowest := a.rtts[0]
+	for _, v := range a.rtts[:count] {
+		lowest = min(lowest, v)
+	}
+	return rtt - lowest, true
+}

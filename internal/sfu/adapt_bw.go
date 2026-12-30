@@ -16,8 +16,10 @@ func (a *adapter) setBandwidth(est, cur, next int) {
 }
 
 // bandwidthTrouble counts the report in the streaks and reports whether the
-// estimate has been below the current layer's bitrate for long enough.
-func (a *adapter) bandwidthTrouble() bool {
+// estimate has been below the current layer's bitrate for long enough. noQueue
+// says that the round trip time shows no queue: the line carries what it gets,
+// whatever the estimate says.
+func (a *adapter) bandwidthTrouble(noQueue bool) bool {
 	bw := a.bw
 	a.bw = bwSample{}
 	rising := a.lastEst > 0 && float64(bw.est) > float64(a.lastEst)*adaptRising
@@ -26,7 +28,7 @@ func (a *adapter) bandwidthTrouble() bool {
 		a.bwLow, a.bwHigh = 0, 0
 		return false
 	}
-	if float64(bw.est) < float64(bw.cur)*adaptBWDown && !rising {
+	if float64(bw.est) < float64(bw.cur)*adaptBWDown && !rising && !noQueue {
 		a.bwLow++
 	} else {
 		a.bwLow = 0
