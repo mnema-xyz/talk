@@ -584,10 +584,11 @@ sender an encoder).
 The web client ([`talk/lib/screenLayers.ts`](../web/src/talk/lib/screenLayers.ts),
 `syncLayers` in [`useWebRTC.ts`](../web/src/talk/composables/useWebRTC.ts)) sends
 the share as the streamer chose it on layer 0 and up to two smaller ones
-(1080p, 720p, 480p or 360p, at most 30 fps, at least a quarter smaller than the
-layer above) from the same capture with `scaleResolutionDownBy` on the extra
-lines. Every size that goes out is even (`evenScale`): hardware encoders take no
-odd one, and the browser would encode in software. The lower layers stay switched off (`active=false`) until the server
+(1080p, 720p, 480p or 360p, at least a quarter smaller than the layer above, at
+most 30 fps unless the share is smooth video such as Gaming, whose frame rate
+every layer keeps) from the same capture with `scaleResolutionDownBy` on the
+extra lines. Every size that goes out is even (`evenScale`): hardware encoders
+take no odd one, and the browser would encode in software. The lower layers stay switched off (`active=false`) until the server
 says a viewer needs them, and layer 0 is switched off when everybody watches
 a lower one. It uses these lines only when `server_info.screen_layers` says the
 server has them. Viewers pick Auto or a layer in a menu on the stage, labelled

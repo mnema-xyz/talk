@@ -322,7 +322,7 @@ describe('stream quality of my own share', () => {
     voice.setScreenQuality({ resolution: 1440, fps: 60 })
     await vi.waitFor(() => expect(present(lastParams(screen).encodings[0]).maxFramerate).toBe(60))
     expect(track.contentHint).toBe('motion')
-    expect(lastParams(screen).degradationPreference).toBe('balanced')
+    expect(lastParams(screen).degradationPreference).toBe('maintain-framerate')
 
     voice.setScreenQuality({ resolution: 'source', fps: 15 })
     await vi.waitFor(() => expect(present(lastParams(screen).encodings[0]).maxFramerate).toBe(15))

@@ -98,8 +98,8 @@ describe('encoding parameters', () => {
     expect(streamEncoding({ resolution: 1080, fps: 30 }, { width: 1663, height: 1080 }).scaleResolutionDownBy).toBeCloseTo(1663 / 1660, 10)
   })
 
-  it('60 fps is encoded as motion, the rest keeps text sharp', () => {
-    expect(streamTuning({ resolution: 1440, fps: 60 })).toEqual({ contentHint: 'motion', degradationPreference: 'balanced' })
+  it('smooth video gives up size but never frames, the rest keeps text sharp', () => {
+    expect(streamTuning({ resolution: 1440, fps: 60 })).toEqual({ contentHint: 'motion', degradationPreference: 'maintain-framerate' })
     expect(streamTuning({ resolution: 'source', fps: 15 })).toEqual({ contentHint: 'detail', degradationPreference: 'maintain-resolution' })
     expect(streamTuning(DEFAULT_STREAM_QUALITY)).toEqual({ contentHint: 'detail', degradationPreference: 'maintain-resolution' })
   })

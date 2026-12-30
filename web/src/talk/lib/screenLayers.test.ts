@@ -6,14 +6,19 @@ const capture = (width: number, height: number): MediaTrackSettings => ({ width,
 
 describe('planScreenLayers', () => {
   it('sends a 4K capture in the chosen quality and two smaller layers', () => {
-    const plans = planScreenLayers({ resolution: 'source', fps: 60 }, capture(3840, 2160))
+    const plans = planScreenLayers({ resolution: 'source', fps: 60, optimize: 'detail' }, capture(3840, 2160))
     expect(plans.map(p => [p.width, p.height, p.fps])).toEqual([[3840, 2160, 60], [1920, 1080, 30], [1280, 720, 30]])
-    // The best layer is the share as chosen, the others scale the same capture and cap the frame rate at 30.
+    // The best layer is the share as chosen, the others scale the same capture and, for a share that is to be sharp, cap the frame rate at 30.
     expect(plans.map(p => p.scale)).toEqual([1, 2, 3])
     expect(plans.map(p => p.maxFramerate)).toEqual([60, 30, 30])
     expect(plans[0]?.maxBitrate).toBe(streamBitrate({ resolution: 'source', fps: 60 }, capture(3840, 2160)))
     const [, second, third] = plans
     expect(second && third && third.maxBitrate < second.maxBitrate).toBe(true)
+  })
+
+  it('keeps smooth video smooth in every layer: most viewers have a screen that shows a lower one', () => {
+    expect(planScreenLayers({ resolution: 1440, fps: 60 }, capture(2560, 1440)).map(p => [p.height, p.maxFramerate])).toEqual([[1440, 60], [1080, 60], [720, 60]])
+    expect(planScreenLayers({ resolution: 1080, fps: 30, optimize: 'motion' }, capture(1920, 1080)).map(p => p.fps)).toEqual([30, 30, 30])
   })
 
   it('follows the quality when the encoder has to scale the capture', () => {
@@ -52,7 +57,7 @@ describe('planScreenLayers', () => {
 })
 
 describe('layer descriptions', () => {
-  const plans = planScreenLayers({ resolution: 'source', fps: 60 }, capture(3840, 2160))
+  const plans = planScreenLayers({ resolution: 'source', fps: 60, optimize: 'detail' }, capture(3840, 2160))
 
   it('declares only size and rate', () => {
     expect(declaredLayers(plans)).toEqual([{ width: 3840, height: 2160, fps: 60 }, { width: 1920, height: 1080, fps: 30 }, { width: 1280, height: 720, fps: 30 }])

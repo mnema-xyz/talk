@@ -158,16 +158,21 @@ export function streamEncoding(q: unknown, settings: MediaTrackSettings = {}) {
   return { maxBitrate: streamBitrate(q, settings), maxFramerate: fps, scaleResolutionDownBy: w && h ? evenScale(w, h, scale) : scale }
 }
 
+/** Whether the frames matter more than the sharpness: as chosen, else from 60 fps on (Gaming). */
+export function favoursMotion(q: unknown): boolean {
+  const { fps, optimize } = normalizeQuality(q)
+  return optimize ? optimize === 'motion' : fps >= 60
+}
+
 /**
- * Smooth video (60 fps, Gaming) is encoded as motion and may give up some
- * resolution under load; everything else is encoded as detail and keeps its
- * resolution, dropping frames instead, so text stays readable.
+ * Smooth video is encoded as motion and gives up size under load, never
+ * frames: 'balanced' gives up both, and Chrome then holds a small picture at
+ * 10 or 15 frames a second. Everything else is encoded as detail and keeps
+ * its resolution, dropping frames instead, so text stays readable.
  */
 export function streamTuning(q: unknown): { contentHint: string; degradationPreference: RTCDegradationPreference } {
-  const { fps, optimize } = normalizeQuality(q)
-  const motion = optimize ? optimize === 'motion' : fps >= 60
-  return motion
-    ? { contentHint: 'motion', degradationPreference: 'balanced' }
+  return favoursMotion(q)
+    ? { contentHint: 'motion', degradationPreference: 'maintain-framerate' }
     : { contentHint: 'detail', degradationPreference: 'maintain-resolution' }
 }
 
