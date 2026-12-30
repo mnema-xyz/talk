@@ -52,7 +52,8 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 // Tick does what is due: it ends rounds, reminds of them, and removes those
-// without a message a day after their end. A round that fails does not hold up
+// without a message a week after their end: their notices go with them, and
+// somebody away for the weekend is to read theirs. A round that fails does not hold up
 // the others; it stays due.
 func (s *Service) Tick(ctx context.Context) error {
 	rows, err := s.DB.Query(ctx, `SELECT id FROM rounds WHERE `+dueSQL+` ORDER BY start_time`)
@@ -74,7 +75,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			failed = errors.Join(failed, err)
 		}
 	}
-	if _, err := s.DB.Exec(ctx, `DELETE FROM rounds WHERE message_id IS NULL AND ended_at < clock_timestamp() - INTERVAL '1 day'`); err != nil {
+	if _, err := s.DB.Exec(ctx, `DELETE FROM rounds WHERE message_id IS NULL AND ended_at < clock_timestamp() - INTERVAL '7 days'`); err != nil {
 		failed = errors.Join(failed, fmt.Errorf("remove rounds without a message: %w", err))
 	}
 	return failed
@@ -101,7 +102,7 @@ func (s *Service) settle(ctx context.Context, id uuid.UUID) (*row, error) {
 		}
 		if step.kind != "" {
 			n, err = r.compose(ctx, tx, snap, step.kind, step.to)
-			n.round.Missing, n.late = r.needed-r.in, step.late
+			n.round.In, n.round.Missing, n.late = r.in, r.needed-r.in, step.late
 		}
 		return err
 	})

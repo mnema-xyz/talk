@@ -30,9 +30,10 @@ func TestTheWordsOfARoundPush(t *testing.T) {
 		"an hour":  {Round{Kind: RoundReady, Question: "x", Start: in(time.Hour)}, "Who’s in? “x”", "That’s enough people. It starts in 1 hour.", "", "Ihr seid genug. In 1 Stunde geht es los."},
 		"89 min":   {Round{Kind: RoundReady, Question: "x", Start: in(89 * time.Minute)}, "Who’s in? “x”", "That’s enough people. It starts in 89 minutes.", "", "Ihr seid genug. In 89 Minuten geht es los."},
 		"two days": {Round{Kind: RoundReady, Question: "x", Start: in(47 * time.Hour)}, "Who’s in? “x”", "That’s enough people. It starts in 2 days.", "", "Ihr seid genug. In 2 Tagen geht es los."},
-		"one missing": {Round{Kind: RoundMissing, Question: "x", Missing: 1, Talk: "Lounge"},
+		"one missing": {Round{Kind: RoundMissing, Question: "x", In: 2, Missing: 1, Talk: "Lounge"},
 			"Who’s in? “x”", "1 is missing. Go ahead anyway?", "", "Es fehlt noch 1. Trotzdem starten?"},
-		"four missing": {Round{Kind: RoundMissing, Question: "x", Missing: 4}, "Who’s in? “x”", "4 are missing. Go ahead anyway?", "", "Es fehlen noch 4. Trotzdem starten?"},
+		"four missing": {Round{Kind: RoundMissing, Question: "x", In: 1, Missing: 4}, "Who’s in? “x”", "4 are missing. Go ahead anyway?", "", "Es fehlen noch 4. Trotzdem starten?"},
+		"nobody is in": {Round{Kind: RoundMissing, Question: "x", Missing: 4}, "Who’s in? “x”", "Nobody is in yet.", "", "Bisher ist niemand dabei."},
 		"too few":      {Round{Kind: RoundTooFew, Question: "x"}, "Who’s in? “x”", "Not enough people this time.", "", "Diesmal waren es zu wenige."},
 		"called off":   {Round{Kind: RoundCalledOff}, "Who’s in?", "Called off.", "", "Abgesagt."},
 		// A question cannot leave its quotation marks and speak as the system.
@@ -54,5 +55,19 @@ func TestTheWordsOfARoundPush(t *testing.T) {
 		if p := buildRound(c.r, "en", false, now); p.Title != "Who’s in?" || p.Body != hidden {
 			t.Errorf("%s without previews: %q, %q", name, p.Title, p.Body)
 		}
+	}
+}
+
+// openTarget in web/src/sw/push.ts takes a channel without a message for a
+// Talk to open; the card of a deleted message is nowhere.
+func TestARoundPushNamesTheChannelOnlyWithTheMessage(t *testing.T) {
+	channel, message := uuid.New(), uuid.New()
+	r := Round{Kind: RoundCalledOff, ID: uuid.New(), ChannelID: &channel, MessageID: &message}
+	if p := buildRound(r, "en", true, time.Now()); p.ChannelID == nil || *p.ChannelID != channel || p.MessageID == nil || *p.MessageID != message {
+		t.Errorf("the card does not open: %+v", p)
+	}
+	r.MessageID = nil
+	if p := buildRound(r, "en", true, time.Now()); p.ChannelID != nil || p.MessageID != nil {
+		t.Errorf("a click opens channel %v, message %v", p.ChannelID, p.MessageID)
 	}
 }

@@ -38,6 +38,7 @@ const (
 
 var (
 	errStart       = httpx.ErrInvalidInput("a round starts between now and 7 days from now")
+	errGoneFirst   = httpx.ErrConflict("this channel deletes its messages before the round would start: pick an earlier time")
 	errTooOften    = httpx.NewAPIError(http.StatusTooManyRequests, httpx.CodeRateLimited, "you asked 3 rounds within 10 minutes: try again later")
 	errMemberLimit = httpx.ErrConflict("you have 3 open rounds already")
 	errChannelFull = httpx.ErrConflict("this channel has 10 open rounds already")
@@ -143,6 +144,9 @@ func insert(ctx context.Context, tx pgx.Tx, user, channel, messageID uuid.UUID, 
 	if err := checkLimits(ctx, tx, user, channel); err != nil {
 		return err
 	}
+	if err := checkKept(ctx, tx, channel, c.Start); err != nil {
+		return err
+	}
 	// A start a moment in the past is a page asking for "now".
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO rounds (message_id, channel_id, created_by, talk_id, needed, start_time)
@@ -174,6 +178,24 @@ func checkLimits(ctx context.Context, tx pgx.Tx, user, channel uuid.UUID) error 
 		return errMemberLimit
 	case here >= openPerChannel:
 		return errChannelFull
+	}
+	return nil
+}
+
+// checkKept refuses a start that the message of the round would not live to
+// see, because the channel deletes messages of that age. A period that is set
+// or shortened later ends the round with its message, like any deletion.
+func checkKept(ctx context.Context, tx pgx.Tx, channel uuid.UUID, start time.Time) error {
+	var gone bool
+	err := tx.QueryRow(ctx, `
+		SELECT hours > 0 AND scope = $3 AND $2::timestamptz > clock_timestamp() + make_interval(hours => hours)
+		FROM (SELECT `+core.AutoDeleteSQL("c")+` FROM channels c WHERE c.id = $1) a(hours, scope, follows)`,
+		channel, start, core.AutoDeleteScopeAll).Scan(&gone)
+	if err != nil {
+		return fmt.Errorf("read auto-delete for a round: %w", err)
+	}
+	if gone {
+		return errGoneFirst
 	}
 	return nil
 }

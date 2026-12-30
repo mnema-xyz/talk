@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v4/internal/chat/core"
@@ -62,6 +63,26 @@ func TestGoingAheadNeverAsksForMore(t *testing.T) {
 	if c := f.card(msg); c.Needed != 1 || len(c.In) != 3 {
 		t.Fatalf("%+v", c)
 	}
+}
+
+func TestNobodyGoesAheadAlone(t *testing.T) {
+	f := newFixture(t)
+	anna, _, names := f.cast()
+	msg := f.askFor(f.asker, 3*time.Hour, 2)
+	s := f.service()
+	if err := s.GoAhead(context.Background(), f.asker, f.text, msg); !errors.Is(err, errNobodyIn) {
+		t.Fatalf("went ahead with nobody in: %v", err)
+	}
+	s.Wait()
+	f.expect("nobody", f.told(names), "")
+	if c := f.card(msg); c.Needed != 2 {
+		t.Fatalf("the refused try changed the card: %+v", c)
+	}
+	// Whoever says yes later is still told when the asker goes ahead then.
+	f.say(anna, msg, true)
+	f.must(s.GoAhead(context.Background(), f.asker, f.text, msg))
+	s.Wait()
+	f.expect("with anna", f.told(names), "ready anna")
 }
 
 func TestOnlyTheAskerCallsOffAndThenNobodyAnswers(t *testing.T) {

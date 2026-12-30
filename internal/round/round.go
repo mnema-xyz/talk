@@ -29,6 +29,7 @@ var (
 	errNoTalk   = httpx.ErrNotFound("Talk not found")
 	errOver     = httpx.ErrConflict("this round is over")
 	errOwnRound = httpx.ErrConflict("you asked this round and are counted already")
+	errNobodyIn = httpx.ErrConflict("nobody has said yes to this round yet")
 	errFull     = httpx.ErrConflict("nobody else fits into this round")
 	errPlace    = httpx.ErrInvalidInput("a round can be asked in a text channel or in the chat of a Talk")
 	errNotAsker = httpx.ErrForbidden("only the member who asked can do that")

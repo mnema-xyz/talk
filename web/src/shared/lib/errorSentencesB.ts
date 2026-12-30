@@ -140,6 +140,7 @@ export const ROWS: readonly SentenceRow[] = [
   ['somebody else allows this guest to become a member already', 'guestTakenInAlready'],
   ['nobody is in the Talk yet', 'guestTalkEmpty'],
   ['nobody else fits into this round', 'roundFull'],
+  ['nobody has said yes to this round yet', 'roundNobodyIn'],
   ['nonce was already used in another conversation', 'srvNonceUsedElsewhere'],
   ['note contains invalid characters', 'fieldInvalidChars', [], { field: 'note' }],
   ['note is required', 'fieldRequired', [], { field: 'note' }],

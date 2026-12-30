@@ -13,7 +13,8 @@ import (
 
 // GoAhead has the asker go ahead with who is in: those are enough from now
 // on, so needed falls to their number. It announces the round unless that
-// happened before.
+// happened before. With nobody in there is nobody to go ahead with, and the
+// announcement is still to come.
 func (s *Service) GoAhead(ctx context.Context, user *auth.User, channel, message uuid.UUID) error {
 	snap, err := s.Perms.Snapshot(ctx)
 	if err != nil {
@@ -24,7 +25,10 @@ func (s *Service) GoAhead(ctx context.Context, user *auth.User, channel, message
 		if err := r.count(ctx, tx); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE rounds SET needed = LEAST(needed, GREATEST(1, $2::int)) WHERE id = $1`, r.id, r.in); err != nil {
+		if r.in == 0 {
+			return errNobodyIn
+		}
+		if _, err := tx.Exec(ctx, `UPDATE rounds SET needed = LEAST(needed, $2::int) WHERE id = $1`, r.id, r.in); err != nil {
 			return fmt.Errorf("go ahead with a round: %w", err)
 		}
 		if r.announced {

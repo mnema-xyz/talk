@@ -37,8 +37,8 @@ type Round struct {
 	// this member may not see.
 	Talk  string
 	Start time.Time
-	// Missing is how many are still missing (RoundMissing).
-	Missing int
+	// In is how many said yes, Missing how many are still missing (RoundMissing).
+	In, Missing int
 }
 
 // roundTTL is how long an offline device can still get the push; a push that
@@ -81,8 +81,12 @@ func (s *Service) SendRound(ctx context.Context, user uuid.UUID, r Round) error 
 func buildRound(r Round, locale string, preview bool, now time.Time) Payload {
 	p := Payload{
 		Version: 1, Type: typeMessage, Tag: "round:" + r.ID.String(),
-		ChannelID: r.ChannelID, MessageID: r.MessageID, Timestamp: now.UnixMilli(),
-		Title: text(locale, "round"),
+		Timestamp: now.UnixMilli(), Title: text(locale, "round"),
+	}
+	// A channel without a message would open the Talk view (web/src/sw/push.ts,
+	// openTarget). Without either, a click opens the app where it was.
+	if r.MessageID != nil {
+		p.ChannelID, p.MessageID = r.ChannelID, r.MessageID
 	}
 	if line := stripQuotes(plainLine(r.Question, locale)); preview && line != "" {
 		p.Title = fmt.Sprintf(text(locale, "round_question"), line)
@@ -94,6 +98,10 @@ func buildRound(r Round, locale string, preview bool, now time.Time) Payload {
 	case RoundSoon:
 		p.Body = startsIn(locale, r.Start.Sub(now))
 	case RoundMissing:
+		if r.In == 0 { // with nobody in, the asker cannot go ahead
+			p.Body = text(locale, "round_nobody")
+			break
+		}
 		p.Body = counted(locale, "round_missing", r.Missing)
 	case RoundTooFew:
 		p.Body = text(locale, "round_too_few")

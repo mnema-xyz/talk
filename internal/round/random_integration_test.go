@@ -120,16 +120,16 @@ func (w *world) step() []string {
 	defer s.Wait()
 	who := w.users[w.rng.IntN(len(w.users))]
 	name, in := w.names[who.ID], w.rng.IntN(4) > 0
-	took := func(what string, err error) bool {
+	took := func(what string, allowed bool, err error) bool {
 		w.log = append(w.log, fmt.Sprintf("%d: %s (%v)", w.now, what, err))
-		if open := w.open(w.now); (err == nil) != open {
-			w.t.Fatalf("open %t, but %v\n%s", open, err, strings.Join(w.log, "\n"))
+		if allowed = allowed && w.open(w.now); (err == nil) != allowed {
+			w.t.Fatalf("allowed %t, but %v\n%s", allowed, err, strings.Join(w.log, "\n"))
 		}
 		return err == nil
 	}
 	switch pick := w.rng.IntN(100); {
 	case pick < 1:
-		if took("call off", s.CallOff(ctx, w.asker, w.text, w.msg)) {
+		if took("call off", true, s.CallOff(ctx, w.asker, w.text, w.msg)) {
 			w.off = w.now
 			return w.tick2()
 		}
@@ -138,8 +138,8 @@ func (w *world) step() []string {
 		w.exec(`DELETE FROM messages WHERE id = $1`, w.msg)
 		w.exists = false
 	case pick < 5:
-		if took("go ahead", s.GoAhead(ctx, w.asker, w.text, w.msg)) {
-			w.needed = min(w.needed, max(1, len(w.in)))
+		if took("go ahead", len(w.in) > 0, s.GoAhead(ctx, w.asker, w.text, w.msg)) {
+			w.needed = min(w.needed, len(w.in))
 			return w.enough(w.now)
 		}
 	case pick < 30:
@@ -153,7 +153,7 @@ func (w *world) step() []string {
 		return w.tick2()
 	default:
 		_, err := s.Answer(ctx, who, w.text, w.msg, in)
-		if took(fmt.Sprintf("%s in: %t", name, in), err) {
+		if took(fmt.Sprintf("%s in: %t", name, in), true, err) {
 			return w.answer(w.now, name, in)
 		}
 	}

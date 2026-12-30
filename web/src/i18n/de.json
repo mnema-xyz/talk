@@ -271,6 +271,8 @@
       "roundPlace": "„Wer ist dabei?“ geht nur in einem Textkanal oder im Chat eines Talks.",
       "roundNoEdit": "Ein „Wer ist dabei?“ lässt sich nicht bearbeiten. Sag es ab und frag neu.",
       "roundNotAsker": "Das kann nur das Mitglied, das gefragt hat.",
+      "roundNobodyIn": "Bisher ist niemand dabei.",
+      "roundGoneFirst": "Nachrichten werden hier gelöscht, bevor es losgeht. Wähle einen früheren Zeitpunkt.",
       "roundStart": "Wähle einen Zeitpunkt von jetzt bis in 7 Tagen.",
       "roundNeeded": "Sag, wie viele Leute du noch brauchst, von 1 bis 50.",
       "roundFull": "Hier passt niemand mehr dazu.",

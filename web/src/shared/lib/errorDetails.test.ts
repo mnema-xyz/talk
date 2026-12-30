@@ -37,6 +37,8 @@ describe('server reasons reach the user in their language', () => {
   })
 
   it('says who is in, in German', () => {
+    expect(formatDetailMessage('nobody has said yes to this round yet')).toBe('Bisher ist niemand dabei.')
+    expect(formatDetailMessage('this channel deletes its messages before the round would start: pick an earlier time')).toBe('Nachrichten werden hier gelöscht, bevor es losgeht. Wähle einen früheren Zeitpunkt.')
     expect(formatDetailMessage('this round is over')).toBe('Dieses „Wer ist dabei?“ ist vorbei.')
     expect(formatDetailMessage('only members can ask or answer a round')).toBe('Nur Mitglieder können fragen, wer dabei ist, oder selbst dabei sein.')
     expect(formatDetailMessage('you asked 3 rounds within 10 minutes: try again later')).toBe('Du hast in 10 Minuten schon 3 Mal gefragt. Versuche es später noch einmal.')

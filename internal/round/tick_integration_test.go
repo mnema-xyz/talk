@@ -143,7 +143,7 @@ func TestTheAskerIsAskedWhetherToGoAheadWithTooFew(t *testing.T) {
 	f.must(s.Tick(context.Background()))
 	s.Wait()
 	sent := f.phone.take()
-	if len(sent) != 1 || sent[0].to != f.asker.ID || sent[0].round.Kind != push.RoundMissing || sent[0].round.Missing != 1 {
+	if len(sent) != 1 || sent[0].to != f.asker.ID || sent[0].round.Kind != push.RoundMissing || sent[0].round.Missing != 1 || sent[0].round.In != 2 {
 		t.Fatalf("the reminder: %+v", sent)
 	}
 	s = f.service()
@@ -313,23 +313,26 @@ func TestCallingOffTellsWhoIsIn(t *testing.T) {
 	}
 }
 
-func TestADeletedRoundIsKeptForADay(t *testing.T) {
+// A round without a message stays for a week, and the notices about it: who
+// was away for the weekend still reads that nothing came of it.
+func TestADeletedRoundIsKeptForAWeek(t *testing.T) {
 	f := newFixture(t)
-	_, _, names := f.cast()
-	gone, stays := f.askFor(f.asker, time.Hour, 1), f.askFor(f.asker, time.Hour, 1)
+	anna, _, names := f.cast()
+	gone, stays := f.askFor(f.asker, time.Hour, 2), f.askFor(f.asker, time.Hour, 2)
+	f.say(anna, gone, true)
 	f.exec(`DELETE FROM messages WHERE id = $1`, gone)
+	f.expect("the message is deleted", f.tick(names), "called_off anna")
+	f.pass(7*24*time.Hour - time.Hour)
 	f.tick(names)
-	f.pass(23 * time.Hour)
-	f.tick(names)
-	if n := f.count(`SELECT COUNT(*) FROM rounds`); n != 2 {
-		t.Fatalf("%d rounds after 23 hours", n)
+	if f.count(`SELECT COUNT(*) FROM rounds`) != 2 || f.notices(anna, "round_off") != 1 {
+		t.Fatal("the round or its notice is gone within the week")
 	}
 	f.pass(2 * time.Hour)
 	f.tick(names)
-	if n := f.count(`SELECT COUNT(*) FROM rounds WHERE message_id = $1`, stays); n != 1 || f.count(`SELECT COUNT(*) FROM rounds`) != 1 {
-		t.Fatal("after a day only the round with a message stays")
+	if f.count(`SELECT COUNT(*) FROM rounds WHERE message_id = $1`, stays) != 1 || f.count(`SELECT COUNT(*) FROM rounds`) != 1 {
+		t.Fatal("after a week only the round with a message stays")
 	}
-	f.pass(48 * time.Hour)
+	f.pass(14 * 24 * time.Hour)
 	f.tick(names)
 	if f.count(`SELECT COUNT(*) FROM rounds WHERE message_id = $1`, stays) != 1 {
 		t.Fatal("a round that ended long ago lost its card")
