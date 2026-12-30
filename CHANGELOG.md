@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.2](https://github.com/mnema-xyz/talk/compare/v4.0.1...v4.0.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* a shared screen no longer stutters on a good line ([#1086](https://github.com/mnema-xyz/talk/issues/1086)) ([3281cef](https://github.com/mnema-xyz/talk/commit/3281cefb5256c2d78bde270ca987b9a8b1164cfd))
+
 ## [4.0.1](https://github.com/mnema-xyz/talk/compare/v4.0.0...v4.0.1) (2026-12-26)
 
 
