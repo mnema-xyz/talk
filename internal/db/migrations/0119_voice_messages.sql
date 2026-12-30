@@ -15,7 +15,9 @@
 --
 -- voice_texts is empty until the text step. asked_by names the member who
 -- asked, and is cleared when that account is erased (the row is someone
--- else's). Deleting the file deletes the text with it.
+-- else's). Deleting the row of the file deletes the text with it; a file that is
+-- only marked as removed (is_deleted) keeps its row, so the text step must
+-- delete the text there itself.
 ALTER TABLE media ADD COLUMN voice_ms INT;
 ALTER TABLE media ADD COLUMN voice_peaks BYTEA;
 ALTER TABLE media ADD CONSTRAINT media_voice_shape
@@ -23,7 +25,7 @@ ALTER TABLE media ADD CONSTRAINT media_voice_shape
         (voice_ms IS NULL AND voice_peaks IS NULL)
         -- A NULL result passes a CHECK, so each column is asked for by name.
         OR (voice_ms IS NOT NULL AND voice_peaks IS NOT NULL
-            AND voice_ms > 0 AND voice_ms <= 300000 AND octet_length(voice_peaks) = 64)
+            AND voice_ms > 0 AND voice_ms <= 305000 AND octet_length(voice_peaks) = 64)
     ) NOT VALID;
 
 CREATE TABLE voice_texts (

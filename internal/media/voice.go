@@ -46,7 +46,7 @@ func SetVoiceRecheckForTests(fn func(*perm.Service, *http.Request, uuid.UUID) (c
 // MountVoice registers POST /channels/{channelID}/voice-messages. The caller
 // mounts it only while messages.voice is on, behind the member session.
 func (h *Handler) MountVoice(r chi.Router) {
-	r.Post("/channels/{channelID}/voice-messages", httpx.Handle(h.postVoiceMessage))
+	r.With(h.requireStore).Post("/channels/{channelID}/voice-messages", httpx.Handle(h.postVoiceMessage))
 }
 
 func (h *Handler) postVoiceMessage(w http.ResponseWriter, r *http.Request) error {
@@ -66,6 +66,11 @@ func (h *Handler) postVoiceMessage(w http.ResponseWriter, r *http.Request) error
 	raw, peaks, fields, err := readVoiceForm(r)
 	if err != nil {
 		return err
+	}
+	if limit, err := h.memberLimit(r.Context(), user.Subject()); err != nil {
+		return err
+	} else if int64(len(raw)) > limit {
+		return httpx.ErrPayloadTooLarge(fmt.Sprintf("file exceeds the %d MB limit", limit>>20))
 	}
 	ctx, err := voiceRecheck(h.Perms, r, chID)
 	if err != nil {

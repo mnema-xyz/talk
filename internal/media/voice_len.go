@@ -8,6 +8,11 @@ import (
 // errVoiceShape is an MP4 our repack did not write.
 var errVoiceShape = errors.New("voice mp4 shape")
 
+// maxVoiceMS is the longest voice message: the five minutes a recorder takes
+// and the five seconds voicefile allows on top, because no recorder stops on
+// the exact packet. 0119 holds media.voice_ms to the same number.
+const maxVoiceMS = 305000
+
 // voiceDurationMS reads the playback length from the mvhd our writer stores:
 // version 0, timescale, then the duration in samples (the packet sum minus
 // the encoder pre-skip).
@@ -29,7 +34,7 @@ func voiceDurationMS(mp4 []byte) (int, error) {
 		return 0, errVoiceShape
 	}
 	ms := int(uint64(dur) * 1000 / uint64(scale))
-	if ms <= 0 || ms > 300000 {
+	if ms <= 0 || ms > maxVoiceMS {
 		return 0, errVoiceShape
 	}
 	return ms, nil

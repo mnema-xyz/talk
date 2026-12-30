@@ -41,7 +41,7 @@ func TestVoiceMessagesMigrationKeepsFilesAndChecksNewOnes(t *testing.T) {
 		"length alone": `voice_ms = 1`,
 		"peaks alone":  `voice_peaks = decode(repeat('00', 64), 'hex')`,
 		"63 peaks":     `voice_ms = 1, voice_peaks = decode(repeat('00', 63), 'hex')`,
-		"too long":     `voice_ms = 300001, voice_peaks = decode(repeat('00', 64), 'hex')`,
+		"too long":     `voice_ms = 305001, voice_peaks = decode(repeat('00', 64), 'hex')`,
 		"no length":    `voice_ms = 0, voice_peaks = decode(repeat('00', 64), 'hex')`,
 	} {
 		exec(`SAVEPOINT s`)
