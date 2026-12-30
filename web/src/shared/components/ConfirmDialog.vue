@@ -13,6 +13,11 @@ const requestKey = computed(() => Symbol(request.value?.title ?? 'confirm'))
 function answer(result: boolean) {
   request.value?.resolve(result)
 }
+function takeAlternative() {
+  const alternative = request.value?.alternative
+  answer(false)
+  alternative?.run()
+}
 // A dialog must not carry an old instance's text or approval into a new host.
 onBeforeUnmount(() => request.value?.resolve(false))
 </script>
@@ -30,11 +35,17 @@ onBeforeUnmount(() => request.value?.resolve(false))
       <div class="px-6 pb-2 pt-5">
         <h2 :id="titleId" class="mb-1.5 wrap-break-word text-lg font-semibold text-mnema-text">{{ request.title }}</h2>
         <p v-if="request.body" :id="descId" class="wrap-break-word text-sm text-mnema-muted">{{ request.body }}</p>
+        <p v-if="request.note" class="mt-2.5 wrap-break-word text-sm text-mnema-text">{{ request.note }}</p>
       </div>
       <div v-if="request.excerpt" class="mx-6 mb-1 mt-3 line-clamp-3 wrap-break-word rounded-md bg-mnema-raised px-3 py-2.5 text-sm text-mnema-body-ink">
         {{ request.excerpt }}
       </div>
-      <div class="mt-4 flex h-[60px] shrink-0 items-center justify-end gap-2 border-t border-mnema-hairline bg-mnema-raised px-4">
+      <div v-if="request.alternative" class="flex shrink-0 flex-col gap-2 px-6 pb-5 pt-4">
+        <button type="button" class="btn btn-secondary min-h-12 w-full whitespace-normal text-base" data-testid="confirm-alternative" @click="takeAlternative">{{ request.alternative.label }}</button>
+        <button type="button" :class="['btn min-h-12 w-full whitespace-normal text-base', request.danger ? 'btn-danger' : 'btn-primary']" @click="answer(true)">{{ request.confirmLabel || t('common.confirm') }}</button>
+        <button type="button" data-autofocus class="btn btn-ghost min-h-11 w-full whitespace-normal text-base" @click="answer(false)">{{ request.cancelLabel || t('common.cancel') }}</button>
+      </div>
+      <div v-else class="mt-4 flex h-[60px] shrink-0 items-center justify-end gap-2 border-t border-mnema-hairline bg-mnema-raised px-4">
         <button
           type="button"
           data-autofocus

@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect } from '../fixtures'
 import type { Combo } from './matrix'
 import { IMAGE, LONG_WORD, type World } from './seed'
+import { roundScenes } from './roundScenes'
 import { type Socket, joinTalk, seatParticipants } from './talk'
 
 // Every view and state the sweep audits, as a table: a name, whether it runs
@@ -22,6 +23,8 @@ export interface SceneContext {
 export interface Scene {
   name: string
   smoke?: boolean
+  /** Only on a server that has what the scene shows; left out: on every one. */
+  needs?: (world: World) => boolean
   reach: (s: SceneContext) => Promise<void>
   /** Undoes what the scene left on the server (drafts, staged uploads), so the next size starts clean. */
   leave?: (s: SceneContext) => Promise<void>
@@ -42,7 +45,7 @@ export async function open(page: Page, path: string) {
   await expect(page.getByTestId('own-profile-button')).toBeAttached()
 }
 
-async function openChat(s: SceneContext) {
+export async function openChat(s: SceneContext) {
   await open(s.page, `/c/${s.world.chat.id}`)
   await expect(s.page.locator('[data-msg-id]', { hasText: s.world.lastMessageText })).toBeVisible()
 }
@@ -81,7 +84,7 @@ async function headerButton(s: SceneContext, testid: string) {
   await button.click()
 }
 
-async function messageMenu(s: SceneContext, text: string, corner: 'centre' | 'bottom-right' = 'centre') {
+export async function messageMenu(s: SceneContext, text: string, corner: 'centre' | 'bottom-right' = 'centre') {
   const row = s.page.locator('[data-msg-id]', { hasText: text }).last()
   // Rows move while banners (notifications, tips) arrive, so the click is aimed at the row as it is then, and retried.
   await expect(async () => {
@@ -386,5 +389,5 @@ export function talkScenes(): Scene[] {
 }
 
 export function allScenes(): Scene[] {
-  return [...chatScenes, ...otherScenes, ...talkScenes()]
+  return [...chatScenes, ...roundScenes(), ...otherScenes, ...talkScenes()]
 }

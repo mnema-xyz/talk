@@ -15,6 +15,8 @@ import BotBadge from '../../shared/components/BotBadge.vue'
 import MarkdownContent from '../../shared/components/MarkdownContent.vue'
 import MessageEmbeds from './MessageEmbeds.vue'
 import PollCard from './PollCard.vue'
+import RoundCard from './RoundCard.vue'
+import { hasFixedText } from '../lib/messageEditable'
 import BotMessageComponents from './BotMessageComponents.vue'
 import MessageAttachments from './MessageAttachments.vue'
 import MessageEditor from './MessageEditor.vue'
@@ -52,7 +54,7 @@ const formatDate = (dateStr?: string) => dateTime(dateStr, locale.value)
     <!-- Reply to the thread's root message, and edit it when it is mine -->
     <div class="absolute right-2 top-2 hidden items-center gap-1 group-hover:flex group-focus-within:flex">
       <button
-        v-if="actions.isOwn(root as Message) && !root.poll && editingId !== root.id"
+        v-if="actions.isOwn(root as Message) && !hasFixedText(root as Message) && editingId !== root.id"
         type="button"
         data-testid="root-edit"
         @click.stop="actions.startEdit(root as Message)"
@@ -109,6 +111,7 @@ const formatDate = (dateStr?: string) => dateTime(dateStr, locale.value)
       @save="actions.saveEdit(root as Message)"
       @cancel="actions.cancelEdit()"
     />
+    <RoundCard v-else-if="root.round" :msg="root as Message" />
     <MarkdownContent v-else-if="root.content" :content="root.content" :mention-roles="root.mention_roles ?? []" />
     <p v-else-if="isRemovedMessage(root)" data-testid="message-removed" class="text-sm italic text-mnema-tertiary">{{ $t('chat.messageRemoved') }}</p>
     <MessageEmbeds :embeds="root.embeds ?? []" :author="root.display_name || root.username || ''" :author-id="root.user_id ?? ''" :channel-id="root.channel_id ?? ''" />

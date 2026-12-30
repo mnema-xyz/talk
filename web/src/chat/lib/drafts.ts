@@ -1,5 +1,6 @@
 import { shallowRef } from 'vue'
 import { clampChars } from '../../shared/lib/textLength'
+import { forgetChoices } from './roundMemory'
 import { clearOtherAccountsOutbox } from '../../stores/chat/outboxStorage'
 
 // Unsent composer text per channel and thread, kept in this browser only
@@ -312,6 +313,7 @@ export function beginDraftSession(uid: string) {
     // Storage blocked: nothing was kept.
   }
   clearOtherAccountsOutbox(uid)
+  forgetChoices(uid)
   if (state.value.uid !== null && state.value.uid !== uid) state.value = { uid: null, items: {} }
 }
 
@@ -355,5 +357,6 @@ export function clearAllDrafts() {
   } catch {
     // Storage blocked: nothing was kept.
   }
+  forgetChoices()
   if (hadSession) announceEnd()
 }

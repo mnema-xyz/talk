@@ -11,6 +11,7 @@ import { activityOfUser, closeUserProfile, fetchMembers, insertMention, openUser
 import { installActivityListeners, setMyPresence, setStatusText } from './chat/presence'
 import { fetchMessages, goToMessage, jumpToLatest, jumpToMessage, loadNewer, loadOlder, showToast } from './chat/messageWindow'
 import { createPoll, endPoll, fetchPoll, votePoll } from './chat/polls'
+import { roundActions } from './chat/rounds'
 import { deleteMessage, editMessage, sendMessage, setPinned, toggleReaction, uploadMedia } from './chat/messageActions'
 import { fetchFollowedThreads, setThreadFollow } from './chat/threadFollow'
 import { closeThread, openThread, sendThreadReply, uploadThreadMedia } from './chat/threads'
@@ -92,7 +93,7 @@ function exposedState(cs: ChatState) {
 function exposedActions(cx: Cx) {
   const bind = <A extends unknown[], R>(fn: (cx: Cx, ...args: A) => R) => (...args: A): R => fn(cx, ...args)
   return {
-    ...dmActions(cx),
+    ...dmActions(cx), ...roundActions(cx),
     resetCommunityState: bind(resetCommunityState),
     retryNow: bind(retryNow),
     renewConnection: bind(renewConnection),

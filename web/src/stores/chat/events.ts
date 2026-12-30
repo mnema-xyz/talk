@@ -35,6 +35,7 @@ import { playMessageSoundFor } from './messageSound'
 import { applyChannelCounts, countedByAnswer, fetchReadState, isReadingActiveChannel, noteCounted, noteReadStateCleared } from './readState'
 import { notificationLevel, refreshNotifications } from './notifySettings'
 import { applyPoll } from './polls'
+import { applyRound } from './rounds'
 import { onPinnedMaybeDeleted, onPinsChanged } from './pins'
 import { onTalkLeader } from './talks'
 import { closeThread } from './threads'
@@ -326,7 +327,7 @@ const HANDLERS: Handlers = {
   poll_update: (cx, p) => { if (p?.message_id) applyPoll(cx, p.message_id, p.poll) },
   // The text of a voice message: the page shows none yet ("Show text" is not built).
   voice_text: () => {},
-  round_update: (cx, p) => { if (p?.message_id) applyToMessage(cx, p.message_id, m => { m.round = p.round }) },
+  round_update: (cx, p) => { if (p?.message_id) applyRound(cx, p.message_id, p.round) },
   interaction_response: onInteractionResponse,
   interaction_modal: ({ cs }, p) => {
     if (!p?.channel_id) return

@@ -2926,6 +2926,26 @@
     "dismiss": "Ausblenden",
     "builtinLabel": "Eingebaut",
     "builtin": {
+      "whosin": {
+        "description": "Frag, wer dabei ist",
+        "options": {
+          "text": "Was ihr vorhabt",
+          "start": "Wann es losgeht",
+          "needed": "Wie viele Leute du noch brauchst",
+          "talk": "In welchem Talk"
+        },
+        "choices": {
+          "start": {
+            "now": "Jetzt",
+            "30m": "In 30 Minuten",
+            "1h": "In 1 Stunde",
+            "2h": "In 2 Stunden",
+            "3h": "In 3 Stunden",
+            "6h": "In 6 Stunden",
+            "24h": "In 24 Stunden"
+          }
+        }
+      },
       "msg": {
         "description": "Schicke eine Direktnachricht",
         "options": {
@@ -3084,6 +3104,96 @@
     "submitVote": "Abstimmen",
     "youVotedAnonymous": "Du hast abgestimmt. Stimmen in einer anonymen Umfrage lassen sich nicht ändern.",
     "canChange": "Du kannst deine Stimme ändern, bis die Umfrage endet."
+  },
+  "round": {
+    "title": "Wer ist dabei?",
+    "plan": "Was habt ihr vor?",
+    "planPlaceholder": "Zum Beispiel: Among Us?",
+    "when": "Wann?",
+    "now": "Jetzt",
+    "in1h": "In 1 Stunde",
+    "other": "Andere Zeit",
+    "otherLabel": "Tag und Uhrzeit",
+    "need": {
+      "one": "Ich brauche noch {count} Person",
+      "other": "Ich brauche noch {count} Leute"
+    },
+    "fewer": "Eine Person weniger",
+    "more": "Eine Person mehr",
+    "talk": "In welchem Talk?",
+    "noTalk": "Kein bestimmter Talk",
+    "ask": "Fragen",
+    "again": "Wie letztes Mal",
+    "people": {
+      "one": "{count} Person",
+      "other": "{count} Leute"
+    },
+    "askAgain": "Fragen: {summary}",
+    "waiting": "Deine Frage geht gleich raus: „{text}“",
+    "undoAsk": "Rückgängig: Die Frage geht nicht raus",
+    "slept": "Deine Frage ging nicht raus, weil die Seite im Hintergrund angehalten wurde. Frag noch einmal.",
+    "askFailed": "Deine Frage ging nicht raus. Versuche es noch einmal.",
+    "failed": "Das hat nicht geklappt. Versuche es noch einmal.",
+    "problem": {
+      "text": "Schreib, was ihr vorhabt.",
+      "time": "Wähle einen Zeitpunkt von jetzt bis in 7 Tagen.",
+      "skipped": "Diese Uhrzeit gibt es an dem Tag nicht, weil die Uhr vorgestellt wird. Wähle eine andere."
+    },
+    "count": "{in} von {needed} dabei",
+    "countMore": "{count} dabei",
+    "nobody": "Bisher ist niemand dabei.",
+    "missing": {
+      "one": "Es fehlt noch {count}. Trotzdem starten?",
+      "other": "Es fehlen noch {count}. Trotzdem starten?"
+    },
+    "enough": "Ihr seid genug. {start}",
+    "starts": {
+      "minute": {
+        "one": "In {count} Minute geht es los.",
+        "other": "In {count} Minuten geht es los."
+      },
+      "hour": {
+        "one": "In {count} Stunde geht es los.",
+        "other": "In {count} Stunden geht es los."
+      },
+      "day": {
+        "one": "In {count} Tag geht es los.",
+        "other": "In {count} Tagen geht es los."
+      },
+      "now": "Es geht los.",
+      "started": "Es hat schon angefangen."
+    },
+    "tooFew": "Diesmal waren es zu wenige ({in} von {needed}).",
+    "calledOff": "{name} hat die Runde abgesagt.",
+    "calledOffByMe": "Du hast die Runde abgesagt.",
+    "over": {
+      "one": "Vorbei. {count} von {needed} war dabei.",
+      "other": "Vorbei. {count} von {needed} waren dabei."
+    },
+    "overMore": "Vorbei. {count} waren dabei.",
+    "sayIn": "Bin dabei",
+    "sayOut": "Doch nicht",
+    "goAhead": "Trotzdem starten",
+    "callOff": "Runde absagen",
+    "join": "Talk beitreten",
+    "cannotAnswer": "In diesem Kanal kannst du nicht zusagen.",
+    "askedBy": "Gefragt hat {name}.",
+    "whoIsIn": "Dabei: {names}.",
+    "others": {
+      "one": "{count} weitere Person",
+      "other": "{count} weitere"
+    },
+    "callOffTitle": "Runde absagen?",
+    "callOffFinal": "Das lässt sich nicht rückgängig machen.",
+    "told": {
+      "one": "{names} hat zugesagt und bekommt Bescheid.",
+      "other": "{names} haben zugesagt und bekommen Bescheid."
+    },
+    "nobodyTold": "Bisher hat niemand zugesagt.",
+    "deleteEnds": "Damit ist die Runde abgesagt.",
+    "deleteNote": "Sagst du sie nur ab, bleibt die Nachricht im Chat stehen.",
+    "deleteAnyway": "Trotzdem löschen",
+    "keep": "Behalten"
   },
   "mention": {
     "title": "Erwähnen",

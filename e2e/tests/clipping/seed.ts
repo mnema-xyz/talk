@@ -28,6 +28,8 @@ export interface World {
   blockedId: string
   imageMessageText: string
   lastMessageText: string
+  /** The server serves "Who's in?", and the chat has some. */
+  rounds: boolean
 }
 
 export const LONG_WORD = 'Pneumonoultramicroscopicsilicovolcanoconiosis'.repeat(3)
@@ -155,6 +157,26 @@ async function seedChat(admin: Page, member: Page, memberName: string, suffix: s
   return { chat, first, imageMessageText }
 }
 
+export const ROUND_TEXT = 'Who plays the long one tonight?'
+
+/** "Who's in?" in the states with the longest texts, where the server serves it. */
+async function seedRounds(admin: Page, member: Page, channelId: string, talkId: string): Promise<boolean> {
+  const health = (await apiFetch(admin, 'GET', '/api/health')).json as { features?: string[] }
+  if (!health.features?.includes('messages.rounds')) return false
+  const ask = async (page: Page, text: string, needed: number, inMs: number) => responseString(await ok(page, 'POST', `/api/channels/${channelId}/rounds`, {
+    text, needed, start_time: new Date(Date.now() + inMs).toISOString(), talk_id: talkId,
+  }), 'id')
+  const path = (id: string, what: string) => `/api/channels/${channelId}/messages/${id}/round/${what}`
+  const off = await ask(member, `Called off ${LONG_WORD}`, 50, 6 * 86_400_000)
+  await ok(member, 'POST', path(off, 'cancel'))
+  const enough = await ask(member, 'Enough people are in', 1, 3 * 3_600_000)
+  await ok(admin, 'PUT', path(enough, 'answer'), { in: true })
+  // Starts within 15 minutes: the Owner, who asked, can go ahead or call it off.
+  const soon = await ask(admin, `${ROUND_TEXT} ${'and one more round '.repeat(6)}`, 3, 10 * 60_000)
+  await ok(member, 'PUT', path(soon, 'answer'), { in: true })
+  return true
+}
+
 async function seedEmbed(admin: Page, channelId: string) {
   const hook = await ok(admin, 'POST', `/api/admin/channels/${channelId}/webhooks`, { name: 'Release pipeline with a long name' })
   const sent = await admin.request.post(responseString(hook, 'url'), {
@@ -261,13 +283,14 @@ export async function seedWorld(browser: Browser, baseURL: string, outputDir: st
   await ok(member.page, 'POST', `/api/messages/${source}/forward`, { channel_id: chat.id, comment: `Forwarded with a comment ${'that is long '.repeat(5)}` })
   await post(other.page, chat.id, 'A message from a blocked member')
   await ok(admin, 'PUT', `/api/me/blocks/${other.id}`)
+  const elsewhere = await seedElsewhere(admin, member.page, other.id, adminId, suffix, run)
+  const rounds = await seedRounds(admin, member.page, chat.id, elsewhere.talk.id)
   const lastMessageText = `The last message ${suffix}`
   const last = await post(admin, chat.id, lastMessageText)
   await ok(admin, 'PUT', `/api/me/saved/${last}`)
   await ok(admin, 'POST', '/api/me/reminders', { message_id: last, remind_at: new Date(Date.now() + 86_400_000).toISOString() })
-  const elsewhere = await seedElsewhere(admin, member.page, other.id, adminId, suffix, run)
   writeFileSync(runMembersPath(key, outputDir), JSON.stringify({ ...run, groupDmId: elsewhere.groupDmId }))
-  const world: World = { suffix, chat, ...elsewhere, member: { id: member.id, username: `clip_member_${name}`, password }, blockedId: other.id, imageMessageText, lastMessageText }
+  const world: World = { suffix, chat, ...elsewhere, member: { id: member.id, username: `clip_member_${name}`, password }, blockedId: other.id, imageMessageText, lastMessageText, rounds }
   for (const ctx of [member.ctx, other.ctx, admin.context()]) await ctx.close()
   writeFileSync(cache, JSON.stringify(world))
   return world

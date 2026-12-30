@@ -18,6 +18,8 @@ import ReactionPalette from '../../shared/components/ReactionPalette.vue'
 import MessageAttachments from './MessageAttachments.vue'
 import MessageEmbeds from './MessageEmbeds.vue'
 import PollCard from './PollCard.vue'
+import RoundCard from './RoundCard.vue'
+import { hasFixedText } from '../lib/messageEditable'
 import BotMessageComponents from './BotMessageComponents.vue'
 import BotBadge from '../../shared/components/BotBadge.vue'
 import MessageEditor from './MessageEditor.vue'
@@ -148,7 +150,7 @@ defineExpose({ el: row })
 
       <!-- Edit Message (if author) -->
       <button
-        v-if="isOwn && !msg.poll"
+        v-if="isOwn && !hasFixedText(msg)"
         type="button"
         @click.stop="emit('edit')"
         class="btn btn-icon btn-sm max-md:flex max-md:h-11 max-md:w-11 max-md:items-center max-md:justify-center hover:text-mnema-accent"
@@ -230,6 +232,9 @@ defineExpose({ el: row })
         @cancel="emit('cancel-edit')"
         @navigate="(step, e) => emit('edit-step', step, e)"
       />
+
+      <!-- "Who's in?": the text is its question -->
+      <RoundCard v-else-if="msg.round" :msg="msg" />
 
       <!-- Markdown Message Content -->
       <MarkdownContent v-else-if="msg.content" :content="msg.content" :mention-roles="msg.mention_roles ?? []" />

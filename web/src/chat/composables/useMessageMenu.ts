@@ -19,6 +19,7 @@ import { toggleSavedMessage } from '../lib/savedActions'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { moderateMessages } from '../lib/messageModeration'
 import { previewText } from '../lib/replies'
+import { hasFixedText } from '../lib/messageEditable'
 import { shortcodesForEditing } from '../../shared/lib/customEmoji'
 import { t } from '../../i18n'
 import { caughtErrorMessage } from '../../shared/lib/api'
@@ -74,7 +75,7 @@ function basicItems(msg: Message, { actions, reply, copy }: MenuDeps): ContextMe
     { label: t('chat.addReaction'), icon: SmilePlus, action: () => { actions.pickerId.value = msg.id } },
     { label: t('chat.replyInThread'), icon: MessageSquare, action: () => chatStore.openThread(msg) }
   ]
-  if (actions.isOwn(msg) && !msg.poll) {
+  if (actions.isOwn(msg) && !hasFixedText(msg)) {
     items.push({ label: t('chat.edit'), icon: Pencil, shortcut: 'e', action: () => actions.startEdit(msg) })
   }
   items.push({ type: 'separator' })

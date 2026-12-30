@@ -1,5 +1,5 @@
 import { requireValue } from '../../test-fixtures.fixture'
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import ConfirmDialog from './ConfirmDialog.vue'
@@ -13,6 +13,39 @@ afterEach(() => {
 })
 
 const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].filter(b => !b.hasAttribute('data-dialog-close'))
+
+describe('another way out', () => {
+  const ask = async (run: () => void) => {
+    wrapper = mount(ConfirmDialog, { attachTo: document.body })
+    const answer = confirm({ title: 'Delete?', body: 'It goes.', note: 'Or only call it off.', confirmLabel: 'Delete anyway', cancelLabel: 'Keep', danger: true, alternative: { label: 'Call it off', run } })
+    await nextTick()
+    await nextTick()
+    return answer
+  }
+  const press = (at: number) => { const all = buttons(); requireValue(all[at]).click(); return all }
+
+  it('runs instead: the answer is no, and Keep holds the focus', async () => {
+    const run = vi.fn<() => void>()
+    const answer = ask(run)
+    await nextTick(); await nextTick(); await nextTick()
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('Or only call it off.')
+    expect(buttons().map(b => b.textContent?.trim())).toEqual(['Call it off', 'Delete anyway', 'Keep'])
+    expect(document.activeElement).toBe(buttons()[2])
+    press(0)
+    expect(await answer).toBe(false)
+    expect(run).toHaveBeenCalledOnce()
+    expect(pendingConfirm.value).toBeNull()
+  })
+
+  it.each([[1, true], [2, false]])('does not run for button %i', async (at, expected) => {
+    const run = vi.fn<() => void>()
+    const answer = ask(run)
+    await nextTick(); await nextTick()
+    press(at)
+    expect(await answer).toBe(expected)
+    expect(run).not.toHaveBeenCalled()
+  })
+})
 
 describe('confirm() + ConfirmDialog', () => {
   it('cancels an old destructive approval and removes its excerpt before another host mounts', async () => {

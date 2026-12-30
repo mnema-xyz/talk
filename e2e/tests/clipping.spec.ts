@@ -167,7 +167,7 @@ for (const combo of FULL ? fullMatrix() : smokeMatrix()) {
     // A scene whose control is missing fails within this instead of holding the run until the test timeout.
     page.setDefaultTimeout(10_000)
     const socket = await routeSocket(page)
-    const scenes = allScenes().filter(s => FULL || s.smoke)
+    const scenes = allScenes().filter(s => (FULL || s.smoke) && (s.needs?.(world) ?? true))
     const context: SceneContext = {
       page, world, combo, socket,
       t: (key, params) => translate(combo.locale, key, params),

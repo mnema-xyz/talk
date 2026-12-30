@@ -24,6 +24,7 @@ import { fetchNotificationSettings } from './notifySettings'
 import { fetchFollowedThreads } from './threadFollow'
 import { loadNotifyPreview } from '../../shared/lib/notifyPreview'
 import { openThread } from './threads'
+import { refreshRounds } from './rounds'
 import { outboxReconnected, restoreOutbox } from './outbox'
 
 // Refresh after every socket opens, including the first one: the initial
@@ -56,7 +57,8 @@ function resyncState(cx: Cx) {
   void useSavedStore().refresh()
   void loadNotifyPreview()
   const channel = cs.activeChannel.value
-  if (channel && channel.type === 'text' && !cs.hasMoreAfter.value) void refreshLatest(cx, channel.id)
+  const refreshed = channel && channel.type === 'text' && !cs.hasMoreAfter.value ? refreshLatest(cx, channel.id) : undefined
+  if (cs.reconnectCount.value > 0) void refreshRounds(cx, refreshed)
   if (cs.activeThread.value) openThread(cx, cs.activeThread.value)
   // Messages written while the link was down go out now, in order.
   outboxReconnected(cx)

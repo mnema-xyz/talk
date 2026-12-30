@@ -2926,6 +2926,26 @@
     "dismiss": "Dismiss",
     "builtinLabel": "Built-in",
     "builtin": {
+      "whosin": {
+        "description": "Ask who’s in",
+        "options": {
+          "text": "What’s the plan?",
+          "start": "When it starts",
+          "needed": "How many more people you need",
+          "talk": "The Talk it happens in"
+        },
+        "choices": {
+          "start": {
+            "now": "Now",
+            "30m": "In 30 minutes",
+            "1h": "In 1 hour",
+            "2h": "In 2 hours",
+            "3h": "In 3 hours",
+            "6h": "In 6 hours",
+            "24h": "In 24 hours"
+          }
+        }
+      },
       "msg": {
         "description": "Send a direct message",
         "options": {
@@ -3084,6 +3104,96 @@
     "submitVote": "Vote",
     "youVotedAnonymous": "You voted. Votes in an anonymous poll can’t be changed.",
     "canChange": "You can change your vote until the poll ends."
+  },
+  "round": {
+    "title": "Who’s in?",
+    "plan": "What’s the plan?",
+    "planPlaceholder": "For example: Among Us?",
+    "when": "When?",
+    "now": "Now",
+    "in1h": "In 1 hour",
+    "other": "Other time",
+    "otherLabel": "Day and time",
+    "need": {
+      "one": "I need {count} more person",
+      "other": "I need {count} more people"
+    },
+    "fewer": "One person fewer",
+    "more": "One person more",
+    "talk": "In which Talk?",
+    "noTalk": "No particular Talk",
+    "ask": "Ask",
+    "again": "Like last time",
+    "people": {
+      "one": "{count} person",
+      "other": "{count} people"
+    },
+    "askAgain": "Ask: {summary}",
+    "waiting": "Your question goes out in a moment: “{text}”",
+    "undoAsk": "Undo: don’t send the question",
+    "slept": "Your question didn’t go out because the page was paused in the background. Ask again.",
+    "askFailed": "Your question didn’t go out. Try again.",
+    "failed": "That didn’t work. Try again.",
+    "problem": {
+      "text": "Say what the plan is.",
+      "time": "Pick a time between now and 7 days from now.",
+      "skipped": "That time doesn’t exist on that day because the clocks go forward. Pick another one."
+    },
+    "count": "{in} of {needed} in",
+    "countMore": "{count} in",
+    "nobody": "Nobody is in yet.",
+    "missing": {
+      "one": "{count} is missing. Go ahead anyway?",
+      "other": "{count} are missing. Go ahead anyway?"
+    },
+    "enough": "That’s enough people. {start}",
+    "starts": {
+      "minute": {
+        "one": "It starts in {count} minute.",
+        "other": "It starts in {count} minutes."
+      },
+      "hour": {
+        "one": "It starts in {count} hour.",
+        "other": "It starts in {count} hours."
+      },
+      "day": {
+        "one": "It starts in {count} day.",
+        "other": "It starts in {count} days."
+      },
+      "now": "It’s starting now.",
+      "started": "It has already started."
+    },
+    "tooFew": "Not enough people this time ({in} of {needed}).",
+    "calledOff": "{name} called it off.",
+    "calledOffByMe": "You called it off.",
+    "over": {
+      "one": "Over. {count} of {needed} was in.",
+      "other": "Over. {count} of {needed} were in."
+    },
+    "overMore": "Over. {count} were in.",
+    "sayIn": "I’m in",
+    "sayOut": "Not after all",
+    "goAhead": "Go ahead",
+    "callOff": "Call it off",
+    "join": "Join the Talk",
+    "cannotAnswer": "You can’t say you’re in here.",
+    "askedBy": "{name} asked.",
+    "whoIsIn": "In: {names}.",
+    "others": {
+      "one": "{count} other",
+      "other": "{count} others"
+    },
+    "callOffTitle": "Call it off?",
+    "callOffFinal": "This can’t be undone.",
+    "told": {
+      "one": "{names} is in and will be told.",
+      "other": "{names} are in and will be told."
+    },
+    "nobodyTold": "Nobody is in yet.",
+    "deleteEnds": "That calls it off.",
+    "deleteNote": "If you only call it off, the message stays in the chat.",
+    "deleteAnyway": "Delete anyway",
+    "keep": "Keep"
   },
   "mention": {
     "title": "Mention",

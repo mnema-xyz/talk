@@ -4,7 +4,7 @@ import type { PropType } from 'vue'
 import type { DraftReply } from '../lib/drafts'
 import type { ContextMenuItem } from '../../shared/components/menuTypes'
 import { computed, ref } from 'vue'
-import { ArrowUp, ChartNoAxesColumn, ChevronDown, CalendarClock, Paperclip } from '@lucide/vue'
+import { ArrowUp, ChartNoAxesColumn, ChevronDown, CalendarClock, Paperclip, Users } from '@lucide/vue'
 import { useChatStore } from '../../stores/chat'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { usePermissionsStore } from '../../stores/permissions'
@@ -22,6 +22,10 @@ import SlashCommandBar from './SlashCommandBar.vue'
 import PollDialog from './PollDialog.vue'
 import LifetimeButton from './LifetimeButton.vue'
 import ComposerLeadTools from './ComposerLeadTools.vue'
+import RoundForm from './RoundForm.vue'
+import RoundSheet from './RoundSheet.vue'
+import RoundWaiting from './RoundWaiting.vue'
+import { useRoundAsk } from '../composables/useRoundAsk'
 import { useLifetimeStore } from '../../stores/lifetime'
 import { lifetimeLabel } from '../../shared/lib/lifetime'
 import { useCompactLayout } from '../../shared/composables/useCompactLayout'
@@ -68,7 +72,8 @@ const { multiline } = useAutoGrow(textAreaEl, text)
 const tray = useAttachmentTray(() => (chatStore.activeChannel ? { slot: chatStore.activeChannel.id, channelId: chatStore.activeChannel.id } : null))
 const { attachFiles, onPaste, onPick } = useComposerFiles({ add: tray.add, canAttach: () => props.canAttach, busy: () => props.sending })
 const pollOpen = ref(false)
-const slash = useSlashCommands(text, () => chatStore.activeChannel?.id, () => { pollOpen.value = true })
+const rounds = useRoundAsk({ channel: () => chatStore.activeChannel, canSend: () => props.canSend, onAsked: () => emit('posted') })
+const slash = useSlashCommands(text, () => chatStore.activeChannel?.id, command => { if (command.name === 'whosin') rounds.openForm(); else pollOpen.value = true })
 // "Send later" sits in a small menu next to the send button.
 const laterButton = ref<HTMLElement | null>(null)
 const laterMenuOpen = ref(false)
@@ -93,6 +98,7 @@ const canScheduleLater = computed(() => !!messageText(text.value) && !tray.count
 // share the one "+" button instead of three buttons of their own.
 const { isCompact } = useCompactLayout()
 const plusItems = computed<ContextMenuItem[]>(() => [
+  ...(rounds.offered.value ? [{ label: t('round.title'), icon: Users, disabled: props.sending, action: rounds.openForm }] : []),
   ...(props.canAttach ? [{ label: t('chat.upload'), icon: Paperclip, disabled: props.sending, action: () => fileInput.value?.click() }] : []),
   ...(props.canSend ? [{ label: t('poll.create'), icon: ChartNoAxesColumn, disabled: props.sending, action: () => { pollOpen.value = true } }] : []),
   ...(laterEnabled.value ? [{ ...laterItem.value, disabled: !canScheduleLater.value || props.sending }] : [])
@@ -106,7 +112,8 @@ const hasPlus = computed(() => (isCompact.value ? plusItems.value.length > 0 : p
 // "+" and poll then follow the field in the DOM too.
 const row = ref<HTMLElement | null>(null)
 const fieldFirst = useFieldFirst(row, textAreaEl)
-const leadTools = computed(() => ({ hasPlus: hasPlus.value, compact: isCompact.value, canSend: props.canSend, sending: props.sending, uploadLabel: uploadLabel.value, plusItems: plusItems.value }))
+const leadTools = computed(() => ({ hasPlus: hasPlus.value, compact: isCompact.value, canSend: props.canSend, sending: props.sending, uploadLabel: uploadLabel.value, plusItems: plusItems.value, rounds: rounds.offered.value, roundOpen: rounds.formOpen.value, roundAgain: rounds.again.value }))
+const toggleRound = () => (rounds.formOpen.value ? rounds.closeForm() : rounds.openForm())
 defineExpose({ textArea: textAreaEl, tray, attachFiles, focus: () => textAreaEl.value?.focus() })
 
 function handleComposerInput() {
@@ -131,6 +138,7 @@ function handleKeyDown(e: KeyboardEvent) {
       @cancel="slash.cancel(); textAreaEl?.focus()"
     />
     <ReplyComposerBar v-if="replyingTo" :target="replyingTo" @cancel="emit('cancel-reply')" />
+    <RoundWaiting v-if="rounds.waiting.value" :choice="rounds.waiting.value.choice" @undo="rounds.undoAsk" />
     <AttachmentTray :items="tray.items.value" @remove="tray.remove" @retry="tray.retry" @view="tray.view" />
     <div
       ref="row"
@@ -171,7 +179,7 @@ function handleKeyDown(e: KeyboardEvent) {
       />
 
       <!-- File and poll, in front of the field on one row -->
-      <ComposerLeadTools v-if="!fieldFirst" v-bind="leadTools" @upload="fileInput?.click()" @poll="pollOpen = true" />
+      <ComposerLeadTools v-if="!fieldFirst" v-bind="leadTools" @upload="fileInput?.click()" @poll="pollOpen = true" @round="toggleRound" @round-again="rounds.askAgain" />
 
       <!-- Text Input -->
       <textarea
@@ -197,7 +205,7 @@ function handleKeyDown(e: KeyboardEvent) {
       ></textarea>
 
       <!-- File and poll, after the field when it has a row of its own -->
-      <ComposerLeadTools v-if="fieldFirst" v-bind="leadTools" @upload="fileInput?.click()" @poll="pollOpen = true" />
+      <ComposerLeadTools v-if="fieldFirst" v-bind="leadTools" @upload="fileInput?.click()" @poll="pollOpen = true" @round="toggleRound" @round-again="rounds.askAgain" />
 
       <MarkdownHelp :disabled="!canSend" @insert="assist.insertText" />
 
@@ -241,6 +249,10 @@ function handleKeyDown(e: KeyboardEvent) {
       @posted="emit('posted')"
       @close="pollOpen = false; textAreaEl?.focus()"
     />
+
+    <RoundSheet v-if="rounds.formOpen.value" :anchor="row" @close="rounds.closeForm">
+      <RoundForm v-model:draft="rounds.draft" :talks="rounds.talks.value" :busy="rounds.busy.value" :error="rounds.error.value" @ask="rounds.submit" />
+    </RoundSheet>
 
     <!-- What a lifetime does and does not do: the whole line, wrapping on a narrow screen -->
     <p v-if="lifetime" class="px-1 pt-1 text-xs text-mnema-tertiary" data-testid="lifetime-help">{{ $t('lifetime.help', { time: lifetimeLabel(lifetime) }) }}</p>

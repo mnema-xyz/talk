@@ -184,3 +184,34 @@ describe('the notices of an account', () => {
     expect(store.unread).toBe(1)
   })
 })
+
+describe('a notice about a "Who\'s in?"', () => {
+  const about = { kind: 'round_ready', actor_name: '', read: true }
+
+  it('leads to its card, and closes the list', async () => {
+    http.api.mockResolvedValue(listed(notice({ ...about, channel_id: fixtureId(2), message_id: fixtureId(3) })))
+    const w = sidebar()
+    await useSystemNoticesStore().load()
+    await flushPromises()
+    const go = vi.spyOn(useChatStore(), 'goToMessage').mockImplementation(() => undefined)
+    await w.get('[data-testid="system-notices-row"]').trigger('click')
+    await flushPromises()
+    const open = document.querySelector<HTMLButtonElement>('[data-testid="system-notice-open"]')
+    expect(open?.textContent.trim()).toBe('Go to message')
+    open?.click()
+    await flushPromises()
+    expect(go).toHaveBeenCalledWith({ id: fixtureId(3), channel_id: fixtureId(2) })
+    expect(document.querySelector('[data-testid="system-notices"]')).toBeNull()
+  })
+
+  it('leads nowhere once the message is gone', async () => {
+    http.api.mockResolvedValue(listed(notice(about)))
+    const w = sidebar()
+    await useSystemNoticesStore().load()
+    await flushPromises()
+    await w.get('[data-testid="system-notices-row"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-testid="system-notice"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="system-notice-open"]')).toBeNull()
+  })
+})
