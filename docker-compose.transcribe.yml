@@ -57,6 +57,11 @@ services:
       - mnema-transcribe
 
   app:
+    environment:
+      # Where the app reaches the program, and the token both hold. Text is
+      # offered only with both, and only while voice messages are on.
+      - TRANSCRIBE_URL=${TRANSCRIBE_URL:-http://mnema-transcriber:8080}
+      - TRANSCRIBE_TOKEN=${TRANSCRIBE_TOKEN:-}
     networks:
       - mnema-transcribe
 

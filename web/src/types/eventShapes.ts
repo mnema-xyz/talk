@@ -279,6 +279,9 @@ export type WireVoiceLeave = { action: 'leave'; channel_id: string; user_id: str
 /** voice_state_update, as the server's ws.VoiceJoin writes it. */
 export type WsVoiceJoin = { action: 'join'; channel_id: string; started_at: string; user: { id: string; username: string; is_guest?: boolean; display_name: string; bio: string; role: 'admin' | 'user'; avatar_url?: string; banner_url?: string; taken_in_by?: AuthTakenInBy; invited?: AuthGuestInvite; status_text: string; status_expires_at?: string; presence?: 'online' | 'away' | 'dnd' | 'focus'; voice_seconds?: number; message_count?: number; rules_pending?: boolean; locale: string; created_at: string; joined_at: string; muted: boolean; deafened: boolean; talk_power?: boolean; hand_raised_at?: string } }
 
+/** voice_text, as the server's wire.VoiceText writes it. */
+export type WireVoiceText = { channel_id: string; message_id: string; media_id: string; state: 'done' | 'none' | 'later'; text?: string }
+
 /** webrtc_candidate, as the server's ws.WebrtcCandidate writes it. */
 export type WsWebrtcCandidate = { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null; usernameFragment: string | null }
 
@@ -375,6 +378,7 @@ export interface ServerEventShapes {
   voice_snapshot: WsVoiceSnapshot
   voice_speaking: WireVoiceSpeaking
   voice_state_update: WireVoiceLeave | WsVoiceJoin
+  voice_text: WireVoiceText
   webrtc_candidate: WsWebrtcCandidate
   webrtc_kept: WireWebrtcKept
   webrtc_media_state: WireMediaState

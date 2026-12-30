@@ -30,6 +30,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/sfu"
 	"github.com/mnema-xyz/talk/v4/internal/turnrelay"
 	"github.com/mnema-xyz/talk/v4/internal/update"
+	"github.com/mnema-xyz/talk/v4/internal/voicetext"
 	"github.com/mnema-xyz/talk/v4/internal/webhook"
 	"github.com/mnema-xyz/talk/v4/internal/ws"
 )
@@ -67,6 +68,8 @@ type Deps struct {
 	// the five second window that merges a burst of messages into one push.
 	PushClient push.HTTPClient
 	PushBurst  time.Duration
+	// VoiceText replaces the waits of the voice text worker (tests).
+	VoiceText voicetext.Timing
 	// WebIndex replaces the built app shell that gets link preview tags
 	// (tests, where the web app is not built); nil uses the embedded one.
 	WebIndex []byte
@@ -110,6 +113,8 @@ type Router struct {
 	// recount sends read-state counts after deletes and edits; Close waits
 	// for its worker to stop (it starts nothing once the context ended).
 	recount *readstate.Recounter
+	// voiceText works the queue of voice texts; Close waits for it.
+	voiceText *voicetext.Service
 }
 
 // Close stops background work and closes the hub's upgraded WebSockets.
@@ -126,6 +131,9 @@ func (r *Router) Close() {
 	if r.outgoing != nil {
 		// Attempts in flight finish and the queue stays in the database.
 		r.outgoing.Wait(webhookStopWait)
+	}
+	if !r.voiceText.Wait(jobsStopWait) {
+		slog.Warn("voice text worker still running at shutdown")
 	}
 	if !r.recount.Wait(jobsStopWait) {
 		slog.Warn("read state recount still running at shutdown")
@@ -167,10 +175,11 @@ func NewRouter(d Deps) (*Router, error) {
 			core.DetachOutbox(d.DB, c.outgoing)
 			cancel()
 		},
-		outgoing: c.outgoing,
-		recount:  c.recount,
-		accounts: c.authH,
-		guests:   c.guests,
+		outgoing:  c.outgoing,
+		recount:   c.recount,
+		voiceText: c.voiceText,
+		accounts:  c.authH,
+		guests:    c.guests,
 	}, nil
 }
 

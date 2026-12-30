@@ -271,5 +271,8 @@ export const ROWS: readonly SentenceRow[] = [
   ['you cannot share this channel with guests', 'guestLinkNotShareable'],
   ['a voice message has no text', 'voiceNoText'],
   ['not a voice recording', 'voiceNotRecording'],
-  ['peaks must be 64 bytes', 'voicePeaks']
+  ['peaks must be 64 bytes', 'voicePeaks'],
+  ['only the author may remove the text of a voice message', 'voiceTextAuthorOnly'],
+  ['you are already waiting for two texts of voice messages', 'voiceTextWaiting'],
+  ['too many voice messages are waiting for their text, try again later', 'voiceTextQueueFull']
 ]

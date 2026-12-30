@@ -26,7 +26,8 @@ func TestVoiceMessagesMigrationKeepsFilesAndChecksNewOnes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`DROP TABLE voice_texts; ALTER TABLE media DROP COLUMN voice_ms, DROP COLUMN voice_peaks`)
+	exec(`DROP TRIGGER voice_text_goes_with_its_file ON media; DROP FUNCTION voice_text_goes_with_its_file();
+		DROP TABLE voice_texts; ALTER TABLE media DROP COLUMN voice_ms, DROP COLUMN voice_peaks`)
 	insert := `INSERT INTO media (uploader_id, s3_bucket, s3_key, original_filename, mime_type, size_bytes)
 		SELECT id, 'b', gen_random_uuid()::text, 'a', 'audio/mp4', 1 FROM users WHERE username = 'uploader'`
 	exec(`INSERT INTO users (username, display_name, password_hash) VALUES ('uploader', 'u', 'x')`)
@@ -49,5 +50,8 @@ func TestVoiceMessagesMigrationKeepsFilesAndChecksNewOnes(t *testing.T) {
 			t.Errorf("%s was taken", name)
 		}
 		exec(`ROLLBACK TO SAVEPOINT s`)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO voice_texts (media_id, state) SELECT id, 'lost' FROM media LIMIT 1`); err == nil {
+		t.Error("a state nobody works was taken")
 	}
 }

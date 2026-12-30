@@ -148,3 +148,24 @@ func (h *Handler) insertVoice(ctx context.Context, chID uuid.UUID, user *auth.Us
 	}
 	return msgID, nil
 }
+
+// SeenFile is a voice message the caller of a request may see.
+type SeenFile struct{ UploaderID uuid.UUID }
+
+// SeenVoice finds the voice message id for a member who may load it: the same
+// rule as for the file itself. Everything else does not exist.
+func (h *Handler) SeenVoice(r *http.Request, id uuid.UUID) (SeenFile, error) {
+	m, err := h.lookupServed(r, id)
+	if err != nil {
+		return SeenFile{}, err
+	}
+	var voice bool
+	if err := h.DB.QueryRow(r.Context(), `SELECT voice_ms IS NOT NULL FROM media WHERE id = $1`, id).Scan(&voice); err != nil {
+		return SeenFile{}, err
+	}
+	// A file of no channel or no message is nobody's to see here.
+	if !voice || m.channelID == nil || m.messageID == nil {
+		return SeenFile{}, httpx.ErrNotFound("media not found")
+	}
+	return SeenFile{UploaderID: m.uploaderID}, nil
+}

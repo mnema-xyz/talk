@@ -12,6 +12,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/db"
 	"github.com/mnema-xyz/talk/v4/internal/httpx"
 	"github.com/mnema-xyz/talk/v4/internal/talknotice"
+	"github.com/mnema-xyz/talk/v4/internal/voicetext"
 )
 
 // WebClientAPI is the contract number between a web app and this server. A
@@ -235,7 +236,7 @@ func unavailableError(down []string) *httpx.APIError {
 // @Success 200 {object} Health "Healthy."
 // @Failure 503 {object} HealthUnavailable "UNAVAILABLE: a dependency (database, file storage) is not available."
 // @Router /api/health [get]
-func health(hc *healthCheck, version string, names *community.Names) http.HandlerFunc {
+func health(hc *healthCheck, version string, names *community.Names, more ...string) http.HandlerFunc {
 	if version == "" {
 		version = "dev"
 	}
@@ -243,6 +244,9 @@ func health(hc *healthCheck, version string, names *community.Names) http.Handle
 		features := Features
 		if talknotice.IsOpen() {
 			features = append(slices.Clone(Features), "talks.notice")
+		}
+		if len(more) > 0 {
+			features = append(slices.Clone(features), more...)
 		}
 		info := ServerInfo{Version: version, WebClientAPI: WebClientAPI, Features: features}
 		info.PublicURL = names.PublicURL()
@@ -281,5 +285,9 @@ func HealthHandler(deps Deps) http.HandlerFunc {
 	if names == nil && deps.DB != nil {
 		names = community.New(deps.DB, deps.Config.PublicURL)
 	}
-	return health(newHealthCheck(deps.DB, deps.StorageReady, healthCacheTTL), deps.Version, names)
+	var more []string
+	if voiceTextOn(deps) {
+		more = append(more, voicetext.Feature)
+	}
+	return health(newHealthCheck(deps.DB, deps.StorageReady, healthCacheTTL), deps.Version, names, more...)
 }

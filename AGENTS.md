@@ -102,6 +102,7 @@ mnema-talk/
 │   ├── sfu/                 # Pion WebRTC SFU (audio/video/screenshare forwarding); one cohesive package on purpose, not split by file count
 │   ├── update/              # GitHub release check + client for the optional updater sidecar
 │   ├── updaterd/            # The updater sidecar (cmd/updater): verify, pull by digest, tag, restart
+│   ├── voicetext/           # The text of a voice message: POST/DELETE /api/media/{id}/voice-text, the queue in voice_texts and its one worker, the client of that program (messages.voice_text)
 │   ├── transcribe/          # That program: takes one voice message at a time over HTTP, decodes and cuts it, runs the speech model in a process of its own
 │   ├── imageverify/         # cosign signature + SLSA provenance check of a release image
 │   ├── version/             # Build version/revision (ldflags), shared with the web build

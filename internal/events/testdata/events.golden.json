@@ -6,6 +6,7 @@
     "MessageReaction": "message_reaction",
     "PinsChanged": "pins_changed",
     "PollUpdate": "poll_update",
+    "VoiceText": "voice_text",
     "ModerationNotice": "moderation_notice",
     "ChannelsChanged": "channels_changed",
     "ReadState": "read_state",

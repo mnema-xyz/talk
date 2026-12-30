@@ -72,6 +72,7 @@ func messageEvents() []Entry {
 		{Event: (*core.MessageCreate)(nil), Payload: core.Message{}},
 		{Event: (*core.MessageUpdate)(nil), Payload: core.Message{}},
 		{Event: wire.MessageDelete{}},
+		{Event: wire.VoiceText{}},
 		{Event: messages.ReactionResult{}},
 		{Event: messages.PinsChanged{}},
 		{Event: wire.PinRemoved{}},
