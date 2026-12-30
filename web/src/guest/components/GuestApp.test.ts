@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import GuestApp from './GuestApp.vue'
 import { keepVisitInTab } from '../lib/guestTab'
@@ -97,6 +97,9 @@ beforeEach(() => {
 })
 
 describe('GuestApp end-to-end flows and rules', () => {
+  // The page loads the call only when a visit needs it. On a busy computer that takes longer than a test waits for an answer.
+  beforeAll(() => import('../call/guestTalk'), 60_000)
+
   it('asks a new tab before it takes up the visit, and starts anew when told to', async () => {
     sessionStorage.clear()
     const getMe = vi.fn().mockResolvedValueOnce(CHAT_ME).mockResolvedValue(null)
