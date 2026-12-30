@@ -584,7 +584,7 @@ if (wanted('talk') || wanted('phone-talk') || wanted('safety-code') || wanted('o
     await gpage.getByTestId('guest-rules-card').waitFor()
     await gpage.waitForFunction(() => {
       const el = document.querySelector('[data-testid="guest-pow-status"]')
-      return el && !/checking|prüf/i.test(el.textContent || '')
+      return el && !/checking/i.test(el.textContent || '')
     }, { timeout: 20000 })
     await gpage.waitForTimeout(400)
     await shot(gpage, 'guest-door')
