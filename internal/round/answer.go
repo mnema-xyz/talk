@@ -2,13 +2,11 @@ package round
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/mnema-xyz/talk/v4/internal/auth"
-	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
@@ -25,16 +23,8 @@ type Tally struct {
 	In     int
 	Needed int
 	// Announce is true for the one answer that made the round enough for the
-	// first time: whoever gets it tells the others, nobody else ever does.
+	// first time, and so told those who are in.
 	Announce bool
-}
-
-// row is what the round of a request looks like, with its row locked.
-type row struct {
-	id            uuid.UUID
-	asker         uuid.UUID
-	needed        int
-	announced, on bool
 }
 
 // Answer says yes to the round on a message of the channel, or takes the yes
@@ -46,47 +36,40 @@ func (s *Service) Answer(ctx context.Context, user *auth.User, channel, message 
 	if err := requireMember(ctx, s.DB, user.ID); err != nil {
 		return Tally{}, err
 	}
+	snap, err := s.Perms.Snapshot(ctx) // before the transaction: it may need a connection
+	if err != nil {
+		return Tally{}, err
+	}
 	var t Tally
-	err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		r, err := lock(ctx, tx, channel, message)
+	var n news
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		r, on, err := lock(ctx, tx, channel, message)
 		switch {
 		case err != nil:
 			return err
-		case !r.on:
+		case !on:
 			return errOver
 		case r.asker == user.ID:
 			return errOwnRound
 		}
-		t, err = record(ctx, tx, r, user.ID, in)
+		if err := r.record(ctx, tx, user.ID, in); err != nil {
+			return err
+		}
+		t = Tally{In: r.in, Needed: r.needed, Announce: !r.announced && r.in >= r.needed}
+		if t.Announce {
+			n, err = r.claimReady(ctx, tx, snap)
+		}
 		return err
 	})
 	if err != nil {
 		return Tally{}, err
 	}
+	s.tell(ctx, n)
 	return t, nil
 }
 
-// lock reads the round and holds its row until the commit, so the answers of
-// one round are counted one after the other and only one of them finds it
-// newly enough.
-func lock(ctx context.Context, tx pgx.Tx, channel, message uuid.UUID) (row, error) {
-	var r row
-	err := tx.QueryRow(ctx, `
-		SELECT id, created_by, needed, ready_at IS NOT NULL, `+core.RoundOpenSQL+`
-		FROM rounds WHERE message_id = $1 AND channel_id = $2 FOR NO KEY UPDATE`, message, channel).
-		Scan(&r.id, &r.asker, &r.needed, &r.announced, &r.on)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return r, errNotFound
-	}
-	if err != nil {
-		return r, fmt.Errorf("load round: %w", err)
-	}
-	return r, nil
-}
-
-// record stores the answer, counts anew and claims the announcement.
-func record(ctx context.Context, tx pgx.Tx, r row, user uuid.UUID, in bool) (Tally, error) {
-	t := Tally{Needed: r.needed}
+// record stores the answer and counts anew.
+func (r *row) record(ctx context.Context, tx pgx.Tx, user uuid.UUID, in bool) error {
 	var err error
 	if in {
 		_, err = tx.Exec(ctx, `INSERT INTO round_answers (round_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, r.id, user)
@@ -94,21 +77,14 @@ func record(ctx context.Context, tx pgx.Tx, r row, user uuid.UUID, in bool) (Tal
 		_, err = tx.Exec(ctx, `DELETE FROM round_answers WHERE round_id = $1 AND user_id = $2`, r.id, user)
 	}
 	if err != nil {
-		return t, fmt.Errorf("store round answer: %w", err)
+		return fmt.Errorf("store round answer: %w", err)
 	}
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM round_answers WHERE round_id = $1`, r.id).Scan(&t.In); err != nil {
-		return t, fmt.Errorf("count round answers: %w", err)
+	if err := r.count(ctx, tx); err != nil {
+		return err
 	}
 	// Only a new yes can pass the bound; the error takes it back.
-	if t.In > MaxIn && in {
-		return t, errFull
+	if r.in > MaxIn && in {
+		return errFull
 	}
-	if r.announced || t.In < r.needed {
-		return t, nil
-	}
-	if _, err := tx.Exec(ctx, `UPDATE rounds SET ready_at = clock_timestamp() WHERE id = $1`, r.id); err != nil {
-		return t, fmt.Errorf("claim round announcement: %w", err)
-	}
-	t.Announce = true
-	return t, nil
+	return nil
 }

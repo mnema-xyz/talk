@@ -14,6 +14,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/chat"
 	"github.com/mnema-xyz/talk/v4/internal/chat/blocks"
 	"github.com/mnema-xyz/talk/v4/internal/chat/channels"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/chat/dm"
 	"github.com/mnema-xyz/talk/v4/internal/chat/expiry"
 	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
@@ -118,10 +119,17 @@ func (c *components) newSystemNotices(pusher sysnotice.Pusher) {
 	c.noticeH = &sysnotice.Handler{DB: c.d.DB, Events: c.pub, Audit: c.auditLog, Push: pusher}
 }
 
-// newRounds builds "Who's in?"; its routes exist only while messages.rounds
-// is on (mountAuthenticated).
+// newRounds builds "Who's in?". Its routes (mountAuthenticated) and its tick
+// exist only while messages.rounds is on. It takes the push service from
+// newPush, so it runs after it.
 func (c *components) newRounds() {
-	c.rounds = round.NewService(round.Service{DB: c.d.DB, Perms: c.permSvc, Events: c.pub, Online: c.hub})
+	c.rounds = round.NewService(&round.Service{DB: c.d.DB, Perms: c.permSvc, Events: c.pub, Online: c.hub})
+	if c.pushH.Service != nil {
+		c.rounds.Push = c.pushH.Service
+	}
+	if core.RoundsOn() && c.d.DB != nil {
+		safego.Go("rounds", safego.Crash, func() { c.rounds.Run(c.ctx) })
+	}
 }
 
 // newWiki builds the wiki handler; its picture uploads reserve quota through

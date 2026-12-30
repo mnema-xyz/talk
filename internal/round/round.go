@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -41,21 +42,25 @@ type Service struct {
 	Events events.Publisher
 	// Online resolves @here in the question; nil means nobody is online.
 	Online mentions.OnlineSource
+	// Push tells members who are not looking; nil while push is off.
+	Push Pusher
 
 	creates *httpx.RateLimiter
 	answers *httpx.RateLimiter
 	// turn is held by whoever loads and sends a round_update, so the last one
 	// sent is the newest state.
 	turn chan struct{}
+	// pushes are the pushes being handed over.
+	pushes sync.WaitGroup
 }
 
 // NewService returns s with its state. It panics without Perms.
-func NewService(s Service) *Service {
+func NewService(s *Service) *Service {
 	perm.Must(s.Perms, "round service")
 	s.creates = httpx.NewRateLimiter(createsPerMinute, time.Minute).Named("round_create")
 	s.answers = httpx.NewRateLimiter(answersPerMinute, time.Minute).Named("round_answer")
 	s.turn = make(chan struct{}, 1)
-	return &s
+	return s
 }
 
 // requireMember refuses bots and guests. A guest holds rights in the chat of

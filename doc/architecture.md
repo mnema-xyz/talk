@@ -220,9 +220,12 @@ quiet) and writes the sentence
 for the notice's kind in the member's language. There is no route that creates,
 edits or deletes one; the member can mark them as read. The names it carries, "Mnema Talk" and
 "System", are reserved (`httpx.IsSystemName`): no member, bot or webhook can
-newly take one. The one kind,
-`activity_viewed`, comes from the Owner's look at hidden activity totals (see
-[roles and permissions](roles-and-permissions.md#activity-totals)).
+newly take one. The kind
+`activity_viewed` comes from the Owner's look at hidden activity totals (see
+[roles and permissions](roles-and-permissions.md#activity-totals)). The kinds
+`round_ready` and `round_off` say what became of a "Who's in?" the member said
+yes to (`internal/round`); they hold the round's id and nobody's name or words.
+No server sends them while the feature `messages.rounds` is off.
 
 **Privacy model.** Messages are readable by the server and by whoever holds
 the database or backups, like channel messages: there is **no end-to-end

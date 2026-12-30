@@ -16,6 +16,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/db"
 	"github.com/mnema-xyz/talk/v4/internal/events"
 	"github.com/mnema-xyz/talk/v4/internal/perm"
+	"github.com/mnema-xyz/talk/v4/internal/push"
 	"github.com/mnema-xyz/talk/v4/internal/testutil"
 )
 
@@ -28,13 +29,40 @@ type fixture struct {
 	text  uuid.UUID
 	talk  uuid.UUID
 	seen  *events.Recorder
+	phone *phone
+}
+
+// phone notes the pushes instead of sending them.
+type phone struct {
+	mu   sync.Mutex
+	sent []pushed
+}
+
+type pushed struct {
+	to    uuid.UUID
+	round push.Round
+}
+
+func (p *phone) SendRound(_ context.Context, user uuid.UUID, r push.Round) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.sent = append(p.sent, pushed{user, r})
+	return nil
+}
+
+func (p *phone) take() []pushed {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	sent := p.sent
+	p.sent = nil
+	return sent
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	p := testutil.DB(t)
 	testutil.Reset(t, p)
-	f := &fixture{t: t, p: p, seen: &events.Recorder{}}
+	f := &fixture{t: t, p: p, seen: &events.Recorder{}, phone: &phone{}}
 	f.asker = f.member("asker")
 	f.text = f.channel("games", core.ChannelTypeText)
 	f.talk = f.channel("lounge", core.ChannelTypeVoice)
@@ -43,7 +71,7 @@ func newFixture(t *testing.T) *fixture {
 
 // service is a fresh one, as after a restart.
 func (f *fixture) service() *Service {
-	return NewService(Service{DB: f.p, Perms: perm.NewService(f.p), Events: f.seen})
+	return NewService(&Service{DB: f.p, Perms: perm.NewService(f.p), Events: f.seen, Push: f.phone})
 }
 
 func (f *fixture) exec(sql string, args ...any) {
@@ -102,10 +130,12 @@ func (f *fixture) ask(user *auth.User, channel uuid.UUID, needed int) uuid.UUID 
 
 func (f *fixture) say(user *auth.User, message uuid.UUID, in bool) Tally {
 	f.t.Helper()
-	tally, err := f.service().Answer(context.Background(), user, f.text, message, in)
+	s := f.service()
+	tally, err := s.Answer(context.Background(), user, f.text, message, in)
 	if err != nil {
 		f.t.Fatal(err)
 	}
+	s.Wait()
 	return tally
 }
 

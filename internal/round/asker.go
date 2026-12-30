@@ -3,6 +3,7 @@ package round
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -14,24 +15,52 @@ import (
 // on, so needed falls to their number. It announces the round unless that
 // happened before.
 func (s *Service) GoAhead(ctx context.Context, user *auth.User, channel, message uuid.UUID) error {
-	return s.asAsker(ctx, user, channel, message, answerPermissions, func(tx pgx.Tx, r row) error {
-		if _, err := tx.Exec(ctx, `UPDATE rounds SET needed = LEAST(needed, GREATEST(1, (SELECT COUNT(*) FROM round_answers WHERE round_id = $1))),
-			ready_at = COALESCE(ready_at, clock_timestamp()) WHERE id = $1`, r.id); err != nil {
+	snap, err := s.Perms.Snapshot(ctx)
+	if err != nil {
+		return err
+	}
+	var n news
+	err = s.asAsker(ctx, user, channel, message, answerPermissions, func(tx pgx.Tx, r row) error {
+		if err := r.count(ctx, tx); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE rounds SET needed = LEAST(needed, GREATEST(1, $2::int)) WHERE id = $1`, r.id, r.in); err != nil {
 			return fmt.Errorf("go ahead with a round: %w", err)
 		}
-		return nil
+		if r.announced {
+			return nil
+		}
+		var err error
+		n, err = r.claimReady(ctx, tx, snap)
+		return err
 	})
+	if err != nil {
+		return err
+	}
+	s.tell(ctx, n)
+	return nil
 }
 
-// CallOff has the asker call the round off. Looking at the channel is enough:
-// also a member in a timeout can say that nothing comes of it.
+// CallOff has the asker call the round off and tells those who are in. Looking
+// at the channel is enough: also a member in a timeout can say that nothing
+// comes of it.
 func (s *Service) CallOff(ctx context.Context, user *auth.User, channel, message uuid.UUID) error {
-	return s.asAsker(ctx, user, channel, message, perm.ViewChannel, func(tx pgx.Tx, r row) error {
+	var id uuid.UUID
+	err := s.asAsker(ctx, user, channel, message, perm.ViewChannel, func(tx pgx.Tx, r row) error {
+		id = r.id
 		if _, err := tx.Exec(ctx, `UPDATE rounds SET off_at = clock_timestamp() WHERE id = $1`, r.id); err != nil {
 			return fmt.Errorf("call off a round: %w", err)
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	// It is off. Were telling them to fail here, the next tick does it.
+	if _, err := s.settle(context.WithoutCancel(ctx), id); err != nil {
+		slog.Warn("round called off, told with the next tick", "round_id", id, "err", err)
+	}
+	return nil
 }
 
 // asAsker runs do on the open round of the message, with its row locked, when
@@ -41,13 +70,13 @@ func (s *Service) asAsker(ctx context.Context, user *auth.User, channel, message
 		return err
 	}
 	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		r, err := lock(ctx, tx, channel, message)
+		r, on, err := lock(ctx, tx, channel, message)
 		switch {
 		case err != nil:
 			return err
 		case r.asker != user.ID:
 			return errNotAsker
-		case !r.on:
+		case !on:
 			return errOver
 		}
 		return do(tx, r)

@@ -5704,6 +5704,8 @@
     "intro": "Vom Server geschrieben, nicht von einem Mitglied. Du kannst nicht darauf antworten.",
     "activityViewed": "{name} (Owner) hat gerade deine Statistik abgerufen, obwohl du sie ausgeblendet hast.",
     "activityViewedTimes": "{name} (Owner) hat deine Statistik {count}-mal abgerufen, obwohl du sie ausgeblendet hast.",
+    "roundReady": "Ein „Wer ist dabei?“, bei dem du dabei bist, findet statt.",
+    "roundOff": "Ein „Wer ist dabei?“, bei dem du dabei sein wolltest, findet nicht statt.",
     "lastAt": "zuletzt {time}",
     "unknown": "Eine Nachricht, die diese Version der App noch nicht anzeigen kann.",
     "ownerOnly": "Nur der Owner kann ausgeblendete Zahlen abrufen.",

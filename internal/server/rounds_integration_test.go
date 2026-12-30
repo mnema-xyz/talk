@@ -142,6 +142,23 @@ func TestARoundKeepsTheRulesOfMessages(t *testing.T) {
 	}
 }
 
+func TestARoundRequestThatMakesNoSense(t *testing.T) {
+	f := newRoundFixture(t, false)
+	m := askRound(t, f.alice, f.ch, "Among Us?", nil)
+	base := "/api/channels/" + f.ch.String()
+	for what, res := range map[string]response{
+		"a channel that is no id":   f.bob.post("/api/channels/x/rounds", roundBody("x", nil)),
+		"a message that is no id":   f.bob.put(base+"/messages/x/round/answer", map[string]any{"in": true}),
+		"an answer in no channel":   f.bob.put("/api/channels/x/messages/"+m.ID.String()+"/round/answer", map[string]any{"in": true}),
+		"an answer that is no yes":  f.bob.put(roundPath(m, "answer"), map[string]any{"in": "maybe"}),
+		"a field nobody knows":      f.bob.post(base+"/rounds", roundBody("x", map[string]any{"place": "here"})),
+		"a start that is no moment": f.bob.post(base+"/rounds", roundBody("x", map[string]any{"start_time": "tonight"})),
+		"no start":                  f.bob.post(base+"/rounds", map[string]any{"text": "x", "needed": 1}),
+	} {
+		wantStatus(t, what, res, http.StatusBadRequest)
+	}
+}
+
 func TestAMemberChangesRoundsThirtyTimesAMinute(t *testing.T) {
 	f := newRoundFixture(t, false)
 	m := askRound(t, f.alice, f.ch, "Among Us?", nil)
@@ -205,6 +222,41 @@ func TestABotSeesARoundAndCannotTakePart(t *testing.T) {
 		botPath(f.open, "/rounds"): http.StatusNotFound,
 	} {
 		wantStatus(t, path, f.client.req(http.MethodPost, path, roundBody("x", nil), map[string]string{"Origin": f.a.origin()}), want)
+	}
+}
+
+// Push, notice and open app together, on a server with a fake push service.
+func TestWhoSaidYesHearsWhatBecomesOfARound(t *testing.T) {
+	t.Cleanup(core.SetRoundsForTests(true))
+	fake := newFakePushService(t)
+	a := newAppWithDeps(t, true, nil, func(d *Deps) { d.PushClient = fake })
+	owner := a.seedAdmin()
+	alice, bob := a.register(owner, "alice"), a.register(owner, "bob")
+	ch := a.createChannel(owner, "games", "text")
+	m := askRound(t, bob, ch, "Among Us?", map[string]any{"needed": 1})
+	for name, c := range map[string]*client{"/alice-phone": alice, "/bob-phone": bob} {
+		wantStatus(t, "device", c.post("/api/push/subscriptions", subscription(t, name)), http.StatusCreated)
+	}
+	live := alice.dialLiveWS(a.origin())
+	roundOf(t, "alice is in", sayIn(alice, m, true))
+	if _, ok := live.expect("system_notices_changed", patience); !ok {
+		t.Error("the open app was not told of the notice")
+	}
+	waitFor(t, "the push of enough people", func() bool { return len(fake.received()) == 1 })
+	if got := noticesOf(t, alice); len(got.Items) != 1 || got.Unread != 1 || got.Items[0].Kind != "round_ready" || got.Items[0].ActorName != "" {
+		t.Errorf("alice's notices: %+v", got)
+	}
+	// A moderator deletes the message: the next tick treats it as called off.
+	wantStatus(t, "delete", owner.delete("/api/channels/"+ch.String()+"/messages/"+m.ID.String()), http.StatusNoContent)
+	if err := a.router.Rounds.Tick(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the push of the call-off", func() bool { return len(fake.received()) == 2 })
+	if got := noticesOf(t, alice); len(got.Items) != 2 || got.Items[0].Kind != "round_off" {
+		t.Errorf("alice's notices: %+v", got)
+	}
+	if got := noticesOf(t, bob); len(got.Items) != 0 {
+		t.Errorf("who asked is told of their own round: %+v", got)
 	}
 }
 
