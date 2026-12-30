@@ -209,6 +209,7 @@ func assemble(d Deps) (*components, context.CancelFunc, error) {
 		return nil, nil, err
 	}
 	c.newEvents()
+	c.newRounds()
 	c.newWiki()
 	if err := c.newSystem(); err != nil {
 		cancel()

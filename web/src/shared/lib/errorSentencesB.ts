@@ -173,6 +173,7 @@ export const ROWS: readonly SentenceRow[] = [
   ['only the author edits a comment', 'srvOnlyTheAuthorEditsA'],
   ['only the author or a moderator can delete this message', 'deleteAuthorOnly', []],
   ['only the event\'s creator and members who can manage events change its roles and sign-ups', 'srvOnlyTheEventSCreator'],
+  ['only the member who asked can do that', 'roundNotAsker'],
   ['only the permissions of @everyone can be changed', 'srvOnlyThePermissionsOfEveryone'],
   ['option %s must be %s', 'srvOptionMustBe'],
   ['option %s must be one of its choices', 'srvOptionMustBeOneOf'],

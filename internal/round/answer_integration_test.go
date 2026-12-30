@@ -227,8 +227,8 @@ func TestTheExportHoldsOnesOwnRoundsAndAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	member := f.members(1)[0]
-	f.say(member, msg, true)
-	f.say(f.members(1)[0], msg, true)
+	f.say(member, msg.ID, true)
+	f.say(f.members(1)[0], msg.ID, true)
 	for _, c := range []struct {
 		user    uuid.UUID
 		role    string
@@ -250,7 +250,7 @@ func TestTheExportHoldsOnesOwnRoundsAndAnswers(t *testing.T) {
 			t.Fatalf("%s: %d entries", c.role, len(rows))
 		}
 		r := rows[0].(exportedRound)
-		if r.Role != c.role || r.Needed != 2 || *r.MessageID != msg || *r.ChannelID != f.text || (r.TalkID != nil) != c.visible.Has(f.talk) {
+		if r.Role != c.role || r.Needed != 2 || *r.MessageID != msg.ID || *r.ChannelID != f.text || (r.TalkID != nil) != c.visible.Has(f.talk) {
 			t.Fatalf("%s: %+v", c.role, r)
 		}
 	}

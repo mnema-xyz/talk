@@ -1,0 +1,16 @@
+# round
+@ internal/round.(*Service).Create
+{"type":"message_create","payload":{"id":"<id-1>","number":<n>,"channel_id":"<id-2>","user_id":"<id-3>","username":"alice","display_name":"alice","content":"Among Us?","is_pinned":false,"is_edited":false,"reply_count":0,"attachments":[],"reactions":[],"mentions":[],"direct_mentions":[],"mention_roles":[],"created_at":"<time>","updated_at":"<time>","round":{"start_time":"<time>","closes_at":"<time>","needed":2,"in":[],"state":"open"}}}
+
+# answer
+@ internal/round.(*Service).publish
+{"type":"round_update","payload":{"message_id":"<id-1>","channel_id":"<id-2>","round":{"start_time":"<time>","closes_at":"<time>","needed":2,"in":["<id-3>"],"state":"open"}}}
+
+# go ahead
+@ internal/round.(*Service).publish
+{"type":"round_update","payload":{"message_id":"<id-1>","channel_id":"<id-2>","round":{"start_time":"<time>","closes_at":"<time>","needed":1,"in":["<id-3>"],"state":"open"}}}
+
+# called off
+@ internal/round.(*Service).publish
+{"type":"round_update","payload":{"message_id":"<id-1>","channel_id":"<id-2>","round":{"start_time":"<time>","closes_at":"<time>","needed":1,"in":["<id-3>"],"state":"called_off"}}}
+

@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
@@ -28,7 +29,8 @@ type Tally struct {
 	Announce bool
 }
 
-type answered struct {
+// row is what the round of a request looks like, with its row locked.
+type row struct {
 	id            uuid.UUID
 	asker         uuid.UUID
 	needed        int
@@ -67,10 +69,10 @@ func (s *Service) Answer(ctx context.Context, user *auth.User, channel, message 
 // lock reads the round and holds its row until the commit, so the answers of
 // one round are counted one after the other and only one of them finds it
 // newly enough.
-func lock(ctx context.Context, tx pgx.Tx, channel, message uuid.UUID) (answered, error) {
-	var r answered
+func lock(ctx context.Context, tx pgx.Tx, channel, message uuid.UUID) (row, error) {
+	var r row
 	err := tx.QueryRow(ctx, `
-		SELECT id, created_by, needed, ready_at IS NOT NULL, `+openSQL+`
+		SELECT id, created_by, needed, ready_at IS NOT NULL, `+core.RoundOpenSQL+`
 		FROM rounds WHERE message_id = $1 AND channel_id = $2 FOR NO KEY UPDATE`, message, channel).
 		Scan(&r.id, &r.asker, &r.needed, &r.announced, &r.on)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -83,7 +85,7 @@ func lock(ctx context.Context, tx pgx.Tx, channel, message uuid.UUID) (answered,
 }
 
 // record stores the answer, counts anew and claims the announcement.
-func record(ctx context.Context, tx pgx.Tx, r answered, user uuid.UUID, in bool) (Tally, error) {
+func record(ctx context.Context, tx pgx.Tx, r row, user uuid.UUID, in bool) (Tally, error) {
 	t := Tally{Needed: r.needed}
 	var err error
 	if in {

@@ -70,6 +70,7 @@ export const ROWS: readonly SentenceRow[] = [
   ['a preset can be enabled or disabled, not changed', 'srvAPresetCanBeEnabled'],
   ['a reply has no title or tags', 'srvAReplyHasNoTitle'],
   ['a round can be asked in a text channel or in the chat of a Talk', 'roundPlace'],
+  ['a round cannot be edited; call it off and ask again', 'roundNoEdit'],
   ['a round starts between now and 7 days from now', 'roundStart'],
   ['a self-assignable role cannot be allowed administrator, admin-area or moderation permissions in a channel', 'srvASelfAssignableRoleCannot2'],
   ['a self-assignable role cannot have administrator, admin-area or moderation permissions', 'srvASelfAssignableRoleCannot'],

@@ -29,6 +29,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 	"github.com/mnema-xyz/talk/v4/internal/poll"
 	"github.com/mnema-xyz/talk/v4/internal/push"
+	"github.com/mnema-xyz/talk/v4/internal/round"
 	"github.com/mnema-xyz/talk/v4/internal/safego"
 	"github.com/mnema-xyz/talk/v4/internal/sysnotice"
 	"github.com/mnema-xyz/talk/v4/internal/wiki"
@@ -115,6 +116,12 @@ func (c *components) newLater(pusher later.Notifier) {
 // when Web Push is off.
 func (c *components) newSystemNotices(pusher sysnotice.Pusher) {
 	c.noticeH = &sysnotice.Handler{DB: c.d.DB, Events: c.pub, Audit: c.auditLog, Push: pusher}
+}
+
+// newRounds builds "Who's in?"; its routes exist only while messages.rounds
+// is on (mountAuthenticated).
+func (c *components) newRounds() {
+	c.rounds = round.NewService(round.Service{DB: c.d.DB, Perms: c.permSvc, Events: c.pub, Online: c.hub})
 }
 
 // newWiki builds the wiki handler; its picture uploads reserve quota through

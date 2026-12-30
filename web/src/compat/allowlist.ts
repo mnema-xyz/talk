@@ -27,4 +27,5 @@ export const newEndpoints: ReadonlyArray<{ method: string, path: string, expectO
 // system_notices_changed: an older server tells members nothing itself, so the entry never appears.
 // guest_request, guest_request_done: an older server has no guest links, so nobody asks.
 // guest_arrived, guest_pause: the same; the arrival line and the pause banner then never show.
-export const newEvents: readonly string[] = ['reports_open', 'interaction_modal', 'interaction_deferred', 'member_stats_changed', 'system_notices_changed', 'webrtc_kept', 'media_room', 'media_refused', 'media_seat', 'media_lead', 'media_commit', 'media_proposal', 'media_beat', 'media_later', 'guest_request', 'guest_request_done', 'guest_arrived', 'guest_pause']
+// round_update: an older server has no "Who's in?", so there is nothing to keep current.
+export const newEvents: readonly string[] = ['reports_open', 'interaction_modal', 'interaction_deferred', 'member_stats_changed', 'system_notices_changed', 'webrtc_kept', 'media_room', 'media_refused', 'media_seat', 'media_lead', 'media_commit', 'media_proposal', 'media_beat', 'media_later', 'guest_request', 'guest_request_done', 'guest_arrived', 'guest_pause', 'round_update']

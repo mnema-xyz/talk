@@ -28,7 +28,7 @@ var insertMessageCallers = map[string]string{
 	"internal/media/handler_upload.go:insertUploadMessage":   "UploadContext",
 	"internal/media/voice.go:insertVoice":                    "UploadContext, asked again after the file is read",
 	"internal/poll/service.go:Create":                        "SendContext in handler.go and command.go",
-	"internal/round/create.go:Create":                        "SendContextFor in the same function; no route calls it yet",
+	"internal/round/create.go:Create":                        "SendContextFor in the same function",
 	"internal/webhook/handler_store.go:insertMessage":        "WithMentionPolicy in execute.go; webhooks skip automod and slow mode by design",
 	"internal/chat/messages/service.go:Post":                 "Service.Post: decides and passes the rules as a value",
 	"internal/chat/messages/post.go:InsertMessage":           "the exported door itself (rulesFrom)",

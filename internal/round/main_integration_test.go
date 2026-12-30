@@ -14,6 +14,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/chat/channels"
 	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/db"
+	"github.com/mnema-xyz/talk/v4/internal/events"
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 	"github.com/mnema-xyz/talk/v4/internal/testutil"
 )
@@ -26,13 +27,14 @@ type fixture struct {
 	asker *auth.User
 	text  uuid.UUID
 	talk  uuid.UUID
+	seen  *events.Recorder
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	p := testutil.DB(t)
 	testutil.Reset(t, p)
-	f := &fixture{t: t, p: p}
+	f := &fixture{t: t, p: p, seen: &events.Recorder{}}
 	f.asker = f.member("asker")
 	f.text = f.channel("games", core.ChannelTypeText)
 	f.talk = f.channel("lounge", core.ChannelTypeVoice)
@@ -41,7 +43,7 @@ func newFixture(t *testing.T) *fixture {
 
 // service is a fresh one, as after a restart.
 func (f *fixture) service() *Service {
-	return NewService(Service{DB: f.p, Perms: perm.NewService(f.p)})
+	return NewService(Service{DB: f.p, Perms: perm.NewService(f.p), Events: f.seen})
 }
 
 func (f *fixture) exec(sql string, args ...any) {
@@ -91,11 +93,11 @@ func input(needed int) Input {
 
 func (f *fixture) ask(user *auth.User, channel uuid.UUID, needed int) uuid.UUID {
 	f.t.Helper()
-	id, err := f.service().Create(context.Background(), user, channel, input(needed))
+	msg, err := f.service().Create(context.Background(), user, channel, input(needed))
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return id
+	return msg.ID
 }
 
 func (f *fixture) say(user *auth.User, message uuid.UUID, in bool) Tally {

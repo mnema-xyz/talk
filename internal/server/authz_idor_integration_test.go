@@ -51,6 +51,7 @@ func TestEveryChannelScopedRouteHidesAPrivateChannelFromOutsiders(t *testing.T) 
 	wantStatus(t, "tag", res, http.StatusCreated)
 	res.decode(t, &tag)
 	m := msg.String()
+	who := tb + "/messages/" + askRound(t, f.owner, text, "in?", nil).ID.String() + "/round"
 
 	probes := []channelProbe{
 		{"messages", "GET", tb + "/messages", nil},
@@ -72,6 +73,10 @@ func TestEveryChannelScopedRouteHidesAPrivateChannelFromOutsiders(t *testing.T) 
 		{"pin", "PUT", tb + "/messages/" + m + "/pin", nil},
 		{"unpin", "DELETE", tb + "/messages/" + m + "/pin", nil},
 		{"new poll", "POST", tb + "/polls", map[string]any{"question": "Q?", "options": []string{"a", "b"}}},
+		{"round", "POST", tb + "/rounds", roundBody("in?", nil)},
+		{"round answer", "PUT", who + "/answer", map[string]any{"in": true}},
+		{"round go", "POST", who + "/go", nil},
+		{"round cancel", "POST", who + "/cancel", nil},
 		{"scheduled", "POST", tb + "/scheduled", map[string]any{"content": "x", "send_at": time.Now().Add(time.Hour)}},
 		{"attachment upload", "POST", tb + "/attachments", nil},
 		{"attachment delete", "DELETE", tb + "/attachments/" + att.ID.String(), nil},

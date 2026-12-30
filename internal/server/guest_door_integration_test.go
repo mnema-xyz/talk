@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/config"
 	"github.com/mnema-xyz/talk/v4/internal/guest"
 	"github.com/mnema-xyz/talk/v4/internal/metrics"
@@ -22,6 +23,7 @@ import (
 func openEverything(t *testing.T) {
 	t.Helper()
 	t.Cleanup(perm.OpenGuestsForTests(perm.GuestsOpen{Talk: true, Chat: true, Post: true, Hidden: true}))
+	t.Cleanup(core.SetRoundsForTests(true))
 }
 
 // solved is a solved challenge, worked out as the documentation of the route

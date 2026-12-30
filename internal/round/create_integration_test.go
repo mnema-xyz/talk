@@ -24,7 +24,7 @@ func TestARoundIsAMessageWithARow(t *testing.T) {
 	}
 	if n := f.count(`SELECT COUNT(*) FROM rounds r JOIN messages m ON m.id = r.message_id
 		WHERE r.message_id = $1 AND m.content = 'Among Us?' AND r.channel_id = $2 AND r.created_by = $3 AND r.talk_id = $4 AND r.needed = 3`,
-		msg, f.text, f.asker.ID, f.talk); n != 1 {
+		msg.ID, f.text, f.asker.ID, f.talk); n != 1 {
 		t.Fatalf("rounds stored: %d", n)
 	}
 }

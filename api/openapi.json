@@ -4390,6 +4390,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "round": {
+            "$ref": "#/components/schemas/chat.Round",
+            "description": "Round is set when the message is a \"Who's in?\"; its content is the\nquestion. Only a server with the feature messages.rounds sends it."
+          },
           "tags": {
             "description": "Tags are the forum tags attached to a forum post (up to 5 tags).",
             "items": {
@@ -5260,6 +5264,51 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "chat.Round": {
+        "properties": {
+          "closes_at": {
+            "description": "ClosesAt is when it takes no more answers as things stand: the start,\nor two hours after it once enough were in or when it was asked for now.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "in": {
+            "description": "In are the members who said yes, the first one first, without the asker.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "needed": {
+            "description": "Needed is how many besides the asker make it enough. Going ahead with\nfewer lowers it to those who are in.",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "start_time": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "description": "State is open (it takes answers), called_off, too_few (it closed and\nnever had enough) or over. A client shows one it does not know like over:\nnamed here and not as an enum, so a new one breaks no older client.",
+            "example": "open",
+            "type": "string"
+          },
+          "talk_id": {
+            "description": "TalkID is where it happens. A viewer may not see that Talk: a client\nnames it only when it is in its own list.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closes_at",
+          "in",
+          "needed",
+          "start_time",
+          "state"
         ],
         "type": "object"
       },

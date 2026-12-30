@@ -65,23 +65,29 @@ func (in Input) clean() (Input, error) {
 	return in, nil
 }
 
-// Create asks a round in the channel as user and returns the id of its
-// message. It needs what sending a message there needs, so slow mode, waiting
-// times, automod and the mention rules hold.
-func (s *Service) Create(ctx context.Context, user *auth.User, channel uuid.UUID, in Input) (uuid.UUID, error) {
+// Create asks a round in the channel as user and announces its message like
+// any other. It needs what sending a message there needs, so slow mode,
+// waiting times, automod and the mention rules hold.
+func (s *Service) Create(ctx context.Context, user *auth.User, channel uuid.UUID, in Input) (*core.Message, error) {
 	c, err := in.clean()
 	if err != nil {
-		return uuid.Nil, err
+		return nil, err
 	}
 	send, err := messages.SendContextFor(s.Perms, auth.WithUser(ctx, user), channel, perm.SendMessages)
 	if err != nil {
-		return uuid.Nil, err
+		return nil, err
 	}
 	if err := s.checkPlace(ctx, user, channel, c.TalkID); err != nil {
-		return uuid.Nil, err
+		return nil, err
 	}
-	return messages.InsertMessage(send, s.DB, s.Online, messages.NewMessage{ChannelID: channel, UserID: user.ID, Content: c.Text},
+	msg, err := messages.InsertStoredMessage(send, s.DB, s.Online, messages.NewMessage{ChannelID: channel, UserID: user.ID, Content: c.Text},
 		func(tx pgx.Tx, messageID uuid.UUID) error { return insert(send, tx, user.ID, channel, messageID, c) })
+	if err != nil {
+		return nil, err
+	}
+	s.Events.BroadcastChannel(channel, (*core.MessageCreate)(msg))
+	messages.MarkReadAfterSend(ctx, s.DB, s.Events, msg)
+	return msg, nil
 }
 
 // checkPlace refuses who is no member, a channel that takes no round, and a
@@ -156,8 +162,8 @@ func checkLimits(ctx context.Context, tx pgx.Tx, user, channel uuid.UUID) error 
 	var recent, open, here int
 	err := tx.QueryRow(ctx, `
 		SELECT COUNT(*) FILTER (WHERE created_at > clock_timestamp() - make_interval(secs => $2)),
-		       COUNT(*) FILTER (WHERE `+openSQL+`),
-		       (SELECT COUNT(*) FROM rounds WHERE channel_id = $3 AND `+openSQL+`)
+		       COUNT(*) FILTER (WHERE `+core.RoundOpenSQL+`),
+		       (SELECT COUNT(*) FROM rounds WHERE channel_id = $3 AND `+core.RoundOpenSQL+`)
 		FROM rounds WHERE created_by = $1`, user, createWindow.Seconds(), channel).Scan(&recent, &open, &here)
 	switch {
 	case err != nil:

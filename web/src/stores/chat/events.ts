@@ -324,6 +324,7 @@ const HANDLERS: Handlers = {
     if (p?.message_id) applyToMessage(cx, p.message_id, m => { m.reactions = p.reactions })
   },
   poll_update: (cx, p) => { if (p?.message_id) applyPoll(cx, p.message_id, p.poll) },
+  round_update: (cx, p) => { if (p?.message_id) applyToMessage(cx, p.message_id, m => { m.round = p.round }) },
   interaction_response: onInteractionResponse,
   interaction_modal: ({ cs }, p) => {
     if (!p?.channel_id) return

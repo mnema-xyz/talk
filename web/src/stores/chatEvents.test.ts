@@ -28,6 +28,16 @@ function makeEvent(overrides: Partial<CommunityEvent> = {}): CommunityEvent {
 
 beforeEach(() => { setActivePinia(createPinia()) })
 
+describe('round_update', () => {
+  it('replaces the round of the message it names', () => {
+    const chat = useChatStore()
+    const round = { start_time: FIXTURE_TIMESTAMP, closes_at: FIXTURE_TIMESTAMP, needed: 2, in: [], state: 'open' }
+    chat.messages = [messageFixture({ id: fixtureId(5), round }), messageFixture({ id: fixtureId(6) })]
+    chat.handleWSEvent({ type: 'round_update', payload: { message_id: fixtureId(5), channel_id: fixtureId(2), round: { ...round, in: [fixtureId(9)] } } })
+    expect(chat.messages.map(m => m.round?.in)).toEqual([[fixtureId(9)], undefined])
+  })
+})
+
 describe('community_updated', () => {
   it('re-reads the onboarding record so the new name shows everywhere', () => {
     const chat = useChatStore()
