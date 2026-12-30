@@ -31,6 +31,7 @@ func readVoiceForm(r *http.Request) (raw, peaks []byte, fields map[string]string
 		"parent_id":        r.FormValue("parent_id"),
 		"reply_to_id":      r.FormValue("reply_to_id"),
 		"lifetime_seconds": r.FormValue("lifetime_seconds"),
+		"nonce":            r.FormValue("nonce"),
 	}
 	return raw, peaks, fields, nil
 }

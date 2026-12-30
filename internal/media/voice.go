@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/mnema-xyz/talk/v4/internal/auth"
+	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
 	"github.com/mnema-xyz/talk/v4/internal/db"
 	"github.com/mnema-xyz/talk/v4/internal/httpx"
@@ -81,6 +82,9 @@ func (h *Handler) postVoiceMessage(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	target.content = ""
+	if replayed, err := h.replayVoice(w, r.WithContext(ctx), chID, user, target); replayed || err != nil {
+		return err
+	}
 	mp4, ms, err := repackVoice(ctx, raw)
 	if err != nil {
 		return err
@@ -119,11 +123,32 @@ func (h *Handler) finishVoice(w http.ResponseWriter, r *http.Request, chID uuid.
 		return fmt.Errorf("store voice: %w", err)
 	}
 	in := &storedUpload{id: id, key: key, filename: voiceFilename, mime: voiceMIME, size: int64(len(mp4)), uploader: user.ID}
-	msgID, err := h.insertVoice(ctx, chID, user, in, target, ms, peaks)
+	msg, err := h.insertVoice(ctx, chID, user, in, target, ms, peaks)
+	if messages.IsNonceConflict(err) {
+		// The same send came twice at once and the other one was stored.
+		_, err = h.replayVoice(w, r, chID, user, target)
+		return err
+	}
 	if err != nil {
 		return err
 	}
-	return messages.PublishMessage(w, r, h.DB, h.Events, msgID)
+	messages.PublishStored(w, r, h.DB, h.Events, msg)
+	return nil
+}
+
+// replayVoice answers a send whose nonce was used before with the message it
+// stored: the page sends a recording again when the first answer was lost,
+// and it must not be posted twice.
+func (h *Handler) replayVoice(w http.ResponseWriter, r *http.Request, chID uuid.UUID, user *auth.User, target *uploadTarget) (bool, error) {
+	if target.nonce == nil {
+		return false, nil
+	}
+	posted, err := messages.ReplaySend(r.Context(), h.DB, user.ID, chID, *target.nonce)
+	if posted == nil || err != nil {
+		return false, err
+	}
+	messages.WritePosted(w, posted)
+	return true, nil
 }
 
 func voiceStorageKey(id uuid.UUID) string {
@@ -131,12 +156,12 @@ func voiceStorageKey(id uuid.UUID) string {
 	return fmt.Sprintf("uploads/%04d/%02d/%s.mp4", now.Year(), int(now.Month()), id.String())
 }
 
-func (h *Handler) insertVoice(ctx context.Context, chID uuid.UUID, user *auth.User, in *storedUpload, target *uploadTarget, ms int, peaks []byte) (uuid.UUID, error) {
+func (h *Handler) insertVoice(ctx context.Context, chID uuid.UUID, user *auth.User, in *storedUpload, target *uploadTarget, ms int, peaks []byte) (*core.Message, error) {
 	nm := messages.NewMessage{
 		ChannelID: chID, UserID: user.ID, Content: target.content, ParentID: target.parentID,
-		ReplyToID: target.replyToID, HasAttachment: true, LifetimeSeconds: target.lifetime,
+		ReplyToID: target.replyToID, HasAttachment: true, LifetimeSeconds: target.lifetime, Nonce: target.nonce,
 	}
-	msgID, err := messages.InsertMessage(ctx, h.DB, h.Online, nm, func(tx pgx.Tx, msgID uuid.UUID) error {
+	msg, err := messages.InsertStoredMessage(ctx, h.DB, h.Online, nm, func(tx pgx.Tx, msgID uuid.UUID) error {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO media (id, uploader_id, channel_id, message_id, s3_bucket, s3_key, original_filename, mime_type, size_bytes, voice_ms, voice_peaks)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
@@ -149,9 +174,9 @@ func (h *Handler) insertVoice(ctx context.Context, chID uuid.UUID, user *auth.Us
 		if !errors.Is(err, db.ErrNotDurable) {
 			h.drop(ctx, in)
 		}
-		return uuid.Nil, fmt.Errorf("record voice: %w", err)
+		return nil, fmt.Errorf("record voice: %w", err)
 	}
-	return msgID, nil
+	return msg, nil
 }
 
 // SeenFile is a voice message the caller of a request may see.
