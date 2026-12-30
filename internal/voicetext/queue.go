@@ -32,14 +32,23 @@ func tooMany(msg string) error {
 	return httpx.NewAPIError(http.StatusTooManyRequests, httpx.CodeRateLimited, msg)
 }
 
-// ask returns what there is for the file, and queues it for user when there
-// is nothing yet. The queue is counted and written under one lock, so askers
-// who come at once cannot pass the limits together.
-func (s *Service) ask(ctx context.Context, media, user uuid.UUID) (answer Answer, err error) {
-	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+// locked runs f in a transaction that holds the lock of the queue: every new
+// row is written under it, so askers and authors who come at once are served
+// one after the other.
+func (s *Service) locked(ctx context.Context, f func(pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('mnema.voice_texts', 0))`); err != nil {
 			return err
 		}
+		return f(tx)
+	})
+}
+
+// ask returns what there is for the file, and queues it for user when there
+// is nothing yet. Counting and writing happen under one lock, so askers who
+// come at once cannot pass the limits together.
+func (s *Service) ask(ctx context.Context, media, user uuid.UUID) (answer Answer, err error) {
+	err = s.locked(ctx, func(tx pgx.Tx) error {
 		var found bool
 		if answer, found, err = lookUp(ctx, tx, media); err != nil || found {
 			return err
@@ -80,35 +89,32 @@ func enqueue(ctx context.Context, tx pgx.Tx, media, user uuid.UUID, answer *Answ
 	// The share lock holds off a removal of the file until this is committed,
 	// so no row is left for a removed one.
 	tag, err := tx.Exec(ctx, `INSERT INTO voice_texts (media_id, state, asked_by)
-		SELECT id, 'waiting', $2 FROM media WHERE id = $1 AND NOT is_deleted FOR SHARE
-		ON CONFLICT (media_id) DO NOTHING`, media, user)
+		SELECT id, 'waiting', $2 FROM media WHERE id = $1 AND NOT is_deleted FOR SHARE`, media, user)
 	if err != nil {
 		return fmt.Errorf("queue voice text: %w", err)
 	}
-	if tag.RowsAffected() == 1 {
-		*answer = Answer{State: StateWaiting}
-		return nil
+	if tag.RowsAffected() == 0 {
+		return httpx.ErrNotFound("media not found") // the file went meanwhile
 	}
-	// The author removed it, or the file went, between the two statements.
-	found, ok, err := lookUp(ctx, tx, media)
-	if err == nil && !ok {
-		err = httpx.ErrNotFound("media not found")
-	}
-	*answer = found
-	return err
+	*answer = Answer{State: StateWaiting}
+	return nil
 }
 
 // remove leaves a row that says so: nobody can ask for this file again.
 // changed is false when it was removed already, so nobody is told twice.
 func (s *Service) remove(ctx context.Context, media uuid.UUID) (changed bool, err error) {
-	tag, err := s.DB.Exec(ctx, `INSERT INTO voice_texts (media_id, state)
-		SELECT id, 'removed' FROM media WHERE id = $1 AND NOT is_deleted FOR SHARE
-		ON CONFLICT (media_id) DO UPDATE SET state = 'removed', text = NULL, asked_by = NULL, made_at = now()
-		WHERE voice_texts.state <> 'removed'`, media)
+	err = s.locked(ctx, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `INSERT INTO voice_texts (media_id, state)
+			SELECT id, 'removed' FROM media WHERE id = $1 AND NOT is_deleted FOR SHARE
+			ON CONFLICT (media_id) DO UPDATE SET state = 'removed', text = NULL, asked_by = NULL, made_at = now()
+			WHERE voice_texts.state <> 'removed'`, media)
+		changed = err == nil && tag.RowsAffected() == 1
+		return err
+	})
 	if err != nil {
 		return false, fmt.Errorf("remove voice text: %w", err)
 	}
-	return tag.RowsAffected() == 1, nil
+	return changed, nil
 }
 
 // voiceFile is a file of the queue whose message still exists.
