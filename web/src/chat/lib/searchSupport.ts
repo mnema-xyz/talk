@@ -12,6 +12,16 @@ export const NEW_HAS_KINDS: readonly string[] = ['poll', 'edit', 'embed']
 
 export const filtersUnsupported = ref(false)
 
+/** has:voice came with voice messages: a server that does not list `messages.voice` refuses it. */
+export const voiceSearchUnsupported = ref(false)
+
+/** Whether the value of has: is offered for the server the page talks to. */
+export function hasKindOffered(kind: string): boolean {
+  // A server too old for the filters of 1.1 is too old for voice messages.
+  if (kind === 'voice' && voiceSearchUnsupported.value) return false
+  return !(filtersUnsupported.value && (kind === 'voice' || NEW_HAS_KINDS.includes(kind)))
+}
+
 export function usesNewFilters(filters: SearchFilters): boolean {
   return filters.is !== undefined || (filters.has !== undefined && NEW_HAS_KINDS.includes(filters.has))
 }

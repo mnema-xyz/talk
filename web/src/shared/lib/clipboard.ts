@@ -4,6 +4,8 @@ import { t } from '../../i18n'
 
 /** Copies text; on failure (denied permission, insecure origin) the toast carries the text so it can be copied by hand. */
 export async function copyToClipboard(text: string, okMessage: string): Promise<boolean> {
+  // Nothing to copy leaves the clipboard as it is, and says nothing.
+  if (!text) return false
   const toasts = useToastStore()
   try {
     await navigator.clipboard.writeText(text)

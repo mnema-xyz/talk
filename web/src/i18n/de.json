@@ -104,6 +104,7 @@
     "position": "Stelle in der Aufnahme",
     "notSent": "Noch nicht gesendet.",
     "signedOut": "Nicht gesendet: Du bist hier nicht mehr angemeldet. Die Aufnahme ist weg.",
+    "signedOutUnknown": "Du bist hier nicht mehr angemeldet. Ob die Sprachnachricht noch ankam, siehst du nach dem Anmelden.",
     "mayHaveArrived": "Diese Aufnahme ist vielleicht schon angekommen. Schau nach, ob sie da ist, bevor du sie noch einmal sendest.",
     "sending": "Wird gesendet …",
     "playFailed": "Die Aufnahme konnte nicht abgespielt werden.",
@@ -121,9 +122,10 @@
     "busy": "Das Mikrofon wird gerade von einer anderen App benutzt. Schließ sie und versuche es noch einmal.",
     "failed": "Die Aufnahme konnte nicht starten. Versuche es noch einmal.",
     "empty": "Es wurde nichts aufgenommen. Versuche es noch einmal.",
-    "needsNewerIos": "Zum Aufnehmen brauchst du iOS 18.4 oder neuer."
+    "needsNewerIos": "Sprachnachrichten aufnehmen geht ab iOS 18.4."
   },
   "voiceMessage": {
+    "name": "Sprachnachricht",
     "label": "Sprachnachricht, {length}",
     "play": "Sprachnachricht abspielen",
     "pause": "Sprachnachricht anhalten",
@@ -1303,6 +1305,7 @@
     "message": "Nachricht",
     "originalDeleted": "Ursprüngliche Nachricht wurde gelöscht",
     "seeAttachment": "Klick, um den Anhang zu sehen",
+    "seeVoiceMessage": "Klick, um die Sprachnachricht zu hören",
     "deleteTitle": "Nachricht löschen?",
     "deleteBody": "Die Nachricht verschwindet für alle. Das lässt sich nicht rückgängig machen.",
     "messageNotFound": "Nachricht nicht gefunden",
@@ -1429,7 +1432,8 @@
       "link": "Link",
       "embed": "Einbettung",
       "poll": "Umfrage",
-      "edit": "Bearbeitet"
+      "edit": "Bearbeitet",
+      "voice": "Sprachnachricht"
     },
     "filterAuthorKinds": {
       "member": "Mitglied",

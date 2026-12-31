@@ -17,6 +17,7 @@ import { useToastStore } from '../../stores/toast'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useSavedStore } from '../../stores/saved'
 import { toggleSavedMessage } from '../lib/savedActions'
+import { useVoiceTextStore } from '../../stores/voiceText'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { moderateMessages } from '../lib/messageModeration'
 import { previewText } from '../lib/replies'
@@ -30,6 +31,7 @@ import { boxOf, type AnchorBox } from '../../shared/lib/floatingPosition'
 import { buildAuthorModerationItems } from './useNavMenus'
 import { guestMessageItems } from '../../shared/lib/guestMenu'
 import { clampChars } from '../../shared/lib/textLength'
+import { hasVoice, wordlessName } from '../../shared/lib/wordless'
 
 export { toggleSavedMessage }
 
@@ -76,6 +78,19 @@ function noVoiceTextItems(msg: Message): ContextMenuItem[] {
   return [{ label: t('voiceMessage.text.unavailable'), icon: AlignLeft, disabled: true, note: true }]
 }
 
+/** The words a message is copied as: its own, else the text shown under its voice message. */
+function wordsOf(msg: Message): string {
+  if (msg.content.trim()) return shortcodesForEditing(msg.content)
+  const texts = useVoiceTextStore().entries
+  const shown = msg.attachments?.filter(a => !a.is_deleted).map(a => texts.get(a.id)).find(e => e?.state === 'done')
+  return shown?.text ?? ''
+}
+
+function copyItems(msg: Message, copy: MenuDeps['copy']): ContextMenuItem[] {
+  const words = wordsOf(msg)
+  return words ? [{ label: t('chat.copyText'), icon: Copy, action: () => copy(words, 'chat.copiedText') }] : []
+}
+
 /** Reply, react, thread, edit, copy and mark unread: what everyone gets. */
 function basicItems(msg: Message, { actions, reply, copy }: MenuDeps): ContextMenuItem[] {
   const chatStore = useChatStore()
@@ -88,11 +103,7 @@ function basicItems(msg: Message, { actions, reply, copy }: MenuDeps): ContextMe
     items.push({ label: t('chat.edit'), icon: Pencil, shortcut: 'e', action: () => actions.startEdit(msg) })
   }
   items.push({ type: 'separator' })
-  items.push({
-    label: t('chat.copyText'),
-    icon: Copy,
-    action: () => copy(shortcodesForEditing(msg.content || ''), 'chat.copiedText')
-  })
+  items.push(...copyItems(msg, copy))
   items.push({
     label: t('chat.copyLink'),
     icon: LinkIcon,
@@ -104,12 +115,12 @@ function basicItems(msg: Message, { actions, reply, copy }: MenuDeps): ContextMe
   if (features.has('reminders')) {
     items.push({
       label: t('later.remindMenu'), icon: AlarmClock,
-      action: () => openLater({ kind: 'remind', messageId: msg.id, excerpt: previewText(msg.content) || t('chat.attachment') })
+      action: () => openLater({ kind: 'remind', messageId: msg.id, excerpt: previewText(msg.content) || wordlessName(hasVoice(msg.attachments)) })
     })
   }
   // A message with a lifetime is not forwarded: the forward would outlive it.
   if (features.has('forward') && !msg.expires_at) {
-    items.push({ label: t('forward.menu'), icon: Forward, action: () => openForward({ messageId: msg.id, excerpt: previewText(msg.content) || t('chat.attachment') }) })
+    items.push({ label: t('forward.menu'), icon: Forward, action: () => openForward({ messageId: msg.id, excerpt: previewText(msg.content) || wordlessName(hasVoice(msg.attachments)) }) })
   }
   items.push(...noVoiceTextItems(msg))
   const safety = messageSafetyItems(msg)

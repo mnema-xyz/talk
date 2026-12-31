@@ -104,6 +104,7 @@
     "position": "Position in the recording",
     "notSent": "Not sent yet.",
     "signedOut": "Not sent: you’re no longer signed in here. The recording is gone.",
+    "signedOutUnknown": "You’re no longer signed in here. Whether the voice message still arrived, you’ll see once you’re signed in.",
     "mayHaveArrived": "This recording may have arrived already. Check whether it is there before you send it again.",
     "sending": "Sending…",
     "playFailed": "Couldn’t play the recording.",
@@ -121,9 +122,10 @@
     "busy": "Another app is using the microphone. Close it and try again.",
     "failed": "Couldn’t start recording. Try again.",
     "empty": "Nothing was recorded. Try again.",
-    "needsNewerIos": "Recording needs iOS 18.4 or newer."
+    "needsNewerIos": "Recording voice messages needs iOS 18.4 or newer."
   },
   "voiceMessage": {
+    "name": "Voice message",
     "label": "Voice message, {length}",
     "play": "Play voice message",
     "pause": "Pause voice message",
@@ -1303,6 +1305,7 @@
     "message": "Message",
     "originalDeleted": "The original message was deleted",
     "seeAttachment": "Click to see the attachment",
+    "seeVoiceMessage": "Click to hear the voice message",
     "deleteTitle": "Delete message?",
     "deleteBody": "The message disappears for everyone. This can’t be undone.",
     "messageNotFound": "Message not found",
@@ -1429,7 +1432,8 @@
       "link": "Link",
       "embed": "Embed",
       "poll": "Poll",
-      "edit": "Edited"
+      "edit": "Edited",
+      "voice": "Voice message"
     },
     "filterAuthorKinds": {
       "member": "Member",

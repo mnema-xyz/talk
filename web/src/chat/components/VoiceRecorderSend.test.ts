@@ -331,6 +331,18 @@ describe('a recording and another account in the same browser', () => {
     expect(toasts()).toEqual(['Not sent: you’re no longer signed in here. The recording is gone.'])
   })
 
+  it.each<[string, () => XhrReply]>([
+    ['the server stored it and answered', () => answers(201, stored())],
+    ['no answer came', () => { throw new TypeError('network') }]
+  ])('does not say "not sent" of one the server may have: %s', async (_, answer) => {
+    beginDraftSession(ME)
+    upload.mockImplementationOnce(async () => { void useAuthStore().logout().catch(() => {}); useChatStore().resetCommunityState(); await settle(); return answer() })
+    const w = await recorded(mountComposer())
+    await send(w)
+    await settle()
+    expect(toasts()).toEqual(['You’re no longer signed in here. Whether the voice message still arrived, you’ll see once you’re signed in.'])
+  })
+
   it('does not leave a button that does nothing in a tab that goes on looking signed in', async () => {
     beginDraftSession(ME)
     signedInElsewhere()

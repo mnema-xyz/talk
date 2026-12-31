@@ -34,6 +34,8 @@ type MessageRef struct {
 	// Escaped plain text holds no links or formatting, and the escaping
 	// (a backslash before symbols) makes it at most 996 characters long.
 	Snippet string `json:"snippet"`
+	// HasVoice says the message carries a voice message; absent otherwise.
+	HasVoice bool `json:"has_voice,omitempty" binding:"optional"`
 }
 
 // loadRef reads a message with what a reminder shows of it. It returns nil
@@ -47,7 +49,8 @@ func (s *Service) loadRef(ctx context.Context, id uuid.UUID) (*MessageRef, error
 // not exist is missing from the result.
 func (s *Service) loadRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*MessageRef, error) {
 	rows, err := s.DB.Query(ctx, `
-		SELECT m.id, m.channel_id, m.parent_id, c.name, m.in_dm, m.user_id, COALESCE(m.author_name, u.display_name), u.is_guest, m.content
+		SELECT m.id, m.channel_id, m.parent_id, c.name, m.in_dm, m.user_id, COALESCE(m.author_name, u.display_name), u.is_guest, m.content,
+		       EXISTS (SELECT 1 FROM media md WHERE md.message_id = m.id AND md.voice_ms IS NOT NULL)
 		FROM messages m JOIN channels c ON c.id = m.channel_id JOIN users u ON u.id = m.user_id
 		WHERE m.id = ANY($1) AND `+core.LiveSQL("m"), ids)
 	if err != nil {
@@ -56,7 +59,7 @@ func (s *Service) loadRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	refs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*MessageRef, error) {
 		var m MessageRef
 		var content string
-		if err := row.Scan(&m.ID, &m.ChannelID, &m.ParentID, &m.ChannelName, &m.DM, &m.AuthorID, &m.Author, &m.AuthorIsGuest, &content); err != nil {
+		if err := row.Scan(&m.ID, &m.ChannelID, &m.ParentID, &m.ChannelName, &m.DM, &m.AuthorID, &m.Author, &m.AuthorIsGuest, &content, &m.HasVoice); err != nil {
 			return nil, err
 		}
 		m.Snippet = mdplain.Snippet(content, mdplain.SnippetLen)

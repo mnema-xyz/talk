@@ -1948,6 +1948,7 @@ export type ChatDMLastMessage = {
   call?: "invite" | "missed"
   has_attachment: boolean
   has_poll: boolean
+  has_voice?: boolean
   text: string
   user_id: string
 }
@@ -1957,6 +1958,7 @@ export function isChatDMLastMessage(value: unknown): value is ChatDMLastMessage 
     && (!hasOwn(value, "call") || (value["call"] === "invite" || value["call"] === "missed"))
     && (hasOwn(value, "has_attachment") && typeof value["has_attachment"] === 'boolean')
     && (hasOwn(value, "has_poll") && typeof value["has_poll"] === 'boolean')
+    && (!hasOwn(value, "has_voice") || typeof value["has_voice"] === 'boolean')
     && (hasOwn(value, "text") && isString(value["text"]))
     && (hasOwn(value, "user_id") && isIdentifier(value["user_id"]))
 }
@@ -2204,6 +2206,7 @@ export type ChatForwardQuote = {
   content?: string
   created_at?: string
   deleted?: boolean
+  has_voice?: boolean
   is_edited?: boolean
   message_id?: string
 }
@@ -2218,6 +2221,7 @@ export function isChatForwardQuote(value: unknown): value is ChatForwardQuote {
     && (!hasOwn(value, "content") || isString(value["content"], 4000))
     && (!hasOwn(value, "created_at") || isTimestamp(value["created_at"]))
     && (!hasOwn(value, "deleted") || typeof value["deleted"] === 'boolean')
+    && (!hasOwn(value, "has_voice") || typeof value["has_voice"] === 'boolean')
     && (!hasOwn(value, "is_edited") || typeof value["is_edited"] === 'boolean')
     && (!hasOwn(value, "message_id") || isIdentifier(value["message_id"]))
 }
@@ -2831,6 +2835,7 @@ export type ChatReplyPreview = {
   deleted: boolean
   display_name?: string
   has_attachments?: boolean
+  has_voice?: boolean
   id: string
   is_bot?: boolean
   is_guest?: boolean
@@ -2847,6 +2852,7 @@ export function isChatReplyPreview(value: unknown): value is ChatReplyPreview {
     && (hasOwn(value, "deleted") && typeof value["deleted"] === 'boolean')
     && (!hasOwn(value, "display_name") || isString(value["display_name"]))
     && (!hasOwn(value, "has_attachments") || typeof value["has_attachments"] === 'boolean')
+    && (!hasOwn(value, "has_voice") || typeof value["has_voice"] === 'boolean')
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (!hasOwn(value, "is_bot") || typeof value["is_bot"] === 'boolean')
     && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
@@ -4874,6 +4880,7 @@ export type LaterMessageRef = {
   channel_id: string
   channel_name: string
   dm: boolean
+  has_voice?: boolean
   id: string
   parent_id: string | null
   snippet: string
@@ -4887,6 +4894,7 @@ export function isLaterMessageRef(value: unknown): value is LaterMessageRef {
     && (hasOwn(value, "channel_id") && isIdentifier(value["channel_id"]))
     && (hasOwn(value, "channel_name") && isString(value["channel_name"]))
     && (hasOwn(value, "dm") && typeof value["dm"] === 'boolean')
+    && (!hasOwn(value, "has_voice") || typeof value["has_voice"] === 'boolean')
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (hasOwn(value, "parent_id") && (isIdentifier(value["parent_id"]) || value["parent_id"] === null))
     && (hasOwn(value, "snippet") && isString(value["snippet"]))

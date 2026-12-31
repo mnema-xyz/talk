@@ -34,6 +34,7 @@ const MessageSelect = `
 	       rm.content,
 	       CASE WHEN rm.id IS NULL THEN FALSE ELSE COALESCE((SELECT TRUE FROM media md WHERE md.message_id = rm.id LIMIT 1), FALSE) END,
 	       CASE WHEN rm.id IS NULL THEN FALSE ELSE NOT COALESCE((SELECT TRUE FROM media md WHERE md.message_id = rm.id AND NOT md.is_deleted LIMIT 1), FALSE) END,
+	       CASE WHEN rm.id IS NULL THEN FALSE ELSE COALESCE((SELECT TRUE FROM media md WHERE md.message_id = rm.id AND md.voice_ms IS NOT NULL LIMIT 1), FALSE) END,
 	       u.is_bot, (u.is_bot AND u.username LIKE 'wh-%'), m.embeds, ru.is_bot, (ru.is_bot AND ru.username LIKE 'wh-%'),
 	       m.pinned_at, pu.id, pu.username, pu.display_name, pu.avatar_s3_key,
 	       m.forwarded, m.expires_at,
@@ -56,7 +57,7 @@ func ScanMessages(rows pgx.Rows) ([]core.Message, error) {
 		var fwd rawForward
 		if err := rows.Scan(&m.ID, &m.Number, &m.ChannelID, &m.UserID, &m.ParentID, &m.Username, &m.DisplayName, &avatar,
 			&m.Content, &m.IsPinned, &m.IsEdited, &m.ReplyCount, &m.CreatedAt, &m.UpdatedAt,
-			&m.ReplyToID, &r.id, &r.user, &r.username, &r.displayName, &r.avatar, &r.content, &r.hasMedia, &r.allRemoved, &m.IsBot, &m.IsWebhook, &embeds, &r.isBot, &r.isWebhook,
+			&m.ReplyToID, &r.id, &r.user, &r.username, &r.displayName, &r.avatar, &r.content, &r.hasMedia, &r.allRemoved, &r.hasVoice, &m.IsBot, &m.IsWebhook, &embeds, &r.isBot, &r.isWebhook,
 			&m.PinnedAt, &pin.id, &pin.username, &pin.displayName, &pin.avatar,
 			&fwd.forwarded, &m.ExpiresAt, &m.IsGuest, &r.isGuest, &pin.isGuest); err != nil {
 			return nil, err

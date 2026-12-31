@@ -3,7 +3,9 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import SearchModal from './SearchModal.vue'
-import { filtersUnsupported, markFiltersSupported } from '../lib/searchSupport'
+import { filtersUnsupported, hasKindOffered, markFiltersSupported } from '../lib/searchSupport'
+import { parseSearchQuery } from '../lib/searchQuery'
+import { suggestFor } from '../lib/searchSuggest'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { i18nPlugin } from '../../i18n'
 import { tooltip } from '../../directives/tooltip'
@@ -64,6 +66,28 @@ describe('search filters and the server feature list', () => {
     const w = mount(SearchModal, { ...mountOpts, attachTo: document.body, props: { modelValue: true } })
     await nextTick()
     expect(document.querySelector('[data-search-filter-row]')).not.toBeNull()
+    w.unmount()
+  })
+})
+
+describe('has:voice', () => {
+  const offered = () => suggestFor('has:vo', { members: [], channels: [] })?.items.map(i => i.value) ?? []
+
+  it('is a search like the other has: filters', () => {
+    expect(parseSearchQuery('has:voice').filters.has).toBe('voice')
+  })
+
+  it('is offered by a server with voice messages, and not by an older one, which keeps the others', async () => {
+    const features = useServerFeaturesStore()
+    features.list = ['search.filters.v2', 'messages.voice']
+    features.loaded = true
+    const w = mount(SearchModal, { ...mountOpts, attachTo: document.body, props: { modelValue: false } })
+    await nextTick()
+    expect(offered()).toContain('voice')
+    features.list = ['search.filters.v2']
+    await nextTick()
+    expect(offered()).not.toContain('voice')
+    expect(hasKindOffered('poll')).toBe(true)
     w.unmount()
   })
 })

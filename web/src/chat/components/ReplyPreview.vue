@@ -3,7 +3,7 @@ import GuestMark from '../../shared/components/GuestMark.vue'
 import type { PropType } from 'vue'
 import type { ReplyPreview } from '../../types/domain'
 import { computed } from 'vue'
-import { Reply, Image as ImageIcon } from '@lucide/vue'
+import { Reply, Image as ImageIcon, Mic } from '@lucide/vue'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
 import BotBadge from '../../shared/components/BotBadge.vue'
 import BlockedFold from '../../shared/components/BlockedFold.vue'
@@ -61,6 +61,10 @@ const name = computed(() => (props.reply ? shownName(props.reply) : '') || t('ch
       >
         <span v-if="text" class="truncate">{{ text }}</span>
         <span v-else-if="reply.attachments_removed" class="italic truncate">{{ $t('media.fileRemoved') }}</span>
+        <template v-else-if="reply.has_voice">
+          <span class="italic truncate">{{ $t('chat.seeVoiceMessage') }}</span>
+          <Mic class="w-4 h-4 shrink-0" />
+        </template>
         <template v-else-if="reply.has_attachments">
           <span class="italic truncate">{{ $t('chat.seeAttachment') }}</span>
           <ImageIcon class="w-4 h-4 shrink-0" />

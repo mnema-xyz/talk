@@ -32,7 +32,7 @@ describe('suggestFor', () => {
     expect(suggestFor('in:lou', lookup)?.items).toEqual([{ value: 'Lounge', label: '#Lounge' }])
     expect(suggestFor('in:#gen', lookup)?.items[0]?.value).toBe('general')
     expect(suggestFor('has:i', lookup)?.items.map(i => i.value)).toEqual(['image'])
-    expect(suggestFor('has:', lookup)?.items).toHaveLength(7)
+    expect(suggestFor('has:', lookup)?.items).toHaveLength(8)
     expect(suggestFor('author:', lookup)?.items.map(i => i.value)).toEqual(['bot', 'webhook', 'member'])
   })
 

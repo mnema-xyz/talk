@@ -42,8 +42,9 @@ post.
 
 ## Storage
 
-A voice message is stored like a file and is **not end-to-end encrypted**: unlike
-what is said in a Talk, the operator of the server could listen to it.
+A voice message is stored like a file and is **not end-to-end encrypted**: the
+operator of the server could listen to it. What is said in a Talk is encrypted in
+the browser, so an honest server cannot hear it.
 
 It is an attachment like any other: it lies in the object storage,
 counts against the quota, is removed with its message, by auto-delete or by

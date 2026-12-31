@@ -4,7 +4,7 @@ import type { FilterPopKind } from '../lib/searchSupport'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { Check } from '@lucide/vue'
 import { AUTHOR_KINDS, HAS_KINDS, isoDay, quoteValue } from '../lib/searchQuery'
-import { NEW_HAS_KINDS, filtersUnsupported } from '../lib/searchSupport'
+import { hasKindOffered } from '../lib/searchSupport'
 import { valueItems } from '../lib/searchSuggest'
 
 // The small panel behind one filter button: a list to choose from (members,
@@ -26,7 +26,7 @@ const items = computed(() => {
   return k ? valueItems(k, props.lookup, typed.value, 8) : []
 })
 const kinds = computed(() => (props.kind === 'has'
-  ? HAS_KINDS.filter(k => !(filtersUnsupported.value && NEW_HAS_KINDS.includes(k)))
+  ? HAS_KINDS.filter(hasKindOffered)
   : AUTHOR_KINDS))
 const MORE: { kind: FilterPopKind; label: string }[] = [
   { kind: 'mentions', label: 'chat.filterMentions' },

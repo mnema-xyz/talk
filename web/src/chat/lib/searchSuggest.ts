@@ -3,7 +3,7 @@
 import type { FilterKey, SearchLookup } from './searchQuery'
 import { AUTHOR_KINDS, HAS_KINDS, IS_KINDS, isoDay, quoteValue } from './searchQuery'
 import { t } from '../../i18n'
-import { NEW_HAS_KINDS, filtersUnsupported } from './searchSupport'
+import { filtersUnsupported, hasKindOffered } from './searchSupport'
 
 export interface SearchSuggestion {
   /** Value written after "key:". */
@@ -53,7 +53,7 @@ function channelItems(lookup: SearchLookup, partial: string, max = MAX): SearchS
 
 function hasItems(partial: string): SearchSuggestion[] {
   const p = partial.toLowerCase()
-  return HAS_KINDS.filter(k => k.startsWith(p) && !(filtersUnsupported.value && NEW_HAS_KINDS.includes(k))).map(k => ({ value: k, label: k }))
+  return HAS_KINDS.filter(k => k.startsWith(p) && hasKindOffered(k)).map(k => ({ value: k, label: k }))
 }
 
 function isItems(partial: string): SearchSuggestion[] {

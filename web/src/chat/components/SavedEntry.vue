@@ -14,6 +14,7 @@ import { shownName } from '../../shared/lib/deletedUser'
 import { locale, t } from '../../i18n'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
 import BlockedFold from '../../shared/components/BlockedFold.vue'
+import { hasVoice, wordlessName } from '../../shared/lib/wordless'
 
 // One saved message: who wrote it, where, when and what it says, a private
 // note of the member's own, and the ways to open or remove it. A message the
@@ -94,7 +95,7 @@ const when = (iso: string) => dateTime(iso, locale.value)
               <span class="ml-auto shrink-0 text-xs text-mnema-tertiary" :title="$t('saved.savedAt', { time: when(entry.saved_at) })">{{ when(entry.message.created_at) }}</span>
               <ArrowUpRight class="-ml-1 h-3.5 w-3.5 shrink-0 text-mnema-tertiary opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100" aria-hidden="true" />
             </span>
-            <span v-full-text class="line-clamp-3 wrap-break-word text-sm text-mnema-muted">{{ previewText(entry.message.content) || $t('chat.attachment') }}</span>
+            <span v-full-text class="line-clamp-3 wrap-break-word text-sm text-mnema-muted">{{ previewText(entry.message.content) || wordlessName(hasVoice(entry.message.attachments)) }}</span>
           </span>
         </button>
       </BlockedFold>

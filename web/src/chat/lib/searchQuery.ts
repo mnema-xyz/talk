@@ -3,7 +3,7 @@
 // parses and serializes the query line and maps parsed filters to request
 // parameters; resolving names to ids is done against the given members/channels.
 
-export const HAS_KINDS = ['file', 'image', 'video', 'link', 'embed', 'poll', 'edit'] as const
+export const HAS_KINDS = ['file', 'image', 'video', 'voice', 'link', 'embed', 'poll', 'edit'] as const
 type HasKind = typeof HAS_KINDS[number]
 
 export const IS_KINDS = ['pinned'] as const
