@@ -28,6 +28,7 @@ import { formatTime, PICKER_ANCHOR } from '../composables/useMessageActions'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useAuthStore } from '../../stores/auth'
 import { hasDraft, threadDraftKey } from '../lib/drafts'
+import { recordings } from '../composables/voiceRecordings'
 import { useSavedStore } from '../../stores/saved'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { toggleSavedMessage } from '../lib/savedActions'
@@ -62,7 +63,7 @@ const row = ref<HTMLElement | null>(null)
 const canSave = computed(() => features.has('saved'))
 const isSaved = computed(() => canSave.value && savedStore.isSaved(props.msg.id))
 // An unsent reply in this message's thread, like the Draft marker of a channel.
-const threadDraft = computed(() => hasDraft(authStore.user?.id, threadDraftKey(props.msg.id)))
+const threadDraft = computed(() => hasDraft(authStore.user?.id, threadDraftKey(props.msg.id)) || recordings.has(`thread:${props.msg.id}`))
 
 defineExpose({ el: row })
 </script>

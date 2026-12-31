@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 import MessageRow from './MessageRow.vue'
 import { useAuthStore } from '../../stores/auth'
 import { clearAllDrafts, setDraft, threadDraftKey } from '../lib/drafts'
+import { dropRecording, keepRecording } from '../composables/voiceRecordings'
 import { setLocale } from '../../i18n'
 import { messageFixture, userFixture } from '../../test-fixtures.fixture'
 
@@ -33,5 +34,15 @@ describe('thread entry point', () => {
     // Full-strength text: a faded label fell below readable contrast.
     const label = row.findAll('span').find(el => el.text().startsWith('Open thread'))
     expect(label?.classes()).not.toContain('opacity-75')
+  })
+
+  it('marks a thread where a recording waits', async () => {
+    const row = mount(MessageRow, { props: { msg: messageFixture({ id: 'm2', reply_count: 0 }) } })
+    keepRecording({ slot: 'thread:m2', channelId: 'c1', parentId: 'm2', file: new Blob(['x']), url: 'blob:x', seconds: 3, peaks: '', nonce: 'n' })
+    await nextTick()
+    expect(row.get('[data-testid="thread-draft"]').text()).toBe('Draft')
+    dropRecording('thread:m2')
+    await nextTick()
+    expect(row.find('[data-testid="thread-draft"]').exists()).toBe(false)
   })
 })
