@@ -24,6 +24,9 @@ export const recordings = shallowReactive(new Map<string, VoiceRecording>())
 /** The nonces of the recordings that are on their way to the server. */
 export const sending = shallowReactive(new Set<string>())
 
+/** The nonces of recordings the server may have although no answer came: it knows a repeat, whatever holds back a new message. */
+export const maybeSent = shallowReactive(new Set<string>())
+
 export function keepRecording(recording: VoiceRecording) {
   dropRecording(recording.slot)
   recordings.set(recording.slot, recording)
@@ -34,4 +37,5 @@ export function dropRecording(slot: string) {
   if (!held) return
   URL.revokeObjectURL(held.url)
   recordings.delete(slot)
+  maybeSent.delete(held.nonce)
 }

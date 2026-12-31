@@ -4,10 +4,16 @@
 // that stays put while the rows scroll. The rows are the default slot.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { keepInsideColumn } from '../lib/keepInsideColumn'
+import { useCover } from '../lib/covers'
+import { useCompactLayout } from '../composables/useCompactLayout'
 
 defineProps({
   title: { type: String, required: true }
 })
+
+// On a phone the sheet reaches down to the composer.
+const { isCompact } = useCompactLayout()
+useCover(() => isCompact.value)
 
 // Beside an open member list the chat column can be narrower than the card,
 // whose right edge sits under its icon: the card is moved and narrowed to stay

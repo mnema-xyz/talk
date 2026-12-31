@@ -81,6 +81,11 @@ const voice = useVoiceRecorder(
   () => props.canSend && props.canAttach
 )
 const nothingToSend = computed(() => !messageText(text.value) && !tray.count.value)
+// The microphone comes where the send button was: a press meant for that one may still be on its way.
+const afterText = ref(false)
+watch(nothingToSend, () => { afterText.value = true }, { flush: 'sync' })
+// While buttons take each other's place none takes a press, and none looks as if it did.
+const swapping = computed(() => (voice.settled.value ? '' : '[&_button]:opacity-50'))
 function onVoiceSent() {
   emit('cancel-reply')
   emit('posted')
@@ -166,6 +171,8 @@ function handleKeyDown(e: KeyboardEvent) {
     <AttachmentTray :items="tray.items.value" @remove="tray.remove" @retry="tray.retry" @view="tray.view" />
     <ComposerVoice
       v-if="chatStore.activeChannel && (voice.offered.value || voice.open.value)"
+      v-bind="voice.guards.value"
+      :class="swapping"
       :joined="!!replyingTo || tray.count.value > 0"
       :slot-key="chatStore.activeChannel.id"
       :reply-to-id="replyingTo?.id ?? null"
@@ -176,11 +183,13 @@ function handleKeyDown(e: KeyboardEvent) {
     />
     <div
       v-show="!voice.open.value"
+      v-bind="voice.guards.value"
       ref="row"
       :class="[
         'relative min-h-[52px] bg-mnema-elevated border border-mnema-border pl-2 pr-2.5 py-2.5 max-md:py-1 max-md:pr-1 flex @max-[32rem]:flex-wrap gap-1 sm:gap-2 shadow-xs field-focus-within transition',
         multiline ? 'items-end' : 'items-center',
-        replyingTo || tray.count.value ? 'rounded-b-lg' : 'rounded-lg'
+        replyingTo || tray.count.value ? 'rounded-b-lg' : 'rounded-lg',
+        swapping
       ]"
     >
       <PopTransition>
@@ -254,6 +263,8 @@ function handleKeyDown(e: KeyboardEvent) {
         class="@max-[32rem]:ml-auto"
         :busy="voice.asking.value"
         :in-talk="voice.inTalk.value"
+        :elsewhere="voice.elsewhere.value"
+        :after-send="afterText"
         @start="voice.start"
         @release="voice.release"
       />

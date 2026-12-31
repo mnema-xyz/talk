@@ -10,7 +10,7 @@ defineProps<{ left: number; bottom: number; maxHeight: number; labelledby: strin
 const emit = defineEmits<{ close: [] }>()
 
 const panel = shallowRef<HTMLElement | null>(null)
-useDialog(panel, { onClose: () => emit('close') })
+useDialog(panel, { onClose: () => emit('close'), covers: false })
 // A press on the button that opened it is that button's to answer.
 useDismissable(() => [panel.value, ...document.querySelectorAll('[data-round-button]')], () => emit('close'), { escape: false })
 </script>

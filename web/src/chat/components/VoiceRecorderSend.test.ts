@@ -11,7 +11,7 @@ import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { useToastStore } from '../../stores/toast'
 import { channelFixture, fixtureId, messageFixture, userFixture } from '../../test-fixtures.fixture'
 import { clearRecordings } from '../composables/voiceCapture'
-import { recordings } from '../composables/voiceRecordings'
+import { maybeSent, recordings } from '../composables/voiceRecordings'
 import { channelDraftKey, getDraft, setDraft } from '../lib/drafts'
 import { installMicrophone, mountComposer, openChannel, record, removeMicrophone, settle, stop } from '../voiceRecorder.fixture'
 import ChatArea from './ChatArea.vue'
@@ -46,6 +46,8 @@ afterEach(() => {
 })
 
 const form = (call = 0) => upload.mock.calls[call]![2]
+const address = (call = 0) => new URL(upload.mock.calls[call]![0], 'https://talk.example')
+const nonceOf = (path: string) => new URL(path, 'https://talk.example').searchParams.get('nonce')!
 const toasts = () => useToastStore().toasts.map(toast => toast.text)
 type Shown = Parameters<typeof record>[0]
 
@@ -64,8 +66,11 @@ describe('sending a voice message', () => {
   it('goes to its channel with the loudness and an id of its own, and the field comes back', async () => {
     const w = await recorded(mountComposer())
     await send(w)
-    expect(upload.mock.calls[0]!.slice(0, 2)).toEqual([`/api/channels/${HERE}/voice-messages`, 'POST'])
-    expect([...form().keys()]).toEqual(['peaks', 'nonce', 'file'])
+    expect(address().pathname).toBe(`/api/channels/${HERE}/voice-messages`)
+    expect(upload.mock.calls[0]![1]).toBe('POST')
+    // In the address, where the server sees it before it refuses or reads anything.
+    expect(address().searchParams.get('nonce')).toMatch(/^[0-9a-f-]{36}$/)
+    expect([...form().keys()]).toEqual(['peaks', 'file'])
     expect(atob(String(form().get('peaks')))).toHaveLength(64)
     expect((form().get('file') as File).size).toBe(500)
     expect(kept(w)).toBe(false)
@@ -151,7 +156,7 @@ describe('a voice message that was refused', () => {
     expect(w.emitted('refused')).toHaveLength(1)
     await send(w)
     expect(kept(w)).toBe(false)
-    expect(form(1).get('nonce')).toBe(form(0).get('nonce'))
+    expect(address(1).href).toBe(address(0).href)
     expect((form(1).get('file') as File).size).toBe(500)
   })
 
@@ -189,8 +194,8 @@ describe('a voice message that was refused', () => {
     ['lost', () => { throw new Error('network') }],
     ['replaced by the error of a proxy', () => answers(504, null)]
   ])('is done when the answer was %s but the message is there already', async (_, lost) => {
-    upload.mockImplementationOnce(async (_path, _method, body) => {
-      useChatStore().handleWSEvent({ type: 'message_create', payload: stored({ nonce: String(body.get('nonce')) }) })
+    upload.mockImplementationOnce(async path => {
+      useChatStore().handleWSEvent({ type: 'message_create', payload: stored({ nonce: nonceOf(path) }) })
       return lost()
     })
     const w = await recorded(mountComposer())
@@ -213,7 +218,7 @@ describe('a voice message that was refused', () => {
     const w = await recorded(mountComposer({ replyingTo: { id: fixtureId(9) } }))
     await send(w)
     expect(form(1).has('reply_to_id')).toBe(false)
-    expect(form(1).get('nonce')).toBe(form(0).get('nonce'))
+    expect(address(1).href).toBe(address(0).href)
     expect(kept(w)).toBe(false)
   })
 })
@@ -234,6 +239,33 @@ describe('a voice message that cannot go out right now', () => {
     expect(w.get('[data-voice-send]').attributes('disabled')).toBeDefined()
     await w.setProps({ canSend: true })
     expect(w.get('[data-voice-line]').text()).toBe('You can’t attach files here.')
+  })
+})
+
+describe('a voice message that may have arrived although no answer came', () => {
+  const held = { canSend: false, canAttach: false, placeholder: 'You are timed out.', limit: { text: 'Slow mode', blocks: true, tone: 'calm' as const } }
+
+  it.each<[string, () => Promise<XhrReply>]>([
+    ['no answer', () => Promise.reject(new Error('network'))],
+    ['the error of a proxy', async () => answers(504, null)]
+  ])('can be asked for again in slow mode and in a timeout: the server knows it (%s)', async (_, lost) => {
+    upload.mockImplementationOnce(lost)
+    const w = await recorded(mountComposer())
+    await send(w)
+    await w.setProps(held)
+    expect(w.get('[data-voice-send]').attributes('disabled')).toBeUndefined()
+    await send(w)
+    expect(kept(w)).toBe(false)
+    expect(maybeSent.size).toBe(0)
+    expect(address(1).href).toBe(address(0).href)
+  })
+
+  it('but not after the server said no', async () => {
+    upload.mockResolvedValueOnce(refuses(429, 'RATE_LIMITED', 'too many requests: retry in 7 s'))
+    const w = await recorded(mountComposer())
+    await send(w)
+    await w.setProps(held)
+    expect(w.get('[data-voice-send]').attributes('disabled')).toBeDefined()
   })
 })
 

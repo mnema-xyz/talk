@@ -6,23 +6,17 @@ import type { PropType } from 'vue'
 import { Square, Trash2 } from '@lucide/vue'
 import { formatClock } from '../../shared/lib/clock'
 import { t } from '../../i18n'
-import { RECORDING_LIMIT_MS, RECORDING_WARN_SECONDS } from '../lib/voiceRecording'
-
-/** The stop button lies where the microphone was: the tap that started must not end it. */
-const SAME_TAP_MS = 300
+import { RECORDING_WARN_SECONDS } from '../lib/voiceRecording'
 
 const props = defineProps({
   elapsedMs: { type: Number, required: true },
+  // Seconds until it ends by itself.
+  left: { type: Number, required: true },
   bars: { type: Array as PropType<number[]>, required: true }
 })
 const emit = defineEmits<{ stop: []; discard: [] }>()
 
-const left = computed(() => Math.ceil((RECORDING_LIMIT_MS - props.elapsedMs) / 1000))
-const warning = computed(() => (left.value <= RECORDING_WARN_SECONDS ? t('voiceRecorder.endsSoon', { count: left.value }) : ''))
-
-function stop() {
-  if (props.elapsedMs >= SAME_TAP_MS) emit('stop')
-}
+const warning = computed(() => (props.left <= RECORDING_WARN_SECONDS ? t('voiceRecorder.endsSoon', { count: props.left }) : ''))
 </script>
 
 <template>
@@ -51,7 +45,7 @@ function stop() {
         :aria-label="$t('voiceRecorder.stop')"
         v-tooltip="$t('voiceRecorder.stop')"
         data-voice-stop
-        @click="stop"
+        @click="emit('stop')"
       >
         <Square class="h-5 w-5" aria-hidden="true" />
       </button>

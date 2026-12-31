@@ -2,7 +2,7 @@
 import { messageText } from '../../shared/lib/textLength'
 import type { PropType } from 'vue'
 import type { DraftReply } from '../lib/drafts'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Plus, ArrowUp } from '@lucide/vue'
 import ReplyComposerBar from './ReplyComposerBar.vue'
 import AttachmentTray from './AttachmentTray.vue'
@@ -58,6 +58,11 @@ const voice = useVoiceRecorder(() => {
   return thread && channelId ? { slot: `thread:${thread.id}`, channelId, parentId: thread.id } : null
 }, () => props.canSend && props.canAttach)
 const nothingToSend = computed(() => !messageText(text.value) && !tray.count.value)
+// The microphone comes where the send button was: a press meant for that one may still be on its way.
+const afterText = ref(false)
+watch(nothingToSend, () => { afterText.value = true }, { flush: 'sync' })
+// While buttons take each other's place none takes a press, and none looks as if it did.
+const swapping = computed(() => (voice.settled.value ? '' : '[&_button]:opacity-50'))
 defineExpose({ tray, attachFiles, focus: () => textAreaEl.value?.focus() })
 // A thread keeps a lifetime of its own, apart from its channel's.
 const lifetimes = useLifetimeStore()
@@ -77,6 +82,8 @@ function handleKeyDown(e: KeyboardEvent) {
     <AttachmentTray :items="tray.items.value" @remove="tray.remove" @retry="tray.retry" @view="tray.view" />
     <ComposerVoice
       v-if="chatStore.activeThread && (voice.offered.value || voice.open.value)"
+      v-bind="voice.guards.value"
+      :class="swapping"
       :joined="!!replyingTo || tray.count.value > 0"
       :slot-key="`thread:${chatStore.activeThread.id}`"
       :reply-to-id="replyingTo?.id ?? null"
@@ -85,10 +92,12 @@ function handleKeyDown(e: KeyboardEvent) {
     />
     <div
       v-show="!voice.open.value"
+      v-bind="voice.guards.value"
       :class="[
         'relative min-h-[52px] bg-mnema-elevated border border-mnema-border pl-2 pr-2.5 py-2.5 flex @max-[28rem]:flex-wrap gap-2 shadow-xs focus-within:border-mnema-accent focus-within:ring-1 focus-within:ring-mnema-accent transition',
         multiline ? 'items-end' : 'items-center',
-        replyingTo || tray.count.value ? 'rounded-b-lg' : 'rounded-lg'
+        replyingTo || tray.count.value ? 'rounded-b-lg' : 'rounded-lg',
+        swapping
       ]"
     >
       <PopTransition>
@@ -153,6 +162,8 @@ function handleKeyDown(e: KeyboardEvent) {
         class="@max-[28rem]:ml-auto"
         :busy="voice.asking.value"
         :in-talk="voice.inTalk.value"
+        :elsewhere="voice.elsewhere.value"
+        :after-send="afterText"
         @start="voice.start"
         @release="voice.release"
       />

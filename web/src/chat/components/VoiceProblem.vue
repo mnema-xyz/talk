@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import type { PropType } from 'vue'
 import { MicOff, Volume2, X } from '@lucide/vue'
 import { t } from '../../i18n'
+import { platform } from '../../shared/lib/platform'
 import type { RecordingProblem } from '../lib/voiceRecording'
 
 const props = defineProps({ problem: { type: String as PropType<RecordingProblem>, required: true } })
@@ -11,7 +12,8 @@ const emit = defineEmits<{ close: [] }>()
 
 const text = computed(() => ({
   talk: t('voiceRecorder.inTalk'),
-  blocked: t('voiceRecorder.blocked'),
+  // The desktop app has no browser settings: the system decides there.
+  blocked: t(platform.isTrustedDesktop() ? 'voiceRecorder.blockedInApp' : 'voiceRecorder.blocked'),
   missing: t('voiceRecorder.missing'),
   busy: t('voiceRecorder.busy'),
   failed: t('voiceRecorder.failed'),

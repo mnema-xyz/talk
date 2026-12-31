@@ -38,6 +38,8 @@ beforeEach(() => {
 afterEach(() => { clearRecordings(); compact.value = false; removeMicrophone(); vi.restoreAllMocks() })
 
 async function askAgain() {
+  // Vue takes no click in the very millisecond a button came.
+  await vi.advanceTimersByTimeAsync(1)
   el('[data-testid="composer-plus"]')!.click()
   await settle()
   el('[data-testid="round-ask-again"]')!.click()

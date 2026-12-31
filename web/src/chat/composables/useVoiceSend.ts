@@ -9,7 +9,8 @@ import { useLifetimeStore } from '../../stores/lifetime'
 import { useToastStore } from '../../stores/toast'
 import { t } from '../../i18n'
 import { channelDraftKey, getDraft, setDraft, threadDraftKey } from '../lib/drafts'
-import { dropRecording, recordings, sending, type VoiceRecording } from './voiceRecordings'
+import { isRefusal } from '../../stores/chat/voiceMessage'
+import { dropRecording, maybeSent, recordings, sending, type VoiceRecording } from './voiceRecordings'
 
 const draftKeyOf = (r: VoiceRecording) => (r.parentId ? threadDraftKey(r.parentId) : channelDraftKey(r.channelId))
 
@@ -42,6 +43,7 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
     } catch (error) {
       // An earlier try had arrived, and the message was deleted since: there is nothing left to send.
       if (isApiError(error) && error.code === 'MESSAGE_DELETED') drop(recording)
+      else if (!isRefusal(error)) maybeSent.add(nonce)
       told.refused(recording, error)
       toasts.error(dmChat.sendError(error, t('chat.sendFailed')))
     } finally {

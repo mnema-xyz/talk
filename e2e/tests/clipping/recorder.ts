@@ -19,11 +19,8 @@ export async function withVoice(page: Page) {
 async function record(page: Page, composer = page.getByTestId('chat-composer')) {
   const microphone = composer.locator('[data-voice-record]')
   await expect(microphone).toBeVisible()
-  // The button takes no press while it is brand new (a double click on "send"), so the press is repeated until it counts.
-  await expect(async () => {
-    await microphone.click({ timeout: 1_000 })
-    await expect(composer.locator('[data-voice-recording]')).toBeVisible({ timeout: 1_000 })
-  }).toPass({ timeout: 10_000 })
+  await microphone.click()
+  await expect(composer.locator('[data-voice-recording]')).toBeVisible()
 }
 
 /** Makes the clock of the recording say that it runs for this much longer. */
@@ -33,7 +30,7 @@ const later = (page: Page, ms: number) => page.evaluate(by => {
 }, ms)
 
 async function stop(page: Page) {
-  // The tap that started it does not end it.
+  // Buttons that take each other's place take no press for a moment.
   await page.waitForFunction(() => document.querySelector('[data-voice-time]')?.textContent !== '0:00')
   await page.locator('[data-voice-stop]').click()
   await expect(page.locator('[data-voice-preview]')).toBeVisible()

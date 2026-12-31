@@ -7,7 +7,7 @@ import { onVisibilityChange, pageHidden } from '../../shared/lib/pageVisibility'
 import { newNonce } from '../../stores/chat/messagePost'
 import { useVoiceStore } from '../../stores/voice'
 import {
-  RECORDING_BITS_PER_SECOND, RECORDING_LIMIT_MS, RECORDING_SLICE_MS, RECORDING_TYPE, recordingProblem, type RecordingProblem
+  RECORDING_BITS_PER_SECOND, RECORDING_LIMIT_MS, RECORDING_SLICE_MS, RECORDING_TYPE, recordingEnd, recordingProblem, type RecordingProblem
 } from '../lib/voiceRecording'
 import { encodePeaks, liveBars } from '../lib/voiceLevels'
 import { withLength } from '../lib/webmLength'
@@ -36,6 +36,8 @@ interface Capture extends CaptureRequest {
   phase: 'asking' | 'recording' | 'ending' | 'packing' | 'over'
   startedAt: number
   elapsedMs: number
+  /** The clock ends it here: just before five minutes, or before the file gets too large. */
+  endsAtMs: number
   levels: number[]
   chunks: Blob[]
   bytes: number
@@ -51,7 +53,7 @@ const ending = new Set<Capture>()
 /** What a composer shows of the running recording. */
 export const capture = computed(() => {
   const c = current.value
-  return c && { slot: c.slot, phase: c.phase, elapsedMs: c.elapsedMs, bars: liveBars(c.levels) }
+  return c && { slot: c.slot, phase: c.phase, elapsedMs: c.elapsedMs, left: Math.ceil((c.endsAtMs - c.elapsedMs) / 1000), bars: liveBars(c.levels) }
 })
 
 function letGo(c: Capture) {
@@ -86,7 +88,7 @@ async function settle(c: Capture) {
 }
 
 function measure(c: Capture) {
-  c.elapsedMs = Math.min(performance.now() - c.startedAt, RECORDING_LIMIT_MS)
+  c.elapsedMs = Math.min(performance.now() - c.startedAt, c.endsAtMs)
 }
 
 function finish(c: Capture) {
@@ -140,12 +142,17 @@ function tick(c: Capture, meter: VoiceMeter) {
   measure(c)
   c.levels.push(meter.level())
   triggerRef(current)
-  if (c.elapsedMs >= RECORDING_LIMIT_MS) finish(c)
+  if (c.elapsedMs >= c.endsAtMs) finish(c)
 }
 
 function takeSlice(c: Capture, slice: Blob) {
   if (slice.size) c.chunks.push(slice)
   c.bytes += slice.size
+  if (c.phase !== 'recording') return
+  measure(c)
+  // Once announced, the end stays where it is.
+  if (c.endsAtMs === RECORDING_LIMIT_MS) c.endsAtMs = recordingEnd(c.elapsedMs, c.bytes, c.maxBytes)
+  // A recorder that suddenly gives far more than before does not get to the end of the countdown.
   if (c.bytes >= c.maxBytes) finish(c)
 }
 
@@ -171,7 +178,7 @@ const stopTracks = (stream: MediaStream) => { for (const track of stream.getTrac
 /** Asks for the microphone and records. A recording that runs elsewhere on the page ends first and is kept there. */
 export async function startCapture(request: CaptureRequest) {
   finishCapture()
-  const c: Capture = { ...request, phase: 'asking', startedAt: 0, elapsedMs: 0, levels: [], chunks: [], bytes: 0, releases: [], recorder: null }
+  const c: Capture = { ...request, phase: 'asking', startedAt: 0, elapsedMs: 0, endsAtMs: RECORDING_LIMIT_MS, levels: [], chunks: [], bytes: 0, releases: [], recorder: null }
   current.value = c
   const voice = useVoiceStore()
   c.releases.push(
