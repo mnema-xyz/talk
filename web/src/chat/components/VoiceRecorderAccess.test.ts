@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
+import { useVoiceStore } from '../../stores/voice'
 import { fixtureId } from '../../test-fixtures.fixture'
 import { clearRecordings } from '../composables/voiceCapture'
 import { recordings } from '../composables/voiceRecordings'
@@ -132,6 +133,18 @@ describe('the preview', () => {
     expect(audio.currentTime).toBe(30)
     await w.get('[data-voice-discard]').trigger('click')
     expect(audio.paused).toBe(true)
+  })
+
+  it('falls silent when the member joins a Talk, where the others would hear it', async () => {
+    const w = await preview()
+    await w.get('[data-voice-listen]').trigger('click')
+    const audio = FakeAudio.made[0]!
+    audio.arrive()
+    expect(audio.paused).toBe(false)
+    useVoiceStore().currentChannelId = 'lounge'
+    await settle()
+    expect(audio.paused).toBe(true)
+    expect(w.find('[data-voice-preview]').exists()).toBe(true)
   })
 
   it('says when it cannot be played; it can still be sent', async () => {
