@@ -30,7 +30,7 @@ import { useUnreadDivider } from '../composables/useUnreadDivider'
 import { useRovingMessages } from '../composables/useRovingMessages'
 import { useFirstUnreadJump } from '../composables/useFirstUnreadJump'
 import { handleMessageKeydown } from '../composables/useMessageKeyboard'
-import { useDraftSlot } from '../composables/useDraftSlot'
+import { useChannelDraft } from '../composables/useChannelDraft'
 import { channelDraftKey, setDraft, type DraftReply } from '../lib/drafts'
 import { useEscapeMarksRead } from '../composables/useComposerKeys'
 import { continuationIds } from '../lib/messageGrouping'
@@ -74,8 +74,8 @@ const isSending = ref(false)
 // Message the composer is currently replying to.
 const replyingTo = ref<DraftReply | null>(null)
 const limits = useChannelLimits(() => inputMessage.value)
-// Text and reply target stay with their channel while another one is open.
-useDraftSlot(() => (chatStore.activeChannel ? channelDraftKey(chatStore.activeChannel.id) : null), inputMessage, replyingTo)
+// Text and reply target stay with their channel; null while the page is not where its address leads.
+const draftSlot = useChannelDraft(props.panel, inputMessage, replyingTo)
 
 // Editing, deleting and reactions
 const actions = useMessageActions({ container: messageContainer })
@@ -171,7 +171,7 @@ async function revealOwnMessage() {
 }
 
 function isSendBlocked(text: string): boolean {
-  if ((!text && !composer.value?.tray.count.value) || !canSend.value) return true
+  if (!draftSlot() || (!text && !composer.value?.tray.count.value) || !canSend.value) return true
   return isSending.value || !!limits.hint.value?.blocks
 }
 

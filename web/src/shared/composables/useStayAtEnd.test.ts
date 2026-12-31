@@ -87,6 +87,16 @@ describe('a list read at its end', () => {
     expect(l.fromEnd()).toBe(0)
   })
 
+  it.each([['a wheel', () => new WheelEvent('wheel', { deltaY: -100 })], ['a key', () => new KeyboardEvent('keydown', { key: 'PageUp' })]])('leaves a reader who goes up with %s just as a row changes', async (_, turn) => {
+    const l = await list([500, 400])
+    l.scrollTo(300)
+    l.el.dispatchEvent(turn())
+    l.set(l.el.children[1]!, 416)
+    l.scrollTo(150)
+    layout.measure()
+    expect(l.el.scrollTop).toBe(150)
+  })
+
   it('shows a row that outgrows the list from its beginning', async () => {
     const l = await list([500, 400])
     l.scrollTo(300)

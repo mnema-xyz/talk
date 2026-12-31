@@ -14,7 +14,11 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 const END_SLACK_PX = 4
 /** How much of the old end of a row stays in view: what was added may stand where the last control was. */
 const KEEP_PX = 72
+/** A wheel or a key that leads up: for this long a scroll is the reader's, whatever the rows do. */
+const UPWARD_MS = 500
+const UPWARD_KEYS = ['ArrowUp', 'PageUp', 'Home']
 const HOLDS = ['pointerdown', 'touchstart'] as const
+const TURNS = ['wheel', 'keydown'] as const
 // A finger that starts to pan gets a pointercancel while it is still down: for touch only the touch events count.
 const RELEASES = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur'] as const
 
@@ -28,6 +32,12 @@ function towardsEnd(box: HTMLElement, grown: Grown[]) {
   // A row that was out of view altogether holds nothing back.
   const stop = top >= 0 ? top : top + before > 0 ? Math.max(0, top + before - KEEP_PX) : box.scrollHeight
   box.scrollTop += stop
+}
+
+/** Listens without holding the scroll up; returns how to stop. */
+function listen(on: EventTarget, names: readonly string[], handler: (e: Event) => void) {
+  for (const name of names) on.addEventListener(name, handler, { passive: true })
+  return () => { for (const name of names) on.removeEventListener(name, handler) }
 }
 
 /** Notes how tall the rows are now, and says which of them grew. */
@@ -53,10 +63,12 @@ export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boole
   // moves the list after it has measured, so the answer is still the one from before.
   let atEnd = true
   let held = false
+  let upward = -Infinity
   const heights = new WeakMap<Element, number>()
   let sizes: ResizeObserver | undefined
   let changed: MutationObserver | undefined
   let element: HTMLElement | null = null
+  let offs: (() => void)[] = []
 
   /** How tall the content was when this last looked. */
   let known = 0
@@ -72,11 +84,14 @@ export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boole
   // While a row has another height than the one last seen, the list may have been moved without the
   // reader: a button that goes makes the row shorter for a moment, and the browser pulls the list back.
   const scrolled = () => {
-    const keep = atEnd && element?.scrollHeight !== known && resizing(rows.value, heights)
+    const keep = atEnd && performance.now() - upward > UPWARD_MS && element?.scrollHeight !== known && resizing(rows.value, heights)
     judge(known)
     if (keep) atEnd = true
   }
   const hold = () => { held = true }
+  const turn = (e: Event) => {
+    if (e instanceof WheelEvent ? e.deltaY < 0 : UPWARD_KEYS.includes((e as KeyboardEvent).key)) upward = performance.now()
+  }
   const release = (e: Event) => {
     if (e.type.startsWith('pointer') && (e as PointerEvent).pointerType === 'touch') return
     held = false
@@ -114,16 +129,12 @@ export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boole
       if (element?.clientHeight) look()
     })
     changed.observe(content, { childList: true })
-    element.addEventListener('scroll', scrolled, { passive: true })
-    for (const name of HOLDS) element.addEventListener(name, hold, { passive: true })
-    for (const name of RELEASES) addEventListener(name, release)
+    offs = [listen(element, ['scroll'], scrolled), listen(element, HOLDS, hold), listen(element, TURNS, turn), listen(window, RELEASES, release)]
   })
 
   onBeforeUnmount(() => {
     sizes?.disconnect()
     changed?.disconnect()
-    element?.removeEventListener('scroll', scrolled)
-    for (const name of HOLDS) element?.removeEventListener(name, hold)
-    for (const name of RELEASES) removeEventListener(name, release)
+    for (const off of offs) off()
   })
 }

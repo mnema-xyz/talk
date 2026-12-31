@@ -7,6 +7,8 @@ import ReplyComposerBar from './ReplyComposerBar.vue'
 import { useChatStore } from '../../stores/chat'
 import { useAuthStore } from '../../stores/auth'
 import { getDraft, channelDraftKey } from '../lib/drafts'
+import { currentRoute, parseRoute } from '../../shared/lib/router'
+import { dmFixture, dmMemberFixture } from '../../dm.fixture'
 import { useOnboardingStore } from '../../stores/onboarding'
 import { channelFixture, messageFixture, onboardingStateFixture, userFixture } from '../../test-fixtures.fixture'
 
@@ -27,12 +29,14 @@ beforeEach(() => {
   useAuthStore().user = userFixture({ id: 'me', role: 'admin' })
   useOnboardingStore().state = onboardingStateFixture({ dismissed_tips: ['search', 'mention', 'talk'] })
   const chat = useChatStore()
+  chat.uncategorized = [general, random]
   chat.activeChannel = general
   chat.members = [userFixture({ id: 'u2', username: 'anna', display_name: 'Anna' })]
   chat.messages = [messageFixture({ id: 'm1', channel_id: 'ch1', user_id: 'u2', username: 'anna', display_name: 'Anna', attachments: [], reactions: [] })]
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
 })
 afterEach(() => {
+  currentRoute.value = parseRoute('/')
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -95,5 +99,49 @@ describe('drafts per channel', () => {
 
     vi.advanceTimersByTime(500)
     expect(getDraft('me', channelDraftKey('ch2'))?.text).toBe('typing in b')
+  })
+})
+
+// The page shows its first channel until it knows the conversation its address names.
+describe('text typed before the page is where its address leads', () => {
+  const dm = dmFixture({ id: 'dm1', members: [dmMemberFixture(1, { id: 'me' }), dmMemberFixture(2, { id: 'u2', username: 'anna' })] })
+
+  function openOn(path: string) {
+    currentRoute.value = parseRoute(path)
+    const chat = useChatStore()
+    const send = vi.spyOn(chat, 'sendMessage').mockResolvedValue(null)
+    return { chat, send, view: open() }
+  }
+
+  async function typeAndEnter(view: ReturnType<typeof open>, text: string) {
+    await box(view).setValue(text)
+    await box(view).trigger('keydown', { key: 'Enter' })
+    vi.advanceTimersByTime(500)
+  }
+
+  it('waits for the conversation, and is neither sent to the first channel nor kept there', async () => {
+    const { chat, send, view } = openOn('/dm/anna')
+    await typeAndEnter(view, 'for Anna only')
+    expect(send).not.toHaveBeenCalled()
+    expect(getDraft('me', channelDraftKey('ch1'))).toBeNull()
+
+    chat.dms = [dm]
+    chat.activeChannel = channelFixture({ id: 'dm1', name: '', type: 'text' })
+    await nextTick()
+    expect(box(view).element.value).toBe('for Anna only')
+    vi.advanceTimersByTime(500)
+    expect(getDraft('me', channelDraftKey('dm1'))?.text).toBe('for Anna only')
+    expect(getDraft('me', channelDraftKey('ch1'))).toBeNull()
+  })
+
+  it('goes when the conversation does not open and the page moves to a channel, which then takes messages', async () => {
+    const { send, view } = openOn('/dm/anna')
+    await typeAndEnter(view, 'for Anna only')
+    currentRoute.value = parseRoute('/c/ch1')
+    await nextTick()
+    expect(box(view).element.value).toBe('')
+    expect(getDraft('me', channelDraftKey('ch1'))).toBeNull()
+    await typeAndEnter(view, 'hello lobby')
+    expect(send.mock.calls.map(call => call[0])).toEqual(['hello lobby'])
   })
 })
