@@ -1850,7 +1850,7 @@
       "roundsPurpose": "The question, the time, how many are needed, the Talk and who said yes, shown to those who can see the message. Your device keeps the last one you asked, until you sign out",
       "roundsRetention": "As long as the message; after it is deleted, 7 days after the round ended. Your rounds and answers go when your account is deleted",
       "sharesTitle": "Screen sharing log: ",
-      "shares": "At most once a minute the server logs how a screen share that you send or watch is doing (technical values such as codec, picture size, frames, bit rate and freezes, not the picture), with the ID of your connection, by which the operator can tell that it is yours; for guests this line is not written."
+      "shares": "For the screen share you send and the one you watch, the server logs at most once a minute how each is doing (technical values such as codec, picture size, frames, bit rate and freezes, not the picture), with the ID of your connection, by which the operator can tell that it is yours; for guests this line is not written."
     },
     "cookies": {
       "heading": "3. Cookies & local storage",

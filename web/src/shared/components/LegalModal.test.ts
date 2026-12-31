@@ -80,7 +80,7 @@ describe('LegalModal', () => {
       for (const said of locale === 'en'
         ? ['Voice messages', 'Text of voice messages', 'No outside speech service', '“Who’s in?”', '7 days after the round ended']
         : ['Sprachnachrichten', 'Text zu Sprachnachrichten', 'Ein fremder Spracherkennungsdienst wird nicht genutzt', '„Wer ist dabei?“', 'noch 7 Tage nach Ende der Runde']) expect(text).toContain(said)
-      expect(wrapper.find('[data-testid="legal-shares"]').text()).toMatch(locale === 'en' ? /once a minute/ : /einmal pro Minute/)
+      expect(wrapper.find('[data-testid="legal-shares"]').text()).toMatch(locale === 'en' ? /at most once a minute/ : /höchstens einmal pro Minute/)
       wrapper.unmount()
     }
   })

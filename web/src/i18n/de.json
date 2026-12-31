@@ -1850,7 +1850,7 @@
       "roundsPurpose": "Die Frage, die Uhrzeit, wie viele nötig sind, der Talk und wer zugesagt hat, sichtbar für alle, die die Nachricht sehen. Ihr Gerät merkt sich Ihre letzte Frage, bis Sie sich abmelden",
       "roundsRetention": "So lange wie die Nachricht; wird sie gelöscht, noch 7 Tage nach Ende der Runde. Ihre Runden und Zusagen werden mit Ihrem Konto gelöscht",
       "sharesTitle": "Protokoll zur Bildschirmübertragung: ",
-      "shares": "Höchstens einmal pro Minute schreibt der Server ins Protokoll, wie eine Bildschirmübertragung läuft, die Sie senden oder ansehen (technische Werte wie Codec, Bildgröße, Bilder pro Sekunde, Datenrate und Aussetzer, nicht das Bild), mit der Kennung Ihrer Verbindung, über die der Betreiber sie Ihnen zuordnen kann; bei Gästen wird diese Zeile nicht geschrieben."
+      "shares": "Für die Bildschirmübertragung, die Sie senden, und für die, die Sie ansehen, schreibt der Server höchstens einmal pro Minute ins Protokoll, wie sie läuft (technische Werte wie Codec, Bildgröße, Bilder pro Sekunde, Datenrate und Aussetzer, nicht das Bild), mit der Kennung Ihrer Verbindung, über die der Betreiber sie Ihnen zuordnen kann; bei Gästen wird diese Zeile nicht geschrieben."
     },
     "cookies": {
       "heading": "3. Cookies & lokaler Speicher",
