@@ -4,6 +4,7 @@
 import { ref, nextTick, watch, onMounted, onUnmounted, type Ref } from 'vue'
 import { useChatStore } from '../../stores/chat'
 import { useAuthStore } from '../../stores/auth'
+import { useStayAtEnd } from '../../shared/composables/useStayAtEnd'
 
 interface ScrollAnchor { id: string | undefined; offset: number }
 
@@ -104,7 +105,9 @@ function useHighlight() {
  * (window resize, panel drag, member list / thread toggle, reply bar) so a
  * shrinking viewport doesn't leave the newest message behind the composer.
  */
-function useStickyBottom(container: Ref<HTMLElement | null>) {
+function useStickyBottom(container: Ref<HTMLElement | null>, partial: () => boolean) {
+  // The list also grows without changing its size: a row that gets taller.
+  useStayAtEnd(container, partial)
   let stickToBottom = true
   let lastSize = { w: 0, h: 0 }
   let resizeObserver: ResizeObserver | null = null
@@ -258,7 +261,7 @@ export function useMessageScroll(container: Ref<HTMLElement | null>) {
   const { highlightedId, flashMessage, clearHighlightTimer } = useHighlight()
   let scrollFrame = 0
 
-  const sticky = useStickyBottom(container)
+  const sticky = useStickyBottom(container, () => chatStore.hasMoreAfter)
 
   function isAtBottom() {
     const el = container.value

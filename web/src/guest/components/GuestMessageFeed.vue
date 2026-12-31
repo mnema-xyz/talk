@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import type { GuestchatMessage } from '../../types/rest'
+import { useStayAtEnd } from '../../shared/composables/useStayAtEnd'
 import { t } from '../lib/guestI18n'
 import GuestMessageRow from './GuestMessageRow.vue'
 
@@ -29,6 +30,7 @@ const emit = defineEmits<{
 }>()
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
+useStayAtEnd(scroller)
 
 const typingLabel = computed(() => {
   if (props.typingList.length === 0) return ''

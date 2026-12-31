@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useStayAtEnd } from '../../shared/composables/useStayAtEnd'
 import { messageText } from '../../shared/lib/textLength'
 import { threadLifetimeKey, useLifetimeStore } from '../../stores/lifetime'
 import type { Message } from '../../types/domain'
@@ -46,6 +47,7 @@ const canReact = computed(() => (dmChat.isDm.value ? dmChat.canSend.value : perm
 const followed = computed(() => !!chatStore.activeThread && chatStore.followedThreads.has(chatStore.activeThread.id))
 const replyInput = ref('')
 const repliesContainer = ref<HTMLElement | null>(null)
+useStayAtEnd(repliesContainer)
 const isSending = ref(false)
 
 // Editing, deleting and reactions
