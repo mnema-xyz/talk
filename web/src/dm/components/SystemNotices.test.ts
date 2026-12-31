@@ -5,6 +5,7 @@ import SidebarDmSection from '../../app/components/SidebarDmSection.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
+import { useToastStore } from '../../stores/toast'
 import { useSystemNoticesStore } from '../../stores/systemNotices'
 import { i18nPlugin, setLocale } from '../../i18n'
 import { tooltip } from '../../directives/tooltip'
@@ -202,6 +203,22 @@ describe('a notice about a "Who\'s in?"', () => {
     await flushPromises()
     expect(go).toHaveBeenCalledWith({ id: fixtureId(3), channel_id: fixtureId(2) })
     expect(document.querySelector('[data-testid="system-notices"]')).toBeNull()
+  })
+
+  it('does not follow a message that went while the list was open, and says so', async () => {
+    http.api.mockResolvedValueOnce(listed(notice({ ...about, channel_id: fixtureId(2), message_id: fixtureId(3) })))
+    http.api.mockResolvedValue(listed(notice(about)))
+    const w = sidebar()
+    await useSystemNoticesStore().load()
+    await flushPromises()
+    const go = vi.spyOn(useChatStore(), 'goToMessage').mockImplementation(() => undefined)
+    await w.get('[data-testid="system-notices-row"]').trigger('click')
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('[data-testid="system-notice-open"]')?.click()
+    await flushPromises()
+    expect(go).not.toHaveBeenCalled()
+    expect(useToastStore().toasts.map(toast => toast.text)).toEqual(['Message not found'])
+    expect(document.querySelector('[data-testid="system-notice-open"]')).toBeNull()
   })
 
   it('leads nowhere once the message is gone', async () => {
