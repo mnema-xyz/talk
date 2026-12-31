@@ -1,0 +1,59 @@
+import type { Page } from '@playwright/test'
+import { expect } from '../fixtures'
+import type { Scene, SceneContext } from './scenes'
+
+// The voice recorder in every state it shows; nothing is ever sent.
+
+async function record(page: Page, composer = page.getByTestId('chat-composer')) {
+  const microphone = composer.locator('[data-voice-record]')
+  await expect(microphone).toBeVisible()
+  await microphone.click()
+  await expect(composer.locator('[data-voice-recording]')).toBeVisible()
+}
+
+/** Makes the clock of the recording say that it runs for this much longer. */
+const later = (page: Page, ms: number) => page.evaluate(by => {
+  const now = performance.now.bind(performance)
+  performance.now = () => now() + by
+}, ms)
+
+async function stop(page: Page) {
+  // Buttons that take each other's place take no press for a moment.
+  await page.waitForFunction(() => document.querySelector('[data-voice-time]')?.textContent !== '0:00')
+  await page.locator('[data-voice-stop]').click()
+  await expect(page.locator('[data-voice-preview]')).toBeVisible()
+}
+
+export async function leave({ page }: SceneContext) {
+  await page.locator('[data-voice-discard]').click({ timeout: 1_000 }).catch(() => undefined)
+}
+
+/** `openChat` and `openThread` come from the table these scenes are part of. */
+export function recorderScenes(openChat: (s: SceneContext) => Promise<void>, openThread: (s: SceneContext) => Promise<void>): Scene[] {
+  const scene = (name: string, reach: Scene['reach'], smoke = false): Scene => ({
+    name: `voice recorder: ${name}`, smoke, leave, reach
+  })
+  return [
+    scene('the microphone in the composer', async s => { await openChat(s); await expect(s.page.locator('[data-voice-record]')).toBeVisible() }),
+    scene('recording, the end in sight', async s => {
+      await openChat(s)
+      await record(s.page)
+      await later(s.page, 278_000)
+      await expect(s.page.locator('[data-voice-warning]')).toBeVisible()
+    }, true),
+    scene('preview', async s => { await openChat(s); await record(s.page); await stop(s.page) }, true),
+    scene('preview in a thread', async s => {
+      await openThread(s)
+      await record(s.page, s.page.locator('aside').filter({ has: s.page.getByTestId('thread-close') }))
+      await stop(s.page)
+    }),
+    scene('microphone blocked', async s => {
+      await openChat(s)
+      await s.page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotAllowedError')) })
+      await expect(async () => {
+        await s.page.locator('[data-voice-record]').click({ timeout: 1_000 })
+        await expect(s.page.locator('[data-voice-problem]')).toBeVisible({ timeout: 1_000 })
+      }).toPass({ timeout: 10_000 })
+    })
+  ]
+}

@@ -72,7 +72,7 @@ func claimAttachments(ctx context.Context, tx pgx.Tx, messageID, userID, channel
 func queueAttachments(ctx context.Context, b *pgx.Batch, msgs []core.Message, idx map[uuid.UUID]int, ids []uuid.UUID) {
 	isBot := auth.BotFrom(ctx) != nil
 	b.Queue(`
-		SELECT id, message_id, original_filename, mime_type, size_bytes, is_deleted, width, height
+		SELECT id, message_id, original_filename, mime_type, size_bytes, is_deleted, width, height, voice_ms, voice_peaks
 		FROM media WHERE message_id = ANY($1) ORDER BY position, created_at`, ids).
 		Query(labeled("load attachments", func(rows pgx.Rows) error { return scanAttachments(rows, isBot, msgs, idx) }))
 }
@@ -81,9 +81,12 @@ func scanAttachments(rows pgx.Rows, isBot bool, msgs []core.Message, idx map[uui
 	for rows.Next() {
 		var a core.MediaAttachment
 		var msgID uuid.UUID
-		if err := rows.Scan(&a.ID, &msgID, &a.OriginalFilename, &a.MimeType, &a.SizeBytes, &a.IsDeleted, &a.Width, &a.Height); err != nil {
+		var voiceMS *int
+		var voicePeaks []byte
+		if err := rows.Scan(&a.ID, &msgID, &a.OriginalFilename, &a.MimeType, &a.SizeBytes, &a.IsDeleted, &a.Width, &a.Height, &voiceMS, &voicePeaks); err != nil {
 			return err
 		}
+		applyVoice(&a, isBot, voiceMS, voicePeaks)
 		a.Filename = a.OriginalFilename
 		a.ContentType = a.MimeType
 		sz := a.SizeBytes
@@ -96,4 +99,17 @@ func scanAttachments(rows pgx.Rows, isBot bool, msgs []core.Message, idx map[uui
 		msgs[idx[msgID]].Attachments = append(msgs[idx[msgID]].Attachments, a)
 	}
 	return rows.Err()
+}
+
+// applyVoice copies the voice columns of a voice message onto the attachment.
+// is_voice is only for a bot reading one.
+func applyVoice(a *core.MediaAttachment, isBot bool, ms *int, peaks []byte) {
+	if ms == nil {
+		return
+	}
+	a.VoiceMS = ms
+	a.VoicePeaks = peaks
+	if isBot {
+		a.IsVoice = true
+	}
 }

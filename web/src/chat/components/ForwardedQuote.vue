@@ -10,6 +10,7 @@ import { previewText } from '../lib/replies'
 import { locale } from '../../i18n'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
 import BlockedFold from '../../shared/components/BlockedFold.vue'
+import { wordlessName } from '../../shared/lib/wordless'
 
 // The original under a forwarded message. The message carries a reference
 // only; the quote is what the server returns for this reader, so someone who
@@ -55,10 +56,10 @@ function open() {
         <span class="text-xs text-mnema-tertiary">{{ when }}</span>
       </div>
       <button v-if="target" type="button" data-testid="forwarded-open" class="block w-full text-left" @click.stop="open">
-        <span class="line-clamp-4 wrap-break-word text-sm text-mnema-muted">{{ text || $t('chat.attachment') }}</span>
+        <span class="line-clamp-4 wrap-break-word text-sm text-mnema-muted">{{ text || wordlessName(quote.has_voice) }}</span>
         <span v-if="quote.is_edited" class="text-xs italic text-mnema-tertiary">{{ $t('chat.edited') }}</span>
       </button>
-      <p v-else class="line-clamp-4 wrap-break-word text-sm text-mnema-muted">{{ text || $t('chat.attachment') }}</p>
+      <p v-else class="line-clamp-4 wrap-break-word text-sm text-mnema-muted">{{ text || wordlessName(quote.has_voice) }}</p>
     </BlockedFold>
     <p v-else-if="quote?.deleted" data-testid="forwarded-gone" class="text-sm italic text-mnema-tertiary">{{ $t('forward.deleted') }}</p>
     <p v-else-if="quote" data-testid="forwarded-unavailable" class="text-sm italic text-mnema-tertiary">{{ $t('forward.unavailable') }}</p>

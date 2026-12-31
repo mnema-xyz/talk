@@ -9,12 +9,15 @@ import { useToastStore } from '../../stores/toast'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useDismissable } from '../../shared/composables/useDismissable'
 import { previewText } from '../lib/replies'
+import { hasFixedText } from '../lib/messageEditable'
+import { confirmDeleteRound, openRound } from '../lib/roundEnd'
 import { shortcodesForEditing } from '../../shared/lib/customEmoji'
 import { confirm } from '../../shared/lib/confirm'
 import { t, locale } from '../../i18n'
 import { caughtErrorMessage } from '../../shared/lib/api'
 import { clockTimeOptions } from '../../shared/lib/time'
 import { clampChars, messageText } from '../../shared/lib/textLength'
+import { wordlessOf } from '../../shared/lib/wordless'
 
 export function formatTime(dateStr: string | null | undefined) {
   if (!dateStr) return ''
@@ -29,7 +32,7 @@ function confirmDelete(msg: Message, titleKey: string) {
   return confirm({
     title: t(titleKey),
     body: t('chat.deleteBody'),
-    excerpt: clampChars(previewText(msg.content), 160) || (msg.attachments?.length ? t('chat.attachment') : ''),
+    excerpt: clampChars(previewText(msg.content), 160) || wordlessOf(msg),
     confirmLabel: t('common.delete'),
     danger: true
   })
@@ -74,7 +77,7 @@ function useMessageEditor(channelOf: (msg: Message) => string, onStart?: () => v
   const isSavingEdit = ref(false)
 
   function startEdit(msg: Message) {
-    if (msg.poll) return // a poll cannot be edited
+    if (hasFixedText(msg)) return
     editingId.value = msg.id
     editOriginal.value = shortcodesForEditing(msg.content) // :name:, not the stored token; saving turns it back
     editText.value = editOriginal.value
@@ -147,7 +150,7 @@ export function useMessageActions({ container = null, deleteTitle = 'chat.delete
 
   /** Resolves to whether the message is gone. */
   async function deleteMessage(msg: Message) {
-    const ok = await confirmDelete(msg, deleteTitle)
+    const ok = await (openRound(msg) ? confirmDeleteRound(msg) : confirmDelete(msg, deleteTitle))
     if (!ok) return false
     try {
       await chatStore.deleteMessage(channelOf(msg), msg.id)

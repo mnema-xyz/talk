@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, provide, shallowRef } from 'vue'
 import { HeadphoneOff, Headphones, MessageSquare, Mic, MicOff, PhoneOff, Volume2 } from '@lucide/vue'
 import type { GuestMe, GuestchatMessage } from '../../types/rest'
 import type { GuestLiveStatus, GuestVoiceParticipant } from '../lib/guestLive'
@@ -10,6 +10,7 @@ import GuestMark from '../../shared/components/GuestMark.vue'
 import GuestAvatar from './GuestAvatar.vue'
 import GuestMessageFeed from './GuestMessageFeed.vue'
 import GuestComposer from './GuestComposer.vue'
+import { GUEST_TALK } from '../lib/guestTalkKey'
 
 const props = defineProps<{
   me: GuestMe
@@ -55,6 +56,9 @@ const emit = defineEmits<{
 
 const showDesktopChat = shallowRef(true)
 
+// A voice message in the Talk's chat plays only by a tap, and pauses on joining.
+provide(GUEST_TALK, () => (props.seated ? props.me.channel_id : ''))
+
 const communityLabel = computed(() => props.communityName || 'Mnema Talk')
 const communityInitial = computed(() => initialsOf(communityLabel.value).slice(0, 1))
 const isListenOnly = computed(() => props.canSpeak && props.micState !== 'granted')
@@ -72,7 +76,7 @@ const isListenOnly = computed(() => props.canSpeak && props.micState !== 'grante
           aria-hidden="true"
           class="w-7 h-7 rounded-lg bg-mnema-band text-mnema-mint flex items-center justify-center font-bold text-xs shrink-0"
         >{{ communityInitial }}</span>
-        <span class="font-semibold text-[0.9375rem] text-mnema-text truncate">{{ communityLabel }}</span>
+        <span v-full-text class="font-semibold text-[0.9375rem] text-mnema-text truncate">{{ communityLabel }}</span>
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto px-2 py-2">
@@ -106,7 +110,7 @@ const isListenOnly = computed(() => props.canSpeak && props.micState !== 'grante
           <Volume2 class="w-4 h-4" />
         </span>
         <Volume2 class="md:hidden w-5 h-5 text-mnema-accent shrink-0" aria-hidden="true" />
-        <h1 class="text-[1.0625rem] md:text-base font-semibold text-mnema-text truncate min-w-0">
+        <h1 v-full-text class="text-[1.0625rem] md:text-base font-semibold text-mnema-text truncate min-w-0">
           {{ me.place.name }}
         </h1>
         <span

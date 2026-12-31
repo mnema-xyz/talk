@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect } from './fixtures'
+import { test, expect, changeAnswer } from './fixtures'
 import { apiFetch, bounds, responseString } from './helpers'
 import { translate } from './clipping/i18n'
 
@@ -134,11 +134,10 @@ const TWO_LINES = 76
 test('on a short window the notification hint keeps to one line and the messages never show as a sliver', async ({ page }) => {
   // The hint shows to an account past its welcome until it is answered; this
   // account may be anywhere in that, depending on the specs before.
-  await page.route('**/api/onboarding', async (route) => {
-    const response = await route.fetch()
-    const json = (await response.json()) as { dismissed_tips?: string[] }
+  await changeAnswer(page.context(), '**/api/onboarding', (body) => {
+    const json = JSON.parse(body) as { dismissed_tips?: string[] }
     const dismissed = (json.dismissed_tips ?? []).filter(tip => tip !== 'notif-hint')
-    await route.fulfill({ response, json: { ...json, welcome_done: true, dismissed_tips: dismissed } })
+    return JSON.stringify({ ...json, welcome_done: true, dismissed_tips: dismissed })
   })
   // ...and only while the browser has not been asked yet (headless browsers answer "denied").
   await page.addInitScript(() => Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'default' }))

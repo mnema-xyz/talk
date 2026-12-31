@@ -3,7 +3,7 @@ import { effectLine, effectOf, periodLabel } from '../../shared/lib/autoDelete'
 import type { Component } from 'vue'
 import type { ContextMenuItem } from '../../shared/components/menuTypes'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Hash, Users, Bell, BellOff, AtSign, X, Volume2, Search, MessageCircle, Info, Timer, Ellipsis, Inbox, Bookmark } from '@lucide/vue'
+import { Hash, Users, Bell, BellOff, AtSign, X, Volume2, Search, MessageCircle, Info, Timer, Hourglass, Ellipsis, Inbox, Bookmark } from '@lucide/vue'
 import { useChatStore } from '../../stores/chat'
 import { t } from '../../i18n'
 import { useLaterStore } from '../../stores/later'
@@ -95,9 +95,10 @@ const showTopic = computed(() => !props.panel && !isDm.value && !!chatStore.acti
 watch(() => chatStore.activeChannel?.id, () => { topicOpen.value = false })
 
 // The name keeps the room it needs; only beside a topic is it capped so the
-// topic stays visible too.
+// topic stays visible too. A slow mode or auto-delete chip keeps its width, so beside one the name gives way.
+const hasChip = computed(() => !!chatStore.activeChannel?.slow_mode_seconds || !!autoDelete.value)
 const titleClass = computed(() => {
-  if (!showTopic.value) return ''
+  if (!showTopic.value || hasChip.value) return ''
   return 'shrink-0 max-w-[60%] max-md:shrink max-md:max-w-full'
 })
 
@@ -132,12 +133,12 @@ function openNotificationMenu(e: MouseEvent) {
   <header
     ref="headerEl"
     :class="[
-      '@container px-4 max-md:pl-1 max-md:pr-2 border-b border-mnema-hairline bg-mnema-canvas flex items-center justify-between gap-3 shrink-0 z-10',
-      panel ? 'h-10' : 'h-12'
+      'narrow-header @container px-4 max-md:pl-1 max-md:pr-2 border-b border-mnema-hairline bg-mnema-canvas flex items-center justify-between gap-3 shrink-0 z-10',
+      panel ? 'min-h-10' : 'min-h-12'
     ]"
   >
     <!-- Left: Channel name & topic -->
-    <div class="flex items-center gap-2 min-w-0 flex-1">
+    <div class="flex items-center gap-2 max-md:gap-1 min-w-0 flex-1">
       <NavDrawerButton v-if="!panel" />
       <DmHeaderTitle v-if="richDm && dm" :dm="dm" @members="showInfo = true" />
       <component :is="channelIcon" v-if="!richDm" class="w-5 h-5 max-md:hidden text-mnema-tertiary shrink-0" />
@@ -156,23 +157,32 @@ function openNotificationMenu(e: MouseEvent) {
           v-full-text
           data-testid="channel-topic"
           :aria-expanded="topicOpen ? 'true' : 'false'"
-          class="min-w-[3em] md:@max-[32rem]:hidden max-md:max-w-full truncate text-left text-sm text-mnema-muted hover:text-mnema-text md:ml-1 md:border-l md:border-mnema-border md:pl-3 max-md:text-xs"
+          :class="hasChip ? 'md:@max-[36rem]:hidden' : 'md:@max-[32rem]:hidden'"
+          class="min-w-[3em] max-md:max-w-full truncate text-left text-sm text-mnema-muted hover:text-mnema-text md:ml-1 md:border-l md:border-mnema-border md:pl-3 max-md:text-xs"
           @click="topicOpen = !topicOpen"
         >{{ chatStore.activeChannel?.topic }}</button>
+        <!-- On a phone the chips stand under the name, clear of the header buttons. -->
+        <div class="contents max-md:flex max-md:max-w-full max-md:flex-wrap max-md:gap-1">
+          <span
+            v-if="chatStore.activeChannel?.slow_mode_seconds"
+            data-testid="slow-mode-chip"
+            class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-mnema-border px-1.5 py-0.5 font-mono text-xs text-mnema-muted"
+            v-tooltip="$t('moderation.slowModeHint')"
+          >
+            <!-- In a narrow header the hourglass, and the time where there is room: the words are too wide beside the buttons, and stay for a screen reader. -->
+            <Hourglass class="h-3 w-3 @min-[48rem]:hidden" aria-hidden="true" />
+            <span class="@max-[48rem]:sr-only">{{ $t('moderation.slowModeChip', { time: durationLabel(chatStore.activeChannel.slow_mode_seconds) }) }}</span>
+            <span class="hidden @min-[22rem]:@max-[48rem]:inline before:content-[attr(data-time)]" aria-hidden="true" :data-time="durationLabel(chatStore.activeChannel.slow_mode_seconds)"></span>
+          </span>
+          <!-- In a narrow header (a phone, or beside the member list) the chip is its icon only: the note under the header says it in full. -->
+          <span
+            v-if="autoDelete"
+            data-testid="auto-delete-chip"
+            class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-mnema-border px-1.5 py-0.5 font-mono text-xs text-mnema-muted"
+            v-tooltip="effectLine(autoDelete)"
+          ><Timer class="h-3 w-3" aria-hidden="true" /><span class="@max-[40rem]:sr-only">{{ periodLabel(autoDelete.hours) }}</span></span>
+        </div>
       </div>
-      <span
-        v-if="chatStore.activeChannel?.slow_mode_seconds"
-        data-testid="slow-mode-chip"
-        class="shrink-0 rounded-md border border-mnema-border px-1.5 py-0.5 font-mono text-xs text-mnema-muted"
-        v-tooltip="$t('moderation.slowModeHint')"
-      >{{ $t('moderation.slowModeChip', { time: durationLabel(chatStore.activeChannel.slow_mode_seconds) }) }}</span>
-      <!-- In a narrow header (a phone, or beside the member list) the chip is its icon only: the note under the header says it in full. -->
-      <span
-        v-if="autoDelete"
-        data-testid="auto-delete-chip"
-        class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-mnema-border px-1.5 py-0.5 font-mono text-xs text-mnema-muted"
-        v-tooltip="effectLine(autoDelete)"
-      ><Timer class="h-3 w-3" aria-hidden="true" /><span class="@max-[40rem]:sr-only">{{ periodLabel(autoDelete.hours) }}</span></span>
     </div>
 
     <!-- Right: Badges & member list toggle -->
@@ -275,20 +285,21 @@ function openNotificationMenu(e: MouseEvent) {
 
   <!-- Notification opt-in: shown until answered or dismissed, and again while push
        is off on a device that allows notifications. A short
-       window keeps it to one line, its title, so the messages keep their room. -->
+       window keeps it to one line, its title, so the messages keep their room,
+       and where even that does not fit it scrolls: the composer stays on screen. -->
   <div
     v-if="showNotifHint"
-    class="px-4 py-2 border-b border-mnema-hairline bg-mnema-raised flex flex-wrap items-center gap-3 text-sm shrink-0"
+    class="px-4 py-2 border-b border-mnema-hairline bg-mnema-raised flex flex-wrap items-center gap-3 [@media(max-height:40rem)]:gap-2 text-sm min-h-0 overflow-y-auto"
     role="region"
     :aria-label="$t('notifications.hintTitle')"
   >
     <Bell class="w-4 h-4 text-mnema-accent shrink-0" />
-    <p class="min-w-0 flex-1 basis-40 text-mnema-muted [@media(max-height:40rem)]:basis-0">
+    <p class="min-w-0 flex-1 basis-40 wrap-break-word hyphens-auto text-mnema-muted [@media(max-height:40rem)]:basis-0">
       <span class="font-medium text-mnema-text">{{ $t('notifications.hintTitle') }}</span>{{ ' ' }}
       <span class="ml-1 [@media(max-height:40rem)]:hidden">{{ $t(notifHintBody) }}</span>
     </p>
     <!-- Together, so that both move below the text where it has no room beside them -->
-    <div class="ml-auto flex shrink-0 items-center gap-3">
+    <div class="ml-auto flex shrink-0 items-center gap-3 [@media(max-height:40rem)]:gap-1">
       <button
         type="button"
         class="btn btn-primary btn-sm"

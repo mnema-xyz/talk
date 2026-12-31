@@ -353,3 +353,37 @@ test('a message forwarded into a direct message shows its quote to the recipient
     await memberCtx.close()
   }
 })
+
+test('what is typed before the conversation of the address is there never reaches a channel', async ({ browser }) => {
+  const ownerCtx = await browser.newContext({ viewport: VIEWPORT })
+  const memberCtx = await browser.newContext({ viewport: VIEWPORT })
+  const owner = await ownerCtx.newPage()
+  const member = await memberCtx.newPage()
+  try {
+    await signIn(owner, ADMIN_USER, ADMIN_PASSWORD)
+    await startDm(owner, await joinSuiteMember(owner, member))
+    let release = () => {}
+    const held = new Promise<void>(resolve => { release = resolve })
+    await owner.route('**/api/dms', async route => { await held; await route.continue() })
+    const posted: string[] = []
+    owner.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/messages')) posted.push(request.url()) })
+    await owner.goto(`/dm/${suiteMember.username}`)
+    // The first channel is open meanwhile.
+    await expect(owner.getByTestId('chat-channel-name')).not.toHaveText(suiteMember.username)
+    const words = `only for you ${suffix}`
+    const field = owner.getByTestId('chat-composer').getByRole('textbox')
+    await field.fill(words)
+    await expect(owner.getByTestId('chat-channel-name')).not.toHaveText(/auswählen/)
+    await field.press('Enter')
+    release()
+    await expect(owner.getByTestId('chat-channel-name')).toHaveText(suiteMember.username)
+    await expect(field).toHaveValue(words)
+    expect(posted).toEqual([])
+    await field.press('Enter')
+    await expect(owner.locator('#main-content').getByText(words, { exact: true })).toBeVisible()
+    expect(posted).toHaveLength(1)
+  } finally {
+    await ownerCtx.close()
+    await memberCtx.close()
+  }
+})

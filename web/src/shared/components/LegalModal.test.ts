@@ -70,6 +70,20 @@ describe('LegalModal', () => {
     expect(wrapper.find('[data-testid="legal-address-detection"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="legal-clock-check"]').exists()).toBe(false)
   })
+  it('says what is kept of voice messages, their text, "Who\'s in?" and the screen sharing log, in both languages', async () => {
+    for (const locale of ['en', 'de'] as const) {
+      setLocale(locale)
+      vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(legal))))
+      wrapper = mount(LegalModal)
+      await flushPromises()
+      const text = wrapper.text()
+      for (const said of locale === 'en'
+        ? ['Voice messages', 'Text of voice messages', 'No outside speech service', '“Who’s in?”', 'over for 7 days', 'not end-to-end encrypted', 'guests see only the question']
+        : ['Sprachnachrichten', 'Text zu Sprachnachrichten', 'Ein fremder Spracherkennungsdienst wird nicht genutzt', '„Wer ist dabei?“', 'sobald ihr Ende 7 Tage zurückliegt', 'nicht Ende-zu-Ende-verschlüsselt', 'Gäste sehen nur die Frage']) expect(text).toContain(said)
+      expect(wrapper.find('[data-testid="legal-shares"]').text()).toMatch(locale === 'en' ? /at most once a minute/ : /höchstens einmal pro Minute/)
+      wrapper.unmount()
+    }
+  })
   it.each([
     { name: 'built-in relay only', turn: [] as string[], builtin: true, external: false, none: true },
     { name: 'external TURN only', turn: ['turn:turn.example.test:3478'], builtin: false, external: true, none: false },

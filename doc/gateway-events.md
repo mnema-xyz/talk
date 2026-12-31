@@ -99,13 +99,14 @@ use one of its own.
 | `is_pinned`, `pinned_at`, `pinned_by` | pin state; the other two are absent on an unpinned message |
 | `is_edited`, `created_at`, `updated_at` | edit state and times |
 | `reply_count` | replies in the thread of this message |
-| `attachments` | `id`, `original_filename`, `mime_type`, `size_bytes`, `url` (`/api/bot/v1/media/{id}`, see [downloading attachments](bots.md#downloading-attachments)), `is_deleted`; messages read over REST also carry Discord's `filename`, `content_type` and `size` |
+| `attachments` | `id`, `original_filename`, `mime_type`, `size_bytes`, `url` (`/api/bot/v1/media/{id}`, see [downloading attachments](bots.md#downloading-attachments)), `is_deleted`; messages read over REST also carry Discord's `filename`, `content_type` and `size`. A [voice message](voice-messages.md) also has `is_voice`, `voice_ms` (length) and `voice_peaks` (64 bytes of loudness, base64) |
 | `reactions` | `emoji`, `count`, `users` (member ids) |
 | `mentions` | the members notified by this message, including the bot when it was mentioned (see [allowed mentions](allowed-mentions.md)) |
 | `direct_mentions` | the members of `mentions` that are addressed by name or through a role, not only by `@all` or `@here` |
 | `mention_roles` | the roles the message mentions |
 | `is_bot`, `is_webhook` | present and `true` for a message of a bot (`is_bot`) or of an incoming webhook (both) |
 | `embeds`, `components`, `poll` | present when the message has them |
+| `round` | on a ["Who's in?"](whos-in.md) message: `start_time`, `closes_at`, `needed`, `in` (member ids), `talk_id`, `state` (`open`, `called_off`, `too_few`, `over`; show one you do not know like `over`). No event tells a bot about later answers: read the message again |
 | `forward` | `{"forwarded": true}` on a forwarded message; the original's text and ids are not part of the event |
 | `expires_at` | present on a message with a lifetime: when the server deletes it (RFC 3339, see [timed messages](timed-messages.md)) |
 | `title`, `tags`, `is_locked`, `is_resolved`, `last_activity_at` | forum posts |

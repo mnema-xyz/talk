@@ -3,7 +3,7 @@
 # Windows: use Git Bash or WSL.
 
 .DEFAULT_GOAL := help
-.PHONY: help dev web build run test test-loadtest load-test-host fuzz-smoke test-integration test-web typecheck-web contracts-check test-scripts coverage coverage-go coverage-go-profile coverage-web lint complexity-check staticcheck bench bench-baseline bench-allocs fmt vuln openapi openapi-check openapi-diff check docker up down logs install-hooks scorecard e2e load-test smoke backup-drill postgres-upgrade-drill upgrade-drill fresh-install docs-check onboarding-check english-check notices
+.PHONY: help dev web build run test test-loadtest load-test-host fuzz-smoke test-integration test-web typecheck-web contracts-check test-scripts coverage coverage-go coverage-go-profile coverage-web lint complexity-check staticcheck bench bench-baseline bench-allocs fmt vuln openapi openapi-check openapi-diff check docker up down logs install-hooks scorecard e2e load-test smoke backup-drill postgres-upgrade-drill upgrade-drill fresh-install docs-check onboarding-check english-check notices transcriber transcriber-check
 
 BIN        ?= bin/mnema-talk
 S3_HOST_PORT ?= 8333
@@ -217,6 +217,12 @@ smoke: docker ## Start the built image with the production compose file and chec
 
 fresh-install: docker ## Follow doc/deployment.md "Fresh install" in an empty directory with this build, then sign in as the Owner
 	scripts/fresh-install-check.sh mnema-talk:local
+
+transcriber: ## Build the optional image that turns voice messages into text (downloads the 670 MB model; MODEL=<folder> uses one that is there)
+	docker build -f deploy/transcriber/Dockerfile $(if $(MODEL),--build-context model=$(MODEL)) -t mnema-talk-transcriber:local .
+
+transcriber-check: transcriber ## Run that image with the limits of its compose file: words, noise, silence, hostile files, too little memory (a few minutes)
+	scripts/transcriber-check.sh mnema-talk-transcriber:local
 
 notices: ## Rewrite THIRD_PARTY_NOTICES.md from the modules the binaries compile (run after a Go dependency change)
 	go run ./scripts/notices

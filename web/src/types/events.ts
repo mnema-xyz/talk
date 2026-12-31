@@ -2,9 +2,9 @@
 // internal/ws/{handle,voice,presence,signal,lifecycle}.go and chat publications.
 import type { ModerationNotice } from '../shared/lib/moderation'
 import type { Message, Poll, ReactionSummary, User, UserUpdate, VoiceUser, Presence } from './domain'
-import type { ChatUserRef, CommunityeventsCommunityEvent, CommunityeventsEventComment } from './rest'
+import type { ChatRound, ChatUserRef, CommunityeventsCommunityEvent, CommunityeventsEventComment } from './rest'
 import { withMessageDefaults } from '../shared/lib/compat/olderServers'
-import { isAuthUser, isChatMessage, isChatPoll, isChatReactionSummary, isCommunityeventsCommunityEvent } from './rest'
+import { isAuthUser, isChatMessage, isChatPoll, isChatReactionSummary, isChatRound, isCommunityeventsCommunityEvent } from './rest'
 import type { StageHand, StageTalkPower, TalkReaction } from './stageEvents'
 import type { ServerEventShapes } from './eventShapes'
 import { STAGE_EVENT_CHECKS } from './stageEvents'
@@ -102,6 +102,10 @@ export interface ServerEventPayloads {
   message_reaction: { message_id: string; channel_id?: string; reactions: ReactionSummary[] }
   /** Tallies of a poll after a vote or its end; the same for every viewer (no voters in an anonymous poll). */
   poll_update: { message_id: string; channel_id: string; poll: Poll }
+  /** What became of the text of a voice message (the server's messages.voice_text): done with text, none for ever, later: ask again. */
+  voice_text: { channel_id: string; message_id: string; media_id: string; state: 'done' | 'none' | 'later'; text?: string }
+  /** A "Who's in?" after an answer, a word of whoever asked, or its end; the same for every viewer. */
+  round_update: { message_id: string; channel_id: string; round: ChatRound }
   /** A message was pinned or unpinned: refetch GET /api/channels/{id}/pins and note it in the channel. */
   pins_changed: { channel_id: string; message_id: string; pinned: boolean; actor_id: string; actor_name: string; pinned_at?: string; pinned_by?: ChatUserRef }
   interaction_response: InteractionResponse
@@ -315,6 +319,8 @@ const OBJECT_CHECKS = new Map<string, RecordCheck>([
   ['message_reaction', payload => isIdentifier(payload['message_id']) && (!hasOwn(payload, 'channel_id') || isIdentifier(payload['channel_id']))
     && isArrayOf(payload['reactions'], isChatReactionSummary)],
   ['poll_update', payload => isIdentifier(payload['message_id']) && isIdentifier(payload['channel_id']) && isChatPoll(payload['poll'])],
+  ['voice_text', payload => isIdentifier(payload['channel_id']) && isIdentifier(payload['message_id']) && isIdentifier(payload['media_id']) && ['done', 'none', 'later'].includes(String(payload['state'])) && (!hasOwn(payload, 'text') || isString(payload['text'], 65_536))],
+  ['round_update', payload => isIdentifier(payload['message_id']) && isIdentifier(payload['channel_id']) && isChatRound(payload['round'])],
   ['user_update', payload => hasOwn(payload, 'disabled')
     ? isIdentifier(payload['id']) && typeof payload['disabled'] === 'boolean' && onlyFields(payload, ['id', 'disabled'])
     : isAuthUser(payload)],
@@ -379,7 +385,7 @@ export function isServerEvent(value: unknown): value is ServerEvent {
 const SERVER_EVENT_TYPES = new Set<string>([
   'pong', 'server_info', 'system_update', 'presence_snapshot', 'presence_update', 'member_joined',
   'channels_changed', 'permissions_changed', 'roles_changed', 'member_stats_changed', 'system_notices_changed', 'emoji_changed', 'block_updated', 'saved_updated', 'reminder_update', 'scheduled_message_update', 'thread_follow_updated', 'dm_created', 'dm_member_added', 'dm_member_removed', 'dm_prefs_updated', 'dm_call_ring', 'dm_call_end', 'typing', 'read_state', 'message_create', 'message_update', 'message_delete',
-  'message_reaction', 'poll_update', 'pins_changed', 'interaction_response', 'interaction_modal', 'interaction_deferred', 'user_update', 'member_timeout', 'member_roles_changed', 'moderation_notice', 'kicked', 'webrtc_offer', 'webrtc_candidate', 'webrtc_kept', 'voice_snapshot',
+  'message_reaction', 'poll_update', 'round_update', 'voice_text', 'pins_changed', 'interaction_response', 'interaction_modal', 'interaction_deferred', 'user_update', 'member_timeout', 'member_roles_changed', 'moderation_notice', 'kicked', 'webrtc_offer', 'webrtc_candidate', 'webrtc_kept', 'voice_snapshot',
   'voice_state_update', 'voice_rooms', 'user_stats', 'webrtc_media_state', 'screen_viewers',
   'screen_layers', 'screen_quality', 'screen_layers_wanted', 'cameras_capped', 'voice_speaking', 'voice_mute_state', 'voice_kicked', 'talk_leader', 'talk_moved', 'stage_hand', 'stage_talk_power', 'talk_reaction', 'media_room', 'media_refused', 'media_seat', 'media_lead', 'media_commit', 'media_proposal', 'media_beat', 'media_later', 'forum_tags_changed', 'event_update', 'event_delete', 'event_reminder', 'event_signup_notice', 'event_comment', 'event_comment_notice', 'community_updated', 'reports_open', 'guest_request', 'guest_request_done', 'guest_arrived', 'guest_pause'
 ])

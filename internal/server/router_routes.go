@@ -118,8 +118,12 @@ func (c *components) mountAuthenticated(authed chi.Router) {
 		c.chatH.Mount(j)
 		c.cmds.MountMember(j)
 		c.pollSvc.Mount(j)
+		c.rounds.Mount(j)
 		c.later.Mount(j)
 		c.mediaH.Mount(j)
+		if c.voiceText != nil {
+			c.voiceText.Mount(j)
+		}
 		c.emojiH.Mount(j)
 		c.rolesH.Mount(j)
 		c.guests.Mount(j)
@@ -146,6 +150,12 @@ func (c *components) mountAuthenticated(authed chi.Router) {
 	authed.Group(func(u chi.Router) {
 		u.Use(httpx.MaxBody(c.mediaH.UploadBodyLimit()), c.uploadsPerUser.By(auth.UserKey), inFlight)
 		c.mediaH.MountUploads(u)
+	})
+
+	// Voice messages have a body limit of their own.
+	authed.Group(func(u chi.Router) {
+		u.Use(httpx.MaxBody(media.VoiceBodyLimit()), c.uploadsPerUser.By(auth.UserKey), inFlight)
+		c.mediaH.MountVoice(u)
 	})
 
 	// Cover images are parsed in memory (at most 5 MB), like avatars.

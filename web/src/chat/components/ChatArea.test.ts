@@ -666,8 +666,8 @@ describe('ChatArea history scrolling', () => {
     const cancel = vi.spyOn(window, 'cancelAnimationFrame')
     el.dispatchEvent(new Event('scroll'))
     w.unmount()
-    // The timeline, the header, the composer's textarea and the composer's row each watch their size.
-    expect(disconnect).toHaveBeenCalledTimes(4)
+    // The timeline and its rows, the header, the composer's textarea and the composer's row each watch their size.
+    expect(disconnect).toHaveBeenCalledTimes(5)
     expect(cancel).toHaveBeenCalled()
   })
 })

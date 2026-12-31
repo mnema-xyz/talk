@@ -13,6 +13,7 @@ import { pendingMessageModeration } from '../lib/messageModeration'
 import { pendingEditHistory, closeEditHistory } from '../lib/editHistory'
 import { PERMISSION_BITS } from '../../shared/lib/permissions'
 import { setLocale } from '../../i18n'
+import { voiceAttachment } from '../../shared/voiceMessage.fixture'
 
 const author = userFixture({ id: 'u2', username: 'talker', display_name: 'Talker', role: 'user' })
 const msg = messageFixture({ id: 'm1', content: 'rude words', user_id: 'u2', username: 'talker', display_name: 'Talker', channel_id: 'ch1' })
@@ -73,6 +74,13 @@ describe('message menu for moderators', () => {
     pin.mockRejectedValueOnce('plain')
     await required(item(menu.itemsFor(msg), 'Pin message').action)()
     expect(useToastStore().toasts.map(t => t.text)).toContain('Couldn’t complete the action. Try again.')
+  })
+
+  it('quotes a voice message without words by its name in the dialog for deleting with a reason', () => {
+    moderate()
+    const menu = useMessageMenu({ actions: makeActions(), reply: vi.fn() })
+    void item(menu.itemsFor({ ...msg, content: '', attachments: [voiceAttachment()] }), 'Delete with reason…').action?.()
+    expect(pendingMessageModeration.value?.request).toMatchObject({ kind: 'delete', excerpt: 'Voice message' })
   })
 
   it('opens the dialogs for deleting with a reason and for clearing a member', () => {

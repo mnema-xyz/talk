@@ -5,6 +5,8 @@ import { nextTick } from 'vue'
 import { useChatStore } from '../../stores/chat'
 import { useAuthStore } from '../../stores/auth'
 import { channelDraftKey, clearAllDrafts, setDraft } from '../../chat/lib/drafts'
+import { clearRecordings } from '../../chat/composables/voiceCapture'
+import { keepRecording } from '../../chat/composables/voiceRecordings'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useOnboardingStore } from '../../stores/onboarding'
 import { channelFixture, onboardingStateFixture, readStateFixture, userFixture } from '../../test-fixtures.fixture'
@@ -102,6 +104,23 @@ describe('channel row draft marker', () => {
     await nextTick()
     expect(row.find('[data-testid="channel-draft"]').exists()).toBe(false)
     clearAllDrafts()
+  })
+
+  it('marks a channel where a recording waits, until the recording is gone', async () => {
+    localStorage.clear()
+    clearAllDrafts()
+    const auth = useAuthStore()
+    auth.user = userFixture({ id: 'me' })
+    const channel = channelFixture({ id: 'c1', name: 'general' })
+    const row = mount(SidebarChannelRow, { props: { channel } })
+    keepRecording({ slot: 'c1', channelId: 'c1', parentId: null, file: new Blob(['x']), url: 'blob:x', seconds: 3, peaks: '', nonce: 'n' })
+    await nextTick()
+    expect(row.find('[data-testid="channel-draft"]').text()).toBe('Entwurf')
+
+    // What the end of the session does: nothing is left for whoever signs in next.
+    clearRecordings()
+    await nextTick()
+    expect(row.find('[data-testid="channel-draft"]').exists()).toBe(false)
   })
 })
 

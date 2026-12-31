@@ -3,6 +3,7 @@
 // element that opened it.
 import { onMounted, onBeforeUnmount, nextTick } from 'vue'
 import type { Ref } from 'vue'
+import { useCover } from '../lib/covers'
 
 const FOCUSABLE = [
   'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])',
@@ -41,8 +42,10 @@ function trapFocus(e: KeyboardEvent, root: HTMLElement) {
  * @param opts.onClose called on Escape
  * @param opts.initialFocus selector or () => HTMLElement; default: [data-autofocus],
  *        else the first focusable element that is not a close button
+ * @param opts.covers false for one that stands beside what the page shows, not over it
  */
-export function useDialog(containerRef: Ref<HTMLElement | null>, { onClose, initialFocus }: { onClose?: () => void; initialFocus?: string | ((root: HTMLElement) => HTMLElement | null | undefined) } = {}) {
+export function useDialog(containerRef: Ref<HTMLElement | null>, { onClose, initialFocus, covers = true }: { onClose?: () => void; initialFocus?: string | ((root: HTMLElement) => HTMLElement | null | undefined); covers?: boolean } = {}) {
+  useCover(() => covers)
   let opener: HTMLElement | null = null
   const token = {}
 

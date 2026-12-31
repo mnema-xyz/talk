@@ -96,8 +96,8 @@ const filtered = computed(() => !!tagId.value || !!search.value.trim())
     data-testid="forum-area"
     class="flex-1 flex flex-col h-full min-w-0 bg-mnema-canvas overflow-clip"
   >
-    <header class="@container h-14 px-4 max-md:pl-1.5 max-md:pr-3 border-b border-mnema-hairline bg-mnema-raised flex items-center justify-between gap-3 shrink-0">
-      <div class="flex items-center gap-2.5 max-md:gap-1.5 min-w-0">
+    <header class="narrow-header @container min-h-14 px-4 max-md:pl-1.5 max-md:pr-3 border-b border-mnema-hairline bg-mnema-raised flex items-center justify-between gap-3 shrink-0">
+      <div class="flex flex-1 items-center gap-2.5 max-md:gap-1.5 min-w-0">
         <NavDrawerButton />
         <MessagesSquare class="w-5 h-5 text-mnema-accent shrink-0" />
         <div class="min-w-0">
@@ -125,7 +125,7 @@ const filtered = computed(() => !!tagId.value || !!search.value.trim())
           v-if="canManageTags"
           type="button"
           data-testid="manage-tags-btn"
-          class="btn btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5 max-sm:h-11 max-sm:w-11 max-sm:p-0 max-sm:justify-center"
+          class="keeps-size btn btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5 max-sm:h-11 max-sm:w-11 max-sm:p-0 max-sm:justify-center"
           :aria-label="$t('forum.manageTags')"
           @click="showManageTagsModal = true"
         >
@@ -137,7 +137,7 @@ const filtered = computed(() => !!tagId.value || !!search.value.trim())
           v-if="canPost"
           type="button"
           data-testid="new-post-btn"
-          class="btn btn-primary px-3 py-1.5 text-xs flex items-center gap-1.5 max-sm:h-11 max-sm:w-11 max-sm:p-0 max-sm:justify-center"
+          class="keeps-size btn btn-primary px-3 py-1.5 text-xs flex items-center gap-1.5 max-sm:h-11 max-sm:w-11 max-sm:p-0 max-sm:justify-center"
           :aria-label="$t('forum.newPost')"
           @click="showCreateModal = true"
         >

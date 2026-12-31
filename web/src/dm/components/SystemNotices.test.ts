@@ -5,6 +5,7 @@ import SidebarDmSection from '../../app/components/SidebarDmSection.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
+import { useToastStore } from '../../stores/toast'
 import { useSystemNoticesStore } from '../../stores/systemNotices'
 import { i18nPlugin, setLocale } from '../../i18n'
 import { tooltip } from '../../directives/tooltip'
@@ -132,6 +133,22 @@ describe('the words of a notice', () => {
     }
   })
 
+  it('say what became of a round, in words of the system alone', async () => {
+    setLocale('de')
+    expect(noticeText(notice({ kind: 'round_ready', actor_name: '' }))).toBe('Ein „Wer ist dabei?“, bei dem du dabei bist, findet statt.')
+    expect(noticeText(notice({ kind: 'round_off', actor_name: '' }))).toBe('Ein „Wer ist dabei?“, bei dem du dabei bist, findet nicht statt.')
+    setLocale('en')
+    expect(noticeText(notice({ kind: 'round_ready', actor_name: '' }))).toBe('A “Who’s in?” you’re part of is taking place.')
+    expect(noticeText(notice({ kind: 'round_off', actor_name: '' }))).toBe('A “Who’s in?” you’re part of isn’t taking place.')
+    // The words about the Owner's look do not stand above notices of rounds.
+    http.api.mockResolvedValue(listed(notice({ kind: 'round_off', actor_name: '', read: true })))
+    const w = sidebar()
+    await useSystemNoticesStore().load()
+    await w.get('[data-testid="system-notices-row"]').trigger('click')
+    expect(document.querySelector('[data-testid="system-notice"]')?.textContent).toContain('isn’t taking place')
+    expect(document.querySelector('[data-testid="system-notices-owner-only"]')).toBeNull()
+  })
+
   it('name an erased account and a kind this app does not know', () => {
     expect(noticeText(notice({ actor_name: '' }))).toContain('Deleted member')
     expect(noticeText(notice({ kind: 'something_new' }))).toContain('can’t show yet')
@@ -166,5 +183,52 @@ describe('the notices of an account', () => {
     await store.load()
     await store.load()
     expect(store.unread).toBe(1)
+  })
+})
+
+describe('a notice about a "Who\'s in?"', () => {
+  const about = { kind: 'round_ready', actor_name: '', read: true }
+
+  it('leads to its card, and closes the list', async () => {
+    http.api.mockResolvedValue(listed(notice({ ...about, channel_id: fixtureId(2), message_id: fixtureId(3) })))
+    const w = sidebar()
+    await useSystemNoticesStore().load()
+    await flushPromises()
+    const go = vi.spyOn(useChatStore(), 'goToMessage').mockImplementation(() => undefined)
+    await w.get('[data-testid="system-notices-row"]').trigger('click')
+    await flushPromises()
+    const open = document.querySelector<HTMLButtonElement>('[data-testid="system-notice-open"]')
+    expect(open?.textContent.trim()).toBe('Go to message')
+    open?.click()
+    await flushPromises()
+    expect(go).toHaveBeenCalledWith({ id: fixtureId(3), channel_id: fixtureId(2) })
+    expect(document.querySelector('[data-testid="system-notices"]')).toBeNull()
+  })
+
+  it('does not follow a message that went while the list was open, and says so', async () => {
+    http.api.mockResolvedValueOnce(listed(notice({ ...about, channel_id: fixtureId(2), message_id: fixtureId(3) })))
+    http.api.mockResolvedValue(listed(notice(about)))
+    const w = sidebar()
+    await useSystemNoticesStore().load()
+    await flushPromises()
+    const go = vi.spyOn(useChatStore(), 'goToMessage').mockImplementation(() => undefined)
+    await w.get('[data-testid="system-notices-row"]').trigger('click')
+    await flushPromises()
+    document.querySelector<HTMLButtonElement>('[data-testid="system-notice-open"]')?.click()
+    await flushPromises()
+    expect(go).not.toHaveBeenCalled()
+    expect(useToastStore().toasts.map(toast => toast.text)).toEqual(['Message not found'])
+    expect(document.querySelector('[data-testid="system-notice-open"]')).toBeNull()
+  })
+
+  it('leads nowhere once the message is gone', async () => {
+    http.api.mockResolvedValue(listed(notice(about)))
+    const w = sidebar()
+    await useSystemNoticesStore().load()
+    await flushPromises()
+    await w.get('[data-testid="system-notices-row"]').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-testid="system-notice"]')).not.toBeNull()
+    expect(document.querySelector('[data-testid="system-notice-open"]')).toBeNull()
   })
 })

@@ -66,9 +66,11 @@ function shipLicenses(): Plugin {
 // stay out of it: its own texts at the door, those of the call in a Talk.
 const GUEST_LOCALES: Readonly<Record<string, (tree: Record<string, unknown>) => unknown>> = {
   'virtual:guest-locales': tree => tree['guest'] ?? {},
-  'virtual:guest-call-locales': tree => ({ voice: tree['voice'] ?? {}, audio: { engineStalled: (tree['audio'] as Record<string, unknown> | undefined)?.['engineStalled'] ?? '' } })
+  'virtual:guest-call-locales': tree => ({ voice: tree['voice'] ?? {}, audio: { engineStalled: (tree['audio'] as Record<string, unknown> | undefined)?.['engineStalled'] ?? '' } }),
+  // The words of the voice message player, loaded with it.
+  'virtual:guest-voice-locales': tree => ({ voiceMessage: tree['voiceMessage'] ?? {}, media: { retry: (tree['media'] as Record<string, unknown> | undefined)?.['retry'] ?? '' } })
 }
-const GUEST_LOCALE_NAMES: Readonly<Record<string, string>> = { 'virtual:guest-locales': 'Guest', 'virtual:guest-call-locales': 'Call' }
+const GUEST_LOCALE_NAMES: Readonly<Record<string, string>> = { 'virtual:guest-locales': 'Guest', 'virtual:guest-call-locales': 'Call', 'virtual:guest-voice-locales': 'GuestVoice' }
 
 function guestLocaleSlice(): Plugin {
   return {

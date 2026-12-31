@@ -60,5 +60,8 @@ func chatEraseSteps() []userdata.Step {
 		// sign in again, so no retry or upload needs them afterwards.
 		{Order: userdata.OrderMessageNonces, SQL: `DELETE FROM message_nonces WHERE user_id = $1`},
 		{Order: userdata.OrderUploadUsage, SQL: `DELETE FROM upload_usage WHERE user_id = $1`},
+		// asked_by on someone else's voice text. The text of the person's own
+		// file goes with the media row (ON DELETE CASCADE).
+		{Order: userdata.OrderVoiceTexts, SQL: `UPDATE voice_texts SET asked_by = NULL WHERE asked_by = $1`},
 	}
 }

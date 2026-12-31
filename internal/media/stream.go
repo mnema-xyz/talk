@@ -40,6 +40,8 @@ type uploadTarget struct {
 	post *forum.PreparedPost
 	// lifetime is the message's lifetime in seconds, 0 for none.
 	lifetime int
+	// nonce is the client's id of a voice message's send; other uploads have none.
+	nonce *uuid.UUID
 }
 
 // storedUpload is a file already written to object storage.

@@ -18,6 +18,8 @@ import ReactionPalette from '../../shared/components/ReactionPalette.vue'
 import MessageAttachments from './MessageAttachments.vue'
 import MessageEmbeds from './MessageEmbeds.vue'
 import PollCard from './PollCard.vue'
+import RoundCard from './RoundCard.vue'
+import { hasFixedText } from '../lib/messageEditable'
 import BotMessageComponents from './BotMessageComponents.vue'
 import BotBadge from '../../shared/components/BotBadge.vue'
 import MessageEditor from './MessageEditor.vue'
@@ -26,6 +28,7 @@ import { formatTime, PICKER_ANCHOR } from '../composables/useMessageActions'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useAuthStore } from '../../stores/auth'
 import { hasDraft, threadDraftKey } from '../lib/drafts'
+import { recordings } from '../composables/voiceRecordings'
 import { useSavedStore } from '../../stores/saved'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { toggleSavedMessage } from '../lib/savedActions'
@@ -60,7 +63,7 @@ const row = ref<HTMLElement | null>(null)
 const canSave = computed(() => features.has('saved'))
 const isSaved = computed(() => canSave.value && savedStore.isSaved(props.msg.id))
 // An unsent reply in this message's thread, like the Draft marker of a channel.
-const threadDraft = computed(() => hasDraft(authStore.user?.id, threadDraftKey(props.msg.id)))
+const threadDraft = computed(() => hasDraft(authStore.user?.id, threadDraftKey(props.msg.id)) || recordings.has(`thread:${props.msg.id}`))
 
 defineExpose({ el: row })
 </script>
@@ -148,7 +151,7 @@ defineExpose({ el: row })
 
       <!-- Edit Message (if author) -->
       <button
-        v-if="isOwn && !msg.poll"
+        v-if="isOwn && !hasFixedText(msg)"
         type="button"
         @click.stop="emit('edit')"
         class="btn btn-icon btn-sm max-md:flex max-md:h-11 max-md:w-11 max-md:items-center max-md:justify-center hover:text-mnema-accent"
@@ -230,6 +233,9 @@ defineExpose({ el: row })
         @cancel="emit('cancel-edit')"
         @navigate="(step, e) => emit('edit-step', step, e)"
       />
+
+      <!-- "Who's in?": the text is its question -->
+      <RoundCard v-else-if="msg.round" :msg="msg" />
 
       <!-- Markdown Message Content -->
       <MarkdownContent v-else-if="msg.content" :content="msg.content" :mention-roles="msg.mention_roles ?? []" />

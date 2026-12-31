@@ -35,6 +35,13 @@ type MediaAttachment struct {
 	// Absent for other files and for pictures uploaded before 3.1.
 	Width  *int `json:"width,omitempty" binding:"optional"`
 	Height *int `json:"height,omitempty" binding:"optional"`
+	// VoiceMS is the playback length in milliseconds. It is set only on a
+	// voice message.
+	VoiceMS *int `json:"voice_ms,omitempty" binding:"optional"`
+	// VoicePeaks is 64 bytes of loudness, base64 in JSON. It is set with VoiceMS.
+	VoicePeaks []byte `json:"voice_peaks,omitempty" binding:"optional" swaggertype:"string" format:"byte"`
+	// IsVoice is true when a bot reads a voice message. Members' answers omit it.
+	IsVoice bool `json:"is_voice,omitempty" binding:"optional"`
 }
 
 type ReactionSummary struct {
@@ -96,6 +103,9 @@ type Message struct {
 	Components []ActionRow `json:"components,omitempty" binding:"optional"`
 	// Poll is set when the message is a poll; its content is the question.
 	Poll *Poll `json:"poll,omitempty" binding:"optional"`
+	// Round is set when the message is a "Who's in?"; its content is the
+	// question. Only a server with the feature messages.rounds sends it.
+	Round *Round `json:"round,omitempty" binding:"optional"`
 	// PinnedAt and PinnedBy say when and by whom a pinned message was pinned;
 	// both are absent on an unpinned message (PinnedBy also when the member
 	// is gone).
@@ -200,6 +210,8 @@ type ReplyPreview struct {
 	// (a backslash before symbols) makes it at most 996 characters long.
 	Content        string `json:"content,omitempty" binding:"optional"`
 	HasAttachments bool   `json:"has_attachments,omitempty" binding:"optional"`
+	// HasVoice says the quoted message carries a voice message; absent otherwise.
+	HasVoice bool `json:"has_voice,omitempty" binding:"optional"`
 	// AttachmentsRemoved says every file of the quoted message was removed
 	// (by a moderator, auto-delete or retention): the preview says so.
 	AttachmentsRemoved bool `json:"attachments_removed,omitempty" binding:"optional"`

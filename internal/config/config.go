@@ -121,6 +121,11 @@ type Config struct {
 	// UpdateCheck lets the server ask GitHub every 30 minutes for the latest
 	// release (admin System tab). false = no outbound request at all.
 	UpdateCheck bool
+	// TranscribeURL (TRANSCRIBE_URL) and TranscribeToken (TRANSCRIBE_TOKEN)
+	// reach the optional program that writes the text of voice messages
+	// (docker-compose.transcribe.yml). Empty = no text is offered.
+	TranscribeURL   string
+	TranscribeToken string
 	// UpdaterURL and UpdaterToken reach the optional updater sidecar
 	// (compose profile "autoupdate"). Self-update from the admin UI is only
 	// offered when the token is set. The app itself never touches Docker.
@@ -202,6 +207,16 @@ func Load() (*Config, error) {
 	// A local .env is optional; in production the variables come from the environment.
 	_ = godotenv.Load()
 	return FromEnv(os.LookupEnv)
+}
+
+// minTranscribeToken is what the program itself asks for.
+const minTranscribeToken = 32
+
+// TranscribeConfigured reports whether the program for the text of voice
+// messages is set up: an http(s) address and a token it would accept.
+func (c *Config) TranscribeConfigured() bool {
+	u, err := url.Parse(c.TranscribeURL)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && len(c.TranscribeToken) >= minTranscribeToken
 }
 
 // SelfUpdateConfigured reports whether the updater sidecar may be called.

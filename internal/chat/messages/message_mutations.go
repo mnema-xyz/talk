@@ -84,11 +84,11 @@ func EditMessageTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource,
 func editTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource, messageID, userID uuid.UUID, edit textEdit) (channel uuid.UUID, changed bool, err error) {
 	var author uuid.UUID
 	var stored string
-	var hasMedia, isPoll, forwarded bool
+	var hasMedia, isPoll, isRound, forwarded bool
 	err = tx.QueryRow(ctx, `
 		SELECT user_id, channel_id, content, EXISTS (SELECT 1 FROM media WHERE message_id = messages.id),
-		       EXISTS (SELECT 1 FROM polls WHERE message_id = messages.id), forwarded
-		FROM messages WHERE id = $1 AND `+core.LiveSQL("messages")+` FOR NO KEY UPDATE`, messageID).Scan(&author, &channel, &stored, &hasMedia, &isPoll, &forwarded)
+		       EXISTS (SELECT 1 FROM polls WHERE message_id = messages.id), EXISTS (SELECT 1 FROM rounds WHERE message_id = messages.id), forwarded
+		FROM messages WHERE id = $1 AND `+core.LiveSQL("messages")+` FOR NO KEY UPDATE`, messageID).Scan(&author, &channel, &stored, &hasMedia, &isPoll, &isRound, &forwarded)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, false, core.ErrMessageNotFound
 	}
@@ -100,6 +100,9 @@ func editTx(ctx context.Context, tx pgx.Tx, online mentions.OnlineSource, messag
 	}
 	if isPoll {
 		return uuid.Nil, false, httpx.ErrInvalidInput("a poll cannot be edited; delete it and ask again")
+	}
+	if isRound {
+		return uuid.Nil, false, httpx.ErrInvalidInput("a round cannot be edited; call it off and ask again")
 	}
 	if err := checkPairWritable(ctx, tx, channel, userID); err != nil {
 		return uuid.Nil, false, err

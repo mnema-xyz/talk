@@ -6,6 +6,7 @@ import { nextTick, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import type { Message } from '../../types/domain'
 import type { useMessageActions } from './useMessageActions'
+import { hasFixedText } from '../lib/messageEditable'
 import { isImeKey } from './useComposerKeys'
 
 type Actions = Pick<ReturnType<typeof useMessageActions>, 'isOwn' | 'editingId' | 'editText' | 'editOriginal' | 'startEdit' | 'cancelEdit'>
@@ -30,7 +31,7 @@ export function arrowStep(e: KeyboardEvent): -1 | 0 | 1 {
 
 /** Messages the keyboard can open for editing: own, plain text. */
 function editable(msg: Message, isOwn: (m: Message) => boolean) {
-  return isOwn(msg) && !msg.poll && !msg.forward && !msg.title && !!msg.content.trim()
+  return isOwn(msg) && !hasFixedText(msg) && !msg.forward && !msg.title && !!msg.content.trim()
 }
 
 /**

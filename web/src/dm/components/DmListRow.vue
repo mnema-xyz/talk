@@ -42,7 +42,7 @@ const me = computed(() => authStore.user?.id)
 const title = computed(() => dmTitle(props.dm, me.value))
 const clock = computed(() => dmClock(props.dm.last_message_at, locale.value))
 
-const PREVIEW_KEYS = { poll: 'dm.previewPoll', attachment: 'dm.previewAttachment', call: 'dm.previewCall', missedCall: 'dm.previewMissedCall' } as const
+const PREVIEW_KEYS = { poll: 'dm.previewPoll', attachment: 'dm.previewAttachment', voice: 'voiceMessage.name', call: 'dm.previewCall', missedCall: 'dm.previewMissedCall' } as const
 const CALL_KEYS = { ringing: 'call.stateRinging', calling: 'call.stateCalling', active: 'call.stateActive' } as const
 
 const callText = computed(() => (props.call ? t(CALL_KEYS[props.call]) : ''))

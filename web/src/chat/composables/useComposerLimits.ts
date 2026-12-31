@@ -5,10 +5,16 @@ import { MAX_MESSAGE_LENGTH, lengthState, slowModeRemaining } from '../lib/compo
 import { formatRemaining } from '../../shared/lib/moderation'
 import { isApiError } from '../../shared/lib/api'
 import { t } from '../../i18n'
+import type { Channel } from '../../types/domain'
 
 export interface SlowRule { seconds: number; exempt: boolean }
 
 export interface ComposerHint { text: string; blocks: boolean; tone: 'calm' | 'warn' }
+
+/** The slow mode of a channel for this member; who manages messages there is exempt, as on the server. */
+export function slowRuleOf(channel: Pick<Channel, 'id' | 'slow_mode_seconds'>): SlowRule {
+  return { seconds: channel.slow_mode_seconds, exempt: usePermissionsStore().canIn(channel.id, 'manage_messages') }
+}
 
 /**
  * The limits a member runs into while writing, as one calm line under the

@@ -243,9 +243,15 @@ func TestPostSignsAndBoundsTheExchange(t *testing.T) {
 		}
 		w.Header().Set("Retry-After", "7")
 		w.WriteHeader(http.StatusServiceUnavailable)
-		if _, err := w.Write(make([]byte, 2*readLimit)); err != nil {
-			t.Errorf("write response: %v", err)
+		// Far more than the client reads and the sockets can hold. The client
+		// hangs up part way, however fast either side is.
+		chunk := make([]byte, readLimit)
+		for range 1024 {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
 		}
+		t.Error("the client took the whole response")
 	}))
 	defer srv.Close()
 	allow, err := ssrf.ParseAllow("127.0.0.0/8")

@@ -57,6 +57,8 @@ type ForwardQuote struct {
 	AttachmentCount int           `json:"attachment_count,omitempty" binding:"optional"`
 	CreatedAt       *time.Time    `json:"created_at,omitempty" binding:"optional" format:"date-time"`
 	IsEdited        bool          `json:"is_edited,omitempty" binding:"optional"`
+	// HasVoice says the original carries a voice message.
+	HasVoice bool `json:"has_voice,omitempty" binding:"optional"`
 }
 
 func (a *API) mountForward(r chi.Router) {
@@ -271,10 +273,11 @@ func loadQuote(ctx context.Context, q rowQuerier, id uuid.UUID) (ForwardQuote, e
 	var channel uuid.UUID
 	err := q.QueryRow(ctx, `
 		SELECT m.channel_id, CASE WHEN m.in_dm THEN '' ELSE c.name END, u.id, u.username, COALESCE(m.author_name, u.display_name), u.is_guest, u.avatar_s3_key,
-		       m.content, m.created_at, m.is_edited, (SELECT COUNT(*) FROM media md WHERE md.message_id = m.id)
+		       m.content, m.created_at, m.is_edited, (SELECT COUNT(*) FROM media md WHERE md.message_id = m.id),
+		       EXISTS (SELECT 1 FROM media md WHERE md.message_id = m.id AND md.voice_ms IS NOT NULL)
 		FROM messages m JOIN channels c ON c.id = m.channel_id JOIN users u ON u.id = m.user_id
 		WHERE m.id = $1 AND `+core.LiveSQL("m"), id).Scan(&channel, &name, &author.ID, &author.Username, &author.DisplayName, &author.IsGuest, &avatar,
-		&out.Content, &created, &out.IsEdited, &out.AttachmentCount)
+		&out.Content, &created, &out.IsEdited, &out.AttachmentCount, &out.HasVoice)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ForwardQuote{Deleted: true}, nil
 	}

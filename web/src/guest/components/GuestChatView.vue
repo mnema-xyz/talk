@@ -37,7 +37,7 @@ const emit = defineEmits<{
   <div class="h-full w-full flex flex-col max-w-3xl mx-auto md:border-x md:border-mnema-hairline" data-testid="guest-chat-view">
     <header class="h-14 shrink-0 flex items-center gap-2.5 px-4 border-b border-mnema-hairline">
       <Hash class="w-5 h-5 text-mnema-accent shrink-0" aria-hidden="true" />
-      <h1 class="text-[1.0625rem] font-semibold text-mnema-text truncate flex-1 min-w-0">
+      <h1 v-full-text class="text-[1.0625rem] font-semibold text-mnema-text truncate flex-1 min-w-0">
         {{ me.place.name }}
       </h1>
       <button

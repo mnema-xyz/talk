@@ -107,7 +107,7 @@ describe('ChatArea boundary and teardown behavior', () => {
     const rectangle = vi.spyOn(timeline, 'getBoundingClientRect')
     w.unmount()
     // The timeline, the header, the composer's textarea and the composer's row each watch their size.
-    expect(disconnected).toHaveBeenCalledTimes(4)
+    expect(disconnected).toHaveBeenCalledTimes(5)
     rectangle.mockClear()
     notify()
     expect(rectangle).not.toHaveBeenCalled()

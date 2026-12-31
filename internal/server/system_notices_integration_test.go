@@ -21,6 +21,9 @@ type systemNotice struct {
 	Count     int       `json:"count"`
 	LastAt    string    `json:"last_at"`
 	Read      bool      `json:"read"`
+	// Where a notice about a "Who's in?" leads.
+	ChannelID *uuid.UUID `json:"channel_id"`
+	MessageID *uuid.UUID `json:"message_id"`
 }
 
 type systemNotices struct {

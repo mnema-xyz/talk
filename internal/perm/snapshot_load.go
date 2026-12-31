@@ -41,7 +41,7 @@ func newSnapshot(now time.Time) *Snapshot {
 		guests:       map[uuid.UUID]GuestVisit{},
 		formerGuests: map[uuid.UUID]bool{},
 		linkKinds:    map[uuid.UUID]GuestKind{},
-		guestsOpen:   guestsOpen,
+		guestsOpen:   guestsOpen(),
 		inactive:     map[uuid.UUID]bool{},
 
 		stripImageMetadata: true,

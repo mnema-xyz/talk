@@ -354,6 +354,7 @@ func (w *canaryWorld) build(t *testing.T) {
 	w.channels(t)
 	reported := w.openMessages(t)
 	w.staffMessages(t)
+	w.rounds(t)
 	w.moderatedPost(t)
 	w.conversation(t)
 	w.pending(t, reported)

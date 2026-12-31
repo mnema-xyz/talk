@@ -11,6 +11,8 @@ interface MenuItemBase {
   disabled?: boolean
   /** Why the row is unavailable; shown as a tooltip, and the row stays reachable by keyboard. */
   disabledReason?: string
+  /** A disabled row that is a sentence to read: it wraps, is not dimmed and stays reachable by keyboard. */
+  note?: boolean
   danger?: boolean
   keepOpen?: boolean
   action?: () => void

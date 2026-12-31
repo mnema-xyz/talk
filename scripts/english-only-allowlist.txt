@@ -30,6 +30,8 @@ path: e2e/tests/** | Playwright specs drive the German UI through its visible la
 path: web/src/talk/composables/webrtc/mediaRoom.test.ts | asserts German UI output
 path: web/src/shared/components/LegalModal.test.ts | asserts the German privacy notice
 path: web/src/settings/components/AccountMenu.test.ts | asserts German UI output
+path: web/src/chat/lib/roundText.test.ts | asserts the German sentences on the card of a "Who's in?"
+path: web/src/chat/components/RoundCard.test.ts | asserts German UI output
 path: web/src/dm/components/SystemNotices.test.ts | asserts the German words of a notice
 path: web/src/admin/components/AdminLockoutAndWarnings.test.ts | asserts German UI output
 path: web/src/talk/components/AudioSettingsPanel.test.ts | asserts German UI output
@@ -70,6 +72,7 @@ path: web/src/stores/toast.test.ts | asserts German UI output
 path: internal/auth/authn/mail_locale_test.go | asserts the German mail texts
 path: internal/push/payload_test.go | asserts the German push texts
 path: internal/push/talk_notice_test.go | asserts the German Talk notice push texts
+path: internal/push/round_test.go | asserts the German push texts of "Who's in?"
 path: internal/server/account_email_integration_test.go | asserts the German mail subjects
 
 # The guard names the words it looks for.

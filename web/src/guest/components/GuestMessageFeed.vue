@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import type { GuestchatMessage } from '../../types/rest'
+import { useStayAtEnd } from '../../shared/composables/useStayAtEnd'
 import { t } from '../lib/guestI18n'
 import GuestMessageRow from './GuestMessageRow.vue'
 
@@ -29,6 +30,8 @@ const emit = defineEmits<{
 }>()
 
 const scroller = useTemplateRef<HTMLElement>('scroller')
+// The messages stand in a box of their own inside the scrolling one.
+useStayAtEnd(scroller, undefined, useTemplateRef<HTMLElement>('rows'))
 
 const typingLabel = computed(() => {
   if (props.typingList.length === 0) return ''
@@ -57,7 +60,7 @@ watch(() => props.messages.length, async (next, prev) => {
       </button>
     </div>
 
-    <div :class="['flex flex-col gap-3', messages.length > 0 ? 'mt-auto' : 'flex-1']">
+    <div ref="rows" :class="['flex flex-col gap-3', messages.length > 0 ? 'mt-auto' : 'flex-1']">
       <div
         v-if="showArrivalDivider"
         class="flex items-center gap-3 text-xs text-mnema-tertiary my-1"

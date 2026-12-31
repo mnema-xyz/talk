@@ -501,6 +501,17 @@ this order when the new version does not become healthy:
 
 ## Version notes
 
+### Upgrading to 4.1.0
+
+4.1.0 adds [voice messages](voice-messages.md) and ["Who's in?"](whos-in.md),
+both on for every server, with no setting and no new permission; it removes
+nothing from the public API. It applies migrations 0118 and 0119. **After them
+4.0.x does not start on this database: the only way back is the backup taken
+before the update** ([Rollback](#rollback)). Update as usual, backup first, and
+ask everybody to reload every open window once. Text for voice messages stays
+off until you [set up the transcriber](voice-messages.md#setting-up-the-transcriber),
+which is built from the repository.
+
 ### Upgrading to 4.0.0
 
 4.0.0 adds guests, statistics that members can hide, and the bell of a Talk; it
@@ -887,6 +898,8 @@ An older release does not start once any of these has run (see [Rollback](#rollb
 | 0115 | `instance_settings.activity_stats_enabled` (default on) and `users.activity_hidden` (default off): who sees the activity totals. `system_notices`: what the server tells a member itself, with the guard of 0103 for erased accounts. Adds columns with constant defaults and an empty table; no row is rewritten. An older release refuses to start after it ([Rollback](#rollback)). |
 | 0116 | Prepares guests, people who come in through a short link without an account; guest links are switched on with it (administrators can switch them off). `users.is_guest` and `users.taken_in_by`, the tables `guest_links` and `guests`, and three settings in `instance_settings`. Adds columns with constant defaults and empty tables; no row is rewritten (0.1 s with 100,000 accounts and a million messages). An older release refuses to start after it ([Rollback](#rollback)). |
 | 0117 | `talk_notices`, `talk_notice_prefs` and `talk_occupied`, for a notice that somebody is waiting in a Talk. Nothing is sent until a member switches on a bell. New, empty tables only; `users` and `channels` are locked against writes for well under a second with 100,000 accounts. An older release refuses to start after it ([Rollback](#rollback)). |
+| 0118 | "Who's in?" rounds. The tables `rounds` and `round_answers`, and a column `system_notices.round_id` with two more kinds. Empty tables and a column without a default; no row is rewritten, only `system_notices` is read once. An older release refuses to start after it ([Rollback](#rollback)). |
+| 0119 | Voice messages. `media.voice_ms` and `media.voice_peaks` with a check added without a scan, the empty table `voice_texts` (the queue and the texts of voice messages) and a trigger on `media` that removes a text when its file is marked as removed. Adds columns with no default and an empty table; no row is rewritten. It does not depend on 0117 or 0118. A backup that is reading `media` holds the change until it lets go. An older release refuses to start after it ([Rollback](#rollback)). |
 
 The numbers 0046, 0053, 0055 and 0060 are unused: they were skipped while the releases 1.0, 1.1 and 1.2 were planned (0046 in 1.0, 0053 and 0055 in 1.1, 0060 in 1.2) and no change took them. Migrations are applied in order and nothing depends on the missing numbers, so no file is lost.
 

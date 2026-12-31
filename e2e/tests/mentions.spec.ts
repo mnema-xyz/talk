@@ -58,6 +58,8 @@ test('a role mention reaches its members, shows as a pill and lands in the inbox
 
     // The composer suggests the role, and picking it writes "@Role ".
     await owner.goto(`/c/${channelId}`)
+    // The page has opened once the address carries the channel's name; typing before that is what drafts.spec.ts is about.
+    await expect(owner).toHaveURL(new RegExp(`/c/${channelSlug}$`))
     const composer = owner.getByRole('textbox', { name: `Nachricht an #${CHANNEL}` })
     await composer.fill(`@${ROLE.slice(0, 5)}`)
     await owner.locator(`[data-mention-option="${ROLE}"]`).click()

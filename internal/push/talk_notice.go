@@ -152,13 +152,17 @@ func quoteSafeName(displayName, username string) string {
 }
 
 func stripQuotes(s string) string {
-	s = strings.Map(func(r rune) rune {
+	return clean(unquoted(s), maxNameRunes)
+}
+
+// unquoted is s without quotation marks, at its own length.
+func unquoted(s string) string {
+	return strings.Map(func(r rune) rune {
 		if isQuotationMark(r) {
 			return -1
 		}
 		return r
 	}, s)
-	return clean(s, maxNameRunes)
 }
 
 func isQuotationMark(r rune) bool {

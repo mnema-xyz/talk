@@ -12,6 +12,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/db"
 	"github.com/mnema-xyz/talk/v4/internal/httpx"
 	"github.com/mnema-xyz/talk/v4/internal/talknotice"
+	"github.com/mnema-xyz/talk/v4/internal/voicetext"
 )
 
 // WebClientAPI is the contract number between a web app and this server. A
@@ -117,6 +118,12 @@ var Features = []string{
 	// posts take lifetime_seconds and carry expires_at; GET
 	// /api/message-settings says whether and how long (doc/timed-messages.md).
 	"messages.lifetime",
+	// "messages.voice": POST /api/channels/{id}/voice-messages, and attachments
+	// that are voice messages carry voice_ms and voice_peaks.
+	"messages.voice",
+	// "messages.rounds": "Who's in?" (the rounds routes, Message.round and
+	// round_update).
+	"messages.rounds",
 	// "channels.auto_delete.v2": auto-delete in hours with a scope and a
 	// community default, and the dry runs before a change.
 	"channels.auto_delete.v2",
@@ -235,14 +242,17 @@ func unavailableError(down []string) *httpx.APIError {
 // @Success 200 {object} Health "Healthy."
 // @Failure 503 {object} HealthUnavailable "UNAVAILABLE: a dependency (database, file storage) is not available."
 // @Router /api/health [get]
-func health(hc *healthCheck, version string, names *community.Names) http.HandlerFunc {
+func health(hc *healthCheck, version string, names *community.Names, more ...string) http.HandlerFunc {
 	if version == "" {
 		version = "dev"
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		features := Features
 		if talknotice.IsOpen() {
-			features = append(slices.Clone(Features), "talks.notice")
+			features = append(slices.Clone(features), "talks.notice")
+		}
+		if len(more) > 0 {
+			features = append(slices.Clone(features), more...)
 		}
 		info := ServerInfo{Version: version, WebClientAPI: WebClientAPI, Features: features}
 		info.PublicURL = names.PublicURL()
@@ -281,5 +291,9 @@ func HealthHandler(deps Deps) http.HandlerFunc {
 	if names == nil && deps.DB != nil {
 		names = community.New(deps.DB, deps.Config.PublicURL)
 	}
-	return health(newHealthCheck(deps.DB, deps.StorageReady, healthCacheTTL), deps.Version, names)
+	var more []string
+	if voiceTextOn(deps) {
+		more = append(more, voicetext.Feature)
+	}
+	return health(newHealthCheck(deps.DB, deps.StorageReady, healthCacheTTL), deps.Version, names, more...)
 }

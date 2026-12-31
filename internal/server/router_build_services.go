@@ -114,7 +114,19 @@ func (c *components) newLater(pusher later.Notifier) {
 // newSystemNotices builds what the server tells members itself; pusher is nil
 // when Web Push is off.
 func (c *components) newSystemNotices(pusher sysnotice.Pusher) {
-	c.noticeH = &sysnotice.Handler{DB: c.d.DB, Events: c.pub, Audit: c.auditLog, Push: pusher}
+	c.noticeH = &sysnotice.Handler{DB: c.d.DB, Perms: c.permSvc, Events: c.pub, Audit: c.auditLog, Push: pusher}
+}
+
+// startRounds gives "Who's in?" (newBots builds it, for /whosin) its pushes
+// and starts its tick. It takes the push service from newPush, so it runs
+// after it.
+func (c *components) startRounds() {
+	if c.pushH.Service != nil {
+		c.rounds.Push = c.pushH.Service
+	}
+	if c.d.DB != nil {
+		safego.Go("rounds", safego.Crash, func() { c.rounds.Run(c.ctx) })
+	}
 }
 
 // newWiki builds the wiki handler; its picture uploads reserve quota through

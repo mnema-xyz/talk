@@ -1,6 +1,7 @@
 package perm
 
 import (
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,8 +43,16 @@ func (o GuestsOpen) kind(k GuestKind) bool {
 
 // guestsOpen is the switch of the feature: every kind of link is open, hidden
 // channels are not shared. The community's own switch is guest_links_enabled.
-// Only integration tests change it (OpenGuestsForTests).
-var guestsOpen = GuestsOpen{Talk: true, Chat: true, Post: true}
+func guestsOpen() GuestsOpen {
+	if o := guestsOpenInTests.Load(); o != nil {
+		return *o
+	}
+	return GuestsOpen{Talk: true, Chat: true, Post: true}
+}
+
+// guestsOpenInTests is nil except in integration tests (OpenGuestsForTests).
+// Atomic: a server of the test before may still load a snapshot.
+var guestsOpenInTests atomic.Pointer[GuestsOpen]
 
 const (
 	// guestRights is the most a guest of a chat or a post holds, guestTalkRights

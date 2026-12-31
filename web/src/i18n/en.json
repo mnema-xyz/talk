@@ -94,6 +94,70 @@
     "fileRemoved": "File removed",
     "fileRemovedNamed": "File removed: {name}"
   },
+  "voiceRecorder": {
+    "record": "Record a voice message",
+    "recordHere": "Record here. The other recording stops and waits there.",
+    "stop": "Stop recording",
+    "delete": "Delete the recording",
+    "listen": "Listen to the recording",
+    "pause": "Pause the recording",
+    "position": "Position in the recording",
+    "notSent": "Not sent yet.",
+    "signedOut": "Not sent: you’re no longer signed in here. The recording is gone.",
+    "signedOutUnknown": "You’re no longer signed in here. Whether the voice message still arrived, you’ll see once you’re signed in.",
+    "mayHaveArrived": "This recording may have arrived already. Check whether it is there before you send it again.",
+    "sending": "Sending…",
+    "playFailed": "Couldn’t play the recording.",
+    "endsSoon": {
+      "one": "{count} second left. Then the recording stops and you can listen to it.",
+      "other": "{count} seconds left. Then the recording stops and you can listen to it."
+    },
+    "running": "Recording.",
+    "recorded": "{length} recorded.",
+    "ended": "Recording stopped: {length}.",
+    "inTalk": "You are in a Talk. Leave it to record a voice message.",
+    "blocked": "The microphone is blocked. Allow it in your browser’s settings.",
+    "blockedInApp": "The microphone is blocked. Allow it for the app in your computer’s settings.",
+    "missing": "No microphone found. Connect one and try again.",
+    "busy": "Another app is using the microphone. Close it and try again.",
+    "failed": "Couldn’t start recording. Try again.",
+    "empty": "Nothing was recorded. Try again.",
+    "needsNewerIos": "Recording voice messages needs iOS 18.4 or newer."
+  },
+  "voiceMessage": {
+    "name": "Voice message",
+    "label": "Voice message, {length}",
+    "play": "Play voice message",
+    "pause": "Pause voice message",
+    "position": "Position in the voice message",
+    "positionText": "{current} of {total}",
+    "seconds": {
+      "one": "{count} second",
+      "other": "{count} seconds"
+    },
+    "minutes": {
+      "one": "{count} minute",
+      "other": "{count} minutes"
+    },
+    "speed": "Speed {rate}×",
+    "failed": "Couldn’t load the voice message.",
+    "gone": "This voice message was deleted.",
+    "text": {
+      "show": "Show text",
+      "waiting": "The text is being written. You can already listen.",
+      "byProgram": "Written by a program, may contain mistakes.",
+      "none": "There is no text for this message. Listen to it instead.",
+      "later": "The text couldn’t be made. Listen to the message instead.",
+      "removed": "You removed the text.",
+      "unavailable": "This community has no text for voice messages.",
+      "remove": "Remove text for everyone",
+      "removeTitle": "Remove the text for everyone?",
+      "removeBody": "The text disappears for everyone and can never be made again for this voice message. The voice message stays.",
+      "removeConfirm": "Remove for everyone",
+      "askFailed": "Couldn’t ask for the text. Try again.",
+      "removeFailed": "Couldn’t remove the text. Try again."
+    }
+  },
   "menu": {
     "adminConsole": "Admin console",
     "legal": "Legal & privacy",
@@ -150,6 +214,12 @@
       "permMentionEveryone": "Mention @all and @here"
     },
     "detail": {
+      "voiceNoText": "A voice message can’t have text.",
+      "voiceNotRecording": "This file is not a voice recording.",
+      "voicePeaks": "The recording could not be sent. Record it again.",
+      "voiceTextAuthorOnly": "Only the author can remove the text of a voice message.",
+      "voiceTextWaiting": "You are already waiting for the text of two voice messages.",
+      "voiceTextQueueFull": "Too many voice messages are waiting for their text. Try again later.",
       "invalidInvite": "Invalid invite code.",
       "vanityOwnerOnly": "Only the Owner can let the vanity link create accounts.",
       "vanityChars": "The link name may only hold lowercase letters, digits and single hyphens between them.",
@@ -247,6 +317,21 @@
       "pollOptionsDiffer": "The options must all be different.",
       "pollNoEdit": "A poll can’t be edited. Delete it and start a new one.",
       "pollDuration": "Pick one of the offered durations.",
+      "roundPlace": "You can ask who’s in only in a text channel or in the chat of a Talk.",
+      "roundNoEdit": "A “Who’s in?” can’t be edited. Call it off and ask again.",
+      "roundNotAsker": "Only the member who asked can do that.",
+      "roundNobodyIn": "Nobody is in yet.",
+      "roundGoneFirst": "Messages here are deleted before it would start. Pick an earlier time.",
+      "roundStart": "Pick a time between now and 7 days from now.",
+      "roundNeeded": "Say how many more people you need, from 1 to 50.",
+      "roundFull": "Nobody else fits into this one.",
+      "roundMembers": "Only members can ask who’s in or say they’re in.",
+      "roundGone": "This “Who’s in?” is no longer here.",
+      "roundChannelFull": "This channel already has 10 open “Who’s in?”.",
+      "roundOver": "This “Who’s in?” is over.",
+      "roundTooOften": "You asked 3 times in 10 minutes. Try again later.",
+      "roundOwn": "You asked this one, so you already count.",
+      "roundMemberLimit": "You already have 3 open “Who’s in?”.",
       "emojiNameTaken": "An emoji with this name already exists.",
       "emojiName": "Emoji name: 2–32 characters, a–z, 0–9 and _ only.",
       "emojiInvalid": "That emoji is not available.",
@@ -429,7 +514,7 @@
       "srvFileStorageUnavailable": "File storage isn’t available right now.",
       "srvFilenameIsTooLong": "The file name is too long.",
       "srvForumTagNotFound": "That forum tag wasn’t found.",
-      "srvHasMustBeFileImage": "“has” must be file, image, video, link, embed, poll or edit.",
+      "srvHasMustBeFileImage": "“has” must be file, image, video, link, embed, poll, edit or voice.",
       "srvIdsMustNotRepeatA": "The IDs must not repeat a conversation.",
       "srvImageCouldNotBeFetched": "The image couldn’t be fetched.",
       "srvImageIsGone": "The image is gone.",
@@ -796,6 +881,7 @@
       "rules_text": "Rules",
       "status_text": "Status text",
       "title": "Title",
+      "text": "Text",
       "username": "Username",
       "welcome_text": "Welcome text",
       "words": "Words",
@@ -1219,6 +1305,7 @@
     "message": "Message",
     "originalDeleted": "The original message was deleted",
     "seeAttachment": "Click to see the attachment",
+    "seeVoiceMessage": "Click to hear the voice message",
     "deleteTitle": "Delete message?",
     "deleteBody": "The message disappears for everyone. This can’t be undone.",
     "messageNotFound": "Message not found",
@@ -1345,7 +1432,8 @@
       "link": "Link",
       "embed": "Embed",
       "poll": "Poll",
-      "edit": "Edited"
+      "edit": "Edited",
+      "voice": "Voice message"
     },
     "filterAuthorKinds": {
       "member": "Member",
@@ -1760,11 +1848,21 @@
       "guestsRetentionManual": "Until the operator deletes them",
       "talkNotices": "Talk notices",
       "talkNoticesPurpose": "Which Talks you want to hear about and when you last did, your quiet hours, and whether others may be told about you. It is not stored who was told about whom.",
-      "talkNoticesRetention": "Gone when your account is deleted"
+      "talkNoticesRetention": "Gone when your account is deleted",
+      "voiceMessages": "Voice messages",
+      "voiceMessagesPurpose": "What you record is sent only when you press Send. The server keeps the recording, its length and a rough curve of its loudness. Whoever can see the message can hear it, guests and bots of that place included. It is stored like a file and is not end-to-end encrypted: the operator of this server could listen to it",
+      "voiceText": "Text of voice messages",
+      "voiceTextPurpose": "Only if the operator has set it up: when a member who can see a voice message asks, a program the operator runs for this server writes down what is said. No outside speech service is used. Members who can see the message can read it. While a text is waited for, the server remembers who asked",
+      "voiceTextRetention": "As long as the recording. Its author can remove it for good while they can still see the message; older backups may still hold it",
+      "rounds": "“Who’s in?”",
+      "roundsPurpose": "The question, the time, how many are needed, the Talk and who said yes, shown to members and bots who can see the message; guests see only the question. Your device keeps the last one you asked, until you sign out",
+      "roundsRetention": "As long as the message. Once the message is deleted, the round is removed as soon as it has been over for 7 days. Your rounds and answers go when your account is deleted",
+      "sharesTitle": "Screen sharing log: ",
+      "shares": "For the screen share you send and the one you watch, the server logs at most once a minute per connection and direction how each is doing (technical values such as codec, picture size, frames, bit rate and freezes, not the picture), with the ID of your connection, by which the operator can tell that it is yours; for guests this line is not written."
     },
     "cookies": {
       "heading": "3. Cookies & local storage",
-      "body": "Mnema Talk does not use marketing, tracking or third-party cookies. In line with § 25(2) TDDDG, only strictly necessary session data (the sign-in cookie) and local settings (for example microphone level and noise gate thresholds) are stored in your browser. A cookie banner is therefore not legally required."
+      "body": "Mnema Talk does not use marketing, tracking or third-party cookies. In line with § 25(2) TDDDG, only strictly necessary session data (the sign-in cookie) and local settings (for example microphone level and noise gate thresholds, and your last “Who’s in?” question until you sign out) are stored in your browser. A cookie banner is therefore not legally required."
     },
     "terms": {
       "heading": "4. Terms of use",
@@ -1794,7 +1892,8 @@
         "crates": "Rust libraries inside the DeepFilterNet wasm, including tract, ndarray and rustfft.",
         "image": "Base of the app and database Docker images.",
         "turn": "Optional, as a TURN server for connections behind strict firewalls.",
-        "updater": "Optional, updates the app container when the admin asks for it."
+        "updater": "Optional, updates the app container when the admin asks for it.",
+        "transcriber": "Optional, turns voice messages into text on this server."
       },
       "sourceBefore": "The complete source code of this software is at ",
       "sourceAfter": " (© the Mnema project, GNU AGPL-3.0).",
@@ -2885,6 +2984,26 @@
     "dismiss": "Dismiss",
     "builtinLabel": "Built-in",
     "builtin": {
+      "whosin": {
+        "description": "Ask who’s in",
+        "options": {
+          "text": "What’s the plan?",
+          "start": "When it starts",
+          "needed": "How many more people you need",
+          "talk": "The Talk it happens in"
+        },
+        "choices": {
+          "start": {
+            "now": "Now",
+            "30m": "In 30 minutes",
+            "1h": "In 1 hour",
+            "2h": "In 2 hours",
+            "3h": "In 3 hours",
+            "6h": "In 6 hours",
+            "24h": "In 24 hours"
+          }
+        }
+      },
       "msg": {
         "description": "Send a direct message",
         "options": {
@@ -3043,6 +3162,99 @@
     "submitVote": "Vote",
     "youVotedAnonymous": "You voted. Votes in an anonymous poll can’t be changed.",
     "canChange": "You can change your vote until the poll ends."
+  },
+  "round": {
+    "title": "Who’s in?",
+    "inTalk": "You’re in this Talk.",
+    "quoted": "Who’s in? “{text}”",
+    "plan": "What’s the plan?",
+    "planPlaceholder": "For example: Among Us?",
+    "when": "When?",
+    "now": "Now",
+    "in1h": "In 1 hour",
+    "other": "Other time",
+    "otherLabel": "Day and time",
+    "need": {
+      "one": "I need {count} more person",
+      "other": "I need {count} more people"
+    },
+    "fewer": "One person fewer",
+    "more": "One person more",
+    "talk": "In which Talk?",
+    "noTalk": "No particular Talk",
+    "ask": "Ask",
+    "again": "Like last time",
+    "people": {
+      "one": "{count} person",
+      "other": "{count} people"
+    },
+    "askAgain": "Ask: {summary}",
+    "waiting": "Your question goes out in a moment: “{text}”",
+    "undoAsk": "Undo: don’t send the question",
+    "slept": "Your question didn’t go out because the page was paused in the background. Ask again.",
+    "askFailed": "Your question didn’t go out. Try again.",
+    "unanswered": "The server didn’t answer. If your question doesn’t show up in the channel, ask again.",
+    "failed": "That didn’t work. Try again.",
+    "problem": {
+      "text": "Say what the plan is.",
+      "time": "Pick a time between now and 7 days from now.",
+      "skipped": "That time doesn’t exist on that day because the clocks go forward. Pick another one."
+    },
+    "count": "{in} of {needed} in",
+    "countMore": "{count} in",
+    "nobody": "Nobody is in yet.",
+    "missing": {
+      "one": "{count} is missing. Go ahead anyway?",
+      "other": "{count} are missing. Go ahead anyway?"
+    },
+    "enough": "That’s enough people. {start}",
+    "starts": {
+      "minute": {
+        "one": "It starts in {count} minute.",
+        "other": "It starts in {count} minutes."
+      },
+      "hour": {
+        "one": "It starts in {count} hour.",
+        "other": "It starts in {count} hours."
+      },
+      "day": {
+        "one": "It starts in {count} day.",
+        "other": "It starts in {count} days."
+      },
+      "now": "It’s starting now.",
+      "started": "It has already started."
+    },
+    "tooFew": "Not enough people this time ({in} of {needed}).",
+    "calledOff": "{name} called it off.",
+    "calledOffByMe": "You called it off.",
+    "over": {
+      "one": "Over. {count} of {needed} was in.",
+      "other": "Over. {count} of {needed} were in."
+    },
+    "overMore": "Over. {count} were in.",
+    "sayIn": "I’m in",
+    "sayOut": "Not after all",
+    "goAhead": "Go ahead",
+    "callOff": "Call it off",
+    "join": "Join the Talk",
+    "cannotAnswer": "You can’t say you’re in here.",
+    "askedBy": "{name} asked.",
+    "whoIsIn": "In: {names}.",
+    "others": {
+      "one": "{count} other",
+      "other": "{count} others"
+    },
+    "callOffTitle": "Call it off?",
+    "callOffFinal": "This can’t be undone.",
+    "told": {
+      "one": "{names} is in. People who are in are normally told.",
+      "other": "{names} are in. People who are in are normally told."
+    },
+    "nobodyTold": "Nobody is in yet.",
+    "deleteEnds": "That calls it off.",
+    "deleteNote": "If you only call it off, the message stays in the chat.",
+    "deleteAnyway": "Delete anyway",
+    "keep": "Keep"
   },
   "mention": {
     "title": "Mention",
@@ -5668,6 +5880,8 @@
     "intro": "Written by the server, not by a member. You can’t reply to them.",
     "activityViewed": "{name} (Owner) has just looked at your statistics although you hid them.",
     "activityViewedTimes": "{name} (Owner) has looked at your statistics {count} times although you hid them.",
+    "roundReady": "A “Who’s in?” you’re part of is taking place.",
+    "roundOff": "A “Who’s in?” you’re part of isn’t taking place.",
     "lastAt": "last {time}",
     "unknown": "A message this version of the app can’t show yet.",
     "ownerOnly": "Only the Owner can look at hidden numbers.",

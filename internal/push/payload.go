@@ -87,10 +87,14 @@ type Notice struct {
 	SenderGuest bool
 	Content     string
 	HasFiles    bool
+	// HasVoice is a voice message with no text of its own.
+	HasVoice bool
 	// Forwarded is set when the message forwards another one.
 	Forwarded bool
 	// Poll is set when the message is a poll; its content is the question.
 	Poll bool
+	// Round is set when the message asks "Who's in?"; its content is the question.
+	Round bool
 	// DM is set for a message of a direct message conversation: the push
 	// shows the sender and no channel name.
 	DM bool
@@ -196,10 +200,16 @@ func previewLine(n Notice, locale string, preview bool) string {
 		return text(locale, "new")
 	}
 	if line := clean(plainLine(n.Content, locale), maxPreviewRunes); line != "" {
+		if n.Round {
+			return fmt.Sprintf(text(locale, "round_question"), unquoted(line))
+		}
 		if n.Poll {
 			return text(locale, "poll") + ": " + line
 		}
 		return line
+	}
+	if n.HasVoice {
+		return text(locale, "voice")
 	}
 	if n.HasFiles {
 		return text(locale, "attachment")

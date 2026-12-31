@@ -9,6 +9,8 @@ import type { MediaAttachment, Message } from '../../types/domain'
 import { computed } from 'vue'
 import { FileText, FileX, Maximize2 } from '@lucide/vue'
 import AttachmentImage from './AttachmentImage.vue'
+import MemberVoiceMessage from './MemberVoiceMessage.vue'
+import { voiceFile, type VoiceFile } from '../../shared/lib/voiceMessage'
 import MediaPlaceholder from '../../shared/components/MediaPlaceholder.vue'
 import { formatFileSize } from '../../shared/lib/fileSize'
 import { locale } from '../../i18n'
@@ -86,6 +88,12 @@ const listed = computed(() => {
   return [...(mosaic.value.length ? [] : images.value), ...by('video'), ...by('file')]
 })
 
+// Files that are voice messages get the player instead of the file box.
+const voices = computed(() => new Map<string, VoiceFile>(props.attachments.flatMap(a => {
+  const voice = kind(a) === 'file' ? voiceFile(a) : null
+  return voice ? [[a.id, voice] as const] : []
+})))
+
 function openImage(att: MediaAttachment) {
   const chat = props.message ? useChatStore() : null
   const channelName = props.message ? chat?.allChannels.find(c => c.id === props.message?.channel_id)?.name : undefined
@@ -120,38 +128,42 @@ const sizeText = (att: MediaAttachment) => formatFileSize(att.size_bytes, locale
         </div>
       </div>
     </div>
-    <div
-      v-for="att in listed"
-      :key="att.id"
-      :data-attachment="kind(att)"
-      :class="bare(att) ? s.bareImage : s.card"
-    >
-      <AttachmentImage
-        v-if="kind(att) === 'image'"
-        :attachment="att"
-        :button-class="[s.imageButton, 'group relative']"
-        :image-class="s.image"
-        :placeholder-class="s.gone"
-        @open="openImage(att)"
-      >
-        <span :class="GALLERY_CELL.chip" aria-hidden="true"><Maximize2 class="h-3.5 w-3.5" /></span>
-      </AttachmentImage>
-      <MediaPlaceholder v-else-if="att.is_deleted && kind(att) === 'video'" state="gone" kind="video" :name="att.original_filename" :class="[s.gone, 'rounded-none border-0']" />
-      <video v-else-if="kind(att) === 'video'" :src="att.url" controls :class="s.video"></video>
-      <!-- A removed file keeps its row and its name, marked as removed. -->
-      <div v-if="!bare(att) && !(att.is_deleted && kind(att) === 'video')" :class="s.footer" :data-removed="att.is_deleted || undefined">
-        <div :class="s.name">
-          <FileX v-if="att.is_deleted" :class="s.icon" aria-hidden="true" />
-          <FileText v-else :class="s.icon" />
-          <span v-if="att.is_deleted" class="truncate text-mnema-tertiary line-through" :title="att.original_filename">{{ att.original_filename }}</span>
-          <a v-else v-full-text :href="att.url" target="_blank" rel="noopener noreferrer" :class="s.link">
-            {{ att.original_filename }}
-          </a>
-        </div>
-        <span :class="s.size">
-          {{ att.is_deleted ? $t('media.fileRemoved') : sizeText(att) }}
-        </span>
+    <template v-for="att in listed" :key="att.id">
+      <div v-if="voices.has(att.id)" data-attachment="voice">
+        <MemberVoiceMessage :attachment="att" :voice="voices.get(att.id)!" v-bind="message ? { message } : {}" />
       </div>
-    </div>
+      <div
+        v-else
+        :data-attachment="kind(att)"
+        :class="bare(att) ? s.bareImage : s.card"
+      >
+        <AttachmentImage
+          v-if="kind(att) === 'image'"
+          :attachment="att"
+          :button-class="[s.imageButton, 'group relative']"
+          :image-class="s.image"
+          :placeholder-class="s.gone"
+          @open="openImage(att)"
+        >
+          <span :class="GALLERY_CELL.chip" aria-hidden="true"><Maximize2 class="h-3.5 w-3.5" /></span>
+        </AttachmentImage>
+        <MediaPlaceholder v-else-if="att.is_deleted && kind(att) === 'video'" state="gone" kind="video" :name="att.original_filename" :class="[s.gone, 'rounded-none border-0']" />
+        <video v-else-if="kind(att) === 'video'" :src="att.url" controls :class="s.video"></video>
+        <!-- A removed file keeps its row and its name, marked as removed. -->
+        <div v-if="!bare(att) && !(att.is_deleted && kind(att) === 'video')" :class="s.footer" :data-removed="att.is_deleted || undefined">
+          <div :class="s.name">
+            <FileX v-if="att.is_deleted" :class="s.icon" aria-hidden="true" />
+            <FileText v-else :class="s.icon" />
+            <span v-if="att.is_deleted" class="truncate text-mnema-tertiary line-through" :title="att.original_filename">{{ att.original_filename }}</span>
+            <a v-else v-full-text :href="att.url" target="_blank" rel="noopener noreferrer" :class="s.link">
+              {{ att.original_filename }}
+            </a>
+          </div>
+          <span :class="s.size">
+            {{ att.is_deleted ? $t('media.fileRemoved') : sizeText(att) }}
+          </span>
+        </div>
+      </div>
+    </template>
   </div>
 </template>

@@ -70,6 +70,12 @@ describe('reminder and scheduled message notices', () => {
     expect(useToastStore().toasts.at(-1)?.text).toBe(t('later.reminderDueDm', { author: 'Alice', text: 'call mum' }))
   })
 
+  it('calls a voice message without words by its name', () => {
+    const ref = entry('') as { message: object }
+    noticeReminderDue({ ...ref, message: { ...ref.message, has_voice: true } } as never)
+    expect(useToastStore().toasts.at(-1)?.text).toBe(t('later.reminderDueChannel', { author: 'Alice', channel: 'general', text: t('voiceMessage.name') }))
+  })
+
   describe('when nobody is looking at the page', () => {
     const notify = vi.fn()
 

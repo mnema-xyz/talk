@@ -111,6 +111,24 @@ func TestPushForAPollShowsTheQuestionAsAPoll(t *testing.T) {
 	}
 }
 
+func TestPushForARoundSaysThatItIsOne(t *testing.T) {
+	n := notice()
+	n.Content, n.Round = "Among Us?", true
+	if got := build(n, "de", true).Body; got != "Wer ist dabei? „Among Us?“" {
+		t.Fatalf("body %q", got)
+	}
+	if got := build(n, "en", true).Body; got != "Who’s in? “Among Us?”" {
+		t.Fatalf("body %q", got)
+	}
+	n.Content = "“" + strings.Repeat("a", 100) + "”"
+	if got := build(n, "en", true).Body; got != "Who’s in? “"+strings.Repeat("a", 100)+"”" {
+		t.Fatalf("a long question with quotation marks of its own: %q", got)
+	}
+	if got := build(n, "en", false).Body; strings.Contains(got, "aaa") {
+		t.Fatalf("a push without preview leaked the question: %q", got)
+	}
+}
+
 func TestAGroupOfMessagesIsOnePush(t *testing.T) {
 	n := notice()
 	n.Count = 3

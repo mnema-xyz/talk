@@ -5,6 +5,7 @@ import GuestEndScreen from './GuestEndScreen.vue'
 import GuestMessageRow from './GuestMessageRow.vue'
 import GuestMessageText from './GuestMessageText.vue'
 import GuestMessageFeed from './GuestMessageFeed.vue'
+import { fakeLayout } from '../../shared/composables/useStayAtEnd.fixture'
 import GuestComposer from './GuestComposer.vue'
 import GuestAvatar from './GuestAvatar.vue'
 import GuestMicPrompt from './GuestMicPrompt.vue'
@@ -200,6 +201,27 @@ describe('GuestChatView, GuestForumView, GuestTalkView, GuestMessageRow, GuestMe
     expect(avatar.text()).toBe('AV')
   })
 
+  it('keeps a guest who reads at the end there while a message grows, from its beginning', async () => {
+    const layout = fakeLayout()
+    const feed = track(mount(GuestMessageFeed, {
+      props: { messages: [makeMsg('m1'), makeMsg('m2')], ownUserId: 'u-me', canWrite: true, canReact: true, hasMore: false, loadingOlder: false, typingList: [], errorMsg: '' },
+      global: globalOpts,
+      attachTo: document.body
+    }))
+    await flushPromises()
+    const list = feed.element as HTMLElement
+    const page = layout.lay(list, list.querySelector<HTMLElement>(':scope > div')!)
+    const [first, last] = page.rows() as [Element, Element]
+    page.set(first, 500)
+    page.set(last, 400)
+    layout.measure()
+    page.scrollTo(300)
+    page.grow(last, 90)
+    expect(page.fromEnd()).toBe(0)
+    page.grow(last, 1500)
+    expect(list.scrollTop, 'the long text starts at the top of the view').toBe(500)
+  })
+
   it('exercises GuestComposer read-only/locked/cancel-reply/failed-send and GuestMessageFeed states', async () => {
     const comp = track(mount(GuestComposer, {
       props: { placeholder: 'Message', canWrite: true, locked: false, sending: false, replyTo: makeMsg('m1') },
@@ -299,6 +321,17 @@ describe('GuestChatView, GuestForumView, GuestTalkView, GuestMessageRow, GuestMe
     expect(forum.emitted('edit')).toHaveLength(1)
     expect(forum.emitted('delete')).toHaveLength(1)
     expect(forum.emitted('send')).toHaveLength(1)
+  })
+
+  it('lets every heading that can be cut be read in full', () => {
+    const chat = { messages: [], canWrite: false, canReact: false, hasMore: false, loadingOlder: false, sending: false, replyTo: null, errorMsg: '', liveStatus: 'live' }
+    const forum = track(mount(GuestForumView, { props: { ...chat, me: FORUM_ME, locked: false } as never, global: globalOpts }))
+    const text = track(mount(GuestChatView, { props: { ...chat, me: FORUM_ME, typingList: [] } as never, global: globalOpts }))
+    const talk = track(mount(GuestTalkView, {
+      props: { ...chat, me: TALK_ME, communityName: 'Lantern Fox', participants: [], elapsedLabel: '', micState: 'ready', muted: false, deafened: false, canSpeak: true, voiceNotice: '', soundBlocked: false, seated: true, seatLoss: null, locked: false, typingList: [] } as never,
+      global: globalOpts
+    }))
+    for (const view of [forum, text, talk]) expect(view.get('h1').attributes()).toHaveProperty('data-full-text')
   })
 
   it('wires all user actions in GuestTalkView on desktop and mobile', async () => {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/mnema-xyz/talk/v4/internal/chat/expiry"
 	"github.com/mnema-xyz/talk/v4/internal/chat/readstate"
+	"github.com/mnema-xyz/talk/v4/internal/voicetext"
 	"log/slog"
 	"net"
 	"net/url"
@@ -41,10 +42,9 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/poll"
 	"github.com/mnema-xyz/talk/v4/internal/push"
 	"github.com/mnema-xyz/talk/v4/internal/roles"
+	"github.com/mnema-xyz/talk/v4/internal/round"
 	"github.com/mnema-xyz/talk/v4/internal/safego"
 	"github.com/mnema-xyz/talk/v4/internal/secretbox"
-	"github.com/mnema-xyz/talk/v4/internal/slash"
-	"github.com/mnema-xyz/talk/v4/internal/slashcmd"
 	"github.com/mnema-xyz/talk/v4/internal/ssrf"
 	"github.com/mnema-xyz/talk/v4/internal/sysnotice"
 	"github.com/mnema-xyz/talk/v4/internal/talknotice"
@@ -94,9 +94,11 @@ type components struct {
 	onboardH *onboarding.Handler
 	noticeH  *sysnotice.Handler
 	mediaH   *media.Handler
-	emojiH   *emoji.Handler
-	modH     *moderation.Handler
-	engine   *automod.Engine
+	// voiceText is nil while the feature is off.
+	voiceText *voicetext.Service
+	emojiH    *emoji.Handler
+	modH      *moderation.Handler
+	engine    *automod.Engine
 
 	outgoing *webhook.Dispatcher
 	recount  *readstate.Recounter
@@ -116,6 +118,7 @@ type components struct {
 	botAuthn *bot.Authenticator
 	cmds     *bot.Commands
 	pollSvc  *poll.Service
+	rounds   *round.Service
 	gw       *gateway.Gateway
 
 	mail    *mailer.Mailer // nil: SMTP not configured
@@ -200,10 +203,36 @@ func (c *components) newCore() {
 			DiskPath:     cfg.MediaDiskPath,
 		},
 	})
+	c.newVoiceText()
 	media.StartAvatarReencode(c.ctx, d.DB, d.Store, cfg.S3Bucket, &audit.Log{DB: d.DB}, c.pub)
 	c.newGuests()
 	c.wirePersonalData()
 	c.startGuestCleanUp()
+}
+
+// voiceTextOn is the messages.voice_text flag: the program that writes the
+// text of a voice message is set up, and there is where to read the files from.
+func voiceTextOn(d Deps) bool {
+	return d.Config.TranscribeConfigured() && d.Store != nil
+}
+
+// newVoiceText builds the queue of voice texts and starts its worker, when the
+// program is set up.
+func (c *components) newVoiceText() {
+	cfg := c.cfg
+	if !voiceTextOn(c.d) {
+		if cfg.TranscribeToken != "" && !cfg.TranscribeConfigured() {
+			slog.Warn("text for voice messages is off: TRANSCRIBE_URL must be an http(s) address and TRANSCRIBE_TOKEN at least 32 characters")
+		}
+		return
+	}
+	c.voiceText = voicetext.New(voicetext.Config{
+		DB: c.d.DB, Store: c.d.Store, Files: c.mediaH, Events: c.pub, Automod: c.engine,
+		URL: cfg.TranscribeURL, Token: cfg.TranscribeToken, Timing: c.d.VoiceText,
+	})
+	if c.d.DB != nil {
+		safego.Go("voice_text", safego.Crash, func() { c.voiceText.Run(c.ctx) })
+	}
 }
 
 // newMail builds the SMTP client when configured and hands it to the account
@@ -251,7 +280,8 @@ func (c *components) newBots() {
 	c.botH = bot.NewHandler(bot.Handler{DB: d.DB, Perms: c.permSvc, Media: c.mediaH, Events: c.pub, Audit: c.auditLog})
 	c.botAuthn = bot.NewAuthenticator(d.DB, c.permSvc)
 	c.pollSvc = poll.NewService(poll.Service{DB: d.DB, Perms: c.permSvc, Events: c.pub, Online: hub, Audit: c.auditLog})
-	c.cmds = bot.NewCommands(bot.Commands{DB: d.DB, Perms: c.permSvc, Events: c.pub, Online: hub, Builtins: builtinCommands(c.pollSvc, slashcmd.Services{DB: d.DB, Perms: c.permSvc, Events: c.pub, Posts: c.chatH.Posts(), Members: c.members, Chat: c.chatH, Audit: c.auditLog})})
+	c.rounds = round.NewService(&round.Service{DB: d.DB, Perms: c.permSvc, Events: c.pub, Online: hub})
+	c.cmds = bot.NewCommands(bot.Commands{DB: d.DB, Perms: c.permSvc, Events: c.pub, Online: hub, Builtins: c.builtinCommands()})
 	gw := gateway.New(gateway.Config{Auth: c.botAuthn, Perms: c.permSvc, DB: d.DB, PublicURL: c.cfg.PublicURL})
 	c.gw = gw
 	c.botH.OnRevoke = c.cmds.ForgettingOnRevoke(gw.Revoke)
@@ -355,16 +385,4 @@ func (c *components) newLinkPreviews() {
 		safego.Go("link_preview_deny", safego.Crash, func() { refreshPreviewDeny(c.ctx, denyRefresh, deny) })
 	}
 	c.previewH = &linkpreview.Handler{Fetcher: fetcher}
-}
-
-// builtinCommands is the server's own slash commands, in menu order. Adding a
-// command means implementing slash.Builtin and listing it here.
-func builtinCommands(polls *poll.Service, svc slashcmd.Services) *slash.Registry {
-	reg := slash.NewRegistry()
-	for _, b := range append([]slash.Builtin{poll.Command{Service: polls}}, slashcmd.Commands(svc)...) {
-		if err := reg.Add(b); err != nil {
-			panic(err) // a malformed built-in definition is a programming error
-		}
-	}
-	return reg
 }

@@ -99,7 +99,7 @@ export function initialPermissions(requested: readonly { key: string }[]): strin
 
 // The community's built-in slash commands (internal/slashcmd). A bot command of
 // the same name does not replace one: the composer lists both.
-const BUILTIN_COMMANDS: ReadonlySet<string> = new Set(['poll', 'me', 'msg', 'shrug', 'tableflip', 'unflip', 'spoiler', 'nick', 'thread', 'timeout', 'ban', 'kick'])
+const BUILTIN_COMMANDS: ReadonlySet<string> = new Set(['poll', 'me', 'msg', 'shrug', 'tableflip', 'unflip', 'spoiler', 'nick', 'thread', 'timeout', 'ban', 'kick', 'whosin'])
 
 /** Whether a command of the manifest has the name of a built-in one. */
 export function sharesBuiltinName(name: string): boolean {

@@ -199,6 +199,17 @@ func (s *Service) handle(ctx context.Context, msg core.Message) {
 	s.notify(ctx, msg, snap.IsGuest(msg.UserID), chosen, byName)
 }
 
+// voicePush is a voice message whose push says so. A message that also has
+// text uses that text.
+func voicePush(msg core.Message) bool {
+	for _, a := range msg.Attachments {
+		if a.VoiceMS != nil {
+			return true
+		}
+	}
+	return false
+}
+
 // notify sends (or holds, see coalescer) the push of msg to each chosen member.
 // guest says whether a guest wrote it.
 func (s *Service) notify(ctx context.Context, msg core.Message, guest bool, chosen []candidate, byName map[uuid.UUID]bool) {
@@ -221,7 +232,8 @@ func (s *Service) notify(ctx context.Context, msg core.Message, guest bool, chos
 			notice: Notice{
 				AuthorID: msg.UserID, ChannelID: msg.ChannelID, ChannelName: c.channelName, ChannelSlug: c.channelSlug, MessageID: msg.ID, ParentID: msg.ParentID,
 				Sender: sender(msg), SenderGuest: guest, Content: mention.Rewrite(msg.Content, named.labels(c.locale)), HasFiles: len(msg.Attachments) > 0 || len(msg.Embeds) > 0,
-				Forwarded: msg.Forward != nil && msg.Forward.Forwarded, Poll: msg.Poll != nil,
+				HasVoice:  voicePush(msg),
+				Forwarded: msg.Forward != nil && msg.Forward.Forwarded, Poll: msg.Poll != nil, Round: msg.Round != nil,
 				DM: c.dm, Call: callKind(msg), Mention: c.mention(msg, byName), Addressed: addressed(msg, c.userID, byName), Count: 1, At: s.Now(),
 				Short: shortLived(msg),
 			},

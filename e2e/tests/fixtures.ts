@@ -122,20 +122,55 @@ async function watchCsp(context: BrowserContext): Promise<void> {
   })
 }
 
+// Contexts whose close() was called. Playwright then throws away the answers
+// that route.fetch() got, also one a handler is about to read.
+const closing = new WeakSet<BrowserContext>()
+
+function noteClosing(context: BrowserContext): void {
+  const close = context.close.bind(context)
+  context.close = (...args: Parameters<BrowserContext['close']>) => {
+    closing.add(context)
+    return close(...args)
+  }
+}
+
+/**
+ * Changes the body of the server's answer to every GET of this address. A test may end while its page still loads: a
+ * request of a context that is closing needs no answer any more. Any other failure is the test's.
+ */
+export async function changeAnswer(context: BrowserContext, address: string, change: (body: string) => string): Promise<void> {
+  await context.route(address, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    try {
+      const response = await route.fetch()
+      const body = await response.text()
+      return await route.fulfill({ response, body: change(body) })
+    } catch (error) {
+      if (!closing.has(context)) throw error
+    }
+  })
+}
+
+/** Adds fields to the server's answer to every GET of this address; an answer that is no JSON object passes as it is. */
+export function addToAnswer(context: BrowserContext, address: string, fields: Record<string, unknown>): Promise<void> {
+  return changeAnswer(context, address, body => withFields(body, fields))
+}
+
+function withFields(body: string, fields: Record<string, unknown>): string {
+  try {
+    const state: unknown = JSON.parse(body)
+    return typeof state === 'object' && state !== null ? JSON.stringify({ ...state, ...fields }) : body
+  } catch {
+    return body
+  }
+}
+
 // Every test registers or signs in accounts that are new to the welcome flow,
 // whose dialog would cover the page under test. Contexts therefore see it as
 // already finished; the onboarding spec opts back in with showWelcomeFlow.
 const ONBOARDING_STATE = '**/api/onboarding'
 
-async function hideWelcomeFlow(context: BrowserContext): Promise<void> {
-  await context.route(ONBOARDING_STATE, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback()
-    const response = await route.fetch()
-    const state: unknown = await response.json().catch(() => null)
-    if (typeof state !== 'object' || state === null) return route.fulfill({ response })
-    return route.fulfill({ response, json: { ...state, welcome_done: true } })
-  })
-}
+const hideWelcomeFlow = (context: BrowserContext): Promise<void> => addToAnswer(context, ONBOARDING_STATE, { welcome_done: true })
 
 /** Lets the welcome flow appear in this context, as it does for a real new member. */
 export async function showWelcomeFlow(context: BrowserContext): Promise<void> {
@@ -147,15 +182,7 @@ export async function showWelcomeFlow(context: BrowserContext): Promise<void> {
 // spec opts back in with showFirstRun.
 const FIRST_RUN = '**/api/admin/first-run'
 
-async function hideFirstRun(context: BrowserContext): Promise<void> {
-  await context.route(FIRST_RUN, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback()
-    const response = await route.fetch()
-    const state: unknown = await response.json().catch(() => null)
-    if (typeof state !== 'object' || state === null) return route.fulfill({ response })
-    return route.fulfill({ response, json: { ...state, hidden: true } })
-  })
-}
+const hideFirstRun = (context: BrowserContext): Promise<void> => addToAnswer(context, FIRST_RUN, { hidden: true })
 
 /** Lets the Owner's checklist appear in this context, as it does on a first run. */
 export async function showFirstRun(context: BrowserContext): Promise<void> {
@@ -261,6 +288,7 @@ function counted(browser: Browser): Browser {
     const context = await (separate ? contextOwnProcess(browser, addressed) : newContext(addressed))
     testContexts?.add(context)
     openContexts.add(context)
+    noteClosing(context)
     context.on('close', () => openContexts.delete(context))
     countApiRequests(context)
     // Records the peer connections and turns the AI noise filter off (see

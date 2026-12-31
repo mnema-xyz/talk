@@ -1,0 +1,106 @@
+<script setup lang="ts">
+// A voice message in a message: play, the loudness bars (one slider), time and
+// speed. The text of it goes into the default slot, below. The members' page and
+// the guests' page both use it: its words come from the app's own `$t`.
+import { computed, getCurrentInstance, ref, watch } from 'vue'
+import type { PropType } from 'vue'
+import { FileX, LoaderCircle, Pause, Play, RotateCw } from '@lucide/vue'
+import { useKeepFocus } from '../composables/useKeepFocus'
+import { useVoicePlayer } from '../composables/useVoicePlayer'
+import { formatClock } from '../lib/clock'
+import type { MediaAttachment } from '../../types/domain'
+import { spokenLength, type VoiceFile } from '../lib/voiceMessage'
+import VoiceSeekBar from './VoiceSeekBar.vue'
+
+const props = defineProps({
+  attachment: { type: Object as PropType<Pick<MediaAttachment, 'url' | 'is_deleted'>>, required: true },
+  voice: { type: Object as PropType<VoiceFile>, required: true },
+  // The Talk the reader is in, or '' outside one.
+  talk: { type: String, default: '' }
+})
+
+const { status, position, duration, speed, toggle, seek, release, nextSpeed } = useVoicePlayer(() => props.attachment.url, () => props.voice.seconds, () => props.talk)
+
+const { $t: say, $i18nLocale: language } = getCurrentInstance()!.appContext.config.globalProperties
+
+// Deleted while it plays: it falls silent and lets go of the file.
+watch(() => props.attachment.is_deleted, deleted => { if (deleted) release() })
+
+const gone = computed(() => props.attachment.is_deleted || status.value === 'gone')
+const busy = computed(() => status.value === 'loading')
+const running = computed(() => status.value === 'playing' || status.value === 'loading')
+// The length at rest, the place once it was started or jumped into.
+const clock = computed(() => formatClock(status.value === 'playing' || position.value > 0 ? position.value : duration.value))
+const length = (seconds: number) => spokenLength(seconds, say)
+const spoken = computed(() => say('voiceMessage.positionText', { current: length(position.value), total: length(duration.value) }))
+const rate = computed(() => new Intl.NumberFormat(language.value).format(speed.value))
+
+// What had the focus may vanish under the reader (the file is removed, "try
+// again" goes): the message keeps it.
+const root = ref<HTMLElement | null>(null)
+useKeepFocus(root, () => `${gone.value}|${status.value === 'failed'}`)
+</script>
+
+<template>
+  <div
+    ref="root"
+    tabindex="-1"
+    class="focus-ring focus:outline-hidden @container w-full max-w-80 rounded-xl border border-mnema-border bg-mnema-raised py-2.5 pl-2.5 pr-3"
+    role="group"
+    :aria-label="$t('voiceMessage.label', { length: length(duration) })"
+    data-voice-message
+  >
+    <!-- Too narrow for one line (a small phone, large text): the bars go above and get the whole width. -->
+    <div v-if="!gone" class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <button
+        type="button"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mnema-accent text-mnema-accent-ink hover:bg-mnema-accent-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-text"
+        :aria-label="running ? $t('voiceMessage.pause') : $t('voiceMessage.play')"
+        :aria-busy="busy || undefined"
+        data-voice-play
+        @click="toggle"
+      >
+        <LoaderCircle v-if="busy" class="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
+        <Pause v-else-if="running" class="h-5 w-5" aria-hidden="true" />
+        <Play v-else class="h-5 w-5" aria-hidden="true" />
+      </button>
+      <VoiceSeekBar
+        class="min-w-0 flex-1 @max-[17rem]:-order-1 @max-[17rem]:basis-full"
+        rest-class="bg-mnema-tertiary/70"
+        :bars="voice.bars"
+        :position="position"
+        :duration="duration"
+        :label="$t('voiceMessage.position')"
+        :spoken="spoken"
+        @seek="seek"
+      />
+      <span class="font-mono text-[0.8125rem] tabular-nums text-mnema-muted" data-voice-time>{{ clock }}</span>
+      <button
+        type="button"
+        class="h-9 min-w-10 @max-[17rem]:ml-auto rounded-lg border border-mnema-border bg-mnema-surface px-1 font-mono text-[0.8125rem] text-mnema-text hover:bg-mnema-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-accent"
+        :aria-label="$t('voiceMessage.speed', { rate })"
+        data-voice-speed
+        @click="nextSpeed"
+      >{{ rate }}×</button>
+    </div>
+    <!-- Always there, so that a screen reader hears what appears in it. -->
+    <div role="status">
+      <p v-if="gone" class="flex items-center gap-2 py-1 text-sm text-mnema-muted">
+        <FileX class="h-4 w-4 shrink-0 text-mnema-tertiary" aria-hidden="true" />
+        <span class="min-w-0 wrap-break-word hyphens-auto">{{ $t('voiceMessage.gone') }}</span>
+      </p>
+      <p v-else-if="status === 'failed'" class="mt-2 wrap-break-word hyphens-auto text-sm text-mnema-muted">{{ $t('voiceMessage.failed') }}</p>
+    </div>
+    <!-- A deleted file (marked or 404/410) stands alone without play or retry. -->
+    <button
+      v-if="!gone && status === 'failed'"
+      type="button"
+      class="mt-1 flex max-w-full items-center gap-1.5 rounded-sm py-1 text-left text-sm text-mnema-accent hover:underline focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mnema-accent"
+      data-voice-retry
+      @click="toggle"
+    >
+      <RotateCw class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="min-w-0 wrap-break-word hyphens-auto">{{ $t('media.retry') }}</span>
+    </button>
+    <slot :gone="gone" />
+  </div>
+</template>

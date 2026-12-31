@@ -11,6 +11,7 @@ import { pushOnThisDevice } from '../../shared/lib/webPush'
 import { isQuiet } from '../../shared/lib/presence'
 import { nameWithGuest } from '../../shared/lib/guestName'
 import { previewText } from './replies'
+import { wordlessName } from '../../shared/lib/wordless'
 
 const DUE_TOAST_MS = 12000
 const KNOWN_REASONS = ['slow_mode', 'not_allowed', 'unavailable']
@@ -22,7 +23,8 @@ const KNOWN_REASONS = ['slow_mode', 'not_allowed', 'unavailable']
  */
 export function reminderText(ref: LaterMessageRef | undefined | null): string {
   const folded = !!ref && useBlocksStore().hides({ id: ref.id, user_id: ref.author_id })
-  const text = ref && !folded ? previewText(ref.snippet) : ''
+  // A voice message has no words, so it is called by its name.
+  const text = ref && !folded ? previewText(ref.snippet) || wordlessName(ref.has_voice, false) : ''
   if (!ref || !text) return t('later.reminderDue')
   if (ref.dm) return t('later.reminderDueDm', { author: ref.author, text })
   return t('later.reminderDueChannel', { author: nameWithGuest(ref.author, ref.author_is_guest), channel: ref.channel_name, text })

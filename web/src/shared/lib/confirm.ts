@@ -9,6 +9,10 @@ export interface ConfirmRequest {
   confirmLabel?: string
   cancelLabel?: string
   danger?: boolean
+  /** A second paragraph, about the other way out. */
+  note?: string
+  /** Another way out than doing it or not: runs instead, and the answer is no. The buttons then stand below each other. */
+  alternative?: { label: string; run: () => void }
 }
 export interface PendingConfirm extends ConfirmRequest { resolve: (result: boolean) => void }
 export const pendingConfirm = shallowRef<PendingConfirm | null>(null)

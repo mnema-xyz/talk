@@ -12,6 +12,7 @@ import { useVoiceStore } from '../../stores/voice'
 import { useAuthStore } from '../../stores/auth'
 import { usePermissionsStore } from '../../stores/permissions'
 import { channelDraftKey, hasDraft } from '../../chat/lib/drafts'
+import { recordings } from '../../chat/composables/voiceRecordings'
 import { guestFacingName } from '../../shared/lib/guestName'
 import { talkSeats } from '../../talk/lib/talks'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
@@ -65,7 +66,8 @@ const reading = computed(() =>
     : active.value
 )
 // An unsent message waits here (the open channel shows it in its composer).
-const draft = computed(() => !reading.value && hasDraft(authStore.user?.id, channelDraftKey(props.channel.id)))
+// Words that are typed and not sent, or a recording that waits there.
+const draft = computed(() => !reading.value && (hasDraft(authStore.user?.id, channelDraftKey(props.channel.id)) || recordings.has(props.channel.id)))
 // Voice channels have their own text chat, so unreads and mentions too.
 const muted = computed(() => chatStore.readStates[props.channel.id]?.notify_level === 'mute')
 // The effective level also shows when it is "mentions only" (a calm marker, no badge).

@@ -17,6 +17,7 @@ import HeaderPopover from '../../shared/components/HeaderPopover.vue'
 import StatePanel from '../../shared/components/StatePanel.vue'
 import BlockedFold from '../../shared/components/BlockedFold.vue'
 import PopTransition from '../../shared/components/PopTransition.vue'
+import { wordlessOf } from '../../shared/lib/wordless'
 
 // The channel's pinned messages: a header button with a popover listing them,
 // newest pin first. A click jumps to the message; moderators can unpin here.
@@ -83,18 +84,19 @@ async function unpin(msg: Message) {
   }
 }
 
-/** What the text alone does not show: a poll, a file, a reply inside a thread. */
+/** What the text alone does not show: a poll, a "Who's in?", a file, a reply inside a thread. */
 function markers(msg: Message): string[] {
   const marks: string[] = []
   if (msg.poll) marks.push(t('pins.poll'))
-  if (msg.attachments?.length && stripMarkdown(msg.content).trim()) marks.push(t('chat.attachment'))
+  if (msg.round) marks.push(t('round.title'))
+  if (msg.attachments?.length && stripMarkdown(msg.content).trim()) marks.push(wordlessOf(msg))
   if (msg.parent_id) marks.push(t('chat.inThread'))
   return marks
 }
 
 function excerpt(msg: Message) {
   const text = replySnippet(stripMarkdown(msg.content), 160)
-  return text || (msg.attachments?.length ? t('chat.attachment') : '')
+  return text || wordlessOf(msg)
 }
 
 /** "Pinned by Name · 12 Oct": who pinned it and when, as far as the server says (older servers say nothing). */

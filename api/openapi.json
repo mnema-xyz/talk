@@ -3374,6 +3374,10 @@
           "has_poll": {
             "type": "boolean"
           },
+          "has_voice": {
+            "description": "HasVoice says the message carries a voice message; absent otherwise.",
+            "type": "boolean"
+          },
           "text": {
             "description": "Text is the start of the message text (the whole\ntext when it has at most 200 characters, else the first 200 characters\nof its plain text as Markdown, each spoiler as ||…||).\nEscaped plain text holds no links or formatting, and the escaping\n(a backslash before symbols) makes it at most 996 characters long.",
             "type": "string"
@@ -3789,6 +3793,10 @@
           "deleted": {
             "type": "boolean"
           },
+          "has_voice": {
+            "description": "HasVoice says the original carries a voice message.",
+            "type": "boolean"
+          },
           "is_edited": {
             "type": "boolean"
           },
@@ -4060,6 +4068,10 @@
           "is_deleted": {
             "type": "boolean"
           },
+          "is_voice": {
+            "description": "IsVoice is true when a bot reads a voice message. Members' answers omit it.",
+            "type": "boolean"
+          },
           "mime_type": {
             "type": "string"
           },
@@ -4074,6 +4086,15 @@
           },
           "url": {
             "description": "URL is /api/media/{id} for members, /api/bot/v1/media/{id} for bots.",
+            "type": "string"
+          },
+          "voice_ms": {
+            "description": "VoiceMS is the playback length in milliseconds. It is set only on a\nvoice message.",
+            "type": "integer"
+          },
+          "voice_peaks": {
+            "description": "VoicePeaks is 64 bytes of loudness, base64 in JSON. It is set with VoiceMS.",
+            "format": "byte",
             "type": "string"
           },
           "width": {
@@ -4376,6 +4397,10 @@
           "reply_to_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "round": {
+            "$ref": "#/components/schemas/chat.Round",
+            "description": "Round is set when the message is a \"Who's in?\"; its content is the\nquestion. Only a server with the feature messages.rounds sends it."
           },
           "tags": {
             "description": "Tags are the forum tags attached to a forum post (up to 5 tags).",
@@ -4848,6 +4873,10 @@
           "has_attachments": {
             "type": "boolean"
           },
+          "has_voice": {
+            "description": "HasVoice says the quoted message carries a voice message; absent otherwise.",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -5247,6 +5276,51 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "chat.Round": {
+        "properties": {
+          "closes_at": {
+            "description": "ClosesAt is when it takes no more answers as things stand: the start,\nor two hours after it once enough were in or when it was asked for now.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "in": {
+            "description": "In are the members who said yes, the first one first, without the asker.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "needed": {
+            "description": "Needed is how many besides the asker make it enough. Going ahead with\nfewer lowers it to those who are in.",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "start_time": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "description": "State is open (it takes answers), called_off, too_few (it closed and\nnever had enough) or over. A client shows one it does not know like over:\nnamed here and not as an enum, so a new one breaks no older client.",
+            "example": "open",
+            "type": "string"
+          },
+          "talk_id": {
+            "description": "TalkID is where it happens. A viewer may not see that Talk: a client\nnames it only when it is in its own list.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closes_at",
+          "in",
+          "needed",
+          "start_time",
+          "state"
         ],
         "type": "object"
       },
@@ -7967,6 +8041,14 @@
           "url": {
             "type": "string"
           },
+          "voice_ms": {
+            "description": "VoiceMS and VoicePeaks are a voice message's length and loudness, as\nmembers get them (core.MediaAttachment).",
+            "type": "integer"
+          },
+          "voice_peaks": {
+            "format": "byte",
+            "type": "string"
+          },
           "width": {
             "type": "integer"
           }
@@ -8294,6 +8376,10 @@
             "type": "string"
           },
           "dm": {
+            "type": "boolean"
+          },
+          "has_voice": {
+            "description": "HasVoice says the message carries a voice message; absent otherwise.",
             "type": "boolean"
           },
           "id": {
@@ -10058,6 +10144,49 @@
         ],
         "type": "object"
       },
+      "round.AnswerRequest": {
+        "properties": {
+          "in": {
+            "description": "In says yes; false takes the yes back.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "in"
+        ],
+        "type": "object"
+      },
+      "round.CreateRequest": {
+        "properties": {
+          "needed": {
+            "description": "Needed is how many besides the caller make it enough.",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "start_time": {
+            "description": "StartTime is between now and 7 days ahead, by the server's clock.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "talk_id": {
+            "description": "TalkID is where it happens: a Talk the caller may join.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "needed",
+          "start_time",
+          "text"
+        ],
+        "type": "object"
+      },
       "server.ActivityStatus": {
         "properties": {
           "active_sessions": {
@@ -11531,7 +11660,12 @@
       "sysnotice.Notice": {
         "properties": {
           "actor_name": {
-            "description": "ActorName is the username of who did it, never the display name, which is\nfree text; empty once that account was erased. For activity_viewed it is\nalways the Owner, and a client says so beside the name.",
+            "description": "ActorName is the username of who did it, never the display name, which is\nfree text; empty once that account was erased. For activity_viewed it is\nalways the Owner, and a client says so beside the name; for a round it is empty.",
+            "type": "string"
+          },
+          "channel_id": {
+            "description": "ChannelID and MessageID lead to the message a round_ready or round_off is\nabout. Left out once it was deleted, for a member who can no longer view\nthe channel, and for every other kind.",
+            "format": "uuid",
             "type": "string"
           },
           "count": {
@@ -11548,12 +11682,16 @@
             "type": "string"
           },
           "kind": {
-            "description": "Kind says what happened: activity_viewed. More kinds may follow; a\nclient shows one it does not know without details.",
+            "description": "Kind says what happened: activity_viewed, round_ready (a \"Who's in?\" the\nmember asked or said yes to takes place) or round_off (it does not). More kinds\nmay follow; a client shows one it does not know without details.",
             "example": "activity_viewed",
             "type": "string"
           },
           "last_at": {
             "format": "date-time",
+            "type": "string"
+          },
+          "message_id": {
+            "format": "uuid",
             "type": "string"
           },
           "read": {
@@ -11642,6 +11780,26 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "voicetext.Answer": {
+        "properties": {
+          "state": {
+            "enum": [
+              "waiting",
+              "done",
+              "none"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "Text is there with the state done: one line of plain text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
         "type": "object"
       },
       "webhook.AllowedMentions": {
@@ -32245,6 +32403,398 @@
         ]
       }
     },
+    "/api/channels/{channelID}/messages/{messageID}/round/answer": {
+      "put": {
+        "description": "Sets whether the caller is in. Broadcasts round_update. Feature messages.rounds.",
+        "operationId": "answerRound",
+        "parameters": [
+          {
+            "description": "Channel ID.",
+            "in": "path",
+            "name": "channelID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ID of the message with the round.",
+            "in": "path",
+            "name": "messageID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/round.AnswerRequest"
+              }
+            }
+          },
+          "description": "The answer.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/chat.Round"
+                }
+              }
+            },
+            "description": "The round as it is then."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid input (INVALID_INPUT): malformed JSON, unknown JSON fields, bad IDs or failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN: the caller may not do that here, or is not a member; or cross-origin request rejected."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND: no such round, channel or Talk, or it is hidden from the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "CONFLICT: the round is over, is the caller's own, or is full."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client may retry.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR: sanitized server failure."
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Say yes to a round, or take it back",
+        "tags": [
+          "Rounds"
+        ]
+      }
+    },
+    "/api/channels/{channelID}/messages/{messageID}/round/cancel": {
+      "post": {
+        "description": "Only the member who asked. It takes no more answers and those who said yes are told. Broadcasts round_update. Feature messages.rounds.",
+        "operationId": "callOffRound",
+        "parameters": [
+          {
+            "description": "Channel ID.",
+            "in": "path",
+            "name": "channelID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ID of the message with the round.",
+            "in": "path",
+            "name": "messageID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/chat.Round"
+                }
+              }
+            },
+            "description": "The round as it is then."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid input (INVALID_INPUT): bad IDs."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN: only the member who asked can do that; or cross-origin request rejected."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND: no such round, or it is hidden from the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "CONFLICT: the round is over."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client may retry.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR: sanitized server failure."
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Call a round off",
+        "tags": [
+          "Rounds"
+        ]
+      }
+    },
+    "/api/channels/{channelID}/messages/{messageID}/round/go": {
+      "post": {
+        "description": "Only the member who asked, while the round is open and somebody is in: those are enough from now on. Broadcasts round_update. Feature messages.rounds.",
+        "operationId": "goAheadWithRound",
+        "parameters": [
+          {
+            "description": "Channel ID.",
+            "in": "path",
+            "name": "channelID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ID of the message with the round.",
+            "in": "path",
+            "name": "messageID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/chat.Round"
+                }
+              }
+            },
+            "description": "The round as it is then."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid input (INVALID_INPUT): bad IDs."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN: only the member who asked can do that; or cross-origin request rejected."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND: no such round, or it is hidden from the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "CONFLICT: the round is over, or nobody has said yes yet."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client may retry.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR: sanitized server failure."
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Go ahead with who is in",
+        "tags": [
+          "Rounds"
+        ]
+      }
+    },
     "/api/channels/{channelID}/modals/{modalID}": {
       "post": {
         "description": "Sends the answers of a modal a bot opened (interaction_modal) to the bot as an interaction of type 5. Only the member it was opened for, once, within 15 minutes; after a restart of the server an open modal is gone (404). The answers are trimmed and must fit their inputs (required, min_length, max_length). Needs View channels; a timed-out member cannot. At most 30 clicks and modal submits a minute per member. When the bot is not connected (409) the modal can be submitted again.",
@@ -33306,6 +33856,134 @@
         ]
       }
     },
+    "/api/channels/{channelID}/rounds": {
+      "post": {
+        "description": "Posts the question as a message with a round and broadcasts message_create. In a text channel or the chat of a Talk, not in a conversation. Needs Send messages; slow mode, waiting times and automod apply. A member asks at most 3 rounds in 10 minutes and has at most 3 open, a channel at most 10. Feature messages.rounds.",
+        "operationId": "createRound",
+        "parameters": [
+          {
+            "description": "Channel ID.",
+            "in": "path",
+            "name": "channelID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/round.CreateRequest"
+              }
+            }
+          },
+          "description": "The question.",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/chat.Message"
+                }
+              }
+            },
+            "description": "Created message with its round."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid input (INVALID_INPUT): malformed JSON, unknown JSON fields, bad IDs or failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN: missing the Send messages permission in the channel, not a member, or cross-origin request rejected. RULES_NOT_ACCEPTED: the member has not accepted the community rules yet."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND: no such channel or Talk, or it is hidden from the caller."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "CONFLICT: the limit of open rounds is reached, or the channel deletes its messages before the round would start."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client may retry. Not sent for the limit of 3 rounds in 10 minutes.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR: sanitized server failure."
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Ask \"Who's in?\"",
+        "tags": [
+          "Rounds"
+        ]
+      }
+    },
     "/api/channels/{channelID}/scheduled": {
       "post": {
         "description": "Stores a message that the server sends at send_at as the caller, through the normal send path: permissions, slow mode, timeouts, blocks and the direct message rules are checked again at send time, and a refusal turns it into a failed draft (scheduled_message_update with state failed). Needs Send messages in the channel now. Works in channels and conversations. Text only. send_at lies at least 10 seconds and at most a year ahead. lifetime_seconds gives the message a lifetime that starts when the server posts it; it is checked now and again at send time. At most 50 per member (409 beyond).",
@@ -34161,6 +34839,214 @@
           }
         ],
         "summary": "Post a message with an attachment",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
+    "/api/channels/{channelID}/voice-messages": {
+      "post": {
+        "description": "multipart/form-data. Creates a message that carries one recording and no text, and broadcasts message_create. The recording is Opus in WebM, at most 5 minutes and 4 MB (and the member's own upload limit); the server writes it anew as MP4 and stores only that. Needs Send messages and Attach files. Slow mode, waiting times, automod and the storage quota apply as to any upload. Not in a forum channel without a post to reply in. Feature messages.voice.",
+        "operationId": "postVoiceMessage",
+        "parameters": [
+          {
+            "description": "Channel ID.",
+            "in": "path",
+            "name": "channelID",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A UUID the client makes for this send. A send with the same nonce again answers with the message it stored the first time (200), so a lost answer posts nothing twice: the answer comes before the permission to send, the quota, slow mode and a timeout are asked, and before the recording is read.",
+            "in": "query",
+            "name": "nonce",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "description": "The recording.",
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "lifetime_seconds": {
+                    "description": "The message's lifetime, as for an upload.",
+                    "maximum": 2592000,
+                    "minimum": 60,
+                    "type": "integer"
+                  },
+                  "parent_id": {
+                    "description": "Thread root message ID (reply in a thread).",
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "peaks": {
+                    "description": "64 bytes of loudness, base64.",
+                    "type": "string"
+                  },
+                  "reply_to_id": {
+                    "description": "Quoted message ID.",
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "peaks"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "The recording.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/chat.Message"
+                }
+              }
+            },
+            "description": "The message this nonce stored before."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/chat.Message"
+                }
+              }
+            },
+            "description": "Created message."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid input (INVALID_INPUT): no file, an empty one, text beside it, peaks that are not 64 bytes, too long a recording or bad IDs, the nonce included."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN: missing the Send messages or Attach files permission in the channel, or cross-origin request rejected. RULES_NOT_ACCEPTED: the member has not accepted the community rules yet."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND: no such channel, or it is hidden from the caller."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "MESSAGE_DELETED: the message this nonce stored is deleted."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "PAYLOAD_TOO_LARGE: the recording or the body exceeds the limit."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "UNSUPPORTED_MEDIA_TYPE: not a voice recording."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client may retry.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR: sanitized server failure."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "UNAVAILABLE: no file storage or a full one, or the server is busy with other recordings."
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Post a voice message",
         "tags": [
           "Media"
         ]
@@ -42021,7 +42907,7 @@
     },
     "/api/me/system-notices": {
       "get": {
-        "description": "The caller's own notices from the server, the latest first (at most 200), and how many are unread. Kind `activity_viewed`: the Owner looked at the activity totals the caller hides; `count` says how often within ten minutes. Notices cannot be answered, edited or deleted by anybody. Nobody can read another member's.",
+        "description": "The caller's own notices from the server, the latest first (at most 200), and how many are unread. Kind `activity_viewed`: the Owner looked at the activity totals the caller hides; `count` says how often within ten minutes. Kinds `round_ready` and `round_off`: a \"Who's in?\" the caller asked or said yes to takes place, or does not. Notices cannot be answered, edited or deleted by anybody. Nobody can read another member's.",
         "operationId": "listSystemNotices",
         "responses": {
           "200": {
@@ -42457,6 +43343,251 @@
           }
         ],
         "summary": "Download a media object",
+        "tags": [
+          "Media"
+        ]
+      }
+    },
+    "/api/media/{id}/voice-text": {
+      "delete": {
+        "description": "Feature messages.voice_text: the route exists only on a server with the transcriber program. Only the author of the voice message, not even the Owner. Removes the text for everyone and for good, also before anybody asked for it, and broadcasts voice_text.",
+        "operationId": "deleteVoiceText",
+        "parameters": [
+          {
+            "description": "ID of the voice message's file.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INVALID_INPUT: the ID is not a UUID."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "FORBIDDEN: not the author, or cross-origin request rejected."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND: no such voice message, or it is hidden from the caller."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "The file was removed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: too many requests.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client may retry.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR: sanitized server failure."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "UNAVAILABLE: the server is busy."
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Remove the text of my voice message",
+        "tags": [
+          "Media"
+        ]
+      },
+      "post": {
+        "description": "Feature messages.voice_text: the route exists only on a server with the transcriber program. Answers with the text if there is one, otherwise queues the job; the result arrives as the voice_text event. Asking again changes nothing. There is one text per file, made by the transcriber the operator set up, seen by everyone who can see the message. State none means there is no text for this message, for good: nothing was recognised, it could not be made, a rule of automod refused it or its author removed it.",
+        "operationId": "askVoiceText",
+        "parameters": [
+          {
+            "description": "ID of the voice message's file.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/voicetext.Answer"
+                }
+              }
+            },
+            "description": "done with the text, or none."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/voicetext.Answer"
+                }
+              }
+            },
+            "description": "waiting: queued."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INVALID_INPUT: the ID is not a UUID."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "NOT_FOUND: no such voice message, or it is hidden from the caller."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "The file was removed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: too many requests, two texts already waited for by the caller, or 20 in the whole community.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the client may retry.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR: sanitized server failure."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "UNAVAILABLE: the server is busy."
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Ask for the text of a voice message",
         "tags": [
           "Media"
         ]

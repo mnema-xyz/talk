@@ -1,0 +1,78 @@
+# ==========================================================
+# Mnema Talk - text for voice messages (optional, off by default)
+# ==========================================================
+# A program beside the server that turns a voice message into text when a member
+# asks for it. As set up here nothing leaves the server (a TRANSCRIBE_URL of your
+# own sends the recordings to that address). It is a file of its own, so a server
+# that does not want it never has to touch its docker-compose.yml.
+# No image is published: it is built from a checkout of the repository
+# (doc/voice-messages.md).
+#
+# Switch it on: put this file next to docker-compose.yml and add to .env
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.transcribe.yml
+#   COMPOSE_PROFILES=transcribe            (several: autoupdate,transcribe)
+#   TRANSCRIBE_TOKEN=<output of: openssl rand -hex 32>
+# then: docker compose up -d   (restarts the app once: it joins a new network)
+#
+# Needs 2 GB of memory for itself while a text is made, about 20 MB otherwise,
+# and 750 MB of disk. 25 European languages.
+services:
+  transcriber:
+    build:
+      context: .
+      dockerfile: deploy/transcriber/Dockerfile
+    image: ${TRANSCRIBE_IMAGE:-mnema-talk-transcriber:local}
+    # Built here, never in a registry: without this "docker compose pull" fails.
+    pull_policy: never
+    container_name: mnema-transcriber
+    restart: unless-stopped
+    profiles:
+      - transcribe
+    environment:
+      # At least 32 characters, or the program does not start.
+      - TRANSCRIBE_TOKEN=${TRANSCRIBE_TOKEN:-}
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    # The model needs up to 1.7 GB. Over the limit the system ends the model and
+    # nothing else, and the job is answered with a reason. The second line
+    # forbids swap, which would only make it crawl.
+    mem_limit: 2g
+    memswap_limit: 2g
+    # When the whole host runs out of memory, this goes first.
+    oom_score_adj: 900
+    # Two threads at most, and calls and chat come first when the CPU is busy.
+    cpu_shares: 128
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      # Asks the program, not the model: it never loads the model.
+      test: ["CMD", "/usr/local/bin/mnema-transcriber", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - mnema-transcribe
+
+  app:
+    environment:
+      # Where the app reaches the program, and the token both hold. Text is
+      # offered only with both.
+      - TRANSCRIBE_URL=${TRANSCRIBE_URL:-http://mnema-transcriber:8080}
+      - TRANSCRIBE_TOKEN=${TRANSCRIBE_TOKEN:-}
+    networks:
+      - mnema-transcribe
+
+networks:
+  # App <-> transcriber only. internal: no route to the internet or the host LAN.
+  mnema-transcribe:
+    name: mnema-transcribe
+    driver: bridge
+    internal: true

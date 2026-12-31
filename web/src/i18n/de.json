@@ -94,6 +94,70 @@
     "fileRemoved": "Datei entfernt",
     "fileRemovedNamed": "Datei entfernt: {name}"
   },
+  "voiceRecorder": {
+    "record": "Sprachnachricht aufnehmen",
+    "recordHere": "Hier aufnehmen. Die andere Aufnahme stoppt und wartet dort.",
+    "stop": "Aufnahme beenden",
+    "delete": "Aufnahme löschen",
+    "listen": "Aufnahme anhören",
+    "pause": "Aufnahme anhalten",
+    "position": "Stelle in der Aufnahme",
+    "notSent": "Noch nicht gesendet.",
+    "signedOut": "Nicht gesendet: Du bist hier nicht mehr angemeldet. Die Aufnahme ist weg.",
+    "signedOutUnknown": "Du bist hier nicht mehr angemeldet. Ob die Sprachnachricht noch ankam, siehst du nach dem Anmelden.",
+    "mayHaveArrived": "Diese Aufnahme ist vielleicht schon angekommen. Schau nach, ob sie da ist, bevor du sie noch einmal sendest.",
+    "sending": "Wird gesendet …",
+    "playFailed": "Die Aufnahme konnte nicht abgespielt werden.",
+    "endsSoon": {
+      "one": "Noch {count} Sekunde. Danach stoppt die Aufnahme, und du kannst sie anhören.",
+      "other": "Noch {count} Sekunden. Danach stoppt die Aufnahme, und du kannst sie anhören."
+    },
+    "running": "Aufnahme läuft.",
+    "recorded": "{length} aufgenommen.",
+    "ended": "Aufnahme beendet: {length}.",
+    "inTalk": "Du bist in einem Talk. Verlass ihn, um eine Sprachnachricht aufzunehmen.",
+    "blocked": "Das Mikrofon ist gesperrt. Erlaube es in den Einstellungen deines Browsers.",
+    "blockedInApp": "Das Mikrofon ist gesperrt. Erlaube es der App in den Einstellungen deines Computers.",
+    "missing": "Kein Mikrofon gefunden. Schließ eins an und versuche es noch einmal.",
+    "busy": "Das Mikrofon wird gerade von einer anderen App benutzt. Schließ sie und versuche es noch einmal.",
+    "failed": "Die Aufnahme konnte nicht starten. Versuche es noch einmal.",
+    "empty": "Es wurde nichts aufgenommen. Versuche es noch einmal.",
+    "needsNewerIos": "Sprachnachrichten aufnehmen geht ab iOS 18.4."
+  },
+  "voiceMessage": {
+    "name": "Sprachnachricht",
+    "label": "Sprachnachricht, {length}",
+    "play": "Sprachnachricht abspielen",
+    "pause": "Sprachnachricht anhalten",
+    "position": "Stelle in der Sprachnachricht",
+    "positionText": "{current} von {total}",
+    "seconds": {
+      "one": "{count} Sekunde",
+      "other": "{count} Sekunden"
+    },
+    "minutes": {
+      "one": "{count} Minute",
+      "other": "{count} Minuten"
+    },
+    "speed": "Tempo {rate}×",
+    "failed": "Die Sprachnachricht konnte nicht geladen werden.",
+    "gone": "Diese Sprachnachricht wurde gelöscht.",
+    "text": {
+      "show": "Text anzeigen",
+      "waiting": "Der Text wird geschrieben. Du kannst schon hören.",
+      "byProgram": "Von einem Programm geschrieben, kann Fehler haben.",
+      "none": "Für diese Nachricht gibt es keinen Text. Hör dir die Nachricht an.",
+      "later": "Der Text konnte nicht erstellt werden. Hör dir die Nachricht an.",
+      "removed": "Du hast den Text entfernt.",
+      "unavailable": "Diese Community hat keinen Text für Sprachnachrichten.",
+      "remove": "Text für alle entfernen",
+      "removeTitle": "Text für alle entfernen?",
+      "removeBody": "Der Text verschwindet für alle und lässt sich für diese Sprachnachricht nie wieder erstellen. Die Sprachnachricht bleibt.",
+      "removeConfirm": "Für alle entfernen",
+      "askFailed": "Der Text konnte nicht angefragt werden. Versuch es noch einmal.",
+      "removeFailed": "Der Text konnte nicht entfernt werden. Versuch es noch einmal."
+    }
+  },
   "menu": {
     "adminConsole": "Admin-Konsole",
     "legal": "Rechtliches & Datenschutz",
@@ -150,6 +214,12 @@
       "permMentionEveryone": "@all und @here erwähnen"
     },
     "detail": {
+      "voiceNoText": "Eine Sprachnachricht kann keinen Text haben.",
+      "voiceNotRecording": "Diese Datei ist keine Sprachaufnahme.",
+      "voicePeaks": "Die Aufnahme konnte nicht gesendet werden. Nimm sie noch einmal auf.",
+      "voiceTextAuthorOnly": "Nur wer die Sprachnachricht gesendet hat, kann ihren Text entfernen.",
+      "voiceTextWaiting": "Du wartest schon auf den Text von zwei Sprachnachrichten.",
+      "voiceTextQueueFull": "Zu viele Sprachnachrichten warten auf ihren Text. Versuch es später noch einmal.",
       "invalidInvite": "Ungültiger Einladungscode.",
       "vanityOwnerOnly": "Nur der Owner kann mit dem Kurzlink Konten erstellen lassen.",
       "vanityChars": "Der Linkname darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche dazwischen enthalten.",
@@ -247,6 +317,21 @@
       "pollOptionsDiffer": "Alle Optionen müssen verschieden sein.",
       "pollNoEdit": "Eine Umfrage lässt sich nicht bearbeiten. Lösche sie und starte eine neue.",
       "pollDuration": "Wähle eine der angebotenen Laufzeiten.",
+      "roundPlace": "„Wer ist dabei?“ geht nur in einem Textkanal oder im Chat eines Talks.",
+      "roundNoEdit": "Ein „Wer ist dabei?“ lässt sich nicht bearbeiten. Sag es ab und frag neu.",
+      "roundNotAsker": "Das kann nur das Mitglied, das gefragt hat.",
+      "roundNobodyIn": "Bisher ist niemand dabei.",
+      "roundGoneFirst": "Nachrichten werden hier gelöscht, bevor es losgeht. Wähle einen früheren Zeitpunkt.",
+      "roundStart": "Wähle einen Zeitpunkt von jetzt bis in 7 Tagen.",
+      "roundNeeded": "Sag, wie viele Leute du noch brauchst, von 1 bis 50.",
+      "roundFull": "Hier passt niemand mehr dazu.",
+      "roundMembers": "Nur Mitglieder können fragen, wer dabei ist, oder selbst dabei sein.",
+      "roundGone": "Dieses „Wer ist dabei?“ gibt es nicht mehr.",
+      "roundChannelFull": "In diesem Kanal gibt es schon 10 offene „Wer ist dabei?“.",
+      "roundOver": "Dieses „Wer ist dabei?“ ist vorbei.",
+      "roundTooOften": "Du hast in 10 Minuten schon 3 Mal gefragt. Versuche es später noch einmal.",
+      "roundOwn": "Du hast gefragt, also zählst du schon mit.",
+      "roundMemberLimit": "Du hast schon 3 offene „Wer ist dabei?“.",
       "emojiNameTaken": "Ein Emoji mit diesem Namen gibt es schon.",
       "emojiName": "Emoji-Name: 2–32 Zeichen, nur a–z, 0–9 und _.",
       "emojiInvalid": "Dieses Emoji ist nicht verfügbar.",
@@ -429,7 +514,7 @@
       "srvFileStorageUnavailable": "Der Dateispeicher ist gerade nicht verfügbar.",
       "srvFilenameIsTooLong": "Der Dateiname ist zu lang.",
       "srvForumTagNotFound": "Dieser Forum-Tag wurde nicht gefunden.",
-      "srvHasMustBeFileImage": "„has“ muss file, image, video, link, embed, poll oder edit sein.",
+      "srvHasMustBeFileImage": "„has“ muss file, image, video, link, embed, poll, edit oder voice sein.",
       "srvIdsMustNotRepeatA": "Die IDs dürfen keine Unterhaltung wiederholen.",
       "srvImageCouldNotBeFetched": "Das Bild konnte nicht abgerufen werden.",
       "srvImageIsGone": "Das Bild ist nicht mehr vorhanden.",
@@ -796,6 +881,7 @@
       "rules_text": "Regeln",
       "status_text": "Statustext",
       "title": "Titel",
+      "text": "Text",
       "username": "Benutzername",
       "welcome_text": "Willkommenstext",
       "words": "Wörter",
@@ -1219,6 +1305,7 @@
     "message": "Nachricht",
     "originalDeleted": "Ursprüngliche Nachricht wurde gelöscht",
     "seeAttachment": "Klick, um den Anhang zu sehen",
+    "seeVoiceMessage": "Klick, um die Sprachnachricht zu hören",
     "deleteTitle": "Nachricht löschen?",
     "deleteBody": "Die Nachricht verschwindet für alle. Das lässt sich nicht rückgängig machen.",
     "messageNotFound": "Nachricht nicht gefunden",
@@ -1345,7 +1432,8 @@
       "link": "Link",
       "embed": "Einbettung",
       "poll": "Umfrage",
-      "edit": "Bearbeitet"
+      "edit": "Bearbeitet",
+      "voice": "Sprachnachricht"
     },
     "filterAuthorKinds": {
       "member": "Mitglied",
@@ -1760,11 +1848,21 @@
       "guestsRetentionManual": "Bis der Betreiber sie löscht",
       "talkNotices": "Bescheid aus Talks",
       "talkNoticesPurpose": "Bei welchen Talks Sie Bescheid bekommen möchten und wann zuletzt, Ihre Ruhezeit, und ob andere über Sie informiert werden dürfen. Nicht gespeichert wird, wer über wen informiert wurde.",
-      "talkNoticesRetention": "Wird mit Ihrem Konto gelöscht"
+      "talkNoticesRetention": "Wird mit Ihrem Konto gelöscht",
+      "voiceMessages": "Sprachnachrichten",
+      "voiceMessagesPurpose": "Was Sie aufnehmen, wird erst gesendet, wenn Sie auf Senden drücken. Der Server speichert die Aufnahme, ihre Länge und einen groben Verlauf ihrer Lautstärke. Wer die Nachricht sehen kann, kann sie hören, auch Gäste und Bots an diesem Ort. Sie wird wie eine Datei gespeichert und ist nicht Ende-zu-Ende-verschlüsselt: Der Betreiber dieses Servers könnte sie anhören",
+      "voiceText": "Text zu Sprachnachrichten",
+      "voiceTextPurpose": "Nur wenn der Betreiber es eingerichtet hat: Fragt ein Mitglied, das eine Sprachnachricht sehen kann, danach, schreibt ein Programm, das der Betreiber für diesen Server betreibt, das Gesagte auf. Ein fremder Spracherkennungsdienst wird nicht genutzt. Mitglieder, die die Nachricht sehen, können den Text lesen. Solange ein Text aussteht, merkt sich der Server, wer gefragt hat",
+      "voiceTextRetention": "So lange wie die Aufnahme. Wer sie gesendet hat, kann den Text endgültig entfernen, solange die Nachricht für diese Person sichtbar ist; ältere Sicherungen können ihn noch enthalten",
+      "rounds": "„Wer ist dabei?“",
+      "roundsPurpose": "Die Frage, die Uhrzeit, wie viele nötig sind, der Talk und wer zugesagt hat, sichtbar für Mitglieder und Bots, die die Nachricht sehen; Gäste sehen nur die Frage. Ihr Gerät merkt sich Ihre letzte Frage, bis Sie sich abmelden",
+      "roundsRetention": "So lange wie die Nachricht. Wird die Nachricht gelöscht, wird die Runde entfernt, sobald ihr Ende 7 Tage zurückliegt. Ihre Runden und Zusagen werden mit Ihrem Konto gelöscht",
+      "sharesTitle": "Protokoll zur Bildschirmübertragung: ",
+      "shares": "Für die Bildschirmübertragung, die Sie senden, und für die, die Sie ansehen, schreibt der Server höchstens einmal pro Minute je Verbindung und Richtung ins Protokoll, wie sie läuft (technische Werte wie Codec, Bildgröße, Bilder pro Sekunde, Datenrate und Aussetzer, nicht das Bild), mit der Kennung Ihrer Verbindung, über die der Betreiber sie Ihnen zuordnen kann; bei Gästen wird diese Zeile nicht geschrieben."
     },
     "cookies": {
       "heading": "3. Cookies & lokaler Speicher",
-      "body": "Mnema Talk verzichtet vollständig auf Marketing-, Tracking- und Drittanbieter-Cookies. Gemäß § 25 Abs. 2 TDDDG werden ausschließlich technisch zwingend notwendige Sitzungsdaten (Anmelde-Cookie) sowie lokale Einstellungen (z. B. Audio-Mikrofonpegel, Noise-Gate-Schwellenwerte) in Ihrem Browser gespeichert. Ein Cookie-Banner ist daher rechtlich nicht erforderlich."
+      "body": "Mnema Talk verzichtet vollständig auf Marketing-, Tracking- und Drittanbieter-Cookies. Gemäß § 25 Abs. 2 TDDDG werden ausschließlich technisch zwingend notwendige Sitzungsdaten (Anmelde-Cookie) sowie lokale Einstellungen (z. B. Audio-Mikrofonpegel, Noise-Gate-Schwellenwerte, sowie Ihre letzte Frage bei „Wer ist dabei?“, bis Sie sich abmelden) in Ihrem Browser gespeichert. Ein Cookie-Banner ist daher rechtlich nicht erforderlich."
     },
     "terms": {
       "heading": "4. Nutzungsbedingungen",
@@ -1794,7 +1892,8 @@
         "crates": "Rust-Bibliotheken im DeepFilterNet-WASM, u. a. tract, ndarray, rustfft.",
         "image": "Basis der Docker-Images von App und Datenbank.",
         "turn": "Optional, als TURN-Server für Verbindungen hinter strikten Firewalls.",
-        "updater": "Optional, aktualisiert auf Wunsch des Admins den App-Container."
+        "updater": "Optional, aktualisiert auf Wunsch des Admins den App-Container.",
+        "transcriber": "Optional, macht auf diesem Server aus Sprachnachrichten Text."
       },
       "sourceBefore": "Den vollständigen Quellcode dieser Software finden Sie unter ",
       "sourceAfter": " (© das Mnema-Projekt, GNU AGPL-3.0).",
@@ -2885,6 +2984,26 @@
     "dismiss": "Ausblenden",
     "builtinLabel": "Eingebaut",
     "builtin": {
+      "whosin": {
+        "description": "Frag, wer dabei ist",
+        "options": {
+          "text": "Was ihr vorhabt",
+          "start": "Wann es losgeht",
+          "needed": "Wie viele Leute du noch brauchst",
+          "talk": "In welchem Talk"
+        },
+        "choices": {
+          "start": {
+            "now": "Jetzt",
+            "30m": "In 30 Minuten",
+            "1h": "In 1 Stunde",
+            "2h": "In 2 Stunden",
+            "3h": "In 3 Stunden",
+            "6h": "In 6 Stunden",
+            "24h": "In 24 Stunden"
+          }
+        }
+      },
       "msg": {
         "description": "Schicke eine Direktnachricht",
         "options": {
@@ -3043,6 +3162,99 @@
     "submitVote": "Abstimmen",
     "youVotedAnonymous": "Du hast abgestimmt. Stimmen in einer anonymen Umfrage lassen sich nicht ändern.",
     "canChange": "Du kannst deine Stimme ändern, bis die Umfrage endet."
+  },
+  "round": {
+    "title": "Wer ist dabei?",
+    "inTalk": "Du bist in diesem Talk.",
+    "quoted": "Wer ist dabei? „{text}“",
+    "plan": "Was habt ihr vor?",
+    "planPlaceholder": "Zum Beispiel: Among Us?",
+    "when": "Wann?",
+    "now": "Jetzt",
+    "in1h": "In 1 Stunde",
+    "other": "Andere Zeit",
+    "otherLabel": "Tag und Uhrzeit",
+    "need": {
+      "one": "Ich brauche noch {count} Person",
+      "other": "Ich brauche noch {count} Leute"
+    },
+    "fewer": "Eine Person weniger",
+    "more": "Eine Person mehr",
+    "talk": "In welchem Talk?",
+    "noTalk": "Kein bestimmter Talk",
+    "ask": "Fragen",
+    "again": "Wie letztes Mal",
+    "people": {
+      "one": "{count} Person",
+      "other": "{count} Leute"
+    },
+    "askAgain": "Fragen: {summary}",
+    "waiting": "Deine Frage geht gleich raus: „{text}“",
+    "undoAsk": "Rückgängig: Die Frage geht nicht raus",
+    "slept": "Deine Frage ging nicht raus, weil die Seite im Hintergrund angehalten wurde. Frag noch einmal.",
+    "askFailed": "Deine Frage ging nicht raus. Versuche es noch einmal.",
+    "unanswered": "Der Server hat nicht geantwortet. Wenn deine Frage nicht im Kanal erscheint, frag noch einmal.",
+    "failed": "Das hat nicht geklappt. Versuche es noch einmal.",
+    "problem": {
+      "text": "Schreib, was ihr vorhabt.",
+      "time": "Wähle einen Zeitpunkt von jetzt bis in 7 Tagen.",
+      "skipped": "Diese Uhrzeit gibt es an dem Tag nicht, weil die Uhr vorgestellt wird. Wähle eine andere."
+    },
+    "count": "{in} von {needed} dabei",
+    "countMore": "{count} dabei",
+    "nobody": "Bisher ist niemand dabei.",
+    "missing": {
+      "one": "Es fehlt noch {count}. Trotzdem starten?",
+      "other": "Es fehlen noch {count}. Trotzdem starten?"
+    },
+    "enough": "Ihr seid genug. {start}",
+    "starts": {
+      "minute": {
+        "one": "In {count} Minute geht es los.",
+        "other": "In {count} Minuten geht es los."
+      },
+      "hour": {
+        "one": "In {count} Stunde geht es los.",
+        "other": "In {count} Stunden geht es los."
+      },
+      "day": {
+        "one": "In {count} Tag geht es los.",
+        "other": "In {count} Tagen geht es los."
+      },
+      "now": "Es geht los.",
+      "started": "Es hat schon angefangen."
+    },
+    "tooFew": "Diesmal waren es zu wenige ({in} von {needed}).",
+    "calledOff": "{name} hat die Runde abgesagt.",
+    "calledOffByMe": "Du hast die Runde abgesagt.",
+    "over": {
+      "one": "Vorbei. {count} von {needed} war dabei.",
+      "other": "Vorbei. {count} von {needed} waren dabei."
+    },
+    "overMore": "Vorbei. {count} waren dabei.",
+    "sayIn": "Bin dabei",
+    "sayOut": "Doch nicht",
+    "goAhead": "Trotzdem starten",
+    "callOff": "Runde absagen",
+    "join": "Talk beitreten",
+    "cannotAnswer": "In diesem Kanal kannst du nicht zusagen.",
+    "askedBy": "Gefragt hat {name}.",
+    "whoIsIn": "Dabei: {names}.",
+    "others": {
+      "one": "{count} weitere Person",
+      "other": "{count} weitere"
+    },
+    "callOffTitle": "Runde absagen?",
+    "callOffFinal": "Das lässt sich nicht rückgängig machen.",
+    "told": {
+      "one": "{names} hat zugesagt. Wer zugesagt hat, bekommt normalerweise Bescheid.",
+      "other": "{names} haben zugesagt. Wer zugesagt hat, bekommt normalerweise Bescheid."
+    },
+    "nobodyTold": "Bisher hat niemand zugesagt.",
+    "deleteEnds": "Damit ist die Runde abgesagt.",
+    "deleteNote": "Sagst du sie nur ab, bleibt die Nachricht im Chat stehen.",
+    "deleteAnyway": "Trotzdem löschen",
+    "keep": "Behalten"
   },
   "mention": {
     "title": "Erwähnen",
@@ -5668,6 +5880,8 @@
     "intro": "Vom Server geschrieben, nicht von einem Mitglied. Du kannst nicht darauf antworten.",
     "activityViewed": "{name} (Owner) hat gerade deine Statistik abgerufen, obwohl du sie ausgeblendet hast.",
     "activityViewedTimes": "{name} (Owner) hat deine Statistik {count}-mal abgerufen, obwohl du sie ausgeblendet hast.",
+    "roundReady": "Ein „Wer ist dabei?“, bei dem du dabei bist, findet statt.",
+    "roundOff": "Ein „Wer ist dabei?“, bei dem du dabei bist, findet nicht statt.",
     "lastAt": "zuletzt {time}",
     "unknown": "Eine Nachricht, die diese Version der App noch nicht anzeigen kann.",
     "ownerOnly": "Nur der Owner kann ausgeblendete Zahlen abrufen.",

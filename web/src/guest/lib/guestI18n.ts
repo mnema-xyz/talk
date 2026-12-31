@@ -76,6 +76,11 @@ function resolve(l: GuestLocale, key: string, params: GuestParams | undefined): 
   return interpolate(val, params)
 }
 
+/** Adds the words of a part of the page that is loaded later, before it is first shown. */
+export function addGuestTexts(locale: GuestLocale, tree: GuestMessageTree): void {
+  trees[locale] = { ...trees[locale], ...tree }
+}
+
 type FallbackTranslator = (key: string, params?: GuestParams) => string
 let fallbackTranslator: FallbackTranslator | null = null
 

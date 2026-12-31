@@ -7,6 +7,7 @@ import { markdownSnippet } from '../../shared/lib/markdown/snippet'
 import { dmPeers, nameOf } from './dm'
 import { clockTimeOptions, startOfDay } from '../../shared/lib/time'
 import { callKindOf } from './callKind'
+import { hasVoice } from '../../shared/lib/wordless'
 
 /** Most conversations the server lets a member favourite. */
 export const DM_MAX_FAVOURITES = 25
@@ -29,6 +30,7 @@ export function lastMessageOf(msg: Message): ChatDMLastMessage {
     user_id: msg.user_id,
     text: markdownSnippet(msg.content),
     has_attachment: (msg.attachments?.length ?? 0) > 0,
+    ...(hasVoice(msg.attachments) ? { has_voice: true } : {}),
     has_poll: msg.poll !== undefined,
     ...callField(msg)
   }
@@ -39,7 +41,7 @@ function callField(msg: Message): { call?: 'invite' | 'missed' } {
   return call ? { call } : {}
 }
 
-type PreviewKind = 'none' | 'text' | 'attachment' | 'poll' | 'call' | 'missedCall'
+type PreviewKind = 'none' | 'text' | 'attachment' | 'voice' | 'poll' | 'call' | 'missedCall'
 
 export interface DmPreview {
   kind: PreviewKind
@@ -53,6 +55,7 @@ function previewKindOf(last: ChatDMLastMessage): PreviewKind {
   if (last.call) return last.call === 'missed' ? 'missedCall' : 'call'
   if (last.has_poll) return 'poll'
   if (last.text.trim()) return 'text'
+  if (last.has_voice) return 'voice'
   return last.has_attachment ? 'attachment' : 'none'
 }
 

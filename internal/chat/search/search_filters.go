@@ -359,8 +359,10 @@ func hasCondition(has string) (string, error) {
 		return "EXISTS (SELECT 1 FROM polls p WHERE p.message_id = m.id)", nil
 	case "edit":
 		return "m.is_edited", nil
+	case "voice":
+		return mediaExists("f.voice_ms IS NOT NULL"), nil
 	}
-	return "", httpx.ErrInvalidInput("has must be file, image, video, link, embed, poll or edit")
+	return "", httpx.ErrInvalidInput("has must be file, image, video, link, embed, poll, edit or voice")
 }
 
 // isCondition is the WHERE condition of the "is" filter ("" for none).

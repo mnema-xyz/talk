@@ -14,6 +14,7 @@ import { locale, t } from '../../i18n'
 import ScheduledItem from './ScheduledItem.vue'
 import StatePanel from '../../shared/components/StatePanel.vue'
 import BlockedFold from '../../shared/components/BlockedFold.vue'
+import { wordlessName } from '../../shared/lib/wordless'
 
 // The member's reminders and scheduled messages. A reminder that fell due
 // waits here, marked as due, until it is marked done or snoozed. The server
@@ -95,7 +96,7 @@ async function snooze(entry: LaterReminder, preset: typeof SNOOZES[number]['pres
                   {{ entry.delivered_at ? $t('later.due') : when(entry.remind_at) }}
                 </span>
               </span>
-              <span class="line-clamp-3 wrap-break-word text-sm text-mnema-text">{{ previewText(entry.message.snippet) || $t('chat.attachment') }}</span>
+              <span class="line-clamp-3 wrap-break-word text-sm text-mnema-text">{{ previewText(entry.message.snippet) || wordlessName(entry.message.has_voice) }}</span>
             </button>
           </BlockedFold>
           <p v-else data-testid="reminder-unavailable" class="min-w-0 flex-1 p-2 text-sm italic text-mnema-tertiary">

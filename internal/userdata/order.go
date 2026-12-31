@@ -83,8 +83,11 @@ const (
 	OrderTakenInBy
 	OrderTalkBells
 	OrderTalkNoticePrefs
+	OrderRoundAnswers
+	OrderRounds
 	OrderAuditFlag
 	OrderScrubAudit
+	OrderVoiceTexts
 )
 
 // Export file order, after README.txt and before truncated.json.
@@ -116,5 +119,6 @@ const (
 	FileWikiRevisions  = 235
 	FileSystemNotices  = 237
 	FileTalkNotices    = 238
+	FileRounds         = 239
 	FileMessages       = 240
 )

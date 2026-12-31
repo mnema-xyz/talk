@@ -204,6 +204,10 @@ cd /path/to/mnema-talk
 docker compose pull && docker compose up -d
 ```
 
+If you run the optional [transcriber](voice-messages.md#setting-up-the-transcriber),
+also check out the new release and build it again (`docker compose build
+transcriber`): no image of it is published.
+
 Compose recreates only the services whose image changed; the downtime is a few
 seconds. Then [verify](#4-verify).
 

@@ -65,12 +65,19 @@ func uploadFile(ctx context.Context, q db.Querier, user uuid.UUID, limits userda
 		Deleted   bool       `json:"deleted" db:"is_deleted"`
 		CreatedAt time.Time  `json:"created_at" db:"created_at"`
 		URL       string     `json:"url,omitempty" db:"-"`
+		// VoiceMS is the playback length of a voice message.
+		VoiceMS *int `json:"voice_ms,omitempty" db:"voice_ms"`
+		// VoiceText is the text a program wrote of the member's voice. It is
+		// theirs also when the server no longer has the program.
+		VoiceText *string `json:"voice_text,omitempty" db:"voice_text"`
 	}
+	const query = `SELECT id, original_filename, mime_type, size_bytes, message_id, is_deleted, created_at, voice_ms,
+		(SELECT v.text FROM voice_texts v WHERE v.media_id = media.id AND v.state = 'done') AS voice_text
+		FROM media WHERE uploader_id = $1 AND NOT staged ORDER BY created_at, position LIMIT $2`
 	return userdata.File{
 		Name: "uploads.json", Order: userdata.FileUploads,
 		Build: func() (any, bool, error) {
-			us, cut, err := userRows[upload](ctx, q, user, limits.MaxRows, `SELECT id, original_filename, mime_type, size_bytes, message_id, is_deleted, created_at
-		FROM media WHERE uploader_id = $1 AND NOT staged ORDER BY created_at, position LIMIT $2`)
+			us, cut, err := userRows[upload](ctx, q, user, limits.MaxRows, query)
 			if err != nil {
 				return nil, false, err
 			}

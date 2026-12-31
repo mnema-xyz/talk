@@ -1948,6 +1948,7 @@ export type ChatDMLastMessage = {
   call?: "invite" | "missed"
   has_attachment: boolean
   has_poll: boolean
+  has_voice?: boolean
   text: string
   user_id: string
 }
@@ -1957,6 +1958,7 @@ export function isChatDMLastMessage(value: unknown): value is ChatDMLastMessage 
     && (!hasOwn(value, "call") || (value["call"] === "invite" || value["call"] === "missed"))
     && (hasOwn(value, "has_attachment") && typeof value["has_attachment"] === 'boolean')
     && (hasOwn(value, "has_poll") && typeof value["has_poll"] === 'boolean')
+    && (!hasOwn(value, "has_voice") || typeof value["has_voice"] === 'boolean')
     && (hasOwn(value, "text") && isString(value["text"]))
     && (hasOwn(value, "user_id") && isIdentifier(value["user_id"]))
 }
@@ -2204,6 +2206,7 @@ export type ChatForwardQuote = {
   content?: string
   created_at?: string
   deleted?: boolean
+  has_voice?: boolean
   is_edited?: boolean
   message_id?: string
 }
@@ -2218,6 +2221,7 @@ export function isChatForwardQuote(value: unknown): value is ChatForwardQuote {
     && (!hasOwn(value, "content") || isString(value["content"], 4000))
     && (!hasOwn(value, "created_at") || isTimestamp(value["created_at"]))
     && (!hasOwn(value, "deleted") || typeof value["deleted"] === 'boolean')
+    && (!hasOwn(value, "has_voice") || typeof value["has_voice"] === 'boolean')
     && (!hasOwn(value, "is_edited") || typeof value["is_edited"] === 'boolean')
     && (!hasOwn(value, "message_id") || isIdentifier(value["message_id"]))
 }
@@ -2387,11 +2391,14 @@ export type ChatMediaAttachment = {
   height?: number
   id: string
   is_deleted: boolean
+  is_voice?: boolean
   mime_type: string
   original_filename: string
   size?: number
   size_bytes: number
   url: string
+  voice_ms?: number
+  voice_peaks?: string
   width?: number
 }
 
@@ -2402,11 +2409,14 @@ export function isChatMediaAttachment(value: unknown): value is ChatMediaAttachm
     && (!hasOwn(value, "height") || isInteger(value["height"]))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (hasOwn(value, "is_deleted") && typeof value["is_deleted"] === 'boolean')
+    && (!hasOwn(value, "is_voice") || typeof value["is_voice"] === 'boolean')
     && (hasOwn(value, "mime_type") && isString(value["mime_type"]))
     && (hasOwn(value, "original_filename") && isString(value["original_filename"]))
     && (!hasOwn(value, "size") || isInteger(value["size"]))
     && (hasOwn(value, "size_bytes") && isInteger(value["size_bytes"]))
     && (hasOwn(value, "url") && isString(value["url"]))
+    && (!hasOwn(value, "voice_ms") || isInteger(value["voice_ms"]))
+    && (!hasOwn(value, "voice_peaks") || isString(value["voice_peaks"]))
     && (!hasOwn(value, "width") || isInteger(value["width"]))
 }
 
@@ -2511,6 +2521,7 @@ export type ChatMessage = {
   reply_count: number
   reply_to?: ChatReplyPreview
   reply_to_id?: string
+  round?: ChatRound
   tags?: Array<ChatForumTag>
   title?: string
   updated_at: string
@@ -2552,6 +2563,7 @@ export function isChatMessage(value: unknown): value is ChatMessage {
     && (hasOwn(value, "reply_count") && isInteger(value["reply_count"]))
     && (!hasOwn(value, "reply_to") || isChatReplyPreview(value["reply_to"]))
     && (!hasOwn(value, "reply_to_id") || isIdentifier(value["reply_to_id"]))
+    && (!hasOwn(value, "round") || isChatRound(value["round"]))
     && (!hasOwn(value, "tags") || isArrayOf(value["tags"], item => isChatForumTag(item)))
     && (!hasOwn(value, "title") || isString(value["title"], 100))
     && (hasOwn(value, "updated_at") && isTimestamp(value["updated_at"]))
@@ -2823,6 +2835,7 @@ export type ChatReplyPreview = {
   deleted: boolean
   display_name?: string
   has_attachments?: boolean
+  has_voice?: boolean
   id: string
   is_bot?: boolean
   is_guest?: boolean
@@ -2839,6 +2852,7 @@ export function isChatReplyPreview(value: unknown): value is ChatReplyPreview {
     && (hasOwn(value, "deleted") && typeof value["deleted"] === 'boolean')
     && (!hasOwn(value, "display_name") || isString(value["display_name"]))
     && (!hasOwn(value, "has_attachments") || typeof value["has_attachments"] === 'boolean')
+    && (!hasOwn(value, "has_voice") || typeof value["has_voice"] === 'boolean')
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (!hasOwn(value, "is_bot") || typeof value["is_bot"] === 'boolean')
     && (!hasOwn(value, "is_guest") || typeof value["is_guest"] === 'boolean')
@@ -3047,6 +3061,27 @@ export function isChatResolveReportRequest(value: unknown): value is ChatResolve
 }
 
 export const decodeChatResolveReportRequest = decoder("chat.ResolveReportRequest", isChatResolveReportRequest)
+
+export type ChatRound = {
+  closes_at: string
+  in: Array<string>
+  needed: number
+  start_time: string
+  state: string
+  talk_id?: string
+}
+
+export function isChatRound(value: unknown): value is ChatRound {
+  return isRecord(value)
+    && (hasOwn(value, "closes_at") && isTimestamp(value["closes_at"]))
+    && (hasOwn(value, "in") && isArrayOf(value["in"], item => isIdentifier(item)))
+    && (hasOwn(value, "needed") && (isInteger(value["needed"]) && value["needed"] >= 1 && value["needed"] <= 50))
+    && (hasOwn(value, "start_time") && isTimestamp(value["start_time"]))
+    && (hasOwn(value, "state") && isString(value["state"]))
+    && (!hasOwn(value, "talk_id") || isIdentifier(value["talk_id"]))
+}
+
+export const decodeChatRound = decoder("chat.Round", isChatRound)
 
 export type ChatSaveRequest = {
   note?: string | null
@@ -4638,6 +4673,8 @@ export type GuestchatFile = {
   name: string
   size_bytes: number
   url: string
+  voice_ms?: number
+  voice_peaks?: string
   width?: number
 }
 
@@ -4649,6 +4686,8 @@ export function isGuestchatFile(value: unknown): value is GuestchatFile {
     && (hasOwn(value, "name") && isString(value["name"]))
     && (hasOwn(value, "size_bytes") && isInteger(value["size_bytes"]))
     && (hasOwn(value, "url") && isString(value["url"]))
+    && (!hasOwn(value, "voice_ms") || isInteger(value["voice_ms"]))
+    && (!hasOwn(value, "voice_peaks") || isString(value["voice_peaks"]))
     && (!hasOwn(value, "width") || isInteger(value["width"]))
 }
 
@@ -4841,6 +4880,7 @@ export type LaterMessageRef = {
   channel_id: string
   channel_name: string
   dm: boolean
+  has_voice?: boolean
   id: string
   parent_id: string | null
   snippet: string
@@ -4854,6 +4894,7 @@ export function isLaterMessageRef(value: unknown): value is LaterMessageRef {
     && (hasOwn(value, "channel_id") && isIdentifier(value["channel_id"]))
     && (hasOwn(value, "channel_name") && isString(value["channel_name"]))
     && (hasOwn(value, "dm") && typeof value["dm"] === 'boolean')
+    && (!hasOwn(value, "has_voice") || typeof value["has_voice"] === 'boolean')
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (hasOwn(value, "parent_id") && (isIdentifier(value["parent_id"]) || value["parent_id"] === null))
     && (hasOwn(value, "snippet") && isString(value["snippet"]))
@@ -5863,6 +5904,34 @@ export function isRolesUploadLimitInput(value: unknown): value is RolesUploadLim
 
 export const decodeRolesUploadLimitInput = decoder("roles.UploadLimitInput", isRolesUploadLimitInput)
 
+export type RoundAnswerRequest = {
+  in: boolean
+}
+
+export function isRoundAnswerRequest(value: unknown): value is RoundAnswerRequest {
+  return isRecord(value)
+    && (hasOwn(value, "in") && typeof value["in"] === 'boolean')
+}
+
+export const decodeRoundAnswerRequest = decoder("round.AnswerRequest", isRoundAnswerRequest)
+
+export type RoundCreateRequest = {
+  needed: number
+  start_time: string
+  talk_id?: string
+  text: string
+}
+
+export function isRoundCreateRequest(value: unknown): value is RoundCreateRequest {
+  return isRecord(value)
+    && (hasOwn(value, "needed") && (isInteger(value["needed"]) && value["needed"] >= 1 && value["needed"] <= 50))
+    && (hasOwn(value, "start_time") && isTimestamp(value["start_time"]))
+    && (!hasOwn(value, "talk_id") || isIdentifier(value["talk_id"]))
+    && (hasOwn(value, "text") && isString(value["text"], 300))
+}
+
+export const decodeRoundCreateRequest = decoder("round.CreateRequest", isRoundCreateRequest)
+
 export type ServerActivityStatus = {
   active_sessions: number
   active_talks: number
@@ -6713,22 +6782,26 @@ export const decodeSysnoticeList = decoder("sysnotice.List", isSysnoticeList)
 
 export type SysnoticeNotice = {
   actor_name: string
+  channel_id?: string
   count: number
   created_at: string
   id: string
   kind: string
   last_at: string
+  message_id?: string
   read: boolean
 }
 
 export function isSysnoticeNotice(value: unknown): value is SysnoticeNotice {
   return isRecord(value)
     && (hasOwn(value, "actor_name") && isString(value["actor_name"]))
+    && (!hasOwn(value, "channel_id") || isIdentifier(value["channel_id"]))
     && (hasOwn(value, "count") && (isInteger(value["count"]) && value["count"] >= 1))
     && (hasOwn(value, "created_at") && isTimestamp(value["created_at"]))
     && (hasOwn(value, "id") && isIdentifier(value["id"]))
     && (hasOwn(value, "kind") && isString(value["kind"]))
     && (hasOwn(value, "last_at") && isTimestamp(value["last_at"]))
+    && (!hasOwn(value, "message_id") || isIdentifier(value["message_id"]))
     && (hasOwn(value, "read") && typeof value["read"] === 'boolean')
 }
 
@@ -6789,6 +6862,19 @@ export function isTalknoticeSettingsInput(value: unknown): value is TalknoticeSe
 }
 
 export const decodeTalknoticeSettingsInput = decoder("talknotice.SettingsInput", isTalknoticeSettingsInput)
+
+export type VoicetextAnswer = {
+  state: "waiting" | "done" | "none"
+  text?: string
+}
+
+export function isVoicetextAnswer(value: unknown): value is VoicetextAnswer {
+  return isRecord(value)
+    && (hasOwn(value, "state") && (value["state"] === "waiting" || value["state"] === "done" || value["state"] === "none"))
+    && (!hasOwn(value, "text") || isString(value["text"]))
+}
+
+export const decodeVoicetextAnswer = decoder("voicetext.Answer", isVoicetextAnswer)
 
 export type WebhookAllowedMentions = {
   parse: Array<string>
