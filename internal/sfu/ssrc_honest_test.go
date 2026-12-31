@@ -170,14 +170,16 @@ func TestSubscriptionTogglesMakeQuietStreams(t *testing.T) {
 	}
 	// Every stopped SSRC reported on has a stream, none counts as unknown,
 	// and all but a stray few keep nothing. The viewer's own client reports
-	// too: once in a while (about one run in twelve under the race detector)
-	// one of its reports names a sender in a moment when the connection has
-	// no stream of the sender's own open (just after it was made, or as it
-	// stops), and the stream made then keeps the capped buffer a live
-	// sender's stream gets. It is no unknown stream; it is bounded by the
-	// buffered backstop, and the connection is renewed long before
-	// (maxSentTracks). So a few are allowed, not hundreds.
-	const strays = 3
+	// too: once in a while one of its reports names a sender in a moment when
+	// the connection has no stream of the sender's own open (just after it was
+	// made, or as it stops), and the stream made then keeps the capped buffer a
+	// live sender's stream gets. It is no unknown stream, and the buffered
+	// backstop bounds it (maxBufferedRTCPStreams).
+	// How often that happens depends on the CPU: under the race detector none
+	// or one in 150 toggles on an idle machine, up to six on a busy one. A cap
+	// that fails to know stopped tracks buffers at least one SSRC per toggle,
+	// so one in ten toggles is far from both.
+	const strays = toggles / 10
 	if unknown != 0 || buffered > strays || quiet+buffered < len(retired) {
 		t.Fatalf("%d unknown, %d buffered and %d quiet streams for %d stopped SSRCs; want 0 unknown, at most %d buffered and a stream for each",
 			unknown, buffered, quiet, len(retired), strays)
