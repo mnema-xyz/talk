@@ -104,6 +104,7 @@
     "position": "Position in the recording",
     "notSent": "Not sent yet.",
     "signedOut": "Not sent: you’re no longer signed in here. The recording is gone.",
+    "signedOutUnknown": "You’re no longer signed in here. Whether the voice message still arrived, you’ll see once you’re signed in.",
     "mayHaveArrived": "This recording may have arrived already. Check whether it is there before you send it again.",
     "sending": "Sending…",
     "playFailed": "Couldn’t play the recording.",

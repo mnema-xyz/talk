@@ -35,10 +35,14 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
   async function send(recording: VoiceRecording, replyToId: string | null) {
     const { slot, channelId, parentId, file, peaks, nonce } = recording
     if (sending.has(nonce)) return
+    // An earlier try with no answer may have arrived. Asked first: the end of a session takes the note with it.
+    const triedBefore = maybeSent.has(nonce)
+    // "Not sent" is said only where that is known.
+    const sayGone = (refused: boolean) => toasts.error(t(refused && !triedBefore ? 'voiceRecorder.signedOut' : 'voiceRecorder.signedOutUnknown'))
     // Asked here too, for a tab that has not heard yet. It may stay on screen as it was: a recording that goes must not look sent.
     if (!draftSessionAlive()) {
       drop(recording)
-      toasts.error(t('voiceRecorder.signedOut'))
+      sayGone(true)
       return
     }
     const startedAt = Date.now()
@@ -58,7 +62,7 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
     } catch (error) {
       // The session ended while it was on its way, and the recording is gone. Nothing is said about it to another account.
       if (!stillTheirs()) {
-        if (!useAuthStore().user) toasts.error(t('voiceRecorder.signedOut'))
+        if (!useAuthStore().user) sayGone(isRefusal(error))
         return
       }
       // An earlier try had arrived, and the message was deleted since: there is nothing left to send.
