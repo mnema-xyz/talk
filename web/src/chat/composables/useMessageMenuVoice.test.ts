@@ -7,6 +7,7 @@ import { useMessageActions } from './useMessageActions'
 import ContextMenuRow from '../../shared/components/ContextMenuRow.vue'
 import { useChatStore } from '../../stores/chat'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
+import { useVoiceTextStore } from '../../stores/voiceText'
 import { voiceAttachment } from '../../shared/voiceMessage.fixture'
 import { channelFixture, messageFixture } from '../../test-fixtures.fixture'
 import { setLocale } from '../../i18n'
@@ -26,7 +27,7 @@ const items = (msg: Message) => {
   return useMessageMenu({ actions, reply: vi.fn() }).itemsFor(msg)
 }
 const note = (msg: Message) => items(msg).find(i => i.label === SENTENCE)
-const spoken = messageFixture({ attachments: [voiceAttachment()] })
+const spoken = messageFixture({ content: '', attachments: [voiceAttachment()] })
 
 describe('the menu of a voice message where there is no text', () => {
   it('says so', () => {
@@ -49,5 +50,25 @@ describe('the menu of a voice message where there is no text', () => {
     expect(row.attributes('aria-disabled')).toBe('true')
     expect(row.classes()).not.toContain('opacity-40')
     expect(row.get('.flex-col > span').classes()).not.toContain('truncate')
+  })
+})
+
+describe('copying the words of a voice message', () => {
+  const row = (msg: Message) => items(msg).find(i => 'label' in i && i.label === 'Copy text')
+
+  it('is not offered for a message without words, files and pictures included', () => {
+    expect(row(spoken)).toBeUndefined()
+    expect(row(messageFixture({ content: '', attachments: [{ ...voiceAttachment(), voice_ms: undefined, mime_type: 'image/png' } as never] }))).toBeUndefined()
+    expect(row(messageFixture({ content: 'words' }))).toBeDefined()
+  })
+
+  it('copies the text that is shown under it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    useVoiceTextStore().entries.set(spoken.attachments[0]!.id, { state: 'done', messageId: spoken.id, text: 'see you at nine', stamp: 1 })
+    const found = row(spoken)
+    if (found && 'action' in found) await found.action()
+    expect(writeText).toHaveBeenCalledWith('see you at nine')
+    vi.unstubAllGlobals()
   })
 })

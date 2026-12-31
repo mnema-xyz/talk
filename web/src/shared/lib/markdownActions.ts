@@ -8,7 +8,8 @@ import { useToastStore } from '../../stores/toast'
 /** Copies the code of the block the "copy" button belongs to. */
 export async function copyCodeBlock(button: Element): Promise<void> {
   const code = button.closest('.md-codeblock-wrap')?.querySelector('pre code')?.textContent
-  if (code === null || code === undefined) return
+  // An empty block would empty the clipboard.
+  if (!code) return
   const toasts = useToastStore()
   try {
     await navigator.clipboard.writeText(code)
