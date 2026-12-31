@@ -43,6 +43,13 @@ func recordNonce(ctx context.Context, tx pgx.Tx, nm NewMessage, id uuid.UUID) er
 	return err
 }
 
+// ReplaySend is the answer to a send whose nonce the author already used, for
+// an entry point that inserts on its own (a voice message): the earlier
+// message, 410 when it is gone, or nil when the nonce is new.
+func ReplaySend(ctx context.Context, p *db.Pool, author, channel, nonce uuid.UUID) (*Posted, error) {
+	return (&Service{DB: p}).replay(ctx, author, PostCommand{ChannelID: channel, Nonce: &nonce})
+}
+
 // PruneNonces forgets nonces older than a day: no client retries that late.
 func PruneNonces(ctx context.Context, q db.Querier) (int64, error) {
 	tag, err := q.Exec(ctx, `DELETE FROM message_nonces WHERE created_at < now() - make_interval(secs => $1)`, nonceLifetime.Seconds())

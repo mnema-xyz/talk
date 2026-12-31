@@ -1,0 +1,53 @@
+// Sends the recording that waits in a composer. Whatever refuses it (slow mode,
+// a timeout, the quota, a blocked word, no network), the recording stays and
+// can be sent again; its nonce keeps the server from storing it twice.
+import { isApiError } from '../../shared/lib/api'
+import { useDmChat } from '../../dm/composables/useDmChat'
+import { useAuthStore } from '../../stores/auth'
+import { useChatStore } from '../../stores/chat'
+import { useLifetimeStore } from '../../stores/lifetime'
+import { useToastStore } from '../../stores/toast'
+import { t } from '../../i18n'
+import { channelDraftKey, getDraft, setDraft, threadDraftKey } from '../lib/drafts'
+import { dropRecording, recordings, sending, type VoiceRecording } from './voiceRecordings'
+
+const draftKeyOf = (r: VoiceRecording) => (r.parentId ? threadDraftKey(r.parentId) : channelDraftKey(r.channelId))
+
+/** The message was the answer the composer had set out: one that was left meanwhile must not offer it again. Its text stays. */
+function dropAnsweredReply(recording: VoiceRecording, replyToId: string | null) {
+  const uid = useAuthStore().user?.id
+  const draft = uid && replyToId ? getDraft(uid, draftKeyOf(recording)) : null
+  if (uid && draft?.reply?.id === replyToId) setDraft(uid, draftKeyOf(recording), { text: draft?.text ?? '', reply: null })
+}
+
+function drop({ slot, nonce }: VoiceRecording) {
+  if (recordings.get(slot)?.nonce === nonce) dropRecording(slot)
+}
+
+export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; refused: (recording: VoiceRecording, error: unknown) => void }) {
+  const chat = useChatStore()
+  const lifetimes = useLifetimeStore()
+  const toasts = useToastStore()
+  const dmChat = useDmChat()
+
+  async function send(recording: VoiceRecording, replyToId: string | null) {
+    const { slot, channelId, parentId, file, peaks, nonce } = recording
+    if (sending.has(nonce)) return
+    sending.add(nonce)
+    try {
+      await chat.sendVoiceMessage({ channelId, parentId, replyToId, file, peaks, nonce, lifetimeSeconds: lifetimes.forChannel(slot) })
+      drop(recording)
+      dropAnsweredReply(recording, replyToId)
+      told.sent(recording)
+    } catch (error) {
+      // An earlier try had arrived, and the message was deleted since: there is nothing left to send.
+      if (isApiError(error) && error.code === 'MESSAGE_DELETED') drop(recording)
+      told.refused(recording, error)
+      toasts.error(dmChat.sendError(error, t('chat.sendFailed')))
+    } finally {
+      sending.delete(nonce)
+    }
+  }
+
+  return { send }
+}

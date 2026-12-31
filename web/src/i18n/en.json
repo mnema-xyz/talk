@@ -94,6 +94,31 @@
     "fileRemoved": "File removed",
     "fileRemovedNamed": "File removed: {name}"
   },
+  "voiceRecorder": {
+    "record": "Record a voice message",
+    "stop": "Stop recording",
+    "delete": "Delete the recording",
+    "listen": "Listen to the recording",
+    "pause": "Pause the recording",
+    "position": "Position in the recording",
+    "notSent": "Not sent yet.",
+    "sending": "Sending…",
+    "playFailed": "Couldn’t play the recording.",
+    "endsSoon": {
+      "one": "{count} second left. Then the recording stops and is kept.",
+      "other": "{count} seconds left. Then the recording stops and is kept."
+    },
+    "running": "Recording.",
+    "recorded": "{length} recorded.",
+    "ended": "Recording stopped: {length}.",
+    "inTalk": "You are in a Talk. Leave it to record a voice message.",
+    "blocked": "The microphone is blocked. Allow it in your browser’s settings.",
+    "missing": "No microphone found. Connect one and try again.",
+    "busy": "Another app is using the microphone. Close it and try again.",
+    "failed": "Couldn’t start recording. Try again.",
+    "empty": "Nothing was recorded. Try again.",
+    "needsNewerIos": "Recording needs iOS 18.4 or newer."
+  },
   "voiceMessage": {
     "label": "Voice message, {length}",
     "play": "Play voice message",
@@ -110,7 +135,22 @@
     },
     "speed": "Speed {rate}×",
     "failed": "Couldn’t load the voice message.",
-    "gone": "This voice message was deleted."
+    "gone": "This voice message was deleted.",
+    "text": {
+      "show": "Show text",
+      "waiting": "The text is being written. You can already listen.",
+      "byProgram": "Written by a program, may contain mistakes.",
+      "none": "There is no text for this message. Listen to it instead.",
+      "later": "The text couldn’t be made. Listen to the message instead.",
+      "removed": "You removed the text.",
+      "unavailable": "This community has no text for voice messages.",
+      "remove": "Remove text for everyone",
+      "removeTitle": "Remove the text for everyone?",
+      "removeBody": "The text disappears for everyone and can never be made again for this voice message. The voice message stays.",
+      "removeConfirm": "Remove for everyone",
+      "askFailed": "Couldn’t ask for the text. Try again.",
+      "removeFailed": "Couldn’t remove the text. Try again."
+    }
   },
   "menu": {
     "adminConsole": "Admin console",

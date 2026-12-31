@@ -4,6 +4,8 @@ import type { Combo } from './matrix'
 import { IMAGE, LONG_WORD, type World } from './seed'
 import { roundScenes } from './roundScenes'
 import { type Socket, joinTalk, seatParticipants } from './talk'
+import { recorderScenes } from './recorder'
+import { voiceScenes } from './voice'
 
 // Every view and state the sweep audits, as a table: a name, whether it runs
 // in the smoke subset, and how to get there from a signed-in page. A scene
@@ -96,6 +98,13 @@ export async function messageMenu(s: SceneContext, text: string, corner: 'centre
     await row.click({ button: 'right', position })
     await expect(s.page.getByRole('menu')).toBeVisible({ timeout: 2_000 })
   }).toPass({ timeout: 15_000 })
+}
+
+async function openThread(s: SceneContext) {
+  await openChat(s)
+  await scrollMessages(s, 'top')
+  await s.page.getByRole('button', { name: new RegExp(s.t('chat.openThread')) }).first().click()
+  await expect(s.page.getByTestId('thread-close')).toBeVisible()
 }
 
 const chatScenes: Scene[] = [
@@ -205,15 +214,7 @@ const chatScenes: Scene[] = [
       await expect(s.page.getByTestId('later-list').or(s.page.getByTestId('later-empty'))).toBeVisible()
     },
   },
-  {
-    name: 'thread panel',
-    reach: async (s) => {
-      await openChat(s)
-      await scrollMessages(s, 'top')
-      await s.page.getByRole('button', { name: new RegExp(s.t('chat.openThread')) }).first().click()
-      await expect(s.page.getByTestId('thread-close')).toBeVisible()
-    },
-  },
+  { name: 'thread panel', reach: openThread },
   {
     name: 'channel with the longest name, empty', smoke: true,
     reach: async (s) => { await open(s.page, `/c/${s.world.longName.id}`); await expect(s.page.getByTestId('chat-channel-name')).toBeVisible() },
@@ -389,5 +390,5 @@ export function talkScenes(): Scene[] {
 }
 
 export function allScenes(): Scene[] {
-  return [...chatScenes, ...roundScenes(), ...otherScenes, ...talkScenes()]
+  return [...chatScenes, ...roundScenes(), ...voiceScenes({ openChat, messageMenu }), ...recorderScenes(openChat, openThread), ...otherScenes, ...talkScenes()]
 }

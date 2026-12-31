@@ -1,0 +1,281 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { setLocale } from '../../i18n'
+import type { XhrReply } from '../../shared/lib/xhrUpload'
+import { useAuthStore } from '../../stores/auth'
+import { useChatStore } from '../../stores/chat'
+import { VOICE_STALL_MS } from '../../stores/chat/voiceMessage'
+import { useLifetimeStore } from '../../stores/lifetime'
+import { useServerFeaturesStore } from '../../stores/serverFeatures'
+import { useToastStore } from '../../stores/toast'
+import { channelFixture, fixtureId, messageFixture, userFixture } from '../../test-fixtures.fixture'
+import { clearRecordings } from '../composables/voiceCapture'
+import { recordings } from '../composables/voiceRecordings'
+import { channelDraftKey, getDraft, setDraft } from '../lib/drafts'
+import { installMicrophone, mountComposer, openChannel, record, removeMicrophone, settle, stop } from '../voiceRecorder.fixture'
+import ChatArea from './ChatArea.vue'
+import ThreadComposer from './ThreadComposer.vue'
+
+type Upload = (path: string, method: string, form: FormData, onProgress: () => void, signal: AbortSignal) => Promise<XhrReply>
+const { upload } = vi.hoisted(() => ({ upload: vi.fn<Upload>() }))
+vi.mock('../../shared/lib/xhrUpload', () => ({ xhrUpload: upload }))
+
+enableAutoUnmount(afterEach)
+
+const HERE = fixtureId(5)
+const ME = fixtureId(1)
+const stored = (over = {}) => ({ ...messageFixture({ id: fixtureId(40), channel_id: HERE, user_id: ME, content: '' }), ...over })
+const answers = (status: number, body: unknown): XhrReply => ({ status, body, sessionState: null })
+const refuses = (status: number, code: string, message: string) => answers(status, { error: { code, message } })
+
+beforeEach(() => {
+  setLocale('en')
+  setActivePinia(createPinia())
+  clearRecordings()
+  installMicrophone()
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ message_lifetimes_enabled: true, message_lifetime_max_seconds: 2592000 }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+  upload.mockReset()
+  upload.mockImplementation(async () => answers(201, stored()))
+  useAuthStore().user = userFixture({ id: ME })
+  openChannel()
+})
+afterEach(() => {
+  clearRecordings()
+  removeMicrophone()
+})
+
+const form = (call = 0) => upload.mock.calls[call]![2]
+const toasts = () => useToastStore().toasts.map(toast => toast.text)
+type Shown = Parameters<typeof record>[0]
+
+async function recorded<T extends Shown>(w: T): Promise<T> {
+  await record(w)
+  await stop(w)
+  return w
+}
+async function send(w: Shown) {
+  await w.get('[data-voice-send]').trigger('click')
+  await settle()
+}
+const kept = (w: Shown) => w.find('[data-voice-preview]').exists()
+
+describe('sending a voice message', () => {
+  it('goes to its channel with the loudness and an id of its own, and the field comes back', async () => {
+    const w = await recorded(mountComposer())
+    await send(w)
+    expect(upload.mock.calls[0]!.slice(0, 2)).toEqual([`/api/channels/${HERE}/voice-messages`, 'POST'])
+    expect([...form().keys()]).toEqual(['peaks', 'nonce', 'file'])
+    expect(atob(String(form().get('peaks')))).toHaveLength(64)
+    expect((form().get('file') as File).size).toBe(500)
+    expect(kept(w)).toBe(false)
+    expect(w.emitted('posted')).toHaveLength(1)
+    expect(useChatStore().messages.map(m => m.id)).toContain(fixtureId(40))
+  })
+
+  it('answers the message the composer replies to, which is then done', async () => {
+    const w = await recorded(mountComposer({ replyingTo: { id: fixtureId(9), display_name: 'Ben' } }))
+    await send(w)
+    expect(form().get('reply_to_id')).toBe(fixtureId(9))
+    expect(w.emitted('cancel-reply')).toHaveLength(1)
+  })
+
+  it('disappears after the time chosen for the conversation', async () => {
+    useServerFeaturesStore().list = ['messages.voice', 'messages.lifetime']
+    const lifetimes = useLifetimeStore()
+    await lifetimes.load()
+    lifetimes.choose(HERE, 3600)
+    const w = await recorded(mountComposer())
+    await send(w)
+    expect(form().get('lifetime_seconds')).toBe('3600')
+  })
+
+  it('goes into the thread it was recorded in, with the lifetime of the thread', async () => {
+    useServerFeaturesStore().list = ['messages.voice', 'messages.lifetime']
+    const thread = fixtureId(9)
+    useChatStore().activeThread = messageFixture({ id: thread, channel_id: HERE })
+    const lifetimes = useLifetimeStore()
+    await lifetimes.load()
+    lifetimes.choose(`thread:${thread}`, 60)
+    const w = await recorded(mount(ThreadComposer, { props: { modelValue: '', canSend: true, canAttach: true, replyingTo: { id: fixtureId(11) } } }))
+    expect(recordings.has(HERE)).toBe(false)
+    upload.mockResolvedValueOnce(answers(201, stored({ parent_id: thread })))
+    await send(w)
+    expect(form().get('parent_id')).toBe(thread)
+    expect(form().get('reply_to_id')).toBe(fixtureId(11))
+    expect(form().get('lifetime_seconds')).toBe('60')
+    expect(kept(w)).toBe(false)
+    expect(w.emitted('cancel-reply')).toHaveLength(1)
+  })
+
+  it('shows the newest messages after it, for somebody who was reading old ones', async () => {
+    const chat = useChatStore()
+    const jump = vi.spyOn(chat, 'jumpToLatest').mockResolvedValue(true)
+    chat.hasMoreAfter = true
+    await send(await recorded(mountComposer()))
+    expect(jump).toHaveBeenCalledOnce()
+  })
+
+  it('is sent once however often the button is pressed, and says that it is on its way', async () => {
+    let arrive!: (reply: XhrReply) => void
+    upload.mockImplementationOnce(() => new Promise(resolve => { arrive = resolve }))
+    const w = await recorded(mountComposer())
+    await send(w)
+    await send(w)
+    await w.get('[data-voice-discard]').trigger('click')
+    expect(w.get('[data-voice-line]').text()).toBe('Sending…')
+    expect(kept(w)).toBe(true)
+    arrive(answers(201, stored()))
+    await settle()
+    expect(upload).toHaveBeenCalledOnce()
+    expect(kept(w)).toBe(false)
+  })
+})
+
+describe('a voice message that was refused', () => {
+  it.each<[string, XhrReply]>([
+    ['slow mode', refuses(429, 'RATE_LIMITED', 'slow mode: wait 7 s before the next message')],
+    ['too many requests', refuses(429, 'RATE_LIMITED', 'too many requests: retry in 7 s')],
+    ['a timeout', refuses(403, 'FORBIDDEN', 'you are timed out')],
+    ['the quota', refuses(413, 'PAYLOAD_TOO_LARGE', 'your upload quota is used up')],
+    ['the upload limit', refuses(413, 'PAYLOAD_TOO_LARGE', 'file exceeds the 1 MB limit')],
+    ['automod', refuses(400, 'INVALID_INPUT', 'blocked by the community rules')],
+    ['no storage', refuses(503, 'UNAVAILABLE', 'file storage is not configured')],
+    ['a broken answer', answers(502, null)]
+  ])('is kept and says why: %s; the next try is the same send', async (_, refusal) => {
+    upload.mockResolvedValueOnce(refusal)
+    const w = await recorded(mountComposer())
+    await send(w)
+    expect(kept(w)).toBe(true)
+    expect(toasts()).toHaveLength(1)
+    expect(w.emitted('refused')).toHaveLength(1)
+    await send(w)
+    expect(kept(w)).toBe(false)
+    expect(form(1).get('nonce')).toBe(form(0).get('nonce'))
+    expect((form(1).get('file') as File).size).toBe(500)
+  })
+
+  it('is kept without a network', async () => {
+    upload.mockRejectedValueOnce(new Error('network'))
+    const w = await recorded(mountComposer())
+    await send(w)
+    expect(kept(w)).toBe(true)
+    expect(toasts()).toHaveLength(1)
+    await send(w)
+    expect(kept(w)).toBe(false)
+  })
+
+  /** A line that never answers; the signal is the only way out. */
+  const silent: Upload = (_path, _method, _form, _progress, signal) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+  })
+
+  it('is given back when the line goes silent, but not while it is only slow', async () => {
+    let progress!: () => void
+    upload.mockImplementationOnce((path, method, body, onProgress, signal) => { progress = onProgress; return silent(path, method, body, onProgress, signal) })
+    const w = await recorded(mountComposer())
+    await send(w)
+    for (let i = 0; i < 4; i++) {
+      await vi.advanceTimersByTimeAsync(VOICE_STALL_MS - 1000)
+      progress()
+    }
+    expect(w.get('[data-voice-line]').text()).toBe('Sending…')
+    await vi.advanceTimersByTimeAsync(VOICE_STALL_MS)
+    expect(w.get('[data-voice-line]').text()).toBe('Not sent yet.')
+    expect(toasts()).toHaveLength(1)
+  })
+
+  it.each<[string, () => XhrReply]>([
+    ['lost', () => { throw new Error('network') }],
+    ['replaced by the error of a proxy', () => answers(504, null)]
+  ])('is done when the answer was %s but the message is there already', async (_, lost) => {
+    upload.mockImplementationOnce(async (_path, _method, body) => {
+      useChatStore().handleWSEvent({ type: 'message_create', payload: stored({ nonce: String(body.get('nonce')) }) })
+      return lost()
+    })
+    const w = await recorded(mountComposer())
+    await send(w)
+    expect(kept(w)).toBe(false)
+    expect(toasts()).toEqual([])
+    expect(useChatStore().messages.filter(m => m.id === fixtureId(40))).toHaveLength(1)
+  })
+
+  it('is not offered for ever when an earlier try had arrived and was deleted since', async () => {
+    upload.mockResolvedValueOnce(refuses(410, 'MESSAGE_DELETED', 'this message was deleted and is not sent again'))
+    const w = await recorded(mountComposer())
+    await send(w)
+    expect(kept(w)).toBe(false)
+    expect(toasts()).toHaveLength(1)
+  })
+
+  it('goes out without the reply when the answered message is gone', async () => {
+    upload.mockResolvedValueOnce(refuses(400, 'INVALID_INPUT', 'message to reply to not found'))
+    const w = await recorded(mountComposer({ replyingTo: { id: fixtureId(9) } }))
+    await send(w)
+    expect(form(1).has('reply_to_id')).toBe(false)
+    expect(form(1).get('nonce')).toBe(form(0).get('nonce'))
+    expect(kept(w)).toBe(false)
+  })
+})
+
+describe('a voice message that cannot go out right now', () => {
+  it('waits for the end of slow mode', async () => {
+    const w = await recorded(mountComposer())
+    await w.setProps({ limit: { text: 'Slow mode', blocks: true, tone: 'calm' } })
+    expect(w.get('[data-voice-send]').attributes('disabled')).toBeDefined()
+    await w.setProps({ limit: null })
+    expect(w.get('[data-voice-send]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('stays with a member who was timed out, and says why', async () => {
+    const w = await recorded(mountComposer())
+    await w.setProps({ canSend: false, canAttach: false, placeholder: 'You are timed out.' })
+    expect(w.get('[data-voice-line]').text()).toBe('You are timed out.')
+    expect(w.get('[data-voice-send]').attributes('disabled')).toBeDefined()
+    await w.setProps({ canSend: true })
+    expect(w.get('[data-voice-line]').text()).toBe('You can’t attach files here.')
+  })
+})
+
+describe('leaving while a voice message is on its way', () => {
+  let arrive!: (reply: XhrReply) => void
+  beforeEach(() => { upload.mockImplementationOnce(() => new Promise(resolve => { arrive = resolve })) })
+
+  it('sends it to the channel it was made in; the text begun there stays, its answered message does not', async () => {
+    const reply = { id: fixtureId(9), display_name: 'Ben' }
+    const w = await recorded(mountComposer({ replyingTo: reply }))
+    await send(w)
+    openChannel(fixtureId(6), 'other')
+    setDraft(ME, channelDraftKey(HERE), { text: 'half a thought', reply })
+    arrive(answers(201, stored()))
+    await settle()
+    expect(recordings.size).toBe(0)
+    expect(w.emitted('posted')).toBeUndefined()
+    expect(getDraft(ME, channelDraftKey(HERE))).toEqual({ text: 'half a thought', reply: null })
+  })
+
+  it('keeps it there when it is refused, and says so', async () => {
+    const w = await recorded(mountComposer())
+    await send(w)
+    openChannel(fixtureId(6), 'other')
+    arrive(refuses(429, 'RATE_LIMITED', 'slow mode: wait 7 s before the next message'))
+    await settle()
+    expect(recordings.has(HERE)).toBe(true)
+    expect(kept(w)).toBe(false)
+    expect(w.emitted('refused')).toBeUndefined()
+    expect(toasts()).toHaveLength(1)
+  })
+})
+
+it('a wait the server names is counted down in the channel', async () => {
+  const chat = useChatStore()
+  chat.activeChannel = channelFixture({ id: HERE, name: 'general', type: 'text', slow_mode_seconds: 30 })
+  vi.spyOn((await import('../../stores/permissions')).usePermissionsStore(), 'canIn').mockImplementation((_, key) => key !== 'manage_messages')
+  const w = await recorded(mount(ChatArea, { attachTo: document.body }))
+  upload.mockResolvedValueOnce(refuses(429, 'RATE_LIMITED', 'slow mode: wait 7 s before the next message'))
+  await send(w)
+  expect(w.get('[data-testid="composer-limit"]').text()).toContain('0:07')
+  expect(w.get('[data-voice-send]').attributes('disabled')).toBeDefined()
+  await vi.advanceTimersByTimeAsync(7500)
+  expect(w.get('[data-voice-send]').attributes('disabled')).toBeUndefined()
+})

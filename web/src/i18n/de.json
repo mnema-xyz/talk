@@ -94,6 +94,31 @@
     "fileRemoved": "Datei entfernt",
     "fileRemovedNamed": "Datei entfernt: {name}"
   },
+  "voiceRecorder": {
+    "record": "Sprachnachricht aufnehmen",
+    "stop": "Aufnahme beenden",
+    "delete": "Aufnahme löschen",
+    "listen": "Aufnahme anhören",
+    "pause": "Aufnahme anhalten",
+    "position": "Stelle in der Aufnahme",
+    "notSent": "Noch nicht gesendet.",
+    "sending": "Wird gesendet …",
+    "playFailed": "Die Aufnahme konnte nicht abgespielt werden.",
+    "endsSoon": {
+      "one": "Noch {count} Sekunde. Danach stoppt die Aufnahme und bleibt erhalten.",
+      "other": "Noch {count} Sekunden. Danach stoppt die Aufnahme und bleibt erhalten."
+    },
+    "running": "Aufnahme läuft.",
+    "recorded": "{length} aufgenommen.",
+    "ended": "Aufnahme beendet: {length}.",
+    "inTalk": "Du bist in einem Talk. Verlass ihn, um eine Sprachnachricht aufzunehmen.",
+    "blocked": "Das Mikrofon ist gesperrt. Erlaube es in den Einstellungen deines Browsers.",
+    "missing": "Kein Mikrofon gefunden. Schließ eins an und versuche es noch einmal.",
+    "busy": "Das Mikrofon wird gerade von einer anderen App benutzt. Schließ sie und versuche es noch einmal.",
+    "failed": "Die Aufnahme konnte nicht starten. Versuche es noch einmal.",
+    "empty": "Es wurde nichts aufgenommen. Versuche es noch einmal.",
+    "needsNewerIos": "Zum Aufnehmen brauchst du iOS 18.4 oder neuer."
+  },
   "voiceMessage": {
     "label": "Sprachnachricht, {length}",
     "play": "Sprachnachricht abspielen",
@@ -110,7 +135,22 @@
     },
     "speed": "Tempo {rate}×",
     "failed": "Die Sprachnachricht konnte nicht geladen werden.",
-    "gone": "Diese Sprachnachricht wurde gelöscht."
+    "gone": "Diese Sprachnachricht wurde gelöscht.",
+    "text": {
+      "show": "Text anzeigen",
+      "waiting": "Der Text wird geschrieben. Du kannst schon hören.",
+      "byProgram": "Von einem Programm geschrieben, kann Fehler haben.",
+      "none": "Für diese Nachricht gibt es keinen Text. Hör dir die Nachricht an.",
+      "later": "Der Text konnte nicht erstellt werden. Hör dir die Nachricht an.",
+      "removed": "Du hast den Text entfernt.",
+      "unavailable": "Diese Community hat keinen Text für Sprachnachrichten.",
+      "remove": "Text für alle entfernen",
+      "removeTitle": "Text für alle entfernen?",
+      "removeBody": "Der Text verschwindet für alle und lässt sich für diese Sprachnachricht nie wieder erstellen. Die Sprachnachricht bleibt.",
+      "removeConfirm": "Für alle entfernen",
+      "askFailed": "Der Text konnte nicht angefragt werden. Versuch es noch einmal.",
+      "removeFailed": "Der Text konnte nicht entfernt werden. Versuch es noch einmal."
+    }
   },
   "menu": {
     "adminConsole": "Admin-Konsole",

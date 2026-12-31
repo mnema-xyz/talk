@@ -383,7 +383,7 @@ const groupedIds = computed(() => {
       @send="handleSend"
       @cancel-reply="cancelReply"
       @arrow-up="ownNav.fromComposerKey($event, inputMessage)"
-      @posted="limits.sent(chatStore.activeChannel?.id)"
+      @posted="limits.sent(chatStore.activeChannel?.id)" @refused="limits.refused(chatStore.activeChannel?.id, $event)"
     />
 
     <FileDropOverlay @files="composer?.attachFiles($event)" />

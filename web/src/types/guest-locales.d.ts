@@ -3,6 +3,12 @@ declare module 'virtual:guest-locales' {
   export const enGuest: Readonly<Record<string, unknown>>
 }
 
+/** The words of the voice message player, for a guest's page. */
+declare module 'virtual:guest-voice-locales' {
+  export const deGuestVoice: import('../guest/lib/guestI18n').GuestMessageTree
+  export const enGuestVoice: import('../guest/lib/guestI18n').GuestMessageTree
+}
+
 /** The sentences of the call (`voice` and one of `audio`), for a guest in a Talk. */
 declare module 'virtual:guest-call-locales' {
   export const deCall: import('../i18n').MessageTree

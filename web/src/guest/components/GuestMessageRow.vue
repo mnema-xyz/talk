@@ -1,5 +1,20 @@
+<script lang="ts">
+import { defineAsyncComponent, shallowRef } from 'vue'
+
+// The player of voice messages is loaded when a message has one. If it cannot be
+// loaded (a new release meanwhile), the files stay links.
+const playerFailed = shallowRef(false)
+const GuestVoiceMessage = defineAsyncComponent({
+  loader: () => import('./GuestVoiceMessage.vue'),
+  onError: (_error, _retry, fail) => {
+    playerFailed.value = true
+    fail()
+  }
+})
+</script>
+
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed } from 'vue'
 import { CornerUpLeft, FileText, Pencil, Smile, Trash2 } from '@lucide/vue'
 import type { GuestchatMessage } from '../../types/rest'
 import GuestMark from '../../shared/components/GuestMark.vue'
@@ -7,6 +22,7 @@ import GuestAvatar from './GuestAvatar.vue'
 import GuestMessageText from './GuestMessageText.vue'
 import { guestLocale } from '../lib/guestI18n'
 import { formatGuestTimestamp, isImageMime, memberToneIndex } from '../lib/guestText'
+import { voiceFile, type VoiceFile } from '../../shared/lib/voiceMessage'
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🔥', '🎉', '🚀'] as const
 
@@ -33,6 +49,12 @@ const timestamp = computed(() => formatGuestTimestamp(props.message.created_at, 
 const nameToneClass = computed(() =>
   props.message.author.is_guest ? 'text-mnema-text' : `guest-name-tone-${memberToneIndex(props.message.author.id)}`
 )
+
+// Files that are voice messages get the player instead of the link.
+const voices = computed(() => new Map<string, VoiceFile>(props.message.files.flatMap(file => {
+  const voice = isImageMime(file.mime_type) || file.mime_type.startsWith('video/') ? null : voiceFile(file)
+  return voice && !playerFailed.value ? [[file.id, voice] as const] : []
+})))
 
 function startEdit(): void {
   editDraft.value = props.message.text
@@ -189,8 +211,9 @@ function confirmDelete(): void {
         <!-- Read-only attachments from members -->
         <div v-if="message.files.length > 0" class="mt-2 flex flex-wrap gap-2">
           <template v-for="file in message.files" :key="file.id">
+            <GuestVoiceMessage v-if="voices.has(file.id)" :file="file" :voice="voices.get(file.id)!" />
             <a
-              v-if="isImageMime(file.mime_type)"
+              v-else-if="isImageMime(file.mime_type)"
               :href="file.url"
               target="_blank"
               rel="noopener noreferrer"

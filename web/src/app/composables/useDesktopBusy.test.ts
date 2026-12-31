@@ -13,6 +13,7 @@ import { useDesktopBusy } from './useDesktopBusy'
 import { useVoiceStore } from '../../stores/voice'
 import { channelDraftKey, clearAllDrafts, notePendingDraft, setDraft } from '../../chat/lib/drafts'
 import { clearAllTrays, trays } from '../../chat/composables/attachmentTrayState'
+import { dropRecording, keepRecording } from '../../chat/composables/voiceRecordings'
 import type { TrayItem } from '../../chat/lib/attachmentTray'
 
 const file = (status: TrayItem['status']): TrayItem => ({
@@ -48,6 +49,16 @@ describe('useDesktopBusy', () => {
   it('reports an idle page right away', () => {
     start()
     expect(report).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenLastCalledWith({ draft: false, upload: false, talk: false })
+  })
+
+  it('reports a voice message that was not sent yet, which closing the page would lose', async () => {
+    start()
+    keepRecording({ slot: 'c1', channelId: 'c1', parentId: null, file: new Blob(['x']), url: 'blob:x', seconds: 3, peaks: '', nonce: 'n' })
+    await nextTick()
+    expect(report).toHaveBeenLastCalledWith({ draft: false, upload: true, talk: false })
+    dropRecording('c1')
+    await nextTick()
     expect(report).toHaveBeenLastCalledWith({ draft: false, upload: false, talk: false })
   })
 

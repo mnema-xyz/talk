@@ -12,9 +12,9 @@ import { installActivityListeners, setMyPresence, setStatusText } from './chat/p
 import { fetchMessages, goToMessage, jumpToLatest, jumpToMessage, loadNewer, loadOlder, showToast } from './chat/messageWindow'
 import { createPoll, endPoll, fetchPoll, votePoll } from './chat/polls'
 import { roundActions } from './chat/rounds'
-import { deleteMessage, editMessage, sendMessage, setPinned, toggleReaction, uploadMedia } from './chat/messageActions'
+import { deleteMessage, editMessage, sendMessage, setPinned, toggleReaction } from './chat/messageActions'
 import { fetchFollowedThreads, setThreadFollow } from './chat/threadFollow'
-import { closeThread, openThread, sendThreadReply, uploadThreadMedia } from './chat/threads'
+import { closeThread, openThread, sendThreadReply } from './chat/threads'
 import { closeWebSocket, initWebSocket, installVisibilityRetry, renewConnection, retryNow, sendWSEvent, setWebRTCHandlers } from './chat/socket'
 import { handleWSEvent } from './chat/events'
 import { installExpiry } from './chat/expiry'
@@ -26,6 +26,7 @@ import { dismissEphemeral, resetCommunityState } from './chat/reset'
 import { dismissPinNotice, fetchPins } from './chat/pins'
 import { dmActions } from './chat/dmActions'
 import { beginEditPending, cancelPending, endEditPending, editPending, retryPending } from './chat/outbox'
+import { fileActions } from './chat/fileActions'
 
 export type { BotModal, EphemeralNote, ProfilePreview, ThreadRoot } from './chat/types'
 export { MARK_READ_INTERVAL_MS, TYPING_EXPIRY_MS } from './chat/types'
@@ -93,7 +94,7 @@ function exposedState(cs: ChatState) {
 function exposedActions(cx: Cx) {
   const bind = <A extends unknown[], R>(fn: (cx: Cx, ...args: A) => R) => (...args: A): R => fn(cx, ...args)
   return {
-    ...dmActions(cx), ...roundActions(cx),
+    ...dmActions(cx), ...roundActions(cx), ...fileActions(cx),
     resetCommunityState: bind(resetCommunityState),
     retryNow: bind(retryNow),
     renewConnection: bind(renewConnection),
@@ -129,7 +130,6 @@ function exposedActions(cx: Cx) {
     fetchPoll: bind(fetchPoll),
     votePoll: bind(votePoll),
     endPoll: bind(endPoll),
-    uploadMedia: bind(uploadMedia),
     createChannel: bind(createChannel),
     duplicateChannel: bind(duplicateChannel),
     deleteChannel: bind(deleteChannel),
@@ -162,7 +162,6 @@ function exposedActions(cx: Cx) {
     beginEditPending: bind(beginEditPending),
     endEditPending: bind(endEditPending),
     retryPending: bind(retryPending),
-    uploadThreadMedia: bind(uploadThreadMedia),
     initWebSocket: bind(initWebSocket),
     closeWebSocket: bind(closeWebSocket),
     sendWSEvent: <K extends keyof ClientEventPayloads>(type: K, payload: ClientEventPayloads[K]) => sendWSEvent(cx, type, payload),
