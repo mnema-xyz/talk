@@ -13,9 +13,9 @@ export function useRecordingPlayer(recording: () => VoiceRecording) {
   return useVoicePlayer(() => recording().url, () => recording().seconds, () => voice.currentChannelId ?? '')
 }
 
-/** The heights of the preview's bars, as the sent message will show them. */
+/** The heights of the preview's bars, as the sent message will show them. A recording always has a length and its 64 bytes. */
 export function recordingBars({ seconds, peaks }: VoiceRecording): number[] {
-  return voiceFile({ voice_ms: seconds * 1000, voice_peaks: peaks })?.bars ?? []
+  return voiceFile({ voice_ms: seconds * 1000, voice_peaks: peaks })!.bars
 }
 
 /** A length as a screen reader says it. */
