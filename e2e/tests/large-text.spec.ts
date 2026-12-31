@@ -16,14 +16,14 @@ async function largeText(page: Page) {
 }
 
 /** Buttons of the elements that match, those that leave the window and pairs that cover each other. */
-const crowding = (page: Page, selector: string) => page.locator(selector).first().evaluate(root => {
-  const boxes = [...root.querySelectorAll('button')].map(b => ({ name: b.getAttribute('data-testid') ?? b.getAttribute('aria-label') ?? b.textContent.trim(), r: b.getBoundingClientRect() })).filter(b => b.r.width > 1)
+const crowding = (page: Page, selector: string, parts = 'button') => page.locator(selector).first().evaluate((root, wanted) => {
+  const boxes = [...root.querySelectorAll(wanted)].map(b => ({ name: b.getAttribute('data-testid') ?? b.getAttribute('aria-label') ?? b.textContent.trim(), r: b.getBoundingClientRect() })).filter(b => b.r.width > 1)
   const outside = boxes.filter(b => b.r.left < -1 || b.r.right > innerWidth + 1 || b.r.top < -1 || b.r.bottom > innerHeight + 1).map(b => `${b.name} leaves the window`)
   const covered = boxes.flatMap((a, i) => boxes.slice(i + 1)
     .filter(b => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1)
     .map(b => `${a.name} covers ${b.name}`))
   return [...outside, ...covered]
-})
+}, parts)
 
 /** A phone's page, signed in, in German, where notifications have not been asked for yet: the banner that offers them is shown. */
 async function phone(browser: Browser) {
@@ -88,5 +88,22 @@ test('at 100 % the channel topic keeps clear of the header buttons, and the foru
   const apart = search!.x + search!.width <= sort!.x + 1 || search!.y + search!.height <= sort!.y + 1
   expect(apart, `search ${JSON.stringify(search)} and sort ${JSON.stringify(sort)}`).toBe(true)
   expect(sort!.x + sort!.width, 'the sort control ends in the window').toBeLessThanOrEqual(PHONE.width + 1)
+  await context.close()
+})
+
+test('the slow mode chip in a phone\'s header covers no button', async ({ browser }) => {
+  const { context, page } = await phone(browser)
+  const id = await channel(page, 'text')
+  expect((await apiFetch(page, 'PATCH', `/api/admin/channels/${id}`, { slow_mode_seconds: 30 })).status).toBe(200)
+  for (const width of [390, 320]) {
+    for (const large of [false, true]) {
+      await page.setViewportSize({ width, height: 640 })
+      await page.goto(`/c/${id}`)
+      await expect(page.getByTestId('slow-mode-chip')).toBeVisible()
+      if (large) await largeText(page)
+      else await awaitSettled(page)
+      expect(await crowding(page, HEADER, 'button, [data-testid="slow-mode-chip"]'), `${width} px${large ? ', text at 200 %' : ''}`).toEqual([])
+    }
+  }
   await context.close()
 })

@@ -3,7 +3,7 @@ import { effectLine, effectOf, periodLabel } from '../../shared/lib/autoDelete'
 import type { Component } from 'vue'
 import type { ContextMenuItem } from '../../shared/components/menuTypes'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Hash, Users, Bell, BellOff, AtSign, X, Volume2, Search, MessageCircle, Info, Timer, Ellipsis, Inbox, Bookmark } from '@lucide/vue'
+import { Hash, Users, Bell, BellOff, AtSign, X, Volume2, Search, MessageCircle, Info, Timer, Hourglass, Ellipsis, Inbox, Bookmark } from '@lucide/vue'
 import { useChatStore } from '../../stores/chat'
 import { t } from '../../i18n'
 import { useLaterStore } from '../../stores/later'
@@ -159,20 +159,28 @@ function openNotificationMenu(e: MouseEvent) {
           class="min-w-[3em] md:@max-[32rem]:hidden max-md:max-w-full truncate text-left text-sm text-mnema-muted hover:text-mnema-text md:ml-1 md:border-l md:border-mnema-border md:pl-3 max-md:text-xs"
           @click="topicOpen = !topicOpen"
         >{{ chatStore.activeChannel?.topic }}</button>
+        <!-- On a phone the chips stand under the name, clear of the header buttons. -->
+        <div class="contents max-md:flex max-md:max-w-full max-md:flex-wrap max-md:gap-1">
+          <span
+            v-if="chatStore.activeChannel?.slow_mode_seconds"
+            data-testid="slow-mode-chip"
+            class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-mnema-border px-1.5 py-0.5 font-mono text-xs text-mnema-muted"
+            v-tooltip="$t('moderation.slowModeHint')"
+          >
+            <!-- On a phone the hourglass, and the time where there is room: the words are too wide beside the buttons, and stay for a screen reader. -->
+            <Hourglass class="hidden h-3 w-3 max-md:inline" aria-hidden="true" />
+            <span class="max-md:sr-only">{{ $t('moderation.slowModeChip', { time: durationLabel(chatStore.activeChannel.slow_mode_seconds) }) }}</span>
+            <span class="hidden max-md:@min-[22rem]:inline before:content-[attr(data-time)]" aria-hidden="true" :data-time="durationLabel(chatStore.activeChannel.slow_mode_seconds)"></span>
+          </span>
+          <!-- In a narrow header (a phone, or beside the member list) the chip is its icon only: the note under the header says it in full. -->
+          <span
+            v-if="autoDelete"
+            data-testid="auto-delete-chip"
+            class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-mnema-border px-1.5 py-0.5 font-mono text-xs text-mnema-muted"
+            v-tooltip="effectLine(autoDelete)"
+          ><Timer class="h-3 w-3" aria-hidden="true" /><span class="@max-[40rem]:sr-only">{{ periodLabel(autoDelete.hours) }}</span></span>
+        </div>
       </div>
-      <span
-        v-if="chatStore.activeChannel?.slow_mode_seconds"
-        data-testid="slow-mode-chip"
-        class="shrink-0 rounded-md border border-mnema-border px-1.5 py-0.5 font-mono text-xs text-mnema-muted"
-        v-tooltip="$t('moderation.slowModeHint')"
-      >{{ $t('moderation.slowModeChip', { time: durationLabel(chatStore.activeChannel.slow_mode_seconds) }) }}</span>
-      <!-- In a narrow header (a phone, or beside the member list) the chip is its icon only: the note under the header says it in full. -->
-      <span
-        v-if="autoDelete"
-        data-testid="auto-delete-chip"
-        class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-mnema-border px-1.5 py-0.5 font-mono text-xs text-mnema-muted"
-        v-tooltip="effectLine(autoDelete)"
-      ><Timer class="h-3 w-3" aria-hidden="true" /><span class="@max-[40rem]:sr-only">{{ periodLabel(autoDelete.hours) }}</span></span>
     </div>
 
     <!-- Right: Badges & member list toggle -->
