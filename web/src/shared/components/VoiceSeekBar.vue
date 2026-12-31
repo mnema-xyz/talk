@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The loudness bars of a recording and the one slider over them, in steps of
-// five seconds for the keyboard.
+// The loudness bars of a recording or a voice message and the one slider over
+// them, in steps of five seconds for the keyboard.
 import { computed } from 'vue'
 import type { PropType } from 'vue'
 
@@ -11,7 +11,9 @@ const props = defineProps({
   position: { type: Number, required: true },
   duration: { type: Number, required: true },
   label: { type: String, required: true },
-  spoken: { type: String, required: true }
+  spoken: { type: String, required: true },
+  // The colour of the bars not played yet, which depends on what lies under them.
+  restClass: { type: String, default: 'bg-mnema-border-field' }
 })
 const emit = defineEmits<{ seek: [seconds: number] }>()
 
@@ -42,7 +44,7 @@ function onKey(e: KeyboardEvent) {
       <span
         v-for="(height, i) in bars"
         :key="i"
-        :class="['w-[3px] shrink-0 rounded-sm', i < played ? 'bg-mnema-accent' : 'bg-mnema-border-field']"
+        :class="['w-[3px] shrink-0 rounded-sm', i < played ? 'bg-mnema-accent' : restClass]"
         :style="{ height: `${height}px` }"
         :data-played="i < played || undefined"
       />

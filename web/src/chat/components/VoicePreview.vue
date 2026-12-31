@@ -8,7 +8,7 @@ import { formatClock } from '../../shared/lib/clock'
 import { t } from '../../i18n'
 import type { VoiceRecording } from '../composables/voiceRecordings'
 import { recordingBars, sayLength, useRecordingPlayer } from '../composables/recordingPlayer'
-import VoiceSeekBar from './VoiceSeekBar.vue'
+import VoiceSeekBar from '../../shared/components/VoiceSeekBar.vue'
 
 const props = defineProps({
   recording: { type: Object as PropType<VoiceRecording>, required: true },
