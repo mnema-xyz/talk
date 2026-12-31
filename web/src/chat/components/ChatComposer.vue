@@ -173,6 +173,7 @@ function handleKeyDown(e: KeyboardEvent) {
       v-if="chatStore.activeChannel && (voice.offered.value || voice.open.value)"
       v-bind="voice.guards.value"
       :class="swapping"
+      :waiting="!voice.settled.value"
       :joined="!!replyingTo || tray.count.value > 0"
       :slot-key="chatStore.activeChannel.id"
       :reply-to-id="replyingTo?.id ?? null"
@@ -265,6 +266,7 @@ function handleKeyDown(e: KeyboardEvent) {
         :in-talk="voice.inTalk.value"
         :elsewhere="voice.elsewhere.value"
         :after-send="afterText"
+        :waiting="!voice.settled.value"
         @start="voice.start"
         @release="voice.release"
       />

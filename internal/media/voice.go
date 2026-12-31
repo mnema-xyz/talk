@@ -187,12 +187,16 @@ func (h *Handler) replayVoice(w http.ResponseWriter, r *http.Request, chID uuid.
 	}
 	posts := messages.Service{DB: h.DB, Perms: h.Perms}
 	posted, err := posts.Replay(r.Context(), messages.MemberActor(auth.UserFrom(r.Context())), chID, *nonce)
-	if posted == nil || err != nil {
+	if posted == nil && err == nil {
+		return false, nil
+	}
+	// The recording comes along again, also when the answer is that its message
+	// was deleted since. Unread, the connection could break before the page has
+	// the answer; the route's limit bounds what is read.
+	_, _ = io.Copy(io.Discard, r.Body)
+	if err != nil {
 		return false, err
 	}
-	// The recording comes along again. Unread, the connection could break
-	// before the page has the answer; the route's limit bounds what is read.
-	_, _ = io.Copy(io.Discard, r.Body)
 	messages.WritePosted(w, posted)
 	return true, nil
 }

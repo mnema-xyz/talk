@@ -13,7 +13,9 @@ const props = defineProps({
   inTalk: { type: Boolean, default: false },
   elsewhere: { type: Boolean, default: false },
   // It took the place of a send button that could be pressed.
-  afterSend: { type: Boolean, default: false }
+  afterSend: { type: Boolean, default: false },
+  // The tools of the field do not count yet.
+  waiting: { type: Boolean, default: false }
 })
 const emit = defineEmits<{ start: []; release: [] }>()
 
@@ -56,7 +58,7 @@ function onClick() {
       'focus-ring relative w-8 h-8 max-md:w-11 max-md:h-11 flex items-center justify-center shrink-0 touch-none select-none rounded-full transition [-webkit-touch-callout:none]',
       inTalk ? 'text-mnema-tertiary opacity-55' : ready ? 'text-mnema-text hover:bg-mnema-surface' : 'text-mnema-text opacity-50'
     ]"
-    :aria-disabled="inTalk || undefined"
+    :aria-disabled="inTalk || waiting || !ready || undefined"
     :aria-busy="busy || undefined"
     :aria-label="$t(elsewhere ? 'voiceRecorder.recordHere' : 'voiceRecorder.record')"
     v-tooltip="$t(elsewhere ? 'voiceRecorder.recordHere' : 'voiceRecorder.record')"
