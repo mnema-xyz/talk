@@ -3,6 +3,7 @@ import { effectScope, nextTick, type EffectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '../../stores/auth'
+import { useBlocksStore } from '../../stores/blocks'
 import { useChatStore } from '../../stores/chat'
 import { pendingConfirm } from '../../shared/lib/confirm'
 import { setLocale } from '../../i18n'
@@ -47,7 +48,7 @@ describe('deleting the message of an open "Who\'s in?"', () => {
   it('says that this calls it off, who is told, and the other way', async () => {
     const { done, asked } = await askToDelete(card())
     expect(asked).toMatchObject({
-      title: 'Delete message?', body: 'That calls it off. Ben and Max are in and will be told.',
+      title: 'Delete message?', body: 'That calls it off. Ben and Max are in. People who are in are normally told.',
       note: 'If you only call it off, the message stays in the chat.', confirmLabel: 'Delete anyway', cancelLabel: 'Keep', alternative: { label: 'Call it off' }
     })
     asked.resolve(true)
@@ -67,9 +68,9 @@ describe('deleting the message of an open "Who\'s in?"', () => {
   })
 
   it.each([
-    [[BEN], 'That calls it off. Ben is in and will be told.'],
+    [[BEN], 'That calls it off. Ben is in. People who are in are normally told.'],
     [[], 'That calls it off. Nobody is in yet.'],
-    [[BEN, MAX, PIA, TOM], 'That calls it off. Ben, Max, Pia, and 1 other are in and will be told.']
+    [[BEN, MAX, PIA, TOM], 'That calls it off. Ben, Max, Pia, and 1 other are in. People who are in are normally told.']
   ])('names who said yes: %j', async (yes, body) => {
     expect((await askToDelete(card({ in: yes }))).asked.body).toBe(body)
   })
@@ -82,9 +83,24 @@ describe('deleting the message of an open "Who\'s in?"', () => {
   it('offers a moderator only to delete, and leaves themselves out of those who are told', async () => {
     useAuthStore().user = userFixture({ id: MAX })
     const { asked } = await askToDelete(card())
-    expect(asked).toMatchObject({ body: 'That calls it off. Ben is in and will be told.', confirmLabel: 'Delete' })
+    expect(asked).toMatchObject({ body: 'That calls it off. Ben is in. People who are in are normally told.', confirmLabel: 'Delete' })
     expect(asked.alternative).toBeUndefined()
     expect(asked.note).toBeUndefined()
+  })
+
+  it('does not say that nobody is in when the one who is in is the reader, or an account that is gone', async () => {
+    expect((await askToDelete(card({ in: [fixtureId(99)] }))).asked.body).toBe('That calls it off.')
+    expect((await askToDelete(card({ in: [fixtureId(99), BEN] }))).asked.body).toBe('That calls it off. Ben is in. People who are in are normally told.')
+    useAuthStore().user = userFixture({ id: MAX })
+    expect((await askToDelete(card({ in: [MAX] }))).asked.body).toBe('That calls it off.')
+  })
+
+  it('leaves out whom who asked has blocked, and names whom only a moderator has', async () => {
+    vi.spyOn(useBlocksStore(), 'isBlocked').mockImplementation(id => id === BEN)
+    expect((await askToDelete(card())).asked.body).toBe('That calls it off. Max is in. People who are in are normally told.')
+    expect((await askToDelete(card({ in: [BEN] }))).asked.body).toBe('That calls it off.')
+    useAuthStore().user = userFixture({ id: PIA })
+    expect((await askToDelete(card())).asked.body).toBe('That calls it off. Ben and Max are in. People who are in are normally told.')
   })
 
   it('asks as for any message once it is over', async () => {

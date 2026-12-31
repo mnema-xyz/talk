@@ -5,9 +5,11 @@ import { nextTick } from 'vue'
 import ChatArea from './ChatArea.vue'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
+import { usePermissionsStore } from '../../stores/permissions'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { useToastStore } from '../../stores/toast'
 import { useCompactLayout } from '../../shared/composables/useCompactLayout'
+import { PERMISSION_BITS } from '../../shared/lib/permissions'
 import { serverOffset } from '../../shared/lib/clock'
 import { setLocale } from '../../i18n'
 import { lastChoice, rememberChoice } from '../lib/roundMemory'
@@ -18,6 +20,7 @@ import { categoryFixture, channelFixture, fixtureId, messageFixture, userFixture
 const [CH, OTHER_CH, LOUNGE, LOBBY, FORUM, ME] = [21, 22, 23, 24, 25, 1].map(fixtureId) as [string, string, string, string, string, string]
 const NOW = '2026-10-22T16:00:00Z'
 const last: RoundChoice = { text: 'Among Us?', when: 'in1h', needed: 4, talkId: LOUNGE }
+const UNANSWERED = 'The server didn’t answer. If your question doesn’t show up in the channel, ask again.'
 const command = { id: fixtureId(30), bot_id: '00000000-0000-0000-0000-000000000000', bot_name: '', builtin: true, created_at: NOW, description: 'Ask who’s in', disabled: false, name: 'whosin', options: [] }
 
 let w: ReturnType<typeof mount<typeof ChatArea>> | undefined
@@ -221,6 +224,81 @@ describe('the form', () => {
     expect(document.querySelector<HTMLSelectElement>('#round-talk')?.value).toBe('')
   })
 
+  it.each([['with words', 'Chess?'], ['without a word yet', '']])('keeps the day and time that were picked, %s', async (_, words) => {
+    await show()
+    await press('round-button')
+    if (words) await type('#round-text', words)
+    await press('round-when-other')
+    await type('[data-testid="round-time"]', '2026-10-25T19:30')
+    await press('round-button')
+    await press('round-button')
+    expect(el('round-when-other')?.getAttribute('aria-pressed')).toBe('true')
+    expect(el<HTMLInputElement>('round-time')?.value).toBe('2026-10-25T19:30')
+  })
+
+  it('keeps the picked day after a refusal, and through a look at another start', async () => {
+    reply = () => json({ error: { code: 'CONFLICT', message: 'you have 3 open rounds already' } }, 409)
+    await show()
+    await press('round-button')
+    await type('#round-text', 'Chess?')
+    await press('round-when-other')
+    await type('[data-testid="round-time"]', '2026-10-25T19:30')
+    await press('round-ask')
+    await press('round-button')
+    await press('round-button')
+    expect(el<HTMLInputElement>('round-time')?.value).toBe('2026-10-25T19:30')
+    await press('round-when-now')
+    expect(el('round-time')).toBeNull()
+    await press('round-when-other')
+    expect(el<HTMLInputElement>('round-time')?.value).toBe('2026-10-25T19:30')
+    await type('[data-testid="round-time"]', '2026-10-26T20:00')
+    await press('round-when-other')
+    expect(el<HTMLInputElement>('round-time')?.value).toBe('2026-10-26T20:00')
+  })
+
+  it('starts slow mode in the channel the question went to, not in the one on screen', async () => {
+    let finish: (r: Response) => void = () => undefined
+    reply = () => new Promise(resolve => { finish = resolve })
+    const chat = await show({ remembered: last })
+    const slow = [channels[0]!, { ...channels[1]!, slow_mode_seconds: 600 }]
+    const member = PERMISSION_BITS.view_channel | PERMISSION_BITS.send_messages | PERMISSION_BITS.attach_files | PERMISSION_BITS.connect
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async url => String(url).endsWith('/rounds')
+      ? reply()
+      : json({ owner: false, permissions: member, max_upload_mb: 50, role_ids: [], top_position: 0, catalog: [], channels: slow.map(c => ({ channel_id: c.id, permissions: member })) })))
+    await usePermissionsStore().load()
+    const hint = () => el('composer-limit')?.textContent ?? ''
+    const askIn = async (from: number, then: number) => {
+      chat.activeChannel = slow[from]!
+      await flushPromises()
+      await press('round-button')
+      await press('round-ask')
+      chat.activeChannel = slow[then]!
+      await flushPromises()
+      finish(json(messageFixture({ id: fixtureId(50), channel_id: slow[from]!.id }), 201))
+      await flushPromises()
+    }
+    await askIn(0, 1)
+    expect(hint()).toBe('')
+    await askIn(1, 0)
+    expect(hint()).toBe('')
+    chat.activeChannel = slow[1]!
+    await flushPromises()
+    expect(hint()).toContain('10:00')
+  })
+
+  it('tells of a lost answer elsewhere too, under the connection banner', async () => {
+    let fail: (error: Error) => void = () => undefined
+    reply = () => new Promise((_, reject) => { fail = reject })
+    await show({ remembered: last })
+    useToastStore().setConnectionDown(true)
+    await press('round-button')
+    await press('round-ask')
+    await go(OTHER_CH)
+    fail(new TypeError('offline'))
+    await flushPromises()
+    expect(useToastStore().toasts.map(toast => toast.text)).toEqual([UNANSWERED])
+  })
+
   it('tells of a refusal elsewhere when the member moved on, and leaves what they write there', async () => {
     let finish: (r: Response) => void = () => undefined
     reply = () => new Promise(resolve => { finish = resolve })
@@ -320,6 +398,15 @@ describe('like last time, from the "+" menu', () => {
     await vi.advanceTimersByTimeAsync(5000)
     expect(asked).toEqual([])
     expect(useToastStore().toasts.map(toast => toast.text)).toEqual(['Your question didn’t go out because the page was paused in the background. Ask again.'])
+  })
+
+  it('says so when no answer came, also under the connection banner', async () => {
+    reply = () => { throw new TypeError('offline') }
+    useToastStore().setConnectionDown(true)
+    await again()
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(useToastStore().toasts.map(toast => toast.text)).toEqual([UNANSWERED])
   })
 
   it('says why the server refused', async () => {

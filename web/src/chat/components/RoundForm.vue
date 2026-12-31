@@ -3,7 +3,7 @@ import type { PropType } from 'vue'
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { Minus, Plus, Volume2 } from '@lucide/vue'
 import type { Channel } from '../../types/domain'
-import { clampNeeded, customProblem, customRange, ROUND_MAX_NEEDED, ROUND_MAX_TEXT, startOf, type RoundChoice, type RoundWhen } from '../lib/rounds'
+import { clampNeeded, customProblem, customRange, ROUND_MAX_NEEDED, ROUND_MAX_TEXT, startOf, type RoundDraft, type RoundWhen } from '../lib/rounds'
 import { roundTime } from '../lib/roundText'
 import { roundNow } from '../lib/roundClock'
 import { fromLocalInputValue, toLocalInputValue } from '../lib/laterTimes'
@@ -17,7 +17,7 @@ defineProps({
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' }
 })
-const draft = defineModel<RoundChoice>('draft', { required: true })
+const draft = defineModel<RoundDraft>('draft', { required: true })
 const emit = defineEmits<{ ask: [start: Date] }>()
 
 // The labels follow the clock while the form stays open.
@@ -27,9 +27,11 @@ onMounted(() => { clock = setInterval(() => { now.value = roundNow() }, 15_000) 
 onBeforeUnmount(() => clearInterval(clock))
 
 const PRESETS = ['now', 'in1h', 'evening'] as const
-const isPreset = (when: RoundWhen): when is typeof PRESETS[number] => PRESETS.some(p => p === when)
-const custom = shallowRef(isPreset(draft.value.when) ? '' : toLocalInputValue(startOf(draft.value.when, now.value)))
-const other = shallowRef(custom.value !== '')
+// The day and time are part of the draft: closing the form must not turn them into another start.
+const other = computed(() => draft.value.custom !== null)
+const custom = computed(() => draft.value.custom ?? '')
+/** What was picked before an offered start was tried out. */
+let picked = ''
 
 function presetLabel(preset: typeof PRESETS[number]): string {
   if (preset !== 'evening') return t(`round.${preset}`)
@@ -39,13 +41,13 @@ function presetLabel(preset: typeof PRESETS[number]): string {
 }
 
 function pickPreset(preset: typeof PRESETS[number]) {
-  other.value = false
+  picked = custom.value
+  draft.value.custom = null
   draft.value.when = preset
 }
 
 function pickOther() {
-  if (!custom.value) custom.value = toLocalInputValue(startOf(draft.value.when, now.value))
-  other.value = true
+  draft.value.custom ??= picked || toLocalInputValue(startOf(draft.value.when, now.value))
 }
 
 const range = computed(() => customRange(now.value))
@@ -130,7 +132,7 @@ const step = 'flex h-9 w-9 max-md:h-11 max-md:w-11 shrink-0 items-center justify
       <input
         v-if="other"
         ref="timeField"
-        v-model="custom"
+        v-model="draft.custom"
         type="datetime-local"
         data-testid="round-time"
         :min="range.min"

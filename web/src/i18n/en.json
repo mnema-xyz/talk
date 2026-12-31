@@ -3173,6 +3173,7 @@
     "undoAsk": "Undo: don’t send the question",
     "slept": "Your question didn’t go out because the page was paused in the background. Ask again.",
     "askFailed": "Your question didn’t go out. Try again.",
+    "unanswered": "The server didn’t answer. If your question doesn’t show up in the channel, ask again.",
     "failed": "That didn’t work. Try again.",
     "problem": {
       "text": "Say what the plan is.",
@@ -3226,8 +3227,8 @@
     "callOffTitle": "Call it off?",
     "callOffFinal": "This can’t be undone.",
     "told": {
-      "one": "{names} is in and will be told.",
-      "other": "{names} are in and will be told."
+      "one": "{names} is in. People who are in are normally told.",
+      "other": "{names} are in. People who are in are normally told."
     },
     "nobodyTold": "Nobody is in yet.",
     "deleteEnds": "That calls it off.",

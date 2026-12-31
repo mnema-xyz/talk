@@ -55,6 +55,16 @@ describe('the round of a message', () => {
     expect(chat.messages[0]?.round?.in).toEqual([MAX, ANNA])
   })
 
+  it('leaves the emptied message when who asked was erased, and the round with them', async () => {
+    const chat = useChatStore()
+    chat.messages = [{ ...card(5, round(BEN)), content: 'Among Us?' }]
+    answer = url => (url.includes('around=') ? json([messageFixture({ id: fixtureId(5), channel_id: CH, content: '' })]) : json({ error: { code: 'NOT_FOUND', message: 'round not found' } }, 404))
+    await expect(chat.answerRound(CH, fixtureId(5), true)).rejects.toThrow()
+    await flushPromises()
+    expect(chat.messages[0]).not.toHaveProperty('round')
+    expect(chat.messages[0]?.content).toBe('')
+  })
+
   it('takes the answer when only another card was told of', async () => {
     const chat = useChatStore()
     chat.messages = [card(5, round()), card(6, round())]

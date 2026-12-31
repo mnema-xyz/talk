@@ -56,8 +56,10 @@ func (Command) Definition() slash.Definition {
 }
 
 // Available: everyone who may send in the channel may ask, while
-// messages.rounds is on.
-func (Command) Available(*perm.Snapshot, perm.Subject, uuid.UUID) bool { return core.RoundsOn() }
+// messages.rounds is on. A conversation and its call take no round.
+func (Command) Available(snap *perm.Snapshot, _ perm.Subject, channel uuid.UUID) bool {
+	return core.RoundsOn() && !snap.IsPrivate(channel)
+}
 
 // Run asks the round. Create checks the place, the limits and the Talk.
 func (c Command) Run(ctx context.Context, call slash.Call) (slash.Result, error) {

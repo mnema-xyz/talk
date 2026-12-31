@@ -207,7 +207,7 @@ describe('the card of who asked', () => {
     const { w } = show({ in: [BEN, ANNA] }, mine)
     confirmMock.mockResolvedValueOnce(false)
     await press(w, 'round-call-off')
-    expect(confirmMock).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Runde absagen?', body: 'Ben und Anna haben zugesagt und bekommen Bescheid. Das lässt sich nicht rückgängig machen.' }))
+    expect(confirmMock).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Runde absagen?', body: 'Ben und Anna haben zugesagt. Wer zugesagt hat, bekommt normalerweise Bescheid. Das lässt sich nicht rückgängig machen.' }))
     expect(requests).toEqual([])
     await press(w, 'round-call-off')
     expect(requests.map(r => r.url)).toEqual([`/api/channels/${CH}/messages/${MSG}/round/cancel`])

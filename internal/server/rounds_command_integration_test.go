@@ -87,6 +87,9 @@ func TestWhosinIsListedOnlyWhileRoundsAreServed(t *testing.T) {
 	if !offersWhosin(t, f.alice, f.ch) {
 		t.Error("open, and the menu lacks /whosin")
 	}
+	if offersWhosin(t, f.alice, f.alice.mustDM(t, f.bob).ID) {
+		t.Error("a conversation takes no round, and its menu lists /whosin")
+	}
 	core.SetRoundsForTests(false)
 	if offersWhosin(t, f.alice, f.ch) {
 		t.Error("shut, and the menu lists /whosin")

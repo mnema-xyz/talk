@@ -8,7 +8,7 @@ import { ArrowUp, ChartNoAxesColumn, ChevronDown, CalendarClock, Mic, Paperclip,
 import { useChatStore } from '../../stores/chat'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { usePermissionsStore } from '../../stores/permissions'
-import type { ComposerHint } from '../composables/useComposerLimits'
+import type { ComposerHint, SlowRule } from '../composables/useComposerLimits'
 import { openLater } from '../lib/laterDialog'
 import { t } from '../../i18n'
 import ContextMenu from '../../shared/components/ContextMenu.vue'
@@ -56,7 +56,7 @@ const props = defineProps({
   // What limits writing right now (slow mode wait, message length); null when nothing does.
   limit: { type: Object as PropType<ComposerHint | null>, default: null }
 })
-const emit = defineEmits<{ 'update:modelValue': [text: string]; send: []; 'cancel-reply': []; 'arrow-up': [event: KeyboardEvent]; posted: []; refused: [error: unknown] }>()
+const emit = defineEmits<{ 'update:modelValue': [text: string]; send: []; 'cancel-reply': []; 'arrow-up': [event: KeyboardEvent]; posted: [channelId?: string, slow?: SlowRule]; refused: [error: unknown] }>()
 
 const chatStore = useChatStore()
 const features = useServerFeaturesStore()
@@ -87,7 +87,7 @@ function onVoiceSent() {
   if (chatStore.hasMoreAfter) void chatStore.jumpToLatest()
 }
 const pollOpen = ref(false)
-const rounds = useRoundAsk({ channel: () => chatStore.activeChannel, canSend: () => props.canSend, onAsked: () => emit('posted') })
+const rounds = useRoundAsk({ channel: () => chatStore.activeChannel, canSend: () => props.canSend, onAsked: (id, slow) => emit('posted', id, slow) })
 const slash = useSlashCommands(text, () => chatStore.activeChannel?.id, command => { if (command.name === 'whosin') rounds.openForm(); else pollOpen.value = true })
 // "Send later" sits in a small menu next to the send button.
 const laterButton = ref<HTMLElement | null>(null)
@@ -161,7 +161,7 @@ function handleKeyDown(e: KeyboardEvent) {
       @cancel="slash.cancel(); textAreaEl?.focus()"
     />
     <VoiceProblem v-if="voice.problem.value" :problem="voice.problem.value" @close="voice.dismiss" />
-    <RoundWaiting v-if="rounds.offered.value" :choice="rounds.waiting.value?.choice ?? null" @undo="rounds.undoAsk" />
+    <RoundWaiting v-if="rounds.offered.value" :choice="rounds.waiting.value" @undo="rounds.undoAsk" />
     <ReplyComposerBar v-if="replyingTo" :target="replyingTo" @cancel="emit('cancel-reply')" />
     <AttachmentTray :items="tray.items.value" @remove="tray.remove" @retry="tray.retry" @view="tray.view" />
     <ComposerVoice

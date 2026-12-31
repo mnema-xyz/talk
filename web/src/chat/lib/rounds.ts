@@ -26,6 +26,13 @@ export interface RoundChoice {
   talkId: string | null
 }
 
+/** What the form holds: the choice, and the day and time picked with "Other time" (null while one of the offered starts is chosen). */
+export interface RoundDraft extends RoundChoice {
+  custom: string | null
+}
+
+export const isPreset = (when: RoundWhen) => when === 'now' || when === 'in1h' || when === 'evening'
+
 export function defaultChoice(): RoundChoice {
   return { text: '', when: 'now', needed: ROUND_DEFAULT_NEEDED, talkId: null }
 }
@@ -62,6 +69,11 @@ export function startOf(when: RoundWhen, now: Date): Date {
   if (when === 'now') return new Date(now)
   if (when === 'in1h') return new Date(now.getTime() + HOUR)
   return nextAt(when === 'evening' ? EVENING : when, now)
+}
+
+/** The form for a choice; a clock time from last time comes back as its next turn. */
+export function draftOf(choice: RoundChoice, now: Date): RoundDraft {
+  return { ...choice, custom: isPreset(choice.when) ? null : toLocalInputValue(startOf(choice.when, now)) }
 }
 
 export type StartProblem = 'time' | 'skipped' | null

@@ -3173,6 +3173,7 @@
     "undoAsk": "Rückgängig: Die Frage geht nicht raus",
     "slept": "Deine Frage ging nicht raus, weil die Seite im Hintergrund angehalten wurde. Frag noch einmal.",
     "askFailed": "Deine Frage ging nicht raus. Versuche es noch einmal.",
+    "unanswered": "Der Server hat nicht geantwortet. Wenn deine Frage nicht im Kanal erscheint, frag noch einmal.",
     "failed": "Das hat nicht geklappt. Versuche es noch einmal.",
     "problem": {
       "text": "Schreib, was ihr vorhabt.",
@@ -3226,8 +3227,8 @@
     "callOffTitle": "Runde absagen?",
     "callOffFinal": "Das lässt sich nicht rückgängig machen.",
     "told": {
-      "one": "{names} hat zugesagt und bekommt Bescheid.",
-      "other": "{names} haben zugesagt und bekommen Bescheid."
+      "one": "{names} hat zugesagt. Wer zugesagt hat, bekommt normalerweise Bescheid.",
+      "other": "{names} haben zugesagt. Wer zugesagt hat, bekommt normalerweise Bescheid."
     },
     "nobodyTold": "Bisher hat niemand zugesagt.",
     "deleteEnds": "Damit ist die Runde abgesagt.",

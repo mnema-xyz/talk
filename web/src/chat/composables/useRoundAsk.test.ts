@@ -74,7 +74,7 @@ it('names the Talk whose chat it is asked in, the first time', () => {
   channel.value = talk
   ask = scope.run(() => useRoundAsk({ channel: () => channel.value, canSend: () => true, onAsked }))!
   ask.openForm()
-  expect(ask.draft).toEqual({ text: '', when: 'now', needed: 3, talkId: TALK })
+  expect(ask.draft).toEqual({ text: '', when: 'now', needed: 3, talkId: TALK, custom: null })
 })
 
 it('leaves out a Talk the member can no longer join', async () => {

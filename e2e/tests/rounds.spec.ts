@@ -90,7 +90,7 @@ test('who is in is asked, answered, dropped out of, gone ahead with, called off 
     await owner.getByRole('menuitem', { name: 'Nachricht löschen' }).click()
     const confirm = owner.getByRole('alertdialog')
     await expect(confirm).toContainText('Damit ist die Runde abgesagt.')
-    await expect(confirm).toContainText('bekommt Bescheid')
+    await expect(confirm).toContainText('bekommt normalerweise Bescheid')
     await confirm.getByRole('button', { name: 'Trotzdem löschen' }).click()
     await expect(cardOf(member, 'Schach?')).toHaveCount(0)
 

@@ -51,7 +51,10 @@ export function reloadRound(cx: Cx, channelId: string, messageId: string): Promi
   return request(cx, messageId, async () => {
     const query = new URLSearchParams({ around: messageId, limit: '1' })
     const page = await api(`/api/channels/${channelId}/messages?${query}`, { decode: decodeMessages, signal: AbortSignal.timeout(REQUEST_MS) })
-    return page.find(m => m.id === messageId)?.round
+    const message = page.find(m => m.id === messageId)
+    // Who asked was erased, and the round with them: what is left is their emptied message.
+    if (message && !message.round) applyToMessage(cx, messageId, m => { delete m.round; Object.assign(m, message) })
+    return message?.round
   })
 }
 

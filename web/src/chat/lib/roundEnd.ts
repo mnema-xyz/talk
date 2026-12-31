@@ -2,6 +2,7 @@
 // and deleting its message, which the server treats as calling it off.
 import type { Message } from '../../types/domain'
 import { useAuthStore } from '../../stores/auth'
+import { useBlocksStore } from '../../stores/blocks'
 import { useChatStore } from '../../stores/chat'
 import { useToastStore } from '../../stores/toast'
 import { caughtErrorMessage } from '../../shared/lib/api'
@@ -21,16 +22,21 @@ export function openRound(msg: Message) {
   return view.takesAnswers ? { round: msg.round, view } : null
 }
 
-/** Who said yes and hears of the end. Empty when the server tells nobody any more. */
-function whoIsTold(msg: Message): string {
+/**
+ * Who else said yes, and that they are normally told. Empty when the server tells nobody any more, or nobody can be named.
+ * Left out is who this page knows is not told: an account that is gone from the member list, and who the member who asked
+ * has blocked. Whether somebody blocked them, or can no longer see the channel, is not known here: hence "normally".
+ */
+function whoSaidYes(msg: Message): string {
   const open = openRound(msg)
   if (!open?.view.tellsOnEnd) return ''
+  if (!open.round.in.length) return t('round.nobodyTold')
   const me = useAuthStore().user?.id
-  const others = open.round.in.filter(id => id !== me)
-  if (!others.length) return t('round.nobodyTold')
   const members = useChatStore().members
-  const names = others.map(id => members.find(m => m.id === id)).map(m => (m ? shownName(m) : t('poll.someone')))
-  return t('round.told', { count: others.length, names: nameList(names, MAX_NAMES) })
+  // Only a block between them and who asked counts; one of a moderator who deletes does not.
+  const blocked = (id: string) => msg.user_id === me && useBlocksStore().isBlocked(id)
+  const others = open.round.in.flatMap(id => members.find(m => m.id === id && id !== me && !blocked(id)) ?? [])
+  return others.length ? t('round.told', { count: others.length, names: nameList(others.map(shownName), MAX_NAMES) }) : ''
 }
 
 const sentences = (...parts: string[]) => parts.filter(Boolean).join(' ')
@@ -46,7 +52,7 @@ async function callOff(msg: Message) {
 /** Asks, then calls the round off. */
 export async function confirmCallOff(msg: Message): Promise<void> {
   const ok = await confirm({
-    title: t('round.callOffTitle'), body: sentences(whoIsTold(msg), t('round.callOffFinal')),
+    title: t('round.callOffTitle'), body: sentences(whoSaidYes(msg), t('round.callOffFinal')),
     confirmLabel: t('round.callOff'), cancelLabel: t('round.keep'), danger: true
   })
   if (ok) await callOff(msg)
@@ -56,7 +62,7 @@ export async function confirmCallOff(msg: Message): Promise<void> {
 export function confirmDeleteRound(msg: Message): Promise<boolean> {
   const mine = msg.user_id === useAuthStore().user?.id
   return confirm({
-    title: t('chat.deleteTitle'), body: sentences(t('round.deleteEnds'), whoIsTold(msg)),
+    title: t('chat.deleteTitle'), body: sentences(t('round.deleteEnds'), whoSaidYes(msg)),
     confirmLabel: t(mine ? 'round.deleteAnyway' : 'common.delete'), cancelLabel: t('round.keep'), danger: true,
     ...(mine ? { note: t('round.deleteNote'), alternative: { label: t('round.callOff'), run: () => { void callOff(msg) } } } : {})
   })
