@@ -44,13 +44,18 @@ func Run(args []string, getenv func(string) string, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "TRANSCRIBE_TOKEN must have at least %d characters (openssl rand -hex 32)\n", minToken)
 		return 1
 	}
-	ln, err := net.Listen("tcp", listenAddr)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	return listen(ctx, listenAddr, token, log, stderr)
+}
+
+// listen serves on addr until ctx ends.
+func listen(ctx context.Context, addr, token string, log *slog.Logger, stderr io.Writer) int {
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		fmt.Fprintln(stderr, "cannot listen:", err)
 		return 1
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
 	threads := strconv.Itoa(min(maxThreads, runtime.GOMAXPROCS(0)))
 	s := newServer(token, []string{recognizer, modelDir, threads}, log)
 	log.Info("ready", "addr", ln.Addr().String(), "threads", threads)

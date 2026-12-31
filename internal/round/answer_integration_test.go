@@ -327,3 +327,36 @@ func TestTheExportHoldsOnesOwnRoundsAndAnswers(t *testing.T) {
 		}
 	}
 }
+
+// An erasure of who asked holds their row while it takes their rounds, and a
+// round that is being answered holds its own: whoever cannot get the one or the
+// other in time changes nothing.
+func TestAnAnswerThatCannotGetTheRoundInTimeChangesNothing(t *testing.T) {
+	f := newFixture(t)
+	msg := f.ask(f.asker, f.text, 2)
+	member := f.member("late")
+	for name, held := range map[string]string{
+		"who asked": `SELECT 1 FROM users WHERE id = (SELECT created_by FROM rounds) FOR UPDATE`,
+		"the round": `SELECT 1 FROM rounds FOR UPDATE`,
+	} {
+		holder, err := f.p.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := holder.Exec(t.Context(), held); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+		_, err = f.service().Answer(ctx, member, f.text, msg, true)
+		cancel()
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("%s is held: %v", name, err)
+		}
+		if err := holder.Rollback(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := f.count(`SELECT COUNT(*) FROM round_answers`); n != 0 {
+		t.Errorf("%d answers stored", n)
+	}
+}

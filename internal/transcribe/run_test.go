@@ -3,6 +3,7 @@ package transcribe
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,28 @@ func TestTheProgramRefusesAWeakTokenAndUnknownWords(t *testing.T) {
 	}
 	if code := Run([]string{"help"}, env, out); code != 2 {
 		t.Fatal(code)
+	}
+}
+
+func TestTheProgramSaysWhereItListensAndEndsWhenAsked(t *testing.T) {
+	stopped, stop := context.WithCancel(t.Context())
+	stop()
+	out := &bytes.Buffer{}
+	log := slog.New(slog.NewTextHandler(out, nil))
+	if code := listen(stopped, "127.0.0.1:0", testToken, log, out); code != 0 || !strings.Contains(out.String(), "msg=ready addr=127.0.0.1:") {
+		t.Fatalf("%d %s", code, out)
+	}
+}
+
+func TestTheProgramSaysThatItsAddressIsTaken(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	out := &bytes.Buffer{}
+	if code := listen(t.Context(), ln.Addr().String(), testToken, slog.New(slog.NewTextHandler(out, nil)), out); code != 1 || !strings.Contains(out.String(), "cannot listen") {
+		t.Fatalf("%d %s", code, out)
 	}
 }
 
