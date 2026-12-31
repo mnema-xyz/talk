@@ -64,8 +64,8 @@ watch(() => canBell.value || showJoinNotice.value, needed => {
 
 <template>
   <div class="shrink-0 z-10 flex flex-col bg-mnema-canvas">
-    <header class="@container h-12 px-4 max-md:pl-1 max-md:pr-2 border-b border-mnema-hairline flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
+    <header class="narrow-header @container min-h-12 px-4 max-md:pl-1 max-md:pr-2 border-b border-mnema-hairline flex items-center justify-between gap-3">
+      <div class="flex flex-1 items-center gap-3 min-w-0">
         <NavDrawerButton />
         <div
           v-if="!narrow"

@@ -17,6 +17,11 @@ describe('OS notification text', () => {
     expect(body).toBe('Look at this Spoiler :blob: quoted')
   })
 
+  it('says that a question is a "Who\'s in?", as its own push does', () => {
+    const round = { state: 'open', start_time: '2026-10-22T19:00:00Z', closes_at: '2026-10-22T21:00:00Z', needed: 3, in: [] }
+    expect(buildNotificationBody(messageFixture({ content: 'Among Us?', round } as never))).toBe('Who’s in? “Among Us?”')
+  })
+
   it('is cut to 140 characters', () => {
     expect(Array.from(buildNotificationBody(messageFixture({ content: 'x'.repeat(300) }))).length).toBe(140)
   })

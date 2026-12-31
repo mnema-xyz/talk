@@ -3,7 +3,7 @@ export const focusRing = 'focus-visible:outline-hidden focus-visible:ring-2 focu
 
 export function headerButton(active: boolean) {
   return [
-    'press relative w-8 h-8 max-md:w-11 max-md:h-11 flex items-center justify-center rounded-md border motion-reduce:transition-none',
+    'keeps-size press relative w-8 h-8 max-md:w-11 max-md:h-11 flex items-center justify-center rounded-md border motion-reduce:transition-none',
     focusRing,
     active
       ? 'border-mnema-accent/40 bg-mnema-accent-subtle text-mnema-accent'

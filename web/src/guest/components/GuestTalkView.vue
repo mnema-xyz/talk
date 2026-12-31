@@ -76,7 +76,7 @@ const isListenOnly = computed(() => props.canSpeak && props.micState !== 'grante
           aria-hidden="true"
           class="w-7 h-7 rounded-lg bg-mnema-band text-mnema-mint flex items-center justify-center font-bold text-xs shrink-0"
         >{{ communityInitial }}</span>
-        <span class="font-semibold text-[0.9375rem] text-mnema-text truncate">{{ communityLabel }}</span>
+        <span v-full-text class="font-semibold text-[0.9375rem] text-mnema-text truncate">{{ communityLabel }}</span>
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto px-2 py-2">
@@ -110,7 +110,7 @@ const isListenOnly = computed(() => props.canSpeak && props.micState !== 'grante
           <Volume2 class="w-4 h-4" />
         </span>
         <Volume2 class="md:hidden w-5 h-5 text-mnema-accent shrink-0" aria-hidden="true" />
-        <h1 class="text-[1.0625rem] md:text-base font-semibold text-mnema-text truncate min-w-0">
+        <h1 v-full-text class="text-[1.0625rem] md:text-base font-semibold text-mnema-text truncate min-w-0">
           {{ me.place.name }}
         </h1>
         <span

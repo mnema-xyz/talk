@@ -132,8 +132,8 @@ function openNotificationMenu(e: MouseEvent) {
   <header
     ref="headerEl"
     :class="[
-      '@container px-4 max-md:pl-1 max-md:pr-2 border-b border-mnema-hairline bg-mnema-canvas flex items-center justify-between gap-3 shrink-0 z-10',
-      panel ? 'h-10' : 'h-12'
+      'narrow-header @container px-4 max-md:pl-1 max-md:pr-2 border-b border-mnema-hairline bg-mnema-canvas flex items-center justify-between gap-3 shrink-0 z-10',
+      panel ? 'min-h-10' : 'min-h-12'
     ]"
   >
     <!-- Left: Channel name & topic -->
@@ -275,15 +275,16 @@ function openNotificationMenu(e: MouseEvent) {
 
   <!-- Notification opt-in: shown until answered or dismissed, and again while push
        is off on a device that allows notifications. A short
-       window keeps it to one line, its title, so the messages keep their room. -->
+       window keeps it to one line, its title, so the messages keep their room,
+       and where even that does not fit it scrolls: the composer stays on screen. -->
   <div
     v-if="showNotifHint"
-    class="px-4 py-2 border-b border-mnema-hairline bg-mnema-raised flex flex-wrap items-center gap-3 text-sm shrink-0"
+    class="px-4 py-2 border-b border-mnema-hairline bg-mnema-raised flex flex-wrap items-center gap-3 text-sm min-h-0 overflow-y-auto"
     role="region"
     :aria-label="$t('notifications.hintTitle')"
   >
     <Bell class="w-4 h-4 text-mnema-accent shrink-0" />
-    <p class="min-w-0 flex-1 basis-40 text-mnema-muted [@media(max-height:40rem)]:basis-0">
+    <p class="min-w-0 flex-1 basis-40 wrap-break-word hyphens-auto text-mnema-muted [@media(max-height:40rem)]:basis-0">
       <span class="font-medium text-mnema-text">{{ $t('notifications.hintTitle') }}</span>{{ ' ' }}
       <span class="ml-1 [@media(max-height:40rem)]:hidden">{{ $t(notifHintBody) }}</span>
     </p>

@@ -10,8 +10,7 @@ import { useVoicePlayer } from '../composables/useVoicePlayer'
 import { formatClock } from '../lib/clock'
 import type { MediaAttachment } from '../../types/domain'
 import { spokenLength, type VoiceFile } from '../lib/voiceMessage'
-
-const STEP_SECONDS = 5
+import VoiceSeekBar from './VoiceSeekBar.vue'
 
 const props = defineProps({
   attachment: { type: Object as PropType<Pick<MediaAttachment, 'url' | 'is_deleted'>>, required: true },
@@ -30,7 +29,6 @@ watch(() => props.attachment.is_deleted, deleted => { if (deleted) release() })
 const gone = computed(() => props.attachment.is_deleted || status.value === 'gone')
 const busy = computed(() => status.value === 'loading')
 const running = computed(() => status.value === 'playing' || status.value === 'loading')
-const played = computed(() => Math.round(position.value / duration.value * props.voice.bars.length))
 // The length at rest, the place once it was started or jumped into.
 const clock = computed(() => formatClock(status.value === 'playing' || position.value > 0 ? position.value : duration.value))
 const length = (seconds: number) => spokenLength(seconds, say)
@@ -41,26 +39,6 @@ const rate = computed(() => new Intl.NumberFormat(language.value).format(speed.v
 // again" goes): the message keeps it.
 const root = ref<HTMLElement | null>(null)
 useKeepFocus(root, () => `${gone.value}|${status.value === 'failed'}`)
-
-function onKey(e: KeyboardEvent) {
-  if (e.altKey || e.ctrlKey || e.metaKey) return
-  const to: Record<string, number> = {
-    ArrowLeft: position.value - STEP_SECONDS,
-    ArrowDown: position.value - STEP_SECONDS,
-    ArrowRight: position.value + STEP_SECONDS,
-    ArrowUp: position.value + STEP_SECONDS,
-    PageDown: position.value - STEP_SECONDS,
-    PageUp: position.value + STEP_SECONDS,
-    Home: 0,
-    End: duration.value
-  }
-  const next = to[e.key]
-  if (next === undefined) return
-  e.preventDefault()
-  seek(next)
-}
-
-const onInput = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
 </script>
 
 <template>
@@ -86,30 +64,16 @@ const onInput = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
         <Pause v-else-if="running" class="h-5 w-5" aria-hidden="true" />
         <Play v-else class="h-5 w-5" aria-hidden="true" />
       </button>
-      <div class="relative min-w-0 flex-1 rounded-sm has-focus-visible:ring-2 has-focus-visible:ring-mnema-accent @max-[17rem]:-order-1 @max-[17rem]:basis-full">
-        <div class="flex h-8 items-center justify-between overflow-hidden" aria-hidden="true">
-          <span
-            v-for="(height, i) in voice.bars"
-            :key="i"
-            :class="['w-[3px] shrink-0 rounded-sm', i < played ? 'bg-mnema-accent' : 'bg-mnema-tertiary/70']"
-            :style="{ height: `${height}px` }"
-            :data-played="i < played || undefined"
-          />
-        </div>
-        <!-- The one slider: unseen, over the bars. Its thumb is a hair wide, so a tap lands where it was made. -->
-        <input
-          type="range"
-          min="0"
-          :max="duration"
-          step="any"
-          :value="position"
-          class="absolute inset-0 m-0 h-full! w-full touch-pan-y opacity-0 [&::-moz-range-thumb]:w-px! [&::-webkit-slider-thumb]:w-px!"
-          :aria-label="$t('voiceMessage.position')"
-          :aria-valuetext="spoken"
-          @input="onInput"
-          @keydown="onKey"
-        >
-      </div>
+      <VoiceSeekBar
+        class="min-w-0 flex-1 @max-[17rem]:-order-1 @max-[17rem]:basis-full"
+        rest-class="bg-mnema-tertiary/70"
+        :bars="voice.bars"
+        :position="position"
+        :duration="duration"
+        :label="$t('voiceMessage.position')"
+        :spoken="spoken"
+        @seek="seek"
+      />
       <span class="font-mono text-[0.8125rem] tabular-nums text-mnema-muted" data-voice-time>{{ clock }}</span>
       <button
         type="button"

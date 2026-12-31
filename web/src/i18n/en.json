@@ -103,6 +103,7 @@
     "pause": "Pause the recording",
     "position": "Position in the recording",
     "notSent": "Not sent yet.",
+    "mayHaveArrived": "This recording may have arrived already. Check whether it is there before you send it again.",
     "sending": "Sending…",
     "playFailed": "Couldn’t play the recording.",
     "endsSoon": {
@@ -3159,6 +3160,7 @@
   },
   "round": {
     "title": "Who’s in?",
+    "quoted": "Who’s in? “{text}”",
     "plan": "What’s the plan?",
     "planPlaceholder": "For example: Among Us?",
     "when": "When?",

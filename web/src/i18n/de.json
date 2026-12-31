@@ -103,6 +103,7 @@
     "pause": "Aufnahme anhalten",
     "position": "Stelle in der Aufnahme",
     "notSent": "Noch nicht gesendet.",
+    "mayHaveArrived": "Diese Aufnahme ist vielleicht schon angekommen. Schau nach, ob sie da ist, bevor du sie noch einmal sendest.",
     "sending": "Wird gesendet …",
     "playFailed": "Die Aufnahme konnte nicht abgespielt werden.",
     "endsSoon": {
@@ -3159,6 +3160,7 @@
   },
   "round": {
     "title": "Wer ist dabei?",
+    "quoted": "Wer ist dabei? „{text}“",
     "plan": "Was habt ihr vor?",
     "planPlaceholder": "Zum Beispiel: Among Us?",
     "when": "Wann?",

@@ -7,22 +7,27 @@ import type { SysnoticeNotice } from '../../types/rest'
 import { useChatStore } from '../../stores/chat'
 import { useSystemNoticesStore } from '../../stores/systemNotices'
 import { noticeText } from '../lib/systemNotice'
-import { locale } from '../../i18n'
+import { useToastStore } from '../../stores/toast'
+import { locale, t } from '../../i18n'
 import BaseDialog from '../../shared/components/BaseDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
 const notices = useSystemNoticesStore()
 const chat = useChatStore()
+const toasts = useToastStore()
 watch(() => notices.unread, unread => { if (unread > 0) void notices.markRead() }, { immediate: true })
 
 // Beside such a notice: who alone can have done it, and that it is about two numbers, not about what somebody wrote.
 const hasLooks = computed(() => notices.items.some(notice => notice.kind === 'activity_viewed'))
 
-/** The card a notice is about, while its message is there. */
-function open(notice: SysnoticeNotice) {
-  if (!notice.channel_id || !notice.message_id) return
+/** The card a notice is about, while its message is there: asked again, as it may have gone since the list was read. */
+async function open(notice: SysnoticeNotice) {
+  await notices.load()
+  // Not in the newest list any more (or it could not be read): what was shown counts.
+  const now = notices.items.find(item => item.id === notice.id) ?? notice
+  if (!now.channel_id || !now.message_id) return toasts.info(t('chat.messageNotFound'))
   emit('close')
-  chat.goToMessage({ id: notice.message_id, channel_id: notice.channel_id })
+  chat.goToMessage({ id: now.message_id, channel_id: now.channel_id })
 }
 
 const at = (time: string) => new Date(time).toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' })

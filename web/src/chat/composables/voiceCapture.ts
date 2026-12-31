@@ -1,11 +1,13 @@
 // The one running recording of this page. Whatever ends it (the button, the
 // clock, a hidden page, a Talk, another conversation, a microphone that goes
 // away) lets go of the microphone at once and keeps what was recorded; only
-// "delete" and signing out throw it away. Nothing leaves the device here.
+// "delete", signing out and another account in this browser throw it away.
+// Nothing leaves the device here.
 import { computed, shallowRef, triggerRef, watch } from 'vue'
 import { onVisibilityChange, pageHidden } from '../../shared/lib/pageVisibility'
 import { newNonce } from '../../stores/chat/messagePost'
 import { useVoiceStore } from '../../stores/voice'
+import { onDraftSessionEnd } from '../lib/drafts'
 import {
   RECORDING_BITS_PER_SECOND, RECORDING_LIMIT_MS, RECORDING_SLICE_MS, RECORDING_TYPE, recordingEnd, recordingProblem, type RecordingProblem
 } from '../lib/voiceRecording'
@@ -132,6 +134,9 @@ export function clearRecordings() {
   for (const c of [...ending]) discard(c)
   for (const slot of [...recordings.keys()]) dropRecording(slot)
 }
+
+// Signed out in another tab, or another account signed in there: the cookie is no longer the one it was recorded under.
+onDraftSessionEnd(clearRecordings)
 
 /** Reactive: a recording runs or waits to be sent; both are lost with the page. */
 export function anyRecordingHeld(): boolean {

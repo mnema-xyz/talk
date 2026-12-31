@@ -8,6 +8,7 @@
 @import './styles/calls.css';
 @import './styles/motion.css';
 @import './styles/feedback.css';
+@import './styles/narrowHeader.css';
 
 /* Dark is a class on an ancestor (the emoji picker element carries it), as in Tailwind 3. */
 @custom-variant dark (&:is(.dark *));

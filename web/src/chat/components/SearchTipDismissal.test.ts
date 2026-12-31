@@ -69,5 +69,9 @@ describe('SearchResultItem markers', () => {
     const poll = { question: 'q', options: [], multiple: false, anonymous: false, ends_at: '2026-01-01T00:00:00Z', ended: false, total_votes: 0 }
     const withPoll = mount(SearchResultItem, { ...mountOpts, props: { ...props, msg: messageFixture({ poll } as never) } })
     expect(withPoll.find('[data-search-marker="poll"]').text()).toBe('Poll')
+
+    const round = { state: 'open', start_time: '2026-10-22T19:00:00Z', closes_at: '2026-10-22T21:00:00Z', needed: 3, in: [] }
+    const withRound = mount(SearchResultItem, { ...mountOpts, props: { ...props, msg: messageFixture({ round } as never) } })
+    expect(withRound.find('[data-search-marker="round"]').text()).toBe('Who’s in?')
   })
 })

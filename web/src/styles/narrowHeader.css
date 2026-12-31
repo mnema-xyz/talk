@@ -1,0 +1,44 @@
+/* A page header that holds fewer than 16 text sizes across: a phone with large text. Buttons that grow with the text
+ * cannot stand beside a name there, so the name gets the first line and the buttons the next, at their size at 100 %.
+ * Unlayered on purpose: it has to outrank the size utilities on the buttons. */
+.narrow-header {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+@container (max-width: 16rem) {
+  .narrow-header > :first-child {
+    flex-basis: 100%;
+  }
+
+  .narrow-header > :first-child * {
+    line-height: 1.25;
+  }
+
+  .narrow-header > :last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: 100%;
+  }
+
+  .narrow-header :is(.btn-icon, .keeps-size) {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .narrow-header :is(.btn-icon, .keeps-size) > svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* A short screen keeps the messages their room: the name stays, the line under it does not. */
+@media (max-height: 40rem) {
+  @container (max-width: 16rem) {
+    .narrow-header :is([data-testid='channel-topic'], p) {
+      display: none;
+    }
+  }
+}

@@ -327,7 +327,7 @@ const panelClass = 'p-1.5 rounded-xl bg-mnema-elevated border border-mnema-borde
         tabindex="-1"
         :data-menu-sheet="sheet ? '' : undefined"
         :style="sheet ? undefined : { left: `${posX}px`, top: `${posY}px`, minWidth: `${minWidth}px`, transformOrigin: origin || undefined }"
-        :class="['fixed z-50 focus:outline-hidden select-none pop-in', panelClass, sheet ? 'origin-bottom inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-b-none pb-[max(0.5rem,env(safe-area-inset-bottom))]' : '']"
+        :class="['fixed z-50 focus:outline-hidden select-none pop-in', panelClass, sheet ? 'origin-bottom inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-b-none pb-[max(0.5rem,env(safe-area-inset-bottom))]' : 'w-max max-w-[calc(100vw-1rem)]']"
         @keydown="handleKeydown"
       >
         <slot name="header"></slot>

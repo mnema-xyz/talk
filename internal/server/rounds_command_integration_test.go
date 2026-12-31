@@ -5,6 +5,7 @@ package server
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,6 +80,22 @@ func TestWhosinAsksLikeTheForm(t *testing.T) {
 		if got := runWhosin(f.bob, f.ch, options); got.status != http.StatusBadRequest && got.status != http.StatusNotFound {
 			t.Errorf("%s: %d %s", what, got.status, got.body)
 		}
+	}
+}
+
+// A page from before rounds reads every 409 of a command as "the bot is not connected".
+func TestWhosinDoesNotAnswerItsLimitsLikeABotThatIsAway(t *testing.T) {
+	f := newRoundFixture(t, false)
+	for _, what := range []string{"one", "two", "three"} {
+		wantStatus(t, what, runWhosin(f.alice, f.ch, map[string]any{"text": what, "start": "3h"}), http.StatusOK)
+	}
+	// Past the ten minutes, so that the three open ones are what holds.
+	if _, err := f.a.db.Exec(t.Context(), `UPDATE rounds SET created_at = created_at - INTERVAL '1 hour'`); err != nil {
+		t.Fatal(err)
+	}
+	got := runWhosin(f.alice, f.ch, map[string]any{"text": "four"})
+	if got.status != http.StatusBadRequest || !strings.Contains(string(got.body), "you have 3 open rounds already") {
+		t.Errorf("a fourth open round: %d %s", got.status, got.body)
 	}
 }
 

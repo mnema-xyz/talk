@@ -301,6 +301,17 @@ describe('GuestChatView, GuestForumView, GuestTalkView, GuestMessageRow, GuestMe
     expect(forum.emitted('send')).toHaveLength(1)
   })
 
+  it('lets every heading that can be cut be read in full', () => {
+    const chat = { messages: [], canWrite: false, canReact: false, hasMore: false, loadingOlder: false, sending: false, replyTo: null, errorMsg: '', liveStatus: 'live' }
+    const forum = track(mount(GuestForumView, { props: { ...chat, me: FORUM_ME, locked: false } as never, global: globalOpts }))
+    const text = track(mount(GuestChatView, { props: { ...chat, me: FORUM_ME, typingList: [] } as never, global: globalOpts }))
+    const talk = track(mount(GuestTalkView, {
+      props: { ...chat, me: TALK_ME, communityName: 'Lantern Fox', participants: [], elapsedLabel: '', micState: 'ready', muted: false, deafened: false, canSpeak: true, voiceNotice: '', soundBlocked: false, seated: true, seatLoss: null, locked: false, typingList: [] } as never,
+      global: globalOpts
+    }))
+    for (const view of [forum, text, talk]) expect(view.get('h1').attributes()).toHaveProperty('data-full-text')
+  })
+
   it('wires all user actions in GuestTalkView on desktop and mobile', async () => {
     const mOwn = makeMsg('m-own', true)
     const talk = track(mount(GuestTalkView, {
