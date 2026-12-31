@@ -33916,7 +33916,7 @@
                 }
               }
             },
-            "description": "NOT_FOUND: no such round, channel or Talk, or it is hidden from the caller."
+            "description": "NOT_FOUND: no such channel or Talk, or it is hidden from the caller."
           },
           "409": {
             "content": {
@@ -33939,7 +33939,7 @@
             "description": "RATE_LIMITED: too many requests.",
             "headers": {
               "Retry-After": {
-                "description": "Seconds until the client may retry.",
+                "description": "Seconds until the client may retry. Not sent for the limit of 3 rounds in 10 minutes.",
                 "schema": {
                   "type": "integer"
                 }
@@ -34964,7 +34964,7 @@
                 }
               }
             },
-            "description": "The message this nonce stored is deleted."
+            "description": "MESSAGE_DELETED: the message this nonce stored is deleted."
           },
           "413": {
             "content": {
@@ -35022,7 +35022,7 @@
                 }
               }
             },
-            "description": "UNAVAILABLE: no file storage, or the server is busy with other recordings."
+            "description": "UNAVAILABLE: no file storage or a full one, or the server is busy with other recordings."
           }
         },
         "security": [
@@ -43352,6 +43352,16 @@
           "204": {
             "description": "Removed."
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INVALID_INPUT: the ID is not a UUID."
+          },
           "401": {
             "content": {
               "application/json": {
@@ -43442,7 +43452,7 @@
         ]
       },
       "post": {
-        "description": "Feature messages.voice_text: the route exists only on a server with the transcriber program. Answers with the text if there is one, otherwise queues the job; the result arrives as the voice_text event. Asking again changes nothing. There is one text per file, made on this server, seen by everyone who can see the message. State none means there is no text for this message, for good: nothing was recognised, it could not be made, a rule of automod refused it or its author removed it.",
+        "description": "Feature messages.voice_text: the route exists only on a server with the transcriber program. Answers with the text if there is one, otherwise queues the job; the result arrives as the voice_text event. Asking again changes nothing. There is one text per file, made by the transcriber the operator set up, seen by everyone who can see the message. State none means there is no text for this message, for good: nothing was recognised, it could not be made, a rule of automod refused it or its author removed it.",
         "operationId": "askVoiceText",
         "parameters": [
           {
@@ -43476,6 +43486,16 @@
               }
             },
             "description": "waiting: queued."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/httpx.ErrorResponse"
+                }
+              }
+            },
+            "description": "INVALID_INPUT: the ID is not a UUID."
           },
           "401": {
             "content": {

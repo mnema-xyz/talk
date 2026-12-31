@@ -73,13 +73,13 @@ func (h *Handler) MountVoice(r chi.Router) {
 // @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
 // @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: missing the Send messages or Attach files permission in the channel, or cross-origin request rejected. RULES_NOT_ACCEPTED: the member has not accepted the community rules yet."
 // @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: no such channel, or it is hidden from the caller."
-// @Failure 410 {object} httpx.ErrorResponse "The message this nonce stored is deleted."
+// @Failure 410 {object} httpx.ErrorResponse "MESSAGE_DELETED: the message this nonce stored is deleted."
 // @Failure 413 {object} httpx.ErrorResponse "PAYLOAD_TOO_LARGE: the recording or the body exceeds the limit."
 // @Failure 415 {object} httpx.ErrorResponse "UNSUPPORTED_MEDIA_TYPE: not a voice recording."
 // @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
 // @Header 429 {integer} Retry-After "Seconds until the client may retry."
 // @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
-// @Failure 503 {object} httpx.ErrorResponse "UNAVAILABLE: no file storage, or the server is busy with other recordings."
+// @Failure 503 {object} httpx.ErrorResponse "UNAVAILABLE: no file storage or a full one, or the server is busy with other recordings."
 // @Router /api/channels/{channelID}/voice-messages [post]
 func (h *Handler) postVoiceMessage(w http.ResponseWriter, r *http.Request) error {
 	chID, err := httpx.PathUUID(r, "channelID")

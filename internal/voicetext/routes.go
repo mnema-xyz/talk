@@ -30,7 +30,7 @@ func (s *Service) seen(r *http.Request) (uuid.UUID, media.SeenFile, error) {
 // postText handles POST /api/media/{id}/voice-text.
 //
 // @Summary Ask for the text of a voice message
-// @Description Feature messages.voice_text: the route exists only on a server with the transcriber program. Answers with the text if there is one, otherwise queues the job; the result arrives as the voice_text event. Asking again changes nothing. There is one text per file, made on this server, seen by everyone who can see the message. State none means there is no text for this message, for good: nothing was recognised, it could not be made, a rule of automod refused it or its author removed it.
+// @Description Feature messages.voice_text: the route exists only on a server with the transcriber program. Answers with the text if there is one, otherwise queues the job; the result arrives as the voice_text event. Asking again changes nothing. There is one text per file, made by the transcriber the operator set up, seen by everyone who can see the message. State none means there is no text for this message, for good: nothing was recognised, it could not be made, a rule of automod refused it or its author removed it.
 // @ID askVoiceText
 // @Tags Media
 // @Produce json
@@ -38,6 +38,7 @@ func (s *Service) seen(r *http.Request) (uuid.UUID, media.SeenFile, error) {
 // @Param id path string true "ID of the voice message's file." Format(uuid)
 // @Success 200 {object} Answer "done with the text, or none."
 // @Success 202 {object} Answer "waiting: queued."
+// @Failure 400 {object} httpx.ErrorResponse "INVALID_INPUT: the ID is not a UUID."
 // @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
 // @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: no such voice message, or it is hidden from the caller."
 // @Failure 410 {object} httpx.ErrorResponse "The file was removed."
@@ -76,6 +77,7 @@ func (s *Service) postText(w http.ResponseWriter, r *http.Request) error {
 // @Security cookieAuth
 // @Param id path string true "ID of the voice message's file." Format(uuid)
 // @Success 204 "Removed."
+// @Failure 400 {object} httpx.ErrorResponse "INVALID_INPUT: the ID is not a UUID."
 // @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
 // @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: not the author, or cross-origin request rejected."
 // @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: no such voice message, or it is hidden from the caller."
