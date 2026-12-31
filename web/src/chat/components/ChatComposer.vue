@@ -314,11 +314,11 @@ function handleKeyDown(e: KeyboardEvent) {
     <!-- What a lifetime does and does not do: the whole line, wrapping on a narrow screen -->
     <p v-if="lifetime" class="px-1 pt-1 text-xs text-mnema-tertiary" data-testid="lifetime-help">{{ $t('lifetime.help', { time: lifetimeLabel(lifetime) }) }}</p>
     <!-- Who is typing (keeps its height so the layout doesn't jump) -->
-    <div class="h-5 px-1 pt-0.5 flex items-center justify-between gap-3 text-xs text-mnema-tertiary">
+    <div class="min-h-5 px-1 pt-0.5 flex flex-wrap items-center justify-between gap-x-3 text-xs text-mnema-tertiary">
       <span class="truncate" role="status" aria-live="polite" data-testid="typing-indicator">{{ typingText }}</span>
       <span
         v-if="limit"
-        :class="['shrink-0 tabular-nums', limit.tone === 'warn' ? 'text-mnema-danger' : 'text-mnema-muted']"
+        :class="['ml-auto min-w-0 wrap-break-word text-right tabular-nums', limit.tone === 'warn' ? 'text-mnema-danger' : 'text-mnema-muted']"
         data-testid="composer-limit"
       >{{ limit.text }}</span>
     </div>

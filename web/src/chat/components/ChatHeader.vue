@@ -95,9 +95,10 @@ const showTopic = computed(() => !props.panel && !isDm.value && !!chatStore.acti
 watch(() => chatStore.activeChannel?.id, () => { topicOpen.value = false })
 
 // The name keeps the room it needs; only beside a topic is it capped so the
-// topic stays visible too.
+// topic stays visible too. A slow mode or auto-delete chip keeps its width, so beside one the name gives way.
+const hasChip = computed(() => !!chatStore.activeChannel?.slow_mode_seconds || !!autoDelete.value)
 const titleClass = computed(() => {
-  if (!showTopic.value) return ''
+  if (!showTopic.value || hasChip.value) return ''
   return 'shrink-0 max-w-[60%] max-md:shrink max-md:max-w-full'
 })
 
@@ -156,7 +157,8 @@ function openNotificationMenu(e: MouseEvent) {
           v-full-text
           data-testid="channel-topic"
           :aria-expanded="topicOpen ? 'true' : 'false'"
-          class="min-w-[3em] md:@max-[32rem]:hidden max-md:max-w-full truncate text-left text-sm text-mnema-muted hover:text-mnema-text md:ml-1 md:border-l md:border-mnema-border md:pl-3 max-md:text-xs"
+          :class="hasChip ? 'md:@max-[36rem]:hidden' : 'md:@max-[32rem]:hidden'"
+          class="min-w-[3em] max-md:max-w-full truncate text-left text-sm text-mnema-muted hover:text-mnema-text md:ml-1 md:border-l md:border-mnema-border md:pl-3 max-md:text-xs"
           @click="topicOpen = !topicOpen"
         >{{ chatStore.activeChannel?.topic }}</button>
         <!-- On a phone the chips stand under the name, clear of the header buttons. -->
@@ -167,10 +169,10 @@ function openNotificationMenu(e: MouseEvent) {
             class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-mnema-border px-1.5 py-0.5 font-mono text-xs text-mnema-muted"
             v-tooltip="$t('moderation.slowModeHint')"
           >
-            <!-- On a phone the hourglass, and the time where there is room: the words are too wide beside the buttons, and stay for a screen reader. -->
-            <Hourglass class="hidden h-3 w-3 max-md:inline" aria-hidden="true" />
-            <span class="max-md:sr-only">{{ $t('moderation.slowModeChip', { time: durationLabel(chatStore.activeChannel.slow_mode_seconds) }) }}</span>
-            <span class="hidden max-md:@min-[22rem]:inline before:content-[attr(data-time)]" aria-hidden="true" :data-time="durationLabel(chatStore.activeChannel.slow_mode_seconds)"></span>
+            <!-- In a narrow header the hourglass, and the time where there is room: the words are too wide beside the buttons, and stay for a screen reader. -->
+            <Hourglass class="h-3 w-3 @min-[48rem]:hidden" aria-hidden="true" />
+            <span class="@max-[48rem]:sr-only">{{ $t('moderation.slowModeChip', { time: durationLabel(chatStore.activeChannel.slow_mode_seconds) }) }}</span>
+            <span class="hidden @min-[22rem]:@max-[48rem]:inline before:content-[attr(data-time)]" aria-hidden="true" :data-time="durationLabel(chatStore.activeChannel.slow_mode_seconds)"></span>
           </span>
           <!-- In a narrow header (a phone, or beside the member list) the chip is its icon only: the note under the header says it in full. -->
           <span
