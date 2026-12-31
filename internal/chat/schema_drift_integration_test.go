@@ -61,9 +61,9 @@ func TestChatSchemaDriftReportsDecodeAndQueryFailures(t *testing.T) {
 		}
 	})
 	t.Run("attachments query", func(t *testing.T) {
-		// is_deleted stays: the message query reads it for the reply preview,
-		// so the attachment loader is what meets the missing columns.
-		p := chattest.DriftPool(t, f.p, map[string]string{"media": `SELECT id,message_id,is_deleted FROM public.media`})
+		// is_deleted and voice_ms stay: the message query reads them for the reply
+		// preview, so the attachment loader is what meets the missing columns.
+		p := chattest.DriftPool(t, f.p, map[string]string{"media": `SELECT id,message_id,is_deleted,voice_ms FROM public.media`})
 		// The loaders' queries go out as one batch, which the database
 		// refuses as a whole before any of them runs.
 		msgs := []core.Message{{ID: f.m}}

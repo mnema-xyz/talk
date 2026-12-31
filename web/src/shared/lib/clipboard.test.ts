@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { copyToClipboard } from './clipboard'
-import { copyCodeBlock } from './markdownActions'
+import { copyCodeBlock, openConfirmedLink } from './markdownActions'
+import { pendingConfirm } from './confirm'
 import { useToastStore } from '../../stores/toast'
 
 const writeText = vi.fn()
@@ -26,5 +27,24 @@ describe('copying nothing', () => {
     await copyCodeBlock(block.querySelector('button')!)
     expect(writeText).not.toHaveBeenCalled()
     expect(useToastStore().toasts).toEqual([])
+  })
+})
+
+describe('a link in a message', () => {
+  it('is asked about by its address where it names no host', async () => {
+    const link = document.createElement('a')
+    link.setAttribute('href', 'https://talk.example/page')
+    const asked = openConfirmedLink(link)
+    expect(pendingConfirm.value?.excerpt).toBe('https://talk.example/page')
+    expect(pendingConfirm.value?.body).toContain('https://talk.example/page')
+    pendingConfirm.value?.resolve(false)
+    await asked
+  })
+
+  it('that lost its address asks about nothing rather than failing', async () => {
+    const asked = openConfirmedLink(document.createElement('a'))
+    expect(pendingConfirm.value?.excerpt).toBe('')
+    pendingConfirm.value?.resolve(false)
+    await asked
   })
 })
