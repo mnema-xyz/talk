@@ -24,8 +24,11 @@ export const recordings = shallowReactive(new Map<string, VoiceRecording>())
 /** The nonces of the recordings that are on their way to the server. */
 export const sending = shallowReactive(new Set<string>())
 
-/** The nonces of recordings the server may have although no answer came: it knows a repeat, whatever holds back a new message. */
-export const maybeSent = shallowReactive(new Set<string>())
+/**
+ * The nonces of recordings the server may have although no answer came, with the time of that try: it knows a repeat,
+ * whatever holds back a new message, but only for as long as it keeps the id (REPEAT_SAFE_MS).
+ */
+export const maybeSent = shallowReactive(new Map<string, number>())
 
 export function keepRecording(recording: VoiceRecording) {
   dropRecording(recording.slot)

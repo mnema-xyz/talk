@@ -10,6 +10,7 @@ import { useToastStore } from '../../stores/toast'
 import { t } from '../../i18n'
 import { channelDraftKey, draftSessionAlive, getDraft, setDraft, threadDraftKey } from '../lib/drafts'
 import { isRefusal } from '../../stores/chat/voiceMessage'
+import { REPEAT_SAFE_MS } from '../../stores/chat/outboxStorage'
 import { dropRecording, maybeSent, recordings, sending, type VoiceRecording } from './voiceRecordings'
 
 const draftKeyOf = (r: VoiceRecording) => (r.parentId ? threadDraftKey(r.parentId) : channelDraftKey(r.channelId))
@@ -35,6 +36,13 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
     const { slot, channelId, parentId, file, peaks, nonce } = recording
     // Asked here too, for a tab that has not heard yet: it drops the recording (voiceCapture.ts).
     if (sending.has(nonce) || !draftSessionAlive()) return
+    const startedAt = Date.now()
+    // The server has forgotten the id by now, so another try would post it a second time. Said once: the next press sends.
+    if (startedAt - (maybeSent.get(nonce) ?? startedAt) > REPEAT_SAFE_MS) {
+      maybeSent.delete(nonce)
+      toasts.info(t('voiceRecorder.mayHaveArrived'))
+      return
+    }
     sending.add(nonce)
     try {
       await chat.sendVoiceMessage({ channelId, parentId, replyToId, file, peaks, nonce, lifetimeSeconds: lifetimes.forChannel(slot) })
@@ -44,7 +52,7 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
     } catch (error) {
       // An earlier try had arrived, and the message was deleted since: there is nothing left to send.
       if (isApiError(error) && error.code === 'MESSAGE_DELETED') drop(recording)
-      else if (!isRefusal(error)) maybeSent.add(nonce)
+      else if (!isRefusal(error) && !maybeSent.has(nonce)) maybeSent.set(nonce, startedAt)
       told.refused(recording, error)
       toasts.error(dmChat.sendError(error, t('chat.sendFailed')))
     } finally {

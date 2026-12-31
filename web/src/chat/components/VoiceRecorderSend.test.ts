@@ -260,6 +260,23 @@ describe('a voice message that may have arrived although no answer came', () => 
     expect(address(1).href).toBe(address(0).href)
   })
 
+  it('is not sent again by itself once the server has forgotten its id: the member looks first', async () => {
+    upload.mockImplementationOnce(() => Promise.reject(new Error('network')))
+    const w = await recorded(mountComposer())
+    await send(w)
+    // A tab left open overnight and longer.
+    const later = Date.now() + 23 * 60 * 60 * 1000 + 1
+    vi.spyOn(Date, 'now').mockReturnValue(later)
+    await send(w)
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(kept(w)).toBe(true)
+    expect(toasts()).toContain('This recording may have arrived already. Check whether it is there before you send it again.')
+    await send(w)
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(kept(w)).toBe(false)
+    vi.restoreAllMocks()
+  })
+
   it('but not after the server said no', async () => {
     upload.mockResolvedValueOnce(refuses(429, 'RATE_LIMITED', 'too many requests: retry in 7 s'))
     const w = await recorded(mountComposer())
