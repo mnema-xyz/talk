@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import RoundSheet from './RoundSheet.vue'
+import { setLocale } from '../../i18n'
 import { useCompactLayout } from '../../shared/composables/useCompactLayout'
 
 const compact = useCompactLayout().isCompact
@@ -16,7 +17,7 @@ async function open() {
 const panel = () => document.querySelector<HTMLElement>('[data-testid="round-panel"]')
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
 
-beforeEach(() => { top = 700; compact.value = false })
+beforeEach(() => { setLocale('en'); top = 700; compact.value = false })
 afterEach(() => { w?.unmount(); compact.value = false; document.body.innerHTML = '' })
 
 describe('the frame of the "Who\'s in?" form', () => {
@@ -24,7 +25,7 @@ describe('the frame of the "Who\'s in?" form', () => {
     await open()
     expect(panel()?.style.bottom).toBe(`${window.innerHeight - 700 + 14}px`)
     expect(panel()?.style.maxHeight).toBe('678px')
-    expect(document.getElementById(panel()!.getAttribute('aria-labelledby')!)?.textContent).toBe('Wer ist dabei?')
+    expect(document.getElementById(panel()!.getAttribute('aria-labelledby')!)?.textContent).toBe('Who’s in?')
     expect(document.activeElement?.id).toBe('first')
   })
 

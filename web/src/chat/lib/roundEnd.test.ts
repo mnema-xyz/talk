@@ -29,7 +29,7 @@ async function askToDelete(msg: Message) {
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  setLocale('de')
+  setLocale('en')
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(NOW))
   useAuthStore().user = userFixture({ id: ME })
@@ -47,8 +47,8 @@ describe('deleting the message of an open "Who\'s in?"', () => {
   it('says that this calls it off, who is told, and the other way', async () => {
     const { done, asked } = await askToDelete(card())
     expect(asked).toMatchObject({
-      title: 'Nachricht löschen?', body: 'Damit ist die Runde abgesagt. Ben und Max haben zugesagt und bekommen Bescheid.',
-      note: 'Sagst du sie nur ab, bleibt die Nachricht im Chat stehen.', confirmLabel: 'Trotzdem löschen', cancelLabel: 'Behalten', alternative: { label: 'Runde absagen' }
+      title: 'Delete message?', body: 'That calls it off. Ben and Max are in and will be told.',
+      note: 'If you only call it off, the message stays in the chat.', confirmLabel: 'Delete anyway', cancelLabel: 'Keep', alternative: { label: 'Call it off' }
     })
     asked.resolve(true)
     expect(await done).toBe(true)
@@ -67,29 +67,29 @@ describe('deleting the message of an open "Who\'s in?"', () => {
   })
 
   it.each([
-    [[BEN], 'Damit ist die Runde abgesagt. Ben hat zugesagt und bekommt Bescheid.'],
-    [[], 'Damit ist die Runde abgesagt. Bisher hat niemand zugesagt.'],
-    [[BEN, MAX, PIA, TOM], 'Damit ist die Runde abgesagt. Ben, Max, Pia und 1 weitere Person haben zugesagt und bekommen Bescheid.']
+    [[BEN], 'That calls it off. Ben is in and will be told.'],
+    [[], 'That calls it off. Nobody is in yet.'],
+    [[BEN, MAX, PIA, TOM], 'That calls it off. Ben, Max, Pia, and 1 other are in and will be told.']
   ])('names who said yes: %j', async (yes, body) => {
     expect((await askToDelete(card({ in: yes }))).asked.body).toBe(body)
   })
 
   it('promises no word after the start, when the server sends none', async () => {
     vi.setSystemTime(new Date('2026-10-22T19:30:00Z'))
-    expect((await askToDelete(card({ closes_at: '2026-10-22T21:00:00Z' }))).asked.body).toBe('Damit ist die Runde abgesagt.')
+    expect((await askToDelete(card({ closes_at: '2026-10-22T21:00:00Z' }))).asked.body).toBe('That calls it off.')
   })
 
   it('offers a moderator only to delete, and leaves themselves out of those who are told', async () => {
     useAuthStore().user = userFixture({ id: MAX })
     const { asked } = await askToDelete(card())
-    expect(asked).toMatchObject({ body: 'Damit ist die Runde abgesagt. Ben hat zugesagt und bekommt Bescheid.', confirmLabel: 'Löschen' })
+    expect(asked).toMatchObject({ body: 'That calls it off. Ben is in and will be told.', confirmLabel: 'Delete' })
     expect(asked.alternative).toBeUndefined()
     expect(asked.note).toBeUndefined()
   })
 
   it('asks as for any message once it is over', async () => {
     const { asked } = await askToDelete(card({ state: 'called_off' }))
-    expect(asked.body).toBe('Die Nachricht verschwindet für alle. Das lässt sich nicht rückgängig machen.')
+    expect(asked.body).toBe('The message disappears for everyone. This can’t be undone.')
     expect(asked.alternative).toBeUndefined()
   })
 })
@@ -97,8 +97,8 @@ describe('deleting the message of an open "Who\'s in?"', () => {
 it('offers no editing: the question stands once others answered it', () => {
   const menu = scope.run(() => useMessageMenu({ actions, reply: () => undefined }))!
   const labels = (msg: Message) => menu.itemsFor(msg).map(item => item.label)
-  expect(labels(messageFixture({ id: MSG, channel_id: CH, user_id: ME }))).toContain('Nachricht bearbeiten')
-  expect(labels(card())).not.toContain('Nachricht bearbeiten')
+  expect(labels(messageFixture({ id: MSG, channel_id: CH, user_id: ME }))).toContain('Edit message')
+  expect(labels(card())).not.toContain('Edit message')
   actions.startEdit(card())
   expect(actions.editingId.value).toBeNull()
 })

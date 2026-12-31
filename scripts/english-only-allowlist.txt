@@ -30,6 +30,8 @@ path: e2e/tests/** | Playwright specs drive the German UI through its visible la
 path: web/src/talk/composables/webrtc/mediaRoom.test.ts | asserts German UI output
 path: web/src/shared/components/LegalModal.test.ts | asserts the German privacy notice
 path: web/src/settings/components/AccountMenu.test.ts | asserts German UI output
+path: web/src/chat/lib/roundText.test.ts | asserts the German sentences on the card of a "Who's in?"
+path: web/src/chat/components/RoundCard.test.ts | asserts German UI output
 path: web/src/dm/components/SystemNotices.test.ts | asserts the German words of a notice
 path: web/src/admin/components/AdminLockoutAndWarnings.test.ts | asserts German UI output
 path: web/src/talk/components/AudioSettingsPanel.test.ts | asserts German UI output
