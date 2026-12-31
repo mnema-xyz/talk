@@ -368,6 +368,29 @@ describe('like last time, from the "+" menu', () => {
     expect(el('round-again')).toBeNull()
   })
 
+  // The minute after the one the test starts in, on the member's clock.
+  const nextMinute = new Date(Date.parse(NOW) + 60_000)
+  const clock = `${String(nextMinute.getHours()).padStart(2, '0')}:${String(nextMinute.getMinutes()).padStart(2, '0')}` as const
+
+  it('asks for the time the menu showed, though the clock passed it before the press', async () => {
+    await show({ phone: true, remembered: { ...last, when: clock } })
+    vi.setSystemTime(new Date(nextMinute.getTime() - 5_000))
+    await press('composer-plus')
+    await vi.advanceTimersByTimeAsync(8_000)
+    expect(el('round-ask-again')?.getAttribute('aria-label')).toContain('Today')
+    await press('round-ask-again')
+    await vi.advanceTimersByTimeAsync(5_000)
+    await flushPromises()
+    expect(asked.map(a => a.body.start_time)).toEqual([nextMinute.toISOString()])
+  })
+
+  it('moves on to tomorrow in a menu that stays open', async () => {
+    await show({ phone: true, remembered: { ...last, when: clock } })
+    await press('composer-plus')
+    await vi.advanceTimersByTimeAsync(75_000)
+    expect(el('round-ask-again')?.getAttribute('aria-label')).toContain('Tomorrow')
+  })
+
   it('asks after five seconds, the start counted from then', async () => {
     await again()
     expect(document.querySelector('[role="menu"]')).toBeNull()

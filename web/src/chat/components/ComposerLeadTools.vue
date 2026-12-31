@@ -21,7 +21,7 @@ const props = defineProps({
   roundOpen: { type: Boolean, default: false },
   roundAgain: { type: Object as PropType<RoundChoice | null>, default: null }
 })
-const emit = defineEmits<{ upload: []; poll: []; round: []; 'round-again': [] }>()
+const emit = defineEmits<{ upload: []; poll: []; round: []; 'round-again': [shownAt: Date] }>()
 
 const plusButton = ref<HTMLElement | null>(null)
 const plusMenuOpen = ref(false)
@@ -29,10 +29,10 @@ function onPlus() {
   if (props.compact) plusMenuOpen.value = !plusMenuOpen.value
   else emit('upload')
 }
-function askAgain() {
+function askAgain(shownAt: Date) {
   plusMenuOpen.value = false
   plusButton.value?.focus()
-  emit('round-again')
+  emit('round-again', shownAt)
 }
 </script>
 

@@ -36,11 +36,9 @@ function useUndoWindow(send: (to: Channel, choice: RoundChoice, pressed: Date) =
     waiting.value = null
   }
 
-  function start(to: Channel, choice: RoundChoice) {
+  function start(to: Channel, choice: RoundChoice, pressed: Date) {
     cancel()
     waiting.value = choice
-    // A clock time is counted from the press: "today 21:00" stays today's, though these seconds run past it.
-    const pressed = roundNow()
     const due = Date.now() + UNDO_MS
     timer = setTimeout(() => {
       cancel()
@@ -150,10 +148,10 @@ export function useRoundAsk({ channel, canSend, onAsked }: AskOptions) {
     }
   }
 
-  /** Asks the same as last time, after the seconds to undo it. */
-  function askAgain() {
+  /** Asks the same as last time, after the seconds to undo it. A clock time is counted from what the menu showed: "today 21:00" stays today's. */
+  function askAgain(shownAt = roundNow()) {
     const to = channel()
-    if (to && again.value) undo.start(to, again.value)
+    if (to && again.value) undo.start(to, again.value, shownAt)
   }
 
   watch(() => channel()?.id, () => {
