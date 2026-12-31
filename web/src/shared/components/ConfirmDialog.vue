@@ -27,7 +27,7 @@ onBeforeUnmount(() => request.value?.resolve(false))
     v-if="request"
     :key="requestKey"
     role="alertdialog"
-    :describedby="request.body ? descId : ''"
+    :describedby="request.body ? (request.note ? `${descId} ${descId}-note` : descId) : ''"
     panel-class="max-w-[440px]"
     @close="answer(false)"
   >
@@ -35,7 +35,7 @@ onBeforeUnmount(() => request.value?.resolve(false))
       <div class="px-6 pb-2 pt-5">
         <h2 :id="titleId" class="mb-1.5 wrap-break-word text-lg font-semibold text-mnema-text">{{ request.title }}</h2>
         <p v-if="request.body" :id="descId" class="wrap-break-word text-sm text-mnema-muted">{{ request.body }}</p>
-        <p v-if="request.note" class="mt-2.5 wrap-break-word text-sm text-mnema-text">{{ request.note }}</p>
+        <p v-if="request.note" :id="`${descId}-note`" class="mt-2.5 wrap-break-word text-sm text-mnema-text">{{ request.note }}</p>
       </div>
       <div v-if="request.excerpt" class="mx-6 mb-1 mt-3 line-clamp-3 wrap-break-word rounded-md bg-mnema-raised px-3 py-2.5 text-sm text-mnema-body-ink">
         {{ request.excerpt }}

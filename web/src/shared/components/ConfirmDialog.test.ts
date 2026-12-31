@@ -28,7 +28,8 @@ describe('another way out', () => {
     const run = vi.fn<() => void>()
     const answer = ask(run)
     await nextTick(); await nextTick(); await nextTick()
-    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('Or only call it off.')
+    const described = document.querySelector('[role="alertdialog"]')?.getAttribute('aria-describedby')?.split(' ') ?? []
+    expect(described.map(id => document.getElementById(id)?.textContent)).toEqual(['It goes.', 'Or only call it off.'])
     expect(buttons().map(b => b.textContent?.trim())).toEqual(['Call it off', 'Delete anyway', 'Keep'])
     expect(document.activeElement).toBe(buttons()[2])
     press(0)
