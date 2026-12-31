@@ -186,6 +186,16 @@ describe('the form', () => {
     expect(lastChoice(ME)?.when).toBe('19:30')
   })
 
+  it('moves to the field it speaks about when the time is wrong and the plan is missing', async () => {
+    await show()
+    await press('round-button')
+    await press('round-when-other')
+    await type('[data-testid="round-time"]', '2027-01-01T20:00')
+    await press('round-ask')
+    expect(el('round-problem')?.textContent).toBe('Pick a time between now and 7 days from now.')
+    expect(document.activeElement).toBe(el('round-time'))
+  })
+
   it('says what is missing once somebody tries, and moves there', async () => {
     await show()
     await press('round-button')

@@ -68,8 +68,9 @@ function submit() {
   // "Today 21:00" on the button means today, also in the moment after nine.
   const pressed = asShown(now.value)
   now.value = roundNow()
-  if (textMissing.value) return textField.value?.focus()
+  // The time first, as its message is said first: focus and message are at one field.
   if (timeProblem.value) return timeField.value?.focus()
+  if (textMissing.value) return textField.value?.focus()
   const start = other.value ? customStart(custom.value, now.value) : startOf(draft.value.when, draft.value.when === 'evening' ? pressed : now.value)
   if (!start) return
   if (other.value) draft.value.when = custom.value.slice(-5) as RoundWhen
