@@ -2,10 +2,13 @@ package round
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/httpx"
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 	"github.com/mnema-xyz/talk/v4/internal/slash"
 )
@@ -74,9 +77,19 @@ func (c Command) Run(ctx context.Context, call slash.Call) (slash.Result, error)
 	}
 	msg, err := c.Service.Create(ctx, call.User, call.Channel, in)
 	if err != nil {
-		return slash.Result{}, err
+		return slash.Result{}, asCommandError(err)
 	}
 	return slash.Result{MessageID: &msg.ID}, nil
+}
+
+// asCommandError keeps 409 out of a command's answer: a page from before rounds
+// reads that as "the bot is not connected". The sentence stays.
+func asCommandError(err error) error {
+	var api *httpx.APIError
+	if errors.As(err, &api) && api.Status == http.StatusConflict {
+		return httpx.ErrInvalidInput(api.Message)
+	}
+	return err
 }
 
 // startAfter is how long from now a choice of the start option is; the
