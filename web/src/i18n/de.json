@@ -3150,6 +3150,7 @@
   },
   "round": {
     "title": "Wer ist dabei?",
+    "quoted": "Wer ist dabei? „{text}“",
     "plan": "Was habt ihr vor?",
     "planPlaceholder": "Zum Beispiel: Among Us?",
     "when": "Wann?",

@@ -236,7 +236,7 @@ func (s *Service) notify(ctx context.Context, msg core.Message, guest bool, chos
 				AuthorID: msg.UserID, ChannelID: msg.ChannelID, ChannelName: c.channelName, ChannelSlug: c.channelSlug, MessageID: msg.ID, ParentID: msg.ParentID,
 				Sender: sender(msg), SenderGuest: guest, Content: mention.Rewrite(msg.Content, named.labels(c.locale)), HasFiles: len(msg.Attachments) > 0 || len(msg.Embeds) > 0,
 				HasVoice:  voicePush(msg),
-				Forwarded: msg.Forward != nil && msg.Forward.Forwarded, Poll: msg.Poll != nil,
+				Forwarded: msg.Forward != nil && msg.Forward.Forwarded, Poll: msg.Poll != nil, Round: msg.Round != nil,
 				DM: c.dm, Call: callKind(msg), Mention: c.mention(msg, byName), Addressed: addressed(msg, c.userID, byName), Count: 1, At: s.Now(),
 				Short: shortLived(msg),
 			},

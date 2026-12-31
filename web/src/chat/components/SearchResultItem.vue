@@ -4,7 +4,7 @@ import { clockTimeOptions } from '../../shared/lib/time'
 import type { Message } from '../../types/domain'
 import type { ChatSearchRoot } from '../../types/rest'
 import { computed } from 'vue'
-import { Hash, Volume2, Paperclip, ArrowRight, CornerDownRight, Pin, ChartNoAxesColumn, MessageCircle } from '@lucide/vue'
+import { Hash, Volume2, Paperclip, ArrowRight, CornerDownRight, Pin, ChartNoAxesColumn, MessageCircle, Users } from '@lucide/vue'
 import { locale } from '../../i18n'
 import { splitHighlight } from '../lib/searchHighlight'
 import { previewText } from '../lib/replies'
@@ -74,6 +74,9 @@ function formatDate(iso: string) {
         </span>
         <span v-if="msg.poll" data-search-marker="poll" class="flex items-center gap-1 text-xs text-mnema-accent">
           <ChartNoAxesColumn class="w-3 h-3" aria-hidden="true" />{{ $t('poll.title') }}
+        </span>
+        <span v-if="msg.round" data-search-marker="round" class="flex items-center gap-1 text-xs text-mnema-accent">
+          <Users class="w-3 h-3" aria-hidden="true" />{{ $t('round.title') }}
         </span>
         <span class="ml-auto shrink-0 whitespace-nowrap text-xs text-mnema-tertiary">{{ formatDate(msg.created_at) }}</span>
       </div>

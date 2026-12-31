@@ -63,6 +63,7 @@ const NOTIFICATION_BODY_LEN = 140
 /** Plain text like a reply preview: no Markdown, spoilers hidden, emoji as :name:. */
 export function buildNotificationBody(msg: Message): string {
   const text = replySnippet(previewText(msg.content), NOTIFICATION_BODY_LEN)
+  if (text && msg.round) return t('round.quoted', { text })
   if (text) return msg.poll ? `${t('poll.title')}: ${text}` : text
   return msg.attachments?.length ? t('chat.attachment') : ''
 }

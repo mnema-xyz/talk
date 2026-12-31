@@ -156,6 +156,15 @@ describe('PinnedMessages', () => {
     expect(marks).toEqual([t('pins.poll'), t('chat.attachment'), t('chat.inThread'), ''])
   })
 
+  it('marks a "Who\'s in?" like a poll', async () => {
+    const round = { state: 'open', start_time: '2026-10-22T19:00:00Z', closes_at: '2026-10-22T21:00:00Z', needed: 3, in: [] }
+    apiMock.mockResolvedValue([messageFixture({ id: fixtureId(50), content: 'Among Us?', is_pinned: true, round } as never)])
+    const w = mountPins()
+    await w.find('[data-testid="pinned-button"]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid="pinned-markers"]').text()).toBe(t('round.title'))
+  })
+
   it('says who pinned a message and when, and stays quiet when the server does not say', async () => {
     apiMock.mockResolvedValue([
       messageFixture({ id: fixtureId(60), content: 'new', is_pinned: true, pinned_at: '2026-10-12T10:00:00Z', pinned_by: { id: fixtureId(1), username: 'mod', display_name: 'Mona' } }),

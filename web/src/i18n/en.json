@@ -3150,6 +3150,7 @@
   },
   "round": {
     "title": "Who’s in?",
+    "quoted": "Who’s in? “{text}”",
     "plan": "What’s the plan?",
     "planPlaceholder": "For example: Among Us?",
     "when": "When?",

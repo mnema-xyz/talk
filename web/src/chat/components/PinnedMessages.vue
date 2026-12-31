@@ -83,10 +83,11 @@ async function unpin(msg: Message) {
   }
 }
 
-/** What the text alone does not show: a poll, a file, a reply inside a thread. */
+/** What the text alone does not show: a poll, a "Who's in?", a file, a reply inside a thread. */
 function markers(msg: Message): string[] {
   const marks: string[] = []
   if (msg.poll) marks.push(t('pins.poll'))
+  if (msg.round) marks.push(t('round.title'))
   if (msg.attachments?.length && stripMarkdown(msg.content).trim()) marks.push(t('chat.attachment'))
   if (msg.parent_id) marks.push(t('chat.inThread'))
   return marks
