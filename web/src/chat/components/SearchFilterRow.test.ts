@@ -75,7 +75,7 @@ describe('SearchFilterRow', () => {
     make({ active: { has: 'image' } })
     expect(button('has').attributes('data-filter-active')).toBe('true')
     await button('has').trigger('click')
-    expect(wrapper.findAll('[data-pop-item]')).toHaveLength(7)
+    expect(wrapper.findAll('[data-pop-item]')).toHaveLength(8)
     await wrapper.get('[data-pop-value="file"]').trigger('click')
     expect(picks()).toEqual(['has:file'])
     await button('has').trigger('click')

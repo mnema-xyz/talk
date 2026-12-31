@@ -7,9 +7,9 @@ import { isChatSearchRoot } from '../../types/rest'
 import { api, isApiError } from '../../shared/lib/api'
 import { searchScope, searchText } from '../lib/globalSearch'
 import { dmAsChannel } from '../../dm/lib/dm'
-import { buildSearchParams, isSearchable, parseSearchQuery, serializeSearchQuery, textTerms } from '../lib/searchQuery'
+import { buildSearchParams, isSearchable, parseSearchQuery, serializeSearchQuery, textTerms, type SearchFilters } from '../lib/searchQuery'
 import { diagnoseSearch } from '../lib/searchProblems'
-import { markFiltersSupported, markFiltersUnsupported, usesNewFilters } from '../lib/searchSupport'
+import { markFiltersSupported, markFiltersUnsupported, usesNewFilters, voiceSearchUnsupported } from '../lib/searchSupport'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { useChatStore } from '../../stores/chat'
 import { useAuthStore } from '../../stores/auth'
@@ -40,6 +40,11 @@ const onboarding = useOnboardingStore()
 const toasts = useToastStore()
 const serverFeatures = useServerFeaturesStore()
 const features = serverFeatures
+
+// Voice messages and their filter came together.
+watch(() => [serverFeatures.loaded, serverFeatures.has('messages.voice')] as const, ([loaded, known]) => {
+  if (loaded) voiceSearchUnsupported.value = !known
+}, { immediate: true })
 
 // The server's feature list (loaded by the chat header) says whether it knows
 // the filters of 1.1; a 1.0.x server sends none. A refused search teaches the same.
@@ -145,14 +150,20 @@ async function performSearch() {
     roots.value = {}
     hasMore.value = false
     // A 1.0.x server refuses the filters of 1.1: say so, and stop offering them.
-    if (isApiError(err) && err.status === 400 && usesNewFilters(parsed.value.filters)) {
-      markFiltersUnsupported()
-      filterUnsupported.value = true
-    }
+    // Nor does one without voice messages know their filter.
+    if (isApiError(err) && err.status === 400) filterUnsupported.value = refusedAsUnknown(parsed.value.filters)
     failed.value = true
   } finally {
     if (seq === searchSeq) isSearching.value = false
   }
+}
+
+/** A refusal of a filter the server does not know: it is remembered, and said. */
+function refusedAsUnknown(filters: SearchFilters): boolean {
+  if (filters.has === 'voice' && voiceSearchUnsupported.value) return true
+  if (!usesNewFilters(filters)) return false
+  markFiltersUnsupported()
+  return true
 }
 
 async function loadMore() {
