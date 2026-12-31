@@ -14,7 +14,10 @@ import (
 
 // AnyGuestsOpen reports whether any kind of guest link works. While none
 // does, the routes about guests answer like routes that do not exist.
-func AnyGuestsOpen() bool { return guestsOpen.Talk || guestsOpen.Chat || guestsOpen.Post }
+func AnyGuestsOpen() bool {
+	o := guestsOpen()
+	return o.Talk || o.Chat || o.Post
+}
 
 // NewGuestLink is the link sub would make to ch: its kind follows from the
 // channel, and it is marked hidden when @everyone does not see the channel.
