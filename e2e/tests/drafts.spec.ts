@@ -72,3 +72,24 @@ test('an unsent message waits in its channel across switching and reload, and le
     await context.close()
   }
 })
+
+test('what is typed while the page still loads its channels stays in the field', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } })
+  const page = await context.newPage()
+  try {
+    await signIn(page)
+    const name = `entwurf-c-${suffix}`
+    const id = responseString(await apiFetch(page, 'POST', '/api/admin/channels', { name, type: 'text' }), 'id')
+    let release = () => {}
+    const typed = new Promise<void>(resolve => { release = resolve })
+    await page.route('**/api/channels', async route => { await typed; await route.continue() })
+    await page.goto(`/c/${id}`)
+    await page.getByTestId('chat-composer').getByRole('textbox').fill('quicker than the page')
+    release()
+    await expect(page.getByRole('textbox', { name: `Nachricht an #${name}` })).toHaveValue('quicker than the page')
+    await expect(page.getByTestId('chat-composer').getByRole('button', { name: 'Senden' })).toBeEnabled()
+    await apiFetch(page, 'DELETE', `/api/admin/channels/${id}`)
+  } finally {
+    await context.close()
+  }
+})

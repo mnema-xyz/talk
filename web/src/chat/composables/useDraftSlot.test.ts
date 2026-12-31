@@ -107,6 +107,38 @@ describe('draft per composer slot', () => {
     expect(Object.keys(localStorage)).toEqual([])
   })
 
+  it('goes on with what was typed before the first slot was known, and saves it there', async () => {
+    slot.value = null
+    mount(Harness)
+    await typeText('already typing')
+    slot.value = 'c:one'
+    expect(text.value).toBe('already typing')
+    vi.advanceTimersByTime(500)
+    expect(getDraft('me', 'c:one')?.text).toBe('already typing')
+    // Only the first slot takes it.
+    slot.value = 'c:two'
+    expect(text.value).toBe('')
+  })
+
+  it('puts what was typed that early after the draft that waits in the slot', async () => {
+    mount(Harness)
+    await typeText('from yesterday')
+    slot.value = null
+    expect(text.value).toBe('')
+    await typeText('and today')
+    slot.value = 'c:one'
+    expect(text.value).toBe('from yesterday\nand today')
+  })
+
+  it('does not hand what was typed that early to another account', async () => {
+    slot.value = null
+    mount(Harness)
+    await typeText('mine')
+    useAuthStore().user = userFixture({ id: 'other' })
+    slot.value = 'c:one'
+    expect(text.value).toBe('')
+  })
+
   it('keeps nothing without a slot or without an account', async () => {
     slot.value = null
     mount(Harness)
