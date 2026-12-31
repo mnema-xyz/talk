@@ -34842,6 +34842,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "A UUID the client makes for this send. A send with the same nonce again answers with the message it stored the first time (200), so a lost answer posts nothing twice: the answer comes before the permission to send, the quota, slow mode and a timeout are asked, and before the recording is read.",
+            "in": "query",
+            "name": "nonce",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -34859,11 +34868,6 @@
                     "maximum": 2592000,
                     "minimum": 60,
                     "type": "integer"
-                  },
-                  "nonce": {
-                    "description": "A UUID the client makes for this send. A send with the same nonce again answers with the message it stored the first time (200), so a lost answer posts nothing twice.",
-                    "format": "uuid",
-                    "type": "string"
                   },
                   "parent_id": {
                     "description": "Thread root message ID (reply in a thread).",
@@ -34920,7 +34924,7 @@
                 }
               }
             },
-            "description": "Invalid input (INVALID_INPUT): no file, an empty one, text beside it, peaks that are not 64 bytes, too long a recording or bad IDs."
+            "description": "Invalid input (INVALID_INPUT): no file, an empty one, text beside it, peaks that are not 64 bytes, too long a recording or bad IDs, the nonce included."
           },
           "401": {
             "content": {

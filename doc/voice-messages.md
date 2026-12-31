@@ -17,7 +17,9 @@ see the message can play it. With an optional program beside the server
   can be listened to and deleted before it is sent. Nothing leaves the device
   before *Send*.
 - One recording runs at a time. In a Talk the member is asked to leave it
-  first. A recording that is not sent stays with its channel until the page is
+  first. A recording ends and is kept when nobody can see it run any more: the
+  page is hidden, or a dialog, the channel list, the member list or a thread
+  opens over it. One that is not sent stays with its channel until the page is
   reloaded or the member signs out.
 - The player has a position bar and speeds. Guests of a
   [guest link](guests.md) hear voice messages in their place; they cannot record.
@@ -30,7 +32,7 @@ see the message can play it. With an optional program beside the server
 
 | | |
 |---|---|
-| Length | 5 minutes (the recorder stops at 4:59.5) |
+| Length | 5 minutes (the recorder stops at 4:59.5, earlier when the file would grow too large) |
 | Size | 4 MB, or the member's own upload limit when that is lower |
 | Per member | the same upload rate, daily quota and media limits as for any file, plus slow mode and automod |
 | Format | the browser sends Opus in WebM; the server writes it anew as MP4 and stores only that |

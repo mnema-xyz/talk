@@ -66,10 +66,10 @@ func (h *Handler) MountVoice(r chi.Router) {
 // @Param parent_id formData string false "Thread root message ID (reply in a thread)." Format(uuid)
 // @Param reply_to_id formData string false "Quoted message ID." Format(uuid)
 // @Param lifetime_seconds formData integer false "The message's lifetime, as for an upload." minimum(60) maximum(2592000)
-// @Param nonce formData string false "A UUID the client makes for this send. A send with the same nonce again answers with the message it stored the first time (200), so a lost answer posts nothing twice." Format(uuid)
+// @Param nonce query string false "A UUID the client makes for this send. A send with the same nonce again answers with the message it stored the first time (200), so a lost answer posts nothing twice: the answer comes before the permission to send, the quota, slow mode and a timeout are asked, and before the recording is read." Format(uuid)
 // @Success 201 {object} core.Message "Created message."
 // @Success 200 {object} core.Message "The message this nonce stored before."
-// @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): no file, an empty one, text beside it, peaks that are not 64 bytes, too long a recording or bad IDs."
+// @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): no file, an empty one, text beside it, peaks that are not 64 bytes, too long a recording or bad IDs, the nonce included."
 // @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
 // @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: missing the Send messages or Attach files permission in the channel, or cross-origin request rejected. RULES_NOT_ACCEPTED: the member has not accepted the community rules yet."
 // @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: no such channel, or it is hidden from the caller."
