@@ -9,11 +9,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v4/internal/chat/core"
+	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 func (c *client) voiceOnce(ch uuid.UUID, data []byte, nonce string) response {
 	c.a.t.Helper()
-	return c.uploadParts(voiceURL(ch), append([]formPart{field("nonce", nonce)}, voiceParts(data, voicePeaks)...)...)
+	return c.uploadParts(voiceURL(ch)+"?nonce="+nonce, voiceParts(data, voicePeaks)...)
 }
 
 func (a *app) requireVoiceMessages(want int) {
@@ -90,5 +92,69 @@ func TestAVoiceMessageSentTwiceAtOnceIsStoredOnce(t *testing.T) {
 	a.requireVoiceMessages(1)
 	if n := a.store.Len(); n != 1 {
 		t.Fatalf("%d stored files, want the one of the message", n)
+	}
+}
+
+// A page whose answer was lost sends the recording again. Whatever would
+// refuse a new voice message by then, the stored one is the answer, as for a
+// text message.
+func TestAVoiceMessageSentAgainIsAnsweredWhateverHoldsBackANewOne(t *testing.T) {
+	small := func(cfg *config.Config) { cfg.UploadQuotaMBPerDay = 1 }
+	for name, tc := range map[string]struct {
+		adjust  func(*config.Config)
+		refuse  func(a *app, admin, alice *client, ch uuid.UUID)
+		refused int
+		// Slow mode counts from a message that was sent while it was on.
+		beforehand bool
+	}{
+		"slow mode": {nil, func(a *app, _, _ *client, ch uuid.UUID) {
+			a.runSQL(`UPDATE channels SET slow_mode_seconds = 600 WHERE id = $1`, ch)
+		}, http.StatusTooManyRequests, true},
+		"a timeout": {nil, func(a *app, admin, alice *client, _ uuid.UUID) {
+			wantStatus(a.t, "timeout", admin.post("/api/admin/users/"+alice.user.ID.String()+"/timeout", map[string]any{"duration_seconds": 600}), http.StatusOK)
+		}, http.StatusForbidden, false},
+		"a full quota": {small, func(a *app, _, alice *client, _ uuid.UUID) {
+			a.runSQL(`UPDATE upload_usage SET bytes = 1 << 20 WHERE user_id = $1`, alice.user.ID)
+		}, http.StatusTooManyRequests, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, admin, ch := voiceApp(t, tc.adjust)
+			alice := a.register(admin, "alice")
+			nonce := uuid.NewString()
+			if tc.beforehand {
+				tc.refuse(a, admin, alice, ch)
+			}
+			var first, again core.Message
+			res := alice.voiceOnce(ch, recording(t), nonce)
+			wantStatus(t, "first", res, http.StatusCreated)
+			res.decode(t, &first)
+
+			if !tc.beforehand {
+				tc.refuse(a, admin, alice, ch)
+			}
+			wantStatus(t, "a new one", alice.voiceOnce(ch, recording(t), uuid.NewString()), tc.refused)
+			res = alice.voiceOnce(ch, recording(t), nonce)
+			wantStatus(t, "the same again", res, http.StatusOK)
+			res.decode(t, &again)
+			if again.ID != first.ID {
+				t.Fatalf("another message: %s", res.body)
+			}
+			a.requireVoiceMessages(1)
+		})
+	}
+}
+
+func TestAVoiceMessageSentAgainStaysHiddenWithItsChannel(t *testing.T) {
+	a, admin, ch := voiceApp(t, nil)
+	alice := a.register(admin, "alice")
+	nonce := uuid.NewString()
+	wantStatus(t, "first", alice.voiceOnce(ch, recording(t), nonce), http.StatusCreated)
+	hide := overwrite("role", everyoneID(t, admin), 0, perm.ViewChannel)
+	wantStatus(t, "hide", putOverwrites(admin, "channels", ch, hide), http.StatusNoContent)
+	hidden := alice.voiceOnce(ch, recording(t), nonce)
+	missing := alice.voiceOnce(uuid.New(), recording(t), nonce)
+	wantStatus(t, "hidden", hidden, http.StatusNotFound)
+	if string(hidden.body) != string(missing.body) {
+		t.Fatalf("a hidden channel answers %s, a missing one %s", hidden.body, missing.body)
 	}
 }

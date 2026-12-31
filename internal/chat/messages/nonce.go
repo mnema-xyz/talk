@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/mnema-xyz/talk/v4/internal/db"
 	"github.com/mnema-xyz/talk/v4/internal/httpx"
+	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
 
 // The client nonce makes a send idempotent (migration 0100): a member's second
@@ -43,11 +44,18 @@ func recordNonce(ctx context.Context, tx pgx.Tx, nm NewMessage, id uuid.UUID) er
 	return err
 }
 
-// ReplaySend is the answer to a send whose nonce the author already used, for
-// an entry point that inserts on its own (a voice message): the earlier
-// message, 410 when it is gone, or nil when the nonce is new.
-func ReplaySend(ctx context.Context, p *db.Pool, author, channel, nonce uuid.UUID) (*Posted, error) {
-	return (&Service{DB: p}).replay(ctx, author, PostCommand{ChannelID: channel, Nonce: &nonce})
+// Replay is what Post does with a nonce before anything else, for an entry
+// point that inserts on its own (a voice message): the earlier message, 410
+// when it is gone, or nil when the nonce is new. A retry is answered before
+// the Send check: it only ever returns the author's own message in this
+// channel, and a member who was timed out since the first attempt must not see
+// a stored message turn into 403. Seeing the channel is still required:
+// someone who lost access gets the normal refusal, not the message.
+func (s *Service) Replay(ctx context.Context, actor Actor, channel, nonce uuid.UUID) (*Posted, error) {
+	if _, err := s.decide(ctx, actor, channel, perm.ViewChannel); err != nil {
+		return nil, err
+	}
+	return s.replay(ctx, actor.ID, PostCommand{ChannelID: channel, Nonce: &nonce})
 }
 
 // PruneNonces forgets nonces older than a day: no client retries that late.

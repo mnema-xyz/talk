@@ -4,11 +4,12 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import type { PropType } from 'vue'
 import { t } from '../../i18n'
-import { RECORDING_LIMIT_MS, RECORDING_WARN_SECONDS } from '../lib/voiceRecording'
+import { RECORDING_WARN_SECONDS } from '../lib/voiceRecording'
 import { sayLength } from '../composables/recordingPlayer'
 import { useVoiceSend } from '../composables/useVoiceSend'
 import { capture, discardCapture, finishCapture } from '../composables/voiceCapture'
-import { dropRecording, recordings, sending } from '../composables/voiceRecordings'
+import { ignoreHeldKey } from '../composables/useSwapGuard'
+import { dropRecording, maybeSent, recordings, sending } from '../composables/voiceRecordings'
 import VoicePreview from './VoicePreview.vue'
 import VoiceRecordingBar from './VoiceRecordingBar.vue'
 
@@ -35,7 +36,7 @@ const { send } = useVoiceSend({
 
 // Said aloud: the start, each full minute, the last thirty seconds, the end with its length. Never the running clock.
 const minutes = computed(() => Math.floor((running.value?.elapsedMs ?? 0) / 60_000))
-const endsSoon = computed(() => (running.value?.elapsedMs ?? 0) >= RECORDING_LIMIT_MS - RECORDING_WARN_SECONDS * 1000)
+const endsSoon = computed(() => running.value !== null && running.value.left <= RECORDING_WARN_SECONDS)
 const spoken = computed(() => {
   if (kept.value) return `${t('voiceRecorder.ended', { length: sayLength(kept.value.seconds) })} ${t('voiceRecorder.notSent')}`
   if (!running.value) return ''
@@ -56,10 +57,9 @@ watch(() => [props.slotKey, stage.value] as const, ([slot, now], [before]) => {
 </script>
 
 <template>
-  <!-- An Enter that is held down must not press the next button that gets the focus. -->
-  <div ref="root" @keydown.enter="$event.repeat && $event.preventDefault()">
+  <div ref="root" @keydown="ignoreHeldKey">
     <p class="sr-only" role="status" data-voice-status>{{ spoken }}</p>
-    <VoiceRecordingBar v-if="running" :class="corners" :elapsed-ms="running.elapsedMs" :bars="running.bars" @stop="finishCapture" @discard="discardCapture" />
+    <VoiceRecordingBar v-if="running" :class="corners" :elapsed-ms="running.elapsedMs" :left="running.left" :bars="running.bars" @stop="finishCapture" @discard="discardCapture" />
     <VoicePreview
       v-else-if="kept"
       :key="kept.nonce"
@@ -68,6 +68,7 @@ watch(() => [props.slotKey, stage.value] as const, ([slot, now], [before]) => {
       :sending="sending.has(kept.nonce)"
       :locked="locked"
       :hold="hold"
+      :repeat="maybeSent.has(kept.nonce)"
       @send="send(kept, replyToId)"
       @discard="dropRecording(slotKey)"
     />

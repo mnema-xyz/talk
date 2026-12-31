@@ -134,15 +134,7 @@ type Posted struct {
 // and the direct message rules.
 func (s *Service) Post(ctx context.Context, actor Actor, cmd PostCommand) (*Posted, error) {
 	if cmd.Nonce != nil {
-		// A retry is answered before the Send check: it only ever returns the
-		// author's own message in this channel, and a member who was timed out
-		// since the first attempt must not see a stored message turn into 403.
-		// Seeing the channel is still required: someone who lost access gets
-		// the normal refusal, not the message.
-		if _, err := s.decide(ctx, actor, cmd.ChannelID, perm.ViewChannel); err != nil {
-			return nil, err
-		}
-		if posted, err := s.replay(ctx, actor.ID, cmd); posted != nil || err != nil {
+		if posted, err := s.Replay(ctx, actor, cmd.ChannelID, *cmd.Nonce); posted != nil || err != nil {
 			return posted, err
 		}
 	}

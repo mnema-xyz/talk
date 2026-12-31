@@ -8,6 +8,8 @@ import { canRecordVoice, iosTooOldToRecord, recordingRoom, type RecordingProblem
 import { capture, finishCapture, leaveCapture, startCapture } from './voiceCapture'
 import { recordings } from './voiceRecordings'
 import { pauseVoicePlayback } from './recordingPlayer'
+import { useComposerCovers } from './useComposerCovers'
+import { useSwapGuard } from './useSwapGuard'
 
 /** Where a composer's recordings belong and go to. */
 export interface VoicePlace {
@@ -26,7 +28,8 @@ export function useVoiceRecorder(place: () => VoicePlace | null, mayPost: () => 
   const permissions = usePermissionsStore()
   const supported = canRecordVoice()
 
-  const wanted = computed(() => features.has('messages.voice') && mayPost())
+  // While the page loads there is a composer without a channel: a press there would go nowhere.
+  const wanted = computed(() => features.has('messages.voice') && mayPost() && place() !== null)
   const offered = computed(() => wanted.value && supported)
   const needsNewerIos = computed(() => wanted.value && !supported && iosTooOldToRecord())
   const inTalk = computed(() => Boolean(voice.currentChannelId))
@@ -36,6 +39,15 @@ export function useVoiceRecorder(place: () => VoicePlace | null, mayPost: () => 
   const kept = computed(() => recordings.get(place()?.slot ?? ''))
   /** The recording or its preview takes the place of the field. */
   const open = computed(() => Boolean(kept.value || (here.value && !asking.value)))
+
+  /** A recording runs in another composer of the page. */
+  const elsewhere = computed(() => capture.value?.phase === 'recording' && !here.value)
+  const swap = useSwapGuard(() => {
+    if (open.value) return kept.value ? 'preview' : 'recording'
+    return asking.value ? 'asking' : 'field'
+  })
+  // Without voice messages the composer is what it was.
+  const guards = computed(() => (offered.value || open.value ? swap.guards : {}))
 
   const lastProblem = ref<RecordingProblem | null>(null)
   // "You are in a Talk" goes with the Talk.
@@ -63,7 +75,12 @@ export function useVoiceRecorder(place: () => VoicePlace | null, mayPost: () => 
     lastProblem.value = null
     if (left) leaveCapture(left)
   }, { flush: 'sync' })
+  // Something opened over the recording: nobody sees it run any more. It waits in its preview.
+  watch(useComposerCovers(() => !!place()?.parentId), (now, before) => {
+    const at = place()
+    if (at && now > before) leaveCapture(at.slot)
+  }, { flush: 'sync' })
   onBeforeUnmount(() => { const at = place(); if (at) leaveCapture(at.slot) })
 
-  return { offered, needsNewerIos, inTalk, asking, recording: here, kept, open, problem, start, release, dismiss: () => { lastProblem.value = null } }
+  return { offered, needsNewerIos, inTalk, asking, elsewhere, settled: swap.ready, guards, recording: here, kept, open, problem, start, release, dismiss: () => { lastProblem.value = null } }
 }

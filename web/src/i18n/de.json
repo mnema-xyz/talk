@@ -96,6 +96,7 @@
   },
   "voiceRecorder": {
     "record": "Sprachnachricht aufnehmen",
+    "recordHere": "Hier aufnehmen. Die andere Aufnahme stoppt und wartet dort.",
     "stop": "Aufnahme beenden",
     "delete": "Aufnahme löschen",
     "listen": "Aufnahme anhören",
@@ -105,14 +106,15 @@
     "sending": "Wird gesendet …",
     "playFailed": "Die Aufnahme konnte nicht abgespielt werden.",
     "endsSoon": {
-      "one": "Noch {count} Sekunde. Danach stoppt die Aufnahme und bleibt erhalten.",
-      "other": "Noch {count} Sekunden. Danach stoppt die Aufnahme und bleibt erhalten."
+      "one": "Noch {count} Sekunde. Danach stoppt die Aufnahme, und du kannst sie anhören.",
+      "other": "Noch {count} Sekunden. Danach stoppt die Aufnahme, und du kannst sie anhören."
     },
     "running": "Aufnahme läuft.",
     "recorded": "{length} aufgenommen.",
     "ended": "Aufnahme beendet: {length}.",
     "inTalk": "Du bist in einem Talk. Verlass ihn, um eine Sprachnachricht aufzunehmen.",
     "blocked": "Das Mikrofon ist gesperrt. Erlaube es in den Einstellungen deines Browsers.",
+    "blockedInApp": "Das Mikrofon ist gesperrt. Erlaube es der App in den Einstellungen deines Computers.",
     "missing": "Kein Mikrofon gefunden. Schließ eins an und versuche es noch einmal.",
     "busy": "Das Mikrofon wird gerade von einer anderen App benutzt. Schließ sie und versuche es noch einmal.",
     "failed": "Die Aufnahme konnte nicht starten. Versuche es noch einmal.",

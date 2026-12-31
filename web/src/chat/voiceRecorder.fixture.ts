@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils'
 import ChatComposer from './components/ChatComposer.vue'
 import { useChatStore } from '../stores/chat'
 import { useServerFeaturesStore } from '../stores/serverFeatures'
+import { SWAP_MS } from './composables/useSwapGuard'
 import { channelFixture, fixtureId } from '../test-fixtures.fixture'
 
 class FakeTrack {
@@ -108,9 +109,12 @@ export const mountComposer = (props: Record<string, unknown> = {}) => mount(Chat
 
 type Shown = { find: ReturnType<typeof mountComposer>['find']; get: ReturnType<typeof mountComposer>['get'] }
 
+/** Until buttons that took each other's place are ready again. */
+export const ready = () => vi.advanceTimersByTimeAsync(SWAP_MS)
+
 /** Shows the microphone long enough to be pressed, presses it and records for `ms`. */
 export async function record(w: Shown, ms = 3000) {
-  await vi.advanceTimersByTimeAsync(500)
+  await ready()
   await w.get('[data-voice-record]').trigger('click')
   await settle()
   await vi.advanceTimersByTimeAsync(ms)
@@ -119,4 +123,5 @@ export async function record(w: Shown, ms = 3000) {
 export async function stop(w: Shown) {
   await w.get('[data-voice-stop]').trigger('click')
   await settle()
+  await ready()
 }

@@ -16,7 +16,9 @@ const props = defineProps({
   // Why it cannot be sent right now, '' when it can: a timeout, a lost right.
   locked: { type: String, default: '' },
   // Slow mode: the line under the composer counts down.
-  hold: { type: Boolean, default: false }
+  hold: { type: Boolean, default: false },
+  // It may have arrived already: asking again is allowed even then.
+  repeat: { type: Boolean, default: false }
 })
 const emit = defineEmits<{ send: []; discard: [] }>()
 
@@ -72,7 +74,7 @@ const line = computed(() => {
       <button
         type="button"
         class="btn btn-primary focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-full p-0 disabled:bg-mnema-surface disabled:text-mnema-tertiary"
-        :disabled="hold || !!locked"
+        :disabled="!repeat && (hold || !!locked)"
         :aria-disabled="sending || undefined"
         :aria-label="$t('chat.send')"
         v-tooltip="$t('chat.send')"

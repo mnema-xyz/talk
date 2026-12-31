@@ -7,7 +7,7 @@ import { fixtureId } from '../../test-fixtures.fixture'
 import { clearRecordings } from '../composables/voiceCapture'
 import { recordings } from '../composables/voiceRecordings'
 import { FakeAudio, voiceAttachment } from '../../shared/voiceMessage.fixture'
-import { installMicrophone, microphone, mountComposer, openChannel, record, removeMicrophone, settle, stop } from '../voiceRecorder.fixture'
+import { installMicrophone, microphone, mountComposer, openChannel, ready, record, removeMicrophone, settle, stop } from '../voiceRecorder.fixture'
 import MessageAttachments from './MessageAttachments.vue'
 
 const compact = vi.hoisted(() => ({ value: false }))
@@ -49,7 +49,7 @@ describe('what a screen reader hears', () => {
     listen.disconnect()
     expect(said).toEqual([
       'Recording.', '1 minute recorded.', '2 minutes recorded.', '3 minutes recorded.', '4 minutes recorded.',
-      '30 seconds left. Then the recording stops and is kept.', 'Recording stopped: 5 minutes. Not sent yet.'
+      '30 seconds left. Then the recording stops and you can listen to it.', 'Recording stopped: 5 minutes. Not sent yet.'
     ])
   })
 
@@ -164,7 +164,7 @@ it('a voice message that plays falls silent when a recording starts, so that it 
   const audio = FakeAudio.made[0]!
   audio.arrive()
   const w = mountComposer()
-  await vi.advanceTimersByTimeAsync(500)
+  await ready()
   expect(audio.paused).toBe(false)
   await w.get('[data-voice-record]').trigger('click')
   expect(audio.paused).toBe(true)
