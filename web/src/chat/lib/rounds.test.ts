@@ -73,6 +73,7 @@ describe('the hour that comes twice in autumn', () => {
   })
 
   it('keeps the first turn while that is still ahead, and tomorrow once both are over', () => {
+    process.env.TZ = 'Europe/Berlin'
     expect(customStart('2026-10-25T02:30', new Date('2026-10-25T00:00:00Z'))?.toISOString()).toBe('2026-10-25T00:30:00.000Z')
     expect(start('Europe/Berlin', '02:30', '2026-10-25T01:40:00Z')).toBe('2026-10-26T01:30:00.000Z')
     expect(customProblem('2026-10-25T02:30', new Date('2026-10-25T01:40:00Z'))).toBe('time')

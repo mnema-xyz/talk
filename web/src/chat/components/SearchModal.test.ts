@@ -93,7 +93,8 @@ describe('SearchModal', () => {
   })
 
   it('formats result dates in the UI language', async () => {
-    const created = '2026-03-04T10:15:00Z'
+    // Of this year: another year is written out.
+    const created = `${new Date().getFullYear()}-03-04T10:15:00Z`
     mockApi.mockResolvedValue({ messages: [messageFixture({ id: fixtureId(1017), channel_id: fixtureId(1006), username: 'ada', content: 'hello', created_at: created })], has_more: false })
     await open()
     const input = document.querySelector<HTMLInputElement>('[data-search-input]')!
