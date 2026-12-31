@@ -2,7 +2,7 @@ import type { useVoiceStore } from '../../../stores/voice'
 import { lazyBrowserMediaCall } from '../../../lib/media/lazyCall'
 import { installMediaCallFactory } from '../../../lib/media/api'
 import { onPageLeave } from '../../lib/audioHealth'
-import { recoverContext, recoverFilter } from './audioSettings'
+import { recoverCapture, recoverContext, recoverFilter } from './audioSettings'
 import { stopCamera } from './camera'
 import { onMediaUnprotected } from './mediaRoom'
 import { teardownMicPipeline } from './micPipeline'
@@ -33,7 +33,8 @@ export function pageCall(voice: ReturnType<typeof useVoiceStore>, chat: CallChat
     st: rtc,
     hooks: {
       filterFailed: (audio, model, test) => recoverFilter(cx, audio, model, test),
-      contextStalled: audio => recoverContext(cx, audio)
+      contextStalled: audio => recoverContext(cx, audio),
+      captureDead: () => recoverCapture(cx)
     }
   }
   // Leaving the page (reload, navigation) takes the workers and worklets down in

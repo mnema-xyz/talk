@@ -7,6 +7,10 @@ import { withAudioSettings } from './audioNotice'
 // capture, however quiet the room is.
 const DIGITAL_SILENCE_PEAK = 1e-5
 const SUSTAINED_MS = 15_000
+/** How long a new capture may deliver nothing but zeros before it is opened again: a headset may need a second or two. */
+export const DEAD_CAPTURE_MS = 3000
+/** A microphone that is really silent (a switch on the headset, a virtual device) is not opened again and again. */
+export const MAX_RECAPTURES = 2
 
 /**
  * Taps the raw capture before the AI filter, input volume and the gate. The
@@ -14,6 +18,8 @@ const SUSTAINED_MS = 15_000
  * that sends it as it is gates it, and there the metering clone is the raw tap.
  */
 export function attachRawTap(st: RtcState, ctx: AudioContext, stream: MediaStream) {
+  st.captureJudged = false
+  st.captureDeadSince = 0
   try {
     const source = ctx.createMediaStreamSource(st.meteringTrack ? new MediaStream([st.meteringTrack]) : stream)
     st.rawAnalyser = ctx.createAnalyser()
@@ -29,22 +35,25 @@ export function detachRawTap(st: RtcState) {
   st.rawAnalyser = null
 }
 
-/** A new call warns afresh. */
+/** A new call warns afresh, and may open its microphone again. */
 export function resetNoAudioWatch(st: RtcState) {
   st.noAudioStart = 0
   st.noAudioDismissed = false
   st.noAudioWarned = false
+  st.recaptures = 0
 }
 
 type Cause = 'silence' | 'hardware'
+type Reading = Cause | 'sound' | null
 
-function rawCause(st: RtcState, buffer: Float32Array<ArrayBuffer>): Cause | null {
+/** What the raw capture delivers now; null: it cannot be read. */
+function readCapture(st: RtcState, buffer: Float32Array<ArrayBuffer>): Reading {
   const track = st.rawMicStream?.getAudioTracks()[0]
   if (track?.muted) return 'hardware'
   // A context that is not rendering reads zeros while the mic works (it is sent around the context).
   if (!st.rawAnalyser || st.contextStalled || st.audioContext?.state !== 'running') return null
   st.rawAnalyser.getFloatTimeDomainData(buffer)
-  for (const sample of buffer) if (Math.abs(sample) > DIGITAL_SILENCE_PEAK) return null
+  for (const sample of buffer) if (Math.abs(sample) > DIGITAL_SILENCE_PEAK) return 'sound'
   return 'silence'
 }
 
@@ -64,10 +73,30 @@ function warn(cx: Cx, cause: Cause) {
 
 const buffer = new Float32Array(512)
 
-/** Warns when the raw capture (not the processed signal) has been silent for a sustained time. */
+/**
+ * WebKit sometimes gives a page that was just reloaded a capture that looks alive (running context, track live and not
+ * muted) and delivers zeros for good: the gate stays closed and nobody hears the member. A microphone that works is
+ * never exactly zero, so a capture without a single sample since it was opened is opened again.
+ */
+function watchDeadCapture({ voice, st, hooks }: Cx, reading: Reading) {
+  if (st.captureJudged || voice.isMicTesting) return
+  if (reading === 'sound') { st.captureJudged = true; return }
+  if (reading !== 'silence') { st.captureDeadSince = 0; return }
+  st.captureDeadSince ||= Date.now()
+  if (Date.now() - st.captureDeadSince < DEAD_CAPTURE_MS) return
+  // Judged until a new capture is there, however long the browser takes to open it.
+  st.captureJudged = true
+  if (st.recaptures >= MAX_RECAPTURES) return
+  st.recaptures++
+  hooks.captureDead()
+}
+
+/** Watches the raw capture (not the processed signal): opens a dead one again, and warns of a sustained silence. */
 export function watchRawSilence(cx: Cx) {
   const { st } = cx
-  const cause = skips(cx) ? null : rawCause(st, buffer)
+  const reading = readCapture(st, buffer)
+  watchDeadCapture(cx, reading)
+  const cause = reading === 'sound' || skips(cx) ? null : reading
   if (!cause) {
     st.noAudioStart = 0
     return

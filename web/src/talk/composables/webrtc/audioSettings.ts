@@ -79,6 +79,12 @@ function restoreWhenRunning(cx: Cx, ctx: AudioContext) {
   ctx.addEventListener('statechange', onChange)
 }
 
+/** The microphone delivers nothing but zeros since it was opened (rawSilence.ts): the call goes on with a new capture. */
+export function recoverCapture(cx: Cx) {
+  console.warn('[WebRTC] The microphone has delivered nothing since it was opened; opening it again')
+  reapplyDegradedFilter(cx, false)
+}
+
 // Applies changed input settings (device, AGC, noise suppression, echo
 // cancellation). In a call the mic is re-acquired and swapped into the
 // running connection without renegotiation; otherwise the mic test restarts.

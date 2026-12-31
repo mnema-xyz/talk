@@ -54,6 +54,12 @@ export interface RtcState {
   callBiquad: BiquadFilterNode | null
   /** Raw capture tap for the no-sound warning, read before any processing. */
   rawAnalyser: AnalyserNode | null
+  /** Whether the capture in use has been judged (rawSilence.ts): it delivered sound, or it was given up as dead. */
+  captureJudged: boolean
+  /** Since when the capture in use has delivered nothing but zeros from its first sample on (0: not known yet). */
+  captureDeadSince: number
+  /** How often this call opened the microphone again because the capture was dead. */
+  recaptures: number
   /** Since when the raw capture has been silent (0: it is not). */
   noAudioStart: number
   /** The user closed the no-sound warning for this call. */
@@ -162,6 +168,8 @@ interface Hooks {
   filterFailed(audio: AudioContext, model: NoiseModel, test?: boolean): void
   /** The audio context did not start rendering; the microphone is sent around it. */
   contextStalled(audio: AudioContext): void
+  /** The capture has delivered nothing since it was opened; the microphone is opened again. */
+  captureDead(): void
 }
 
 /** The context every function of the call modules receives. */
@@ -192,6 +200,7 @@ export function createRtcState(): RtcState {
     loopbackCtx: null,
     callBiquad: null,
     rawAnalyser: null,
+    captureJudged: false, captureDeadSince: 0, recaptures: 0,
     noAudioStart: 0,
     noAudioDismissed: false,
     noAudioWarned: false,
