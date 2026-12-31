@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { startOf, type RoundChoice } from '../lib/rounds'
 import { dotted, roundTime } from '../lib/roundText'
 import { talkInList } from '../lib/roundTalks'
-import { roundNow } from '../composables/useRoundAsk'
+import { roundNow } from '../lib/roundClock'
 import { t } from '../../i18n'
 
 // "Like last time" at the top of the "+" menu: the last question, and one

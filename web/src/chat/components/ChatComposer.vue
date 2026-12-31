@@ -3,7 +3,7 @@ import { messageText } from '../../shared/lib/textLength'
 import type { PropType } from 'vue'
 import type { DraftReply } from '../lib/drafts'
 import type { ContextMenuItem } from '../../shared/components/menuTypes'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ArrowUp, ChartNoAxesColumn, ChevronDown, CalendarClock, Paperclip, Users } from '@lucide/vue'
 import { useChatStore } from '../../stores/chat'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
@@ -113,6 +113,10 @@ const hasPlus = computed(() => (isCompact.value ? plusItems.value.length > 0 : p
 const row = ref<HTMLElement | null>(null)
 const fieldFirst = useFieldFirst(row, textAreaEl)
 const leadTools = computed(() => ({ hasPlus: hasPlus.value, compact: isCompact.value, canSend: props.canSend, sending: props.sending, uploadLabel: uploadLabel.value, plusItems: plusItems.value, rounds: rounds.offered.value, roundOpen: rounds.formOpen.value, roundAgain: rounds.again.value }))
+// The form and the seconds to undo take the focus with them when they go: back to where they came from.
+watch([rounds.formOpen, rounds.waiting], () => {
+  if (document.activeElement === document.body) row.value?.querySelector<HTMLElement>('[data-round-button], [data-testid="composer-plus"]')?.focus()
+}, { flush: 'post' })
 const toggleRound = () => (rounds.formOpen.value ? rounds.closeForm() : rounds.openForm())
 defineExpose({ textArea: textAreaEl, tray, attachFiles, focus: () => textAreaEl.value?.focus() })
 
@@ -138,7 +142,7 @@ function handleKeyDown(e: KeyboardEvent) {
       @cancel="slash.cancel(); textAreaEl?.focus()"
     />
     <ReplyComposerBar v-if="replyingTo" :target="replyingTo" @cancel="emit('cancel-reply')" />
-    <RoundWaiting v-if="rounds.waiting.value" :choice="rounds.waiting.value.choice" @undo="rounds.undoAsk" />
+    <RoundWaiting v-if="rounds.offered.value" :choice="rounds.waiting.value?.choice ?? null" @undo="rounds.undoAsk" />
     <AttachmentTray :items="tray.items.value" @remove="tray.remove" @retry="tray.retry" @view="tray.view" />
     <div
       ref="row"

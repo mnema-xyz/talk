@@ -271,19 +271,22 @@ describe('like last time, from the "+" menu', () => {
     await vi.advanceTimersByTimeAsync(1)
     await flushPromises()
     expect(asked).toEqual([{ url: `/api/channels/${CH}/rounds`, body: { text: 'Among Us?', start_time: '2026-10-22T17:00:05.000Z', needed: 4, talk_id: LOUNGE } }])
-    expect(el('round-waiting')).toBeNull()
+    expect(el('round-undo')).toBeNull()
   })
 
   const nothing = async () => {
     await vi.advanceTimersByTimeAsync(60_000)
     await flushPromises()
     expect(asked).toEqual([])
-    expect(el('round-waiting')).toBeNull()
+    expect(el('round-undo')).toBeNull()
   }
 
-  it('asks nothing after undo', async () => {
+  it('asks nothing after undo, and the focus goes back to the menu', async () => {
     await again()
+    expect(document.activeElement).toBe(el('composer-plus'))
+    el('round-undo')!.focus()
     await press('round-undo')
+    expect(document.activeElement).toBe(el('composer-plus'))
     await nothing()
   })
 

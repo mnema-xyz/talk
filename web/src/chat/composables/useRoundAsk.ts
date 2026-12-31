@@ -9,8 +9,8 @@ import { useChatStore } from '../../stores/chat'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { useToastStore } from '../../stores/toast'
 import { caughtErrorMessage } from '../../shared/lib/api'
-import { serverOffset } from '../../shared/lib/clock'
 import { t } from '../../i18n'
+import { roundNow } from '../lib/roundClock'
 import { lastChoice, rememberChoice } from '../lib/roundMemory'
 import { defaultChoice, roundRequest, startOf, type RoundChoice } from '../lib/rounds'
 import { isCallTalk, joinableTalks } from '../lib/roundTalks'
@@ -18,9 +18,6 @@ import { isCallTalk, joinableTalks } from '../lib/roundTalks'
 export const UNDO_MS = 5000
 /** A page that slept through its seconds (a locked phone) asks nothing when it wakes up: the moment has passed. */
 const LATE_MS = 10_000
-
-/** This member's clock, corrected to the server's, which decides what "now" is. */
-export const roundNow = () => new Date(Date.now() + serverOffset.value)
 
 /** Where a round can be asked: a text channel or the chat of a Talk, not a conversation, its call or a forum. */
 function takesRounds(channel: Channel | null): boolean {

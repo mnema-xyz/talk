@@ -65,7 +65,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 describe('the card of a "Who\'s in?"', () => {
   it('shows the question, when and where, who is in and the empty places', () => {
     const { w } = show()
-    expect(w.get('section').attributes('aria-label')).toBe('Wer ist dabei?')
+    expect(w.get('[data-testid="round"]').attributes('aria-label')).toBe('Wer ist dabei?')
     expect(w.text()).toContain('Among Us?')
     expect(text(w, 'round-when')).toMatch(/^Heute \d\d:00 · Lounge$/)
     expect(text(w, 'round-people')).toBe('Gefragt hat Anna. Dabei: Ben.')

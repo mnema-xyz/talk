@@ -15,10 +15,10 @@ import { shownName } from '../../shared/lib/deletedUser'
 import { visibleInterval } from '../../shared/lib/pageVisibility'
 import { t } from '../../i18n'
 import { places, roundView } from '../lib/rounds'
+import { roundNow } from '../lib/roundClock'
 import { confirmCallOff } from '../lib/roundEnd'
 import { nameList, roundStatus } from '../lib/roundText'
 import { talkInList } from '../lib/roundTalks'
-import { roundNow } from './useRoundAsk'
 
 const TICK_MS = 15_000
 /** More names than this are a number at the end for a screen reader. */

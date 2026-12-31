@@ -8,7 +8,7 @@ import { caughtErrorMessage } from '../../shared/lib/api'
 import { confirm } from '../../shared/lib/confirm'
 import { shownName } from '../../shared/lib/deletedUser'
 import { t } from '../../i18n'
-import { roundNow } from '../composables/useRoundAsk'
+import { roundNow } from './roundClock'
 import { nameList } from './roundText'
 import { roundView } from './rounds'
 

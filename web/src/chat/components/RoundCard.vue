@@ -24,7 +24,8 @@ const button = 'btn min-h-11 px-3.5 text-[0.9375rem] whitespace-normal wrap-anyw
 </script>
 
 <template>
-  <section
+  <div
+    role="group"
     data-testid="round"
     :data-state="round.state"
     :aria-label="$t('round.title')"
@@ -32,7 +33,7 @@ const button = 'btn min-h-11 px-3.5 text-[0.9375rem] whitespace-normal wrap-anyw
     :class="['mt-1.5 flex w-full max-w-[340px] select-text flex-col gap-3.5 rounded-[14px] border p-4', ready ? 'border-mnema-accent bg-mnema-accent-subtle' : 'border-mnema-border bg-mnema-raised']"
   >
     <div>
-      <MarkdownContent :content="msg.content" :mention-roles="msg.mention_roles ?? []" :class="['text-lg! leading-6! font-bold', ended ? 'text-mnema-tertiary!' : '']" />
+      <MarkdownContent :content="msg.content" :mention-roles="msg.mention_roles ?? []" :class="['font-bold [&_.markdown-body]:text-lg! [&_.markdown-body]:leading-6!', ended ? 'text-mnema-tertiary!' : '']" />
       <p :class="['mt-0.5 wrap-anywhere text-sm', ended ? 'text-mnema-tertiary' : 'text-mnema-muted']" data-testid="round-when">{{ line }}</p>
     </div>
 
@@ -67,5 +68,5 @@ const button = 'btn min-h-11 px-3.5 text-[0.9375rem] whitespace-normal wrap-anyw
       <button v-if="offers.goAhead" type="button" :class="[button, 'btn-primary font-semibold']" data-testid="round-go" :aria-disabled="busy ? 'true' : undefined" :aria-describedby="statusId" @click="goAhead">{{ $t('round.goAhead') }}</button>
       <button v-if="offers.callOff" type="button" :class="[button, 'btn-ghost']" data-testid="round-call-off" :aria-disabled="busy ? 'true' : undefined" @click="callOff">{{ $t('round.callOff') }}</button>
     </div>
-  </section>
+  </div>
 </template>
