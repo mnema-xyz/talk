@@ -210,15 +210,14 @@ func (c *components) newCore() {
 	c.startGuestCleanUp()
 }
 
-// voiceTextOn is the messages.voice_text flag: voice messages are on, the
-// program that writes their text is set up, and there is where to read the
-// files from.
+// voiceTextOn is the messages.voice_text flag: the program that writes the
+// text of a voice message is set up, and there is where to read the files from.
 func voiceTextOn(d Deps) bool {
-	return core.VoiceMessagesOn() && d.Config.TranscribeConfigured() && d.Store != nil && d.DB != nil
+	return d.Config.TranscribeConfigured() && d.Store != nil
 }
 
-// newVoiceText builds the queue of voice texts and starts its worker, when
-// voice messages are on and the program is set up.
+// newVoiceText builds the queue of voice texts and starts its worker, when the
+// program is set up.
 func (c *components) newVoiceText() {
 	cfg := c.cfg
 	if !voiceTextOn(c.d) {
@@ -231,7 +230,9 @@ func (c *components) newVoiceText() {
 		DB: c.d.DB, Store: c.d.Store, Files: c.mediaH, Events: c.pub, Automod: c.engine,
 		URL: cfg.TranscribeURL, Token: cfg.TranscribeToken, Timing: c.d.VoiceText,
 	})
-	safego.Go("voice_text", safego.Crash, func() { c.voiceText.Run(c.ctx) })
+	if c.d.DB != nil {
+		safego.Go("voice_text", safego.Crash, func() { c.voiceText.Run(c.ctx) })
+	}
 }
 
 // newMail builds the SMTP client when configured and hands it to the account

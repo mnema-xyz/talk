@@ -186,6 +186,10 @@ onMounted(() => {
           {{ $t('legal.privacy.guestsAfter') }}
         </p>
 
+        <p class="text-xs" data-testid="legal-shares">
+          <strong class="text-mnema-text">{{ $t('legal.privacy.sharesTitle') }}</strong>{{ $t('legal.privacy.shares') }}
+        </p>
+
         <p class="text-xs" data-testid="legal-push">
           <strong class="text-mnema-text">{{ $t('legal.privacy.pushTitle') }}</strong>{{ $t('legal.privacy.push') }}
         </p>
@@ -234,6 +238,21 @@ onMounted(() => {
                   <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.media') }}</td>
                   <td class="p-2.5">{{ $t('legal.privacy.mediaPurpose') }}</td>
                   <td class="p-2.5">{{ mediaRetentionDays > 0 ? $t('legal.privacy.mediaRetentionDays', { count: mediaRetentionDays }) : $t('legal.privacy.mediaRetentionManual') }}</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.voiceMessages') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.voiceMessagesPurpose') }}</td>
+                  <td class="p-2.5">{{ mediaRetentionDays > 0 ? $t('legal.privacy.mediaRetentionDays', { count: mediaRetentionDays }) : $t('legal.privacy.mediaRetentionManual') }}</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.voiceText') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.voiceTextPurpose') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.voiceTextRetention') }}</td>
+                </tr>
+                <tr>
+                  <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.rounds') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.roundsPurpose') }}</td>
+                  <td class="p-2.5">{{ $t('legal.privacy.roundsRetention') }}</td>
                 </tr>
                 <tr>
                   <td class="p-2.5 font-medium text-mnema-text">{{ $t('legal.privacy.guests') }}</td>

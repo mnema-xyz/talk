@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/gateway"
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 )
@@ -107,7 +106,6 @@ func newCanaryWorld(t *testing.T, seed uint64) *canaryWorld {
 	t.Helper()
 	// The expiry sweeper is held: the ended messages stay stored, and every
 	// route must leave them out by their end alone.
-	t.Cleanup(core.SetRoundsForTests(true))
 	a := newAppWithDeps(t, true, nil, func(d *Deps) { d.HoldExpiry = true })
 	owner := a.seedAdmin()
 	w := &canaryWorld{a: a, owner: owner, words: map[string]canaryClass{}, wordWhat: map[string]string{},

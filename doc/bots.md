@@ -1085,6 +1085,10 @@ in `internal/slashcmd` for the commands there, which `builtinCommands`
 (`internal/server`) adds after `/poll`.
 Today there are these (the web app translates the menu texts):
 
+- **`/whosin`** asks "Who's in?" in a text channel or the chat of a Talk
+  ([Who's in?](whos-in.md)). Options: `text` (the plan), `start` (`now`, `30m`,
+  `1h`, `2h`, `3h`, `6h` or `24h` from now), `needed` (how many more people, 3
+  if not given) and `talk`. Members only: bots cannot ask or answer.
 - **`/poll`** asks the channel a question. Options: `question` (up to 300
   characters), `answers` (2 to 10, each up to 55 characters, separated by
   `|`), `duration` (`1h`, `4h`, `8h`, `24h` by default, `3d`, `1w`),
@@ -1128,7 +1132,7 @@ permission, and they check it again on the server: a request that names one
 without the right is refused (`404`, the command is not available to the
 caller), and the shared service functions repeat the hierarchy checks. A
 member option accepts only an active, non-bot member who can see the channel.
-The names `poll`, `me`, `msg`, `shrug`, `tableflip`, `unflip`, `spoiler`, `nick`,
+The names `whosin`, `poll`, `me`, `msg`, `shrug`, `tableflip`, `unflip`, `spoiler`, `nick`,
 `thread`, `timeout`, `ban` and `kick` are taken by built-ins (a bot may
 register a command of the same name, listed next to it). `/tts` is not offered.
 `/giphy` is not built in 1.1: GIF search waits for a provider that allows

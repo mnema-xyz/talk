@@ -8,7 +8,7 @@ import { ref } from 'vue'
 import { api, caughtErrorMessage } from '../shared/lib/api'
 import { t } from '../i18n'
 import type { ServerEventPayloads } from '../types/events'
-import { isRecord } from '../types/validation'
+import { decodeVoicetextAnswer } from '../types/rest'
 
 // 'removed': the author took it away on this page. 'refused': the request failed.
 export type VoiceTextState = 'waiting' | 'done' | 'none' | 'later' | 'removed' | 'refused'
@@ -22,16 +22,8 @@ export interface VoiceTextEntry {
   stamp: number
 }
 
-type Answer = { state: 'waiting' | 'done' | 'none'; text?: string }
-
-function decodeAnswer(value: unknown): Answer {
-  if (!isRecord(value) || !['waiting', 'done', 'none'].includes(String(value['state'])) ||
-    (value['text'] !== undefined && typeof value['text'] !== 'string')) throw new Error('invalid voice text')
-  return value as Answer
-}
-
 const url = (mediaId: string) => `/api/media/${mediaId}/voice-text`
-const post = (mediaId: string) => api(url(mediaId), { method: 'POST', decode: decodeAnswer })
+const post = (mediaId: string) => api(url(mediaId), { method: 'POST', decode: decodeVoicetextAnswer })
 
 /** A message with this file is on the page until the returned function is called; `left` hears when the last one went. */
 function counted(shown: Map<string, number>, left: (mediaId: string) => void) {

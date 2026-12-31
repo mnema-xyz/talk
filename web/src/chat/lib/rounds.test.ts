@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { customProblem, customRange, places, readChoice, roundRequest, roundView, startOf, startsIn, type RoundChoice } from './rounds'
 import { fixtureId } from '../../test-fixtures.fixture'
-import type { ChatRound } from './roundTypes'
+import type { ChatRound } from '../../types/rest'
 
 const zone = process.env.TZ
 afterEach(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone })

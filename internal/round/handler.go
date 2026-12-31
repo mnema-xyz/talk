@@ -26,16 +26,14 @@ const (
 	updateLimit = 5 * time.Second
 )
 
-// Mount registers the member routes (RequireUser applies). The caller mounts
-// them only while messages.rounds is on. The API reference gets them with
-// that flag: it describes exactly the routes that exist.
+// Mount registers the member routes (RequireUser applies).
 func (s *Service) Mount(r chi.Router) {
 	r.With(s.creates.By(auth.UserKey)).Post("/channels/{channelID}/rounds", httpx.Handle(s.create))
 	r.Group(func(r chi.Router) {
 		r.Use(s.answers.By(auth.UserKey))
 		r.Put("/channels/{channelID}/messages/{messageID}/round/answer", httpx.Handle(s.answer))
-		r.Post("/channels/{channelID}/messages/{messageID}/round/go", s.asked(s.GoAhead))
-		r.Post("/channels/{channelID}/messages/{messageID}/round/cancel", s.asked(s.CallOff))
+		r.Post("/channels/{channelID}/messages/{messageID}/round/go", httpx.Handle(s.goAhead))
+		r.Post("/channels/{channelID}/messages/{messageID}/round/cancel", httpx.Handle(s.callOff))
 	})
 }
 
@@ -56,6 +54,27 @@ type AnswerRequest struct {
 	In bool `json:"in"`
 }
 
+// create handles POST /api/channels/{channelID}/rounds.
+//
+// @Summary Ask "Who's in?"
+// @Description Posts the question as a message with a round and broadcasts message_create. In a text channel or the chat of a Talk, not in a conversation. Needs Send messages; slow mode, waiting times and automod apply. A member asks at most 3 rounds in 10 minutes and has at most 3 open, a channel at most 10. Feature messages.rounds.
+// @ID createRound
+// @Tags Rounds
+// @Accept json
+// @Produce json
+// @Security cookieAuth
+// @Param channelID path string true "Channel ID." Format(uuid)
+// @Param body body CreateRequest true "The question."
+// @Success 201 {object} core.Message "Created message with its round."
+// @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): malformed JSON, unknown JSON fields, bad IDs or failed validation."
+// @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+// @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: missing the Send messages permission in the channel, not a member, or cross-origin request rejected. RULES_NOT_ACCEPTED: the member has not accepted the community rules yet."
+// @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: no such round, channel or Talk, or it is hidden from the caller."
+// @Failure 409 {object} httpx.ErrorResponse "CONFLICT: the limit of open rounds is reached, or the channel deletes its messages before the round would start."
+// @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
+// @Header 429 {integer} Retry-After "Seconds until the client may retry."
+// @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
+// @Router /api/channels/{channelID}/rounds [post]
 func (s *Service) create(w http.ResponseWriter, r *http.Request) error {
 	channel, err := httpx.PathUUID(r, "channelID")
 	if err != nil {
@@ -73,6 +92,28 @@ func (s *Service) create(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// answer handles PUT /api/channels/{channelID}/messages/{messageID}/round/answer.
+//
+// @Summary Say yes to a round, or take it back
+// @Description Sets whether the caller is in. Broadcasts round_update. Feature messages.rounds.
+// @ID answerRound
+// @Tags Rounds
+// @Accept json
+// @Produce json
+// @Security cookieAuth
+// @Param channelID path string true "Channel ID." Format(uuid)
+// @Param messageID path string true "ID of the message with the round." Format(uuid)
+// @Param body body AnswerRequest true "The answer."
+// @Success 200 {object} core.Round "The round as it is then."
+// @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): malformed JSON, unknown JSON fields, bad IDs or failed validation."
+// @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+// @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: the caller may not do that here, or is not a member; or cross-origin request rejected."
+// @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: no such round, channel or Talk, or it is hidden from the caller."
+// @Failure 409 {object} httpx.ErrorResponse "CONFLICT: the round is over, is the caller's own, or is full."
+// @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
+// @Header 429 {integer} Retry-After "Seconds until the client may retry."
+// @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
+// @Router /api/channels/{channelID}/messages/{messageID}/round/answer [put]
 func (s *Service) answer(w http.ResponseWriter, r *http.Request) error {
 	var in AnswerRequest
 	if err := httpx.DecodeJSON(r, &in); err != nil {
@@ -87,8 +128,52 @@ func (s *Service) answer(w http.ResponseWriter, r *http.Request) error {
 // changing is something a member does to the round of a message.
 type changing func(ctx context.Context, user *auth.User, channel, message uuid.UUID) error
 
-func (s *Service) asked(do changing) http.HandlerFunc {
-	return httpx.Handle(func(w http.ResponseWriter, r *http.Request) error { return s.change(w, r, do) })
+// goAhead handles POST /api/channels/{channelID}/messages/{messageID}/round/go.
+//
+// @Summary Go ahead with who is in
+// @Description Only the member who asked, while the round is open and somebody is in: those are enough from now on. Broadcasts round_update. Feature messages.rounds.
+// @ID goAheadWithRound
+// @Tags Rounds
+// @Produce json
+// @Security cookieAuth
+// @Param channelID path string true "Channel ID." Format(uuid)
+// @Param messageID path string true "ID of the message with the round." Format(uuid)
+// @Success 200 {object} core.Round "The round as it is then."
+// @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): bad IDs."
+// @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+// @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: only the member who asked can do that; or cross-origin request rejected."
+// @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: no such round, or it is hidden from the caller."
+// @Failure 409 {object} httpx.ErrorResponse "CONFLICT: the round is over, or nobody has said yes yet."
+// @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
+// @Header 429 {integer} Retry-After "Seconds until the client may retry."
+// @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
+// @Router /api/channels/{channelID}/messages/{messageID}/round/go [post]
+func (s *Service) goAhead(w http.ResponseWriter, r *http.Request) error {
+	return s.change(w, r, s.GoAhead)
+}
+
+// callOff handles POST /api/channels/{channelID}/messages/{messageID}/round/cancel.
+//
+// @Summary Call a round off
+// @Description Only the member who asked. It takes no more answers and those who said yes are told. Broadcasts round_update. Feature messages.rounds.
+// @ID callOffRound
+// @Tags Rounds
+// @Produce json
+// @Security cookieAuth
+// @Param channelID path string true "Channel ID." Format(uuid)
+// @Param messageID path string true "ID of the message with the round." Format(uuid)
+// @Success 200 {object} core.Round "The round as it is then."
+// @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): bad IDs."
+// @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+// @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: only the member who asked can do that; or cross-origin request rejected."
+// @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: no such round, or it is hidden from the caller."
+// @Failure 409 {object} httpx.ErrorResponse "CONFLICT: the round is over."
+// @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
+// @Header 429 {integer} Retry-After "Seconds until the client may retry."
+// @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
+// @Router /api/channels/{channelID}/messages/{messageID}/round/cancel [post]
+func (s *Service) callOff(w http.ResponseWriter, r *http.Request) error {
+	return s.change(w, r, s.CallOff)
 }
 
 // change runs do, tells the channel and answers with the round as it is then.

@@ -13,10 +13,6 @@ func TestTheVoiceFieldsOfAFile(t *testing.T) {
 		applyVoice(&a, isBot, ms, make([]byte, 64))
 		return a
 	}
-	if a := fill(false, &ms); a.VoiceMS != nil || a.VoicePeaks != nil {
-		t.Fatalf("shut: %+v", a)
-	}
-	defer core.SetVoiceMessagesForTests(true)()
 	if a := fill(false, &ms); a.VoiceMS == nil || len(a.VoicePeaks) != 64 || a.IsVoice {
 		t.Fatalf("member: %+v", a)
 	}

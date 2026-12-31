@@ -1,6 +1,6 @@
 // How a "Who's in?" is said: the line under its question and the sentence that
 // says how it stands.
-import type { ChatRound } from './roundTypes'
+import type { ChatRound } from '../../types/rest'
 import { startsIn, type RoundView } from './rounds'
 import { dayLabel, timeShort } from '../../shared/lib/time'
 import { locale, t } from '../../i18n'

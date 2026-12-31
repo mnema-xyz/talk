@@ -508,7 +508,7 @@
       "srvFileStorageUnavailable": "File storage isn’t available right now.",
       "srvFilenameIsTooLong": "The file name is too long.",
       "srvForumTagNotFound": "That forum tag wasn’t found.",
-      "srvHasMustBeFileImage": "“has” must be file, image, video, link, embed, poll or edit.",
+      "srvHasMustBeFileImage": "“has” must be file, image, video, link, embed, poll, edit or voice.",
       "srvIdsMustNotRepeatA": "The IDs must not repeat a conversation.",
       "srvImageCouldNotBeFetched": "The image couldn’t be fetched.",
       "srvImageIsGone": "The image is gone.",
@@ -1840,7 +1840,17 @@
       "guestsRetentionManual": "Until the operator deletes them",
       "talkNotices": "Talk notices",
       "talkNoticesPurpose": "Which Talks you want to hear about and when you last did, your quiet hours, and whether others may be told about you. It is not stored who was told about whom.",
-      "talkNoticesRetention": "Gone when your account is deleted"
+      "talkNoticesRetention": "Gone when your account is deleted",
+      "voiceMessages": "Voice messages",
+      "voiceMessagesPurpose": "What you record is sent only when you press Send. The server keeps the recording, its length and a rough curve of its loudness. Whoever can see the message can hear it, guests and bots of that place included",
+      "voiceText": "Text of voice messages",
+      "voiceTextPurpose": "Only if the operator has set it up: when a member who can see a voice message asks, a program the operator runs for this server writes down what is said. No outside speech service is used. Members who can see the message can read it. While a text is waited for, the server remembers who asked",
+      "voiceTextRetention": "As long as the recording. Its author can remove it for good",
+      "rounds": "“Who’s in?”",
+      "roundsPurpose": "The question, the time, how many are needed, the Talk and who said yes, shown to those who can see the message. Your device keeps the last one you asked, until you sign out",
+      "roundsRetention": "As long as the message; after it is deleted, 7 days after the round ended. Your rounds and answers go when your account is deleted",
+      "sharesTitle": "Screen sharing log: ",
+      "shares": "At most once a minute the server logs how a screen share that you send or watch is doing (technical values such as codec, picture size, frames, bit rate and freezes, not the picture), with the ID of your connection, by which the operator can tell that it is yours; for guests this line is not written."
     },
     "cookies": {
       "heading": "3. Cookies & local storage",

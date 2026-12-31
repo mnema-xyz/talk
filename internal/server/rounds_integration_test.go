@@ -17,7 +17,7 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/round"
 )
 
-// "Who's in?" over the routes, with messages.rounds on. What is stored and
+// "Who's in?" over the routes. What is stored and
 // counted is tested in internal/round.
 type roundFixture struct {
 	a                 *app
@@ -27,7 +27,6 @@ type roundFixture struct {
 
 func newRoundFixture(t *testing.T, withHub bool) roundFixture {
 	t.Helper()
-	t.Cleanup(core.SetRoundsForTests(true))
 	a := newApp(t, withHub)
 	owner := a.seedAdmin()
 	return roundFixture{a: a, owner: owner, alice: a.register(owner, "alice"), bob: a.register(owner, "bob"), ch: a.createChannel(owner, "games", "text")}
@@ -196,7 +195,6 @@ func TestAGuestReadsTheQuestionAndNothingOfTheRound(t *testing.T) {
 }
 
 func TestABotSeesARoundAndCannotTakePart(t *testing.T) {
-	t.Cleanup(core.SetRoundsForTests(true))
 	f := newBotFixture(t, true)
 	wantStatus(t, "intents", f.owner.patch(f.botPath, map[string]any{"allowed_intents": allBotIn}), http.StatusOK)
 	g := f.dialGW("Bot " + f.token.Secret)
@@ -227,7 +225,6 @@ func TestABotSeesARoundAndCannotTakePart(t *testing.T) {
 
 // Push, notice and open app together, on a server with a fake push service.
 func TestWhoSaidYesHearsWhatBecomesOfARound(t *testing.T) {
-	t.Cleanup(core.SetRoundsForTests(true))
 	fake := newFakePushService(t)
 	a := newAppWithDeps(t, true, nil, func(d *Deps) { d.PushClient = fake })
 	owner := a.seedAdmin()
@@ -260,36 +257,7 @@ func TestWhoSaidYesHearsWhatBecomesOfARound(t *testing.T) {
 	}
 }
 
-func TestShutRoundsLookLikeNothing(t *testing.T) {
-	f := newRoundFixture(t, false)
-	m := askRound(t, f.alice, f.ch, "Among Us?", nil)
-	if h := string(f.a.anon().get("/api/health").body); !strings.Contains(h, `"messages.rounds"`) {
-		t.Errorf("open, and the server does not say so: %s", h)
-	}
-	core.SetRoundsForTests(false)
-	if list := string(f.alice.get("/api/channels/" + f.ch.String() + "/messages").body); !strings.Contains(list, "Among Us?") || strings.Contains(list, `"round"`) {
-		t.Errorf("a shut flag still shows the round: %s", list)
-	}
-	if h := string(f.a.anon().get("/api/health").body); strings.Contains(h, "rounds") {
-		t.Errorf("shut, and the server names it: %s", h)
-	}
-
-	off := newApp(t, false)
-	admin := off.seedAdmin()
-	ch := off.createChannel(admin, "general", "text")
-	m.ChannelID = ch
-	unknown := "/api/channels/" + ch.String() + "/nothing-here"
-	for _, r := range []apiRoute{{http.MethodPost, "/api/channels/" + ch.String() + "/rounds"}, {http.MethodPut, roundPath(m, "answer")},
-		{http.MethodPost, roundPath(m, "go")}, {http.MethodPost, roundPath(m, "cancel")}} {
-		got, want := admin.do(r.method, r.pattern, r.body(), nil), admin.do(r.method, unknown, r.body(), nil)
-		if got.status != want.status || string(got.body) != string(want.body) {
-			t.Errorf("%s: %d %s, an unknown page: %d %s", r, got.status, got.body, want.status, want.body)
-		}
-	}
-}
-
 func TestWireFormatOfRoundEvents(t *testing.T) {
-	t.Cleanup(core.SetRoundsForTests(true))
 	w := newWireWorld(t, "event_wire_rounds")
 	res := w.alice.post("/api/channels/"+w.ch.String()+"/rounds", roundBody("Among Us?", nil))
 	var m core.Message

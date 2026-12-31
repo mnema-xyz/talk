@@ -21,7 +21,7 @@ import (
 )
 
 // Feature is the name of this feature in GET /api/health, listed only while
-// the program is set up and messages.voice is on.
+// the program is set up.
 const Feature = "messages.voice_text"
 
 const (

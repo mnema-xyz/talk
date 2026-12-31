@@ -508,7 +508,7 @@
       "srvFileStorageUnavailable": "Der Dateispeicher ist gerade nicht verfügbar.",
       "srvFilenameIsTooLong": "Der Dateiname ist zu lang.",
       "srvForumTagNotFound": "Dieser Forum-Tag wurde nicht gefunden.",
-      "srvHasMustBeFileImage": "„has“ muss file, image, video, link, embed, poll oder edit sein.",
+      "srvHasMustBeFileImage": "„has“ muss file, image, video, link, embed, poll, edit oder voice sein.",
       "srvIdsMustNotRepeatA": "Die IDs dürfen keine Unterhaltung wiederholen.",
       "srvImageCouldNotBeFetched": "Das Bild konnte nicht abgerufen werden.",
       "srvImageIsGone": "Das Bild ist nicht mehr vorhanden.",
@@ -1840,7 +1840,17 @@
       "guestsRetentionManual": "Bis der Betreiber sie löscht",
       "talkNotices": "Bescheid aus Talks",
       "talkNoticesPurpose": "Bei welchen Talks Sie Bescheid bekommen möchten und wann zuletzt, Ihre Ruhezeit, und ob andere über Sie informiert werden dürfen. Nicht gespeichert wird, wer über wen informiert wurde.",
-      "talkNoticesRetention": "Wird mit Ihrem Konto gelöscht"
+      "talkNoticesRetention": "Wird mit Ihrem Konto gelöscht",
+      "voiceMessages": "Sprachnachrichten",
+      "voiceMessagesPurpose": "Was Sie aufnehmen, wird erst gesendet, wenn Sie auf Senden drücken. Der Server speichert die Aufnahme, ihre Länge und einen groben Verlauf ihrer Lautstärke. Wer die Nachricht sehen kann, kann sie hören, auch Gäste und Bots an diesem Ort",
+      "voiceText": "Text zu Sprachnachrichten",
+      "voiceTextPurpose": "Nur wenn der Betreiber es eingerichtet hat: Fragt ein Mitglied, das eine Sprachnachricht sehen kann, danach, schreibt ein Programm, das der Betreiber für diesen Server betreibt, das Gesagte auf. Ein fremder Spracherkennungsdienst wird nicht genutzt. Mitglieder, die die Nachricht sehen, können den Text lesen. Solange ein Text aussteht, merkt sich der Server, wer gefragt hat",
+      "voiceTextRetention": "So lange wie die Aufnahme. Wer sie gesendet hat, kann den Text endgültig entfernen",
+      "rounds": "„Wer ist dabei?“",
+      "roundsPurpose": "Die Frage, die Uhrzeit, wie viele nötig sind, der Talk und wer zugesagt hat, sichtbar für alle, die die Nachricht sehen. Ihr Gerät merkt sich Ihre letzte Frage, bis Sie sich abmelden",
+      "roundsRetention": "So lange wie die Nachricht; wird sie gelöscht, noch 7 Tage nach Ende der Runde. Ihre Runden und Zusagen werden mit Ihrem Konto gelöscht",
+      "sharesTitle": "Protokoll zur Bildschirmübertragung: ",
+      "shares": "Höchstens einmal pro Minute schreibt der Server ins Protokoll, wie eine Bildschirmübertragung läuft, die Sie senden oder ansehen (technische Werte wie Codec, Bildgröße, Bilder pro Sekunde, Datenrate und Aussetzer, nicht das Bild), mit der Kennung Ihrer Verbindung, über die der Betreiber sie Ihnen zuordnen kann; bei Gästen wird diese Zeile nicht geschrieben."
     },
     "cookies": {
       "heading": "3. Cookies & lokaler Speicher",

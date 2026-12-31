@@ -199,12 +199,9 @@ func (s *Service) handle(ctx context.Context, msg core.Message) {
 	s.notify(ctx, msg, snap.IsGuest(msg.UserID), chosen, byName)
 }
 
-// voicePush is a voice message whose push says so. A shut flag keeps the
-// ordinary attachment line, and a message that also has text uses that text.
+// voicePush is a voice message whose push says so. A message that also has
+// text uses that text.
 func voicePush(msg core.Message) bool {
-	if !core.VoiceMessagesOn() {
-		return false
-	}
 	for _, a := range msg.Attachments {
 		if a.VoiceMS != nil {
 			return true

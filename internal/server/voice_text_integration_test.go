@@ -168,7 +168,6 @@ type textApp struct {
 
 func newTextApp(t *testing.T, withHub bool, url string, timing voicetext.Timing) textApp {
 	t.Helper()
-	t.Cleanup(core.SetVoiceMessagesForTests(true))
 	p := newStandIn(t)
 	if url == "" {
 		url = p.URL
@@ -279,7 +278,7 @@ func TestTheTextOfAVoiceMessageIsMadeOnceAndToldToTheChannel(t *testing.T) {
 	}
 }
 
-func TestVoiceTextExistsOnlyWithTheProgramAndVoiceMessages(t *testing.T) {
+func TestVoiceTextExistsOnlyWithTheProgram(t *testing.T) {
 	a := newTextApp(t, false, "", quick)
 	features := func(a *app) []string {
 		var h Health
@@ -287,19 +286,16 @@ func TestVoiceTextExistsOnlyWithTheProgramAndVoiceMessages(t *testing.T) {
 		return h.Features
 	}
 	if !slices.Contains(features(a.app), "messages.voice_text") {
-		t.Error("set up and on, but not listed")
+		t.Error("set up, but not listed")
 	}
 	for name, setup := range map[string]struct {
-		voice bool
 		url   string
 		token string
 	}{
-		"no program":    {voice: true},
-		"a short token": {voice: true, url: a.program.URL, token: "short"},
-		"no address":    {voice: true, url: "transcriber:8080", token: programToken},
-		"voice shut":    {url: a.program.URL, token: programToken},
+		"no program":    {},
+		"a short token": {url: a.program.URL, token: "short"},
+		"no address":    {url: "transcriber:8080", token: programToken},
 	} {
-		core.SetVoiceMessagesForTests(setup.voice)
 		off := newAppWithConfig(t, func(c *config.Config) { c.TranscribeURL, c.TranscribeToken = setup.url, setup.token })
 		admin := off.seedAdmin()
 		if slices.Contains(features(off), "messages.voice_text") {
@@ -430,7 +426,6 @@ func TestNothingIsStoredForWhatWentWhileTheProgramRan(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Cleanup(core.SetVoiceMessagesForTests(true))
 			a := newTextApp(t, false, "", quick)
 			answer, started, release := held(t, "too late")
 			a.program.does(answer)
@@ -611,11 +606,14 @@ func TestAVoiceTextIsInItsAuthorsExport(t *testing.T) {
 	file := a.voiceFile(author, a.channel)
 	a.admin.text(file)
 	a.settles(file, "done")
-	core.SetVoiceMessagesForTests(false) // theirs also while switched off
 	wantStatus(t, "request", a.requestExport(author, memberPassword, ""), http.StatusAccepted)
 	a.waitForExport(author)
 	res := author.get("/api/users/me/export/download")
-	if uploads := unzipAll(t, res.body)["uploads.json"]; !strings.Contains(uploads, `"voice_text": "hello from the recording"`) &&
+	uploads := unzipAll(t, res.body)["uploads.json"]
+	if !strings.Contains(uploads, `"voice_ms"`) {
+		t.Errorf("uploads.json names no length: %s", uploads)
+	}
+	if !strings.Contains(uploads, `"voice_text": "hello from the recording"`) &&
 		!strings.Contains(uploads, `"voice_text":"hello from the recording"`) {
 		t.Fatalf("uploads.json: %s", uploads)
 	}

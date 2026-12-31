@@ -36,7 +36,7 @@ type MediaAttachment struct {
 	Width  *int `json:"width,omitempty" binding:"optional"`
 	Height *int `json:"height,omitempty" binding:"optional"`
 	// VoiceMS is the playback length in milliseconds. It is set only on a
-	// voice message, and only while messages.voice is on.
+	// voice message.
 	VoiceMS *int `json:"voice_ms,omitempty" binding:"optional"`
 	// VoicePeaks is 64 bytes of loudness, base64 in JSON. It is set with VoiceMS.
 	VoicePeaks []byte `json:"voice_peaks,omitempty" binding:"optional" swaggertype:"string" format:"byte"`

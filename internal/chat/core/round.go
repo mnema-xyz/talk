@@ -3,8 +3,6 @@ package core
 import (
 	"context"
 	"fmt"
-	"sync/atomic"
-	"testing"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,24 +44,6 @@ const (
 	RoundOpenSQL = `(rounds.off_at IS NULL AND rounds.ended_at IS NULL AND rounds.message_id IS NOT NULL AND clock_timestamp() < ` + RoundClosesSQL + `)`
 )
 
-// rounds is the messages.rounds flag. It stays off until the web app can show
-// a round. While it is off, no route of a round exists and no answer carries one.
-var rounds atomic.Bool
-
-// RoundsOn reports whether "Who's in?" is served.
-func RoundsOn() bool { return rounds.Load() }
-
-// SetRoundsForTests turns it on or off and returns the function that restores
-// the previous value. A test that calls it must not run in parallel with one
-// that reads the flag.
-func SetRoundsForTests(on bool) func() {
-	if !testing.Testing() {
-		panic("core: SetRoundsForTests outside a test")
-	}
-	was := rounds.Swap(on)
-	return func() { rounds.Store(was) }
-}
-
 const roundsSQL = `
 		SELECT message_id, start_time, ` + RoundClosesSQL + `, needed, talk_id,
 		       CASE WHEN off_at IS NOT NULL THEN 'called_off' WHEN ` + RoundOpenSQL + ` THEN 'open'
@@ -85,11 +65,8 @@ func LoadRound(ctx context.Context, q db.Querier, messageID uuid.UUID) (*Round, 
 	return out, nil
 }
 
-// QueueRounds queues the query that fills msgs[].Round, while rounds are served.
+// QueueRounds queues the query that fills msgs[].Round.
 func QueueRounds(_ context.Context, b *pgx.Batch, msgs []Message, idx map[uuid.UUID]int, ids []uuid.UUID) {
-	if !RoundsOn() {
-		return
-	}
 	b.Queue(roundsSQL, ids).Query(func(rows pgx.Rows) error {
 		if err := scanRounds(rows, func(id uuid.UUID, r *Round) { msgs[idx[id]].Round = r }); err != nil {
 			return fmt.Errorf("load rounds: %w", err)

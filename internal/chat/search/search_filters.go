@@ -360,11 +360,9 @@ func hasCondition(has string) (string, error) {
 	case "edit":
 		return "m.is_edited", nil
 	case "voice":
-		if core.VoiceMessagesOn() {
-			return mediaExists("f.voice_ms IS NOT NULL"), nil
-		}
+		return mediaExists("f.voice_ms IS NOT NULL"), nil
 	}
-	return "", httpx.ErrInvalidInput("has must be file, image, video, link, embed, poll or edit")
+	return "", httpx.ErrInvalidInput("has must be file, image, video, link, embed, poll, edit or voice")
 }
 
 // isCondition is the WHERE condition of the "is" filter ("" for none).

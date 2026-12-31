@@ -101,11 +101,10 @@ func scanAttachments(rows pgx.Rows, isBot bool, msgs []core.Message, idx map[uui
 	return rows.Err()
 }
 
-// applyVoice copies the voice columns onto the attachment only while the
-// feature is on. A shut flag adds nothing to today's answers. is_voice is
-// only for a bot reading a voice message.
+// applyVoice copies the voice columns of a voice message onto the attachment.
+// is_voice is only for a bot reading one.
 func applyVoice(a *core.MediaAttachment, isBot bool, ms *int, peaks []byte) {
-	if !core.VoiceMessagesOn() || ms == nil {
+	if ms == nil {
 		return
 	}
 	a.VoiceMS = ms

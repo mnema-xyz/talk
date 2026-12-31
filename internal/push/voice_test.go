@@ -9,10 +9,6 @@ import (
 func TestAVoiceMessagesPushSaysSo(t *testing.T) {
 	ms := 1000
 	msg := core.Message{Attachments: []core.MediaAttachment{{VoiceMS: &ms}}}
-	if voicePush(msg) {
-		t.Fatal("a shut flag says voice")
-	}
-	defer core.SetVoiceMessagesForTests(true)()
 	if !voicePush(msg) || voicePush(core.Message{Attachments: []core.MediaAttachment{{}}}) {
 		t.Fatal("which file is a voice message")
 	}

@@ -82,21 +82,13 @@ func TestWhosinAsksLikeTheForm(t *testing.T) {
 	}
 }
 
-func TestWhosinIsListedOnlyWhileRoundsAreServed(t *testing.T) {
+func TestWhosinIsListedWhereARoundCanBeAsked(t *testing.T) {
 	f := newRoundFixture(t, false)
 	if !offersWhosin(t, f.alice, f.ch) {
-		t.Error("open, and the menu lacks /whosin")
+		t.Error("a text channel, and the menu lacks /whosin")
 	}
 	if offersWhosin(t, f.alice, f.alice.mustDM(t, f.bob).ID) {
 		t.Error("a conversation takes no round, and its menu lists /whosin")
-	}
-	core.SetRoundsForTests(false)
-	if offersWhosin(t, f.alice, f.ch) {
-		t.Error("shut, and the menu lists /whosin")
-	}
-	unknown := f.alice.post("/api/channels/"+f.ch.String()+"/interactions", map[string]any{"command_id": uuid.New(), "options": map[string]any{}})
-	if got := runWhosin(f.alice, f.ch, map[string]any{"text": "x"}); got.status != unknown.status || string(got.body) != string(unknown.body) {
-		t.Errorf("shut: %d %s, an unknown command: %d %s", got.status, got.body, unknown.status, unknown.body)
 	}
 }
 

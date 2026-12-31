@@ -285,7 +285,7 @@ func TestLegalReportsTURNForEveryConfiguration(t *testing.T) {
 			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 				t.Fatal(err)
 			}
-			if got.BuiltinTURN != tc.wantBuiltin || !slices.Equal(got.TURNServers, tc.wantExternal) || got.LegalVersion != "1.11" {
+			if got.BuiltinTURN != tc.wantBuiltin || !slices.Equal(got.TURNServers, tc.wantExternal) || got.LegalVersion != "1.12" {
 				t.Fatalf("legal = %+v", got)
 			}
 		})

@@ -127,7 +127,7 @@ func botAttachments(atts []core.MediaAttachment) []core.MediaAttachment {
 	for i := range out {
 		out[i].URL = "/api/bot/v1/media/" + out[i].ID.String()
 		// The event was loaded for members: a bot is told here. VoiceMS is
-		// only set while messages.voice is on.
+		// only set on a voice message.
 		out[i].IsVoice = out[i].VoiceMS != nil
 	}
 	return out

@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -39,11 +40,9 @@ func recording(t *testing.T) []byte {
 	return b
 }
 
-// voiceApp is an app with messages.voice on: the flag is read when the router
-// is built and by every answer after it.
+// voiceApp is an app with the Owner and a text channel.
 func voiceApp(t *testing.T, adjust func(*config.Config)) (*app, *client, uuid.UUID) {
 	t.Helper()
-	t.Cleanup(core.SetVoiceMessagesForTests(true))
 	a := newAppWithConfig(t, adjust)
 	admin := a.seedAdmin()
 	return a, admin, a.createChannel(admin, "general", "text")
@@ -112,38 +111,18 @@ func TestAVoiceMessageIsStoredRepackedAndFound(t *testing.T) {
 	}
 }
 
-func TestShutVoiceMessagesLookLikeNothing(t *testing.T) {
-	a, admin, ch := voiceApp(t, nil)
-	alice := a.register(admin, "alice")
-	wantStatus(t, "voice message while on", alice.voice(ch, recording(t)), http.StatusCreated)
-
-	core.SetVoiceMessagesForTests(false)
-	list := alice.get("/api/channels/" + ch.String() + "/messages")
-	wantStatus(t, "list", list, http.StatusOK)
-	if strings.Contains(string(list.body), "voice_") || strings.Contains(string(list.body), "is_voice") {
-		t.Fatalf("a shut flag still says voice: %s", list.body)
-	}
-	wantStatus(t, "has:voice", alice.get("/api/search?has=voice"), http.StatusBadRequest)
-	wantStatus(t, "request", a.requestExport(alice, memberPassword, ""), http.StatusAccepted)
-	a.waitForExport(alice)
-	export := alice.get("/api/users/me/export/download")
-	wantStatus(t, "export", export, http.StatusOK)
-	if uploads := unzipAll(t, export.body)["uploads.json"]; !strings.Contains(uploads, "voice.mp4") || strings.Contains(uploads, "voice_") {
-		t.Fatalf("a shut flag in the export: %s", uploads)
-	}
-
-	off := newApp(t, false)
-	admin = off.seedAdmin()
-	ch = off.createChannel(admin, "general", "text")
-	unknown := "/api/channels/" + ch.String() + "/nothing-here"
-	for who, c := range map[string]*client{"member": off.register(admin, "bob"), "anonymous": off.anon()} {
-		for _, method := range []string{http.MethodPost, http.MethodGet, http.MethodDelete} {
-			got := c.do(method, voiceURL(ch), nil, nil)
-			want := c.do(method, unknown, nil, nil)
-			if got.status != want.status || string(got.body) != string(want.body) {
-				t.Errorf("%s %s: %d %s, an unknown page: %d %s", who, method, got.status, got.body, want.status, want.body)
-			}
+func TestAServerListsVoiceMessagesAndRounds(t *testing.T) {
+	a := newApp(t, false)
+	var h Health
+	a.anon().get("/api/health").decode(t, &h)
+	for _, name := range []string{"messages.voice", "messages.rounds"} {
+		if !slices.Contains(h.Features, name) {
+			t.Errorf("%s is served and not listed: %v", name, h.Features)
 		}
+	}
+	// The text needs the program, which this server does not have.
+	if slices.Contains(h.Features, "messages.voice_text") {
+		t.Errorf("listed without the program: %v", h.Features)
 	}
 }
 

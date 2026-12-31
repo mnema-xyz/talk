@@ -10,7 +10,6 @@ import (
 )
 
 func TestAVoiceMessageIsPushedAsOne(t *testing.T) {
-	defer core.SetVoiceMessagesForTests(true)()
 	e := newEnv(t, http.StatusCreated)
 	alice, bob := e.member("alice"), e.member("bob")
 	ms := 1000

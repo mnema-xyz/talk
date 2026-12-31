@@ -1,7 +1,7 @@
 // "Who's in?" (a round): the limits the server enforces (internal/round), the
 // times the form offers, and what the card shows. Pure functions; every moment
 // is worked out in the member's own time zone and sent as an absolute time.
-import type { ChatRound, RoundCreateRequest } from './roundTypes'
+import type { ChatRound, RoundCreateRequest } from '../../types/rest'
 import { fromLocalInputValue, toLocalInputValue } from './laterTimes'
 
 export const ROUND_MAX_TEXT = 300

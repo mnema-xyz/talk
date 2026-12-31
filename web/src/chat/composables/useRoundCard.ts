@@ -2,7 +2,7 @@
 // (round_update keeps the message current); the card adds the reader's clock,
 // who they are and what they may do.
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
-import type { ChatRound } from '../lib/roundTypes'
+import type { ChatRound } from '../../types/rest'
 import type { Message } from '../../types/domain'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'

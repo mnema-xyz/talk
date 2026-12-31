@@ -224,8 +224,7 @@ newly take one. The kind
 `activity_viewed` comes from the Owner's look at hidden activity totals (see
 [roles and permissions](roles-and-permissions.md#activity-totals)). The kinds
 `round_ready` and `round_off` say what became of a "Who's in?" the member asked or
-said yes to (`internal/round`); they hold the round's id and nobody's name or words.
-No server sends them while the feature `messages.rounds` is off.
+said yes to (`internal/round`, [Who's in?](whos-in.md)); they hold the round's id and nobody's name or words.
 
 **Privacy model.** Messages are readable by the server and by whoever holds
 the database or backups, like channel messages: there is **no end-to-end

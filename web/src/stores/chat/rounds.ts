@@ -1,4 +1,4 @@
-import type { ChatRound, RoundCreateRequest } from '../../chat/lib/roundTypes'
+import type { ChatRound, RoundCreateRequest } from '../../types/rest'
 import { decodeMessage } from '../../types/domain'
 import { decodeChatRound, isChatMessage } from '../../types/rest'
 import { arrayDecoder } from '../../types/validation'

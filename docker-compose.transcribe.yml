@@ -4,6 +4,8 @@
 # A program beside the server that turns a voice message into text when a member
 # asks for it. Nothing leaves the server. It is a file of its own, so a server
 # that does not want it never has to touch its docker-compose.yml.
+# No image is published: it is built from a checkout of the repository
+# (doc/voice-messages.md).
 #
 # Switch it on: put this file next to docker-compose.yml and add to .env
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.transcribe.yml
@@ -59,7 +61,7 @@ services:
   app:
     environment:
       # Where the app reaches the program, and the token both hold. Text is
-      # offered only with both, and only while voice messages are on.
+      # offered only with both.
       - TRANSCRIBE_URL=${TRANSCRIBE_URL:-http://mnema-transcriber:8080}
       - TRANSCRIBE_TOKEN=${TRANSCRIBE_TOKEN:-}
     networks:

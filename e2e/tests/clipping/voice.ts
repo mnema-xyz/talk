@@ -2,9 +2,10 @@ import type { Page, Route } from '@playwright/test'
 import { expect } from '../fixtures'
 import type { Scene, SceneContext } from './scenes'
 
-// Voice messages and their text. The server under the sweep has them switched
-// off, so its answers are dressed up here: a voice file on the last message,
-// the features that offer it, and what "Show text" would answer.
+// Voice messages and their text. The server under the sweep has no recording of
+// its own and no transcriber, so its answers are dressed up here: a voice file
+// on the last message, the feature that offers its text, and what "Show text"
+// would answer.
 
 const FILE = '00000000-0000-4000-8000-000000000041'
 const PEAKS = Buffer.from(Array.from({ length: 64 }, (_, i) => (i * 37) % 256)).toString('base64')

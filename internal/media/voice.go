@@ -45,11 +45,41 @@ func SetVoiceRecheckForTests(fn func(*perm.Service, *http.Request, uuid.UUID) (c
 }
 
 // MountVoice registers POST /channels/{channelID}/voice-messages. The caller
-// mounts it only while messages.voice is on, behind the member session.
+// mounts it behind the member session.
 func (h *Handler) MountVoice(r chi.Router) {
 	r.With(h.requireStore).Post("/channels/{channelID}/voice-messages", httpx.Handle(h.postVoiceMessage))
 }
 
+// postVoiceMessage handles POST /api/channels/{channelID}/voice-messages.
+//
+// @Summary Post a voice message
+// @Description multipart/form-data. Creates a message that carries one recording and no text, and broadcasts message_create. The recording is Opus in WebM, at most 5 minutes and 4 MB (and the member's own upload limit); the server writes it anew as MP4 and stores only that. Needs Send messages and Attach files. Slow mode, waiting times, automod and the storage quota apply as to any upload. Not in a forum channel without a post to reply in. Feature messages.voice.
+// @ID postVoiceMessage
+// @Tags Media
+// @Accept mpfd
+// @Produce json
+// @Security cookieAuth
+// @Param channelID path string true "Channel ID." Format(uuid)
+// @Param file formData file true "The recording."
+// @Param peaks formData string true "64 bytes of loudness, base64."
+// @Param parent_id formData string false "Thread root message ID (reply in a thread)." Format(uuid)
+// @Param reply_to_id formData string false "Quoted message ID." Format(uuid)
+// @Param lifetime_seconds formData integer false "The message's lifetime, as for an upload." minimum(60) maximum(2592000)
+// @Param nonce formData string false "A UUID the client makes for this send. A send with the same nonce again answers with the message it stored the first time (200), so a lost answer posts nothing twice." Format(uuid)
+// @Success 201 {object} core.Message "Created message."
+// @Success 200 {object} core.Message "The message this nonce stored before."
+// @Failure 400 {object} httpx.ErrorResponse "Invalid input (INVALID_INPUT): no file, an empty one, text beside it, peaks that are not 64 bytes, too long a recording or bad IDs."
+// @Failure 401 {object} httpx.ErrorResponse "No valid session (UNAUTHORIZED): missing, expired or revoked cookie, or the account was disabled."
+// @Failure 403 {object} httpx.ErrorResponse "FORBIDDEN: missing the Send messages or Attach files permission in the channel, or cross-origin request rejected. RULES_NOT_ACCEPTED: the member has not accepted the community rules yet."
+// @Failure 404 {object} httpx.ErrorResponse "NOT_FOUND: no such channel, or it is hidden from the caller."
+// @Failure 410 {object} httpx.ErrorResponse "The message this nonce stored is deleted."
+// @Failure 413 {object} httpx.ErrorResponse "PAYLOAD_TOO_LARGE: the recording or the body exceeds the limit."
+// @Failure 415 {object} httpx.ErrorResponse "UNSUPPORTED_MEDIA_TYPE: not a voice recording."
+// @Failure 429 {object} httpx.ErrorResponse "RATE_LIMITED: too many requests."
+// @Header 429 {integer} Retry-After "Seconds until the client may retry."
+// @Failure 500 {object} httpx.ErrorResponse "INTERNAL_ERROR: sanitized server failure."
+// @Failure 503 {object} httpx.ErrorResponse "UNAVAILABLE: no file storage, or the server is busy with other recordings."
+// @Router /api/channels/{channelID}/voice-messages [post]
 func (h *Handler) postVoiceMessage(w http.ResponseWriter, r *http.Request) error {
 	chID, err := httpx.PathUUID(r, "channelID")
 	if err != nil {

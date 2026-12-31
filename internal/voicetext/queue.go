@@ -26,8 +26,9 @@ const (
 
 // Answer is what POST /api/media/{id}/voice-text returns.
 type Answer struct {
-	State string `json:"state"`
-	Text  string `json:"text,omitempty"`
+	State string `json:"state" enums:"waiting,done,none"`
+	// Text is there with the state done: one line of plain text.
+	Text string `json:"text,omitempty" binding:"optional"`
 }
 
 func tooMany(msg string) error {

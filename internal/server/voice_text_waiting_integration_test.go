@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/config"
 	"github.com/mnema-xyz/talk/v4/internal/media"
 	"github.com/mnema-xyz/talk/v4/internal/voicetext"
@@ -51,7 +50,6 @@ func (a *app) storageKey(file uuid.UUID) (key string) {
 // appWithSilentStore is a textApp whose storage can fall silent for one file.
 func appWithSilentStore(t *testing.T, timing voicetext.Timing) (textApp, *silentStore) {
 	t.Helper()
-	t.Cleanup(core.SetVoiceMessagesForTests(true))
 	p := newStandIn(t)
 	store := &silentStore{}
 	a := newAppWithDeps(t, false, func(c *config.Config) { c.TranscribeURL, c.TranscribeToken = p.URL, programToken },
@@ -151,7 +149,6 @@ func TestTheSecondRunWaitsAfterAHardStopToo(t *testing.T) {
 
 // An address that takes connections and speaks no TLS is badly set up.
 func TestAProgramAtAnAddressWithoutTLSCostsNoRun(t *testing.T) {
-	t.Cleanup(core.SetVoiceMessagesForTests(true))
 	plain := newStandIn(t)
 	timing := quick
 	timing.GiveUp = 300 * time.Millisecond

@@ -242,7 +242,7 @@
   "guidelines contains invalid characters",
   "guidelines is required",
   "guidelines must be at most %d characters",
-  "has must be file, image, video, link, embed, poll or edit",
+  "has must be file, image, video, link, embed, poll, edit or voice",
   "homepage must be an https URL",
   "homepage must be at most %d characters",
   "hours must be 0 (off) to 8760",

@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/perm"
 	"github.com/mnema-xyz/talk/v4/internal/slash"
 )
@@ -55,10 +54,10 @@ func (Command) Definition() slash.Definition {
 	}
 }
 
-// Available: everyone who may send in the channel may ask, while
-// messages.rounds is on. A conversation and its call take no round.
+// Available: everyone who may send in the channel may ask. A conversation and
+// its call take no round.
 func (Command) Available(snap *perm.Snapshot, _ perm.Subject, channel uuid.UUID) bool {
-	return core.RoundsOn() && !snap.IsPrivate(channel)
+	return !snap.IsPrivate(channel)
 }
 
 // Run asks the round. Create checks the place, the limits and the Talk.

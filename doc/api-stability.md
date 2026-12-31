@@ -51,7 +51,9 @@ the channel's `auto_delete_days` stays within 0 to 90, the range 3.0 published, 
 removed within a major version; a client treats a missing list as "none" (a 1.0.x server sends
 no list) and hides what is not listed. A new feature adds a name, never a
 `web_client_api` bump.
-`messages.voice_text` is listed only while the server has the program for it and voice messages are on.
+4.1 adds `messages.voice` (the voice message route; attachments that are voice messages carry `voice_ms` and `voice_peaks`)
+and `messages.rounds` (["Who's in?"](whos-in.md)). `messages.voice_text` is listed only while the server has the
+[program for it](voice-messages.md#text-under-a-voice-message).
 
 Permission bits are public too. 1.1 added *Manage reports* (`1 << 21`), *Send
 direct messages* (`1 << 22`) and *Kick members* (`1 << 23`); 1.2 adds *Manage

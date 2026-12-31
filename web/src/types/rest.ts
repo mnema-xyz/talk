@@ -5896,6 +5896,34 @@ export function isRolesUploadLimitInput(value: unknown): value is RolesUploadLim
 
 export const decodeRolesUploadLimitInput = decoder("roles.UploadLimitInput", isRolesUploadLimitInput)
 
+export type RoundAnswerRequest = {
+  in: boolean
+}
+
+export function isRoundAnswerRequest(value: unknown): value is RoundAnswerRequest {
+  return isRecord(value)
+    && (hasOwn(value, "in") && typeof value["in"] === 'boolean')
+}
+
+export const decodeRoundAnswerRequest = decoder("round.AnswerRequest", isRoundAnswerRequest)
+
+export type RoundCreateRequest = {
+  needed: number
+  start_time: string
+  talk_id?: string
+  text: string
+}
+
+export function isRoundCreateRequest(value: unknown): value is RoundCreateRequest {
+  return isRecord(value)
+    && (hasOwn(value, "needed") && (isInteger(value["needed"]) && value["needed"] >= 1 && value["needed"] <= 50))
+    && (hasOwn(value, "start_time") && isTimestamp(value["start_time"]))
+    && (!hasOwn(value, "talk_id") || isIdentifier(value["talk_id"]))
+    && (hasOwn(value, "text") && isString(value["text"], 300))
+}
+
+export const decodeRoundCreateRequest = decoder("round.CreateRequest", isRoundCreateRequest)
+
 export type ServerActivityStatus = {
   active_sessions: number
   active_talks: number
@@ -6826,6 +6854,19 @@ export function isTalknoticeSettingsInput(value: unknown): value is TalknoticeSe
 }
 
 export const decodeTalknoticeSettingsInput = decoder("talknotice.SettingsInput", isTalknoticeSettingsInput)
+
+export type VoicetextAnswer = {
+  state: "waiting" | "done" | "none"
+  text?: string
+}
+
+export function isVoicetextAnswer(value: unknown): value is VoicetextAnswer {
+  return isRecord(value)
+    && (hasOwn(value, "state") && (value["state"] === "waiting" || value["state"] === "done" || value["state"] === "none"))
+    && (!hasOwn(value, "text") || isString(value["text"]))
+}
+
+export const decodeVoicetextAnswer = decoder("voicetext.Answer", isVoicetextAnswer)
 
 export type WebhookAllowedMentions = {
   parse: Array<string>

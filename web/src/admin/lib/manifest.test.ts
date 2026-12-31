@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avatarFromManifest, installableChannels, manifestTextFromParam, MAX_AVATAR_BYTES, readManifest, safeHomepage } from './manifest'
+import { avatarFromManifest, installableChannels, manifestTextFromParam, MAX_AVATAR_BYTES, readManifest, safeHomepage, sharesBuiltinName } from './manifest'
 import { categoryFixture, channelFixture, fixtureId } from '../../test-fixtures.fixture'
 
 describe('reading a manifest', () => {
@@ -46,5 +46,10 @@ describe('what the confirm screen offers', () => {
     expect(safeHomepage('javascript:alert(1)')).toBe('')
     expect(safeHomepage('http://example.org')).toBe('')
     expect(safeHomepage(undefined)).toBe('')
+  })
+
+  it('marks a bot command that has the name of a built-in one', () => {
+    for (const name of ['poll', 'Whosin']) expect(sharesBuiltinName(name)).toBe(true)
+    expect(sharesBuiltinName('weather')).toBe(false)
   })
 })

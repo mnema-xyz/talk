@@ -54,7 +54,6 @@ func TestTheUploadLimitHoldsForVoiceMessages(t *testing.T) {
 }
 
 func TestAVoiceMessageWithoutFileStorageIsUnavailable(t *testing.T) {
-	t.Cleanup(core.SetVoiceMessagesForTests(true))
 	a := newAppWithDeps(t, false, nil, func(d *Deps) { d.Store = nil })
 	admin := a.seedAdmin()
 	ch := a.createChannel(admin, "general", "text")

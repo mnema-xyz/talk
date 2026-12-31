@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/mnema-xyz/talk/v4/internal/config"
+	"github.com/mnema-xyz/talk/v4/internal/media"
 	"github.com/mnema-xyz/talk/v4/internal/perm/permtest"
 )
 
@@ -78,8 +79,11 @@ func routesOf(t *testing.T, apiDocs bool) map[string]bool {
 		LinkPreviews:       true,
 		APIDocs:            apiDocs, // registers /api/docs and /api/openapi.json
 		MaxUploadMB:        1,
+		// Registers the voice text routes: a server has them with the program.
+		TranscribeURL:   "http://127.0.0.1:1",
+		TranscribeToken: strings.Repeat("t", 32),
 	}
-	router, err := NewRouter(Deps{Config: cfg, Perms: permtest.NewFixture().Service()})
+	router, err := NewRouter(Deps{Config: cfg, Perms: permtest.NewFixture().Service(), Store: media.NewMemoryStore()})
 	if err != nil {
 		t.Fatalf("NewRouter: %v", err)
 	}

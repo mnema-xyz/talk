@@ -2,19 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect } from '../fixtures'
 import type { Scene, SceneContext } from './scenes'
 
-// The voice recorder in every state it shows. The server of the sweep does not
-// list voice messages yet, so these scenes add the name to its answer; nothing
-// is ever sent.
-
-const HEALTH = '**/api/health'
-
-export async function withVoice(page: Page) {
-  await page.route(HEALTH, async route => {
-    const response = await route.fetch()
-    const health = await response.json() as { features?: string[] }
-    await route.fulfill({ response, json: { ...health, features: [...(health.features ?? []), 'messages.voice'] } })
-  })
-}
+// The voice recorder in every state it shows; nothing is ever sent.
 
 async function record(page: Page, composer = page.getByTestId('chat-composer')) {
   const microphone = composer.locator('[data-voice-record]')
@@ -41,13 +29,12 @@ async function stop(page: Page) {
 
 export async function leave({ page }: SceneContext) {
   await page.locator('[data-voice-discard]').click({ timeout: 1_000 }).catch(() => undefined)
-  await page.unroute(HEALTH)
 }
 
 /** `openChat` and `openThread` come from the table these scenes are part of. */
 export function recorderScenes(openChat: (s: SceneContext) => Promise<void>, openThread: (s: SceneContext) => Promise<void>): Scene[] {
   const scene = (name: string, reach: Scene['reach'], smoke = false): Scene => ({
-    name: `voice recorder: ${name}`, smoke, leave, reach: async s => { await withVoice(s.page); await reach(s) }
+    name: `voice recorder: ${name}`, smoke, leave, reach
   })
   return [
     scene('the microphone in the composer', async s => { await openChat(s); await expect(s.page.locator('[data-voice-record]')).toBeVisible() }),

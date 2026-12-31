@@ -12,7 +12,7 @@ export const ROWS: readonly SentenceRow[] = [
   ['guidelines contains invalid characters', 'fieldInvalidChars', [], { field: 'guidelines' }],
   ['guidelines is required', 'fieldRequired', [], { field: 'guidelines' }],
   ['guidelines must be at most %d characters', 'fieldMax', ['count'], { field: 'guidelines' }],
-  ['has must be file, image, video, link, embed, poll or edit', 'srvHasMustBeFileImage'],
+  ['has must be file, image, video, link, embed, poll, edit or voice', 'srvHasMustBeFileImage'],
   ['homepage must be an https URL', 'srvHomepageMustBeHttps'],
   ['homepage must be at most %d characters', 'fieldMax', ['count'], { field: 'homepage' }],
   ['hours must be between 0 and %d', 'srvHoursMustBeBetween0'],

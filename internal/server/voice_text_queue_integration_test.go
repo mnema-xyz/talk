@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/config"
 	"github.com/mnema-xyz/talk/v4/internal/media"
 )
@@ -135,7 +134,6 @@ func (s *failingStore) GetObjectFrom(ctx context.Context, key string, offset int
 }
 
 func TestAJobThatCannotRunDoesNotHoldUpTheOthers(t *testing.T) {
-	t.Cleanup(core.SetVoiceMessagesForTests(true))
 	p := newStandIn(t)
 	store := &failingStore{}
 	a := newAppWithDeps(t, false, func(c *config.Config) { c.TranscribeURL, c.TranscribeToken = p.URL, programToken },

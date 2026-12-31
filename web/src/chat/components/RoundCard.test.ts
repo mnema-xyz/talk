@@ -9,7 +9,7 @@ import { useToastStore } from '../../stores/toast'
 import { useVoiceStore } from '../../stores/voice'
 import { PERMISSION_BITS } from '../../shared/lib/permissions'
 import { setLocale } from '../../i18n'
-import type { ChatRound } from '../lib/roundTypes'
+import type { ChatRound } from '../../types/rest'
 import type { Message } from '../../types/domain'
 import { categoryFixture, channelFixture, fixtureId, messageFixture, userFixture } from '../../test-fixtures.fixture'
 

@@ -9,7 +9,7 @@ import { pendingConfirm } from '../../shared/lib/confirm'
 import { setLocale } from '../../i18n'
 import { useMessageActions } from '../composables/useMessageActions'
 import { useMessageMenu } from '../composables/useMessageMenu'
-import type { ChatRound } from './roundTypes'
+import type { ChatRound } from '../../types/rest'
 import type { Message } from '../../types/domain'
 import { channelFixture, fixtureId, messageFixture, userFixture } from '../../test-fixtures.fixture'
 

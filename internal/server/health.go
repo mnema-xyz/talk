@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/community"
 	"github.com/mnema-xyz/talk/v4/internal/db"
 	"github.com/mnema-xyz/talk/v4/internal/httpx"
@@ -119,6 +118,12 @@ var Features = []string{
 	// posts take lifetime_seconds and carry expires_at; GET
 	// /api/message-settings says whether and how long (doc/timed-messages.md).
 	"messages.lifetime",
+	// "messages.voice": POST /api/channels/{id}/voice-messages, and attachments
+	// that are voice messages carry voice_ms and voice_peaks.
+	"messages.voice",
+	// "messages.rounds": "Who's in?" (the rounds routes, Message.round and
+	// round_update).
+	"messages.rounds",
 	// "channels.auto_delete.v2": auto-delete in hours with a scope and a
 	// community default, and the dry runs before a change.
 	"channels.auto_delete.v2",
@@ -245,9 +250,6 @@ func health(hc *healthCheck, version string, names *community.Names, more ...str
 		features := Features
 		if talknotice.IsOpen() {
 			features = append(slices.Clone(features), "talks.notice")
-		}
-		if core.RoundsOn() {
-			features = append(slices.Clone(features), "messages.rounds")
 		}
 		if len(more) > 0 {
 			features = append(slices.Clone(features), more...)

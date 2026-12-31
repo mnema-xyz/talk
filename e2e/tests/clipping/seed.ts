@@ -159,10 +159,8 @@ async function seedChat(admin: Page, member: Page, memberName: string, suffix: s
 
 export const ROUND_TEXT = 'Who plays the long one tonight?'
 
-/** "Who's in?" in the states with the longest texts, where the server serves it. */
+/** "Who's in?" in the states with the longest texts. */
 async function seedRounds(admin: Page, member: Page, channelId: string, talkId: string): Promise<boolean> {
-  const health = (await apiFetch(admin, 'GET', '/api/health')).json as { features?: string[] }
-  if (!health.features?.includes('messages.rounds')) return false
   const ask = async (page: Page, text: string, needed: number, inMs: number) => responseString(await ok(page, 'POST', `/api/channels/${channelId}/rounds`, {
     text, needed, start_time: new Date(Date.now() + inMs).toISOString(), talk_id: talkId,
   }), 'id')

@@ -2,8 +2,7 @@ import { test, expect } from './fixtures'
 import type { Page } from '@playwright/test'
 import { apiFetch, responseString, suiteMember } from './helpers'
 
-// "Who's in?" between two members. The server serves it only while its feature
-// messages.rounds is on, so on one without it there is nothing to test.
+// "Who's in?" between two members.
 const ADMIN_USER = process.env.E2E_ADMIN_USER || 'cool_guy'
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? ''
 if (!ADMIN_PASSWORD) throw new Error('E2E_ADMIN_PASSWORD is required (run via e2e/run.sh)')
@@ -47,8 +46,6 @@ test('who is in is asked, answered, dropped out of, gone ahead with, called off 
   const member = await memberCtx.newPage()
   try {
     await signIn(owner, ADMIN_USER, ADMIN_PASSWORD)
-    const health = (await apiFetch(owner, 'GET', '/api/health')).json as { features?: string[] }
-    test.skip(!health.features?.includes('messages.rounds'), 'this server does not serve "Who\'s in?"')
     const name = `rounds-${SUFFIX}`
     const channelId = responseString(await apiFetch(owner, 'POST', '/api/admin/channels', { name, type: 'text' }), 'id')
     await joinCommunity(owner, member)

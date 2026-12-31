@@ -54,7 +54,7 @@ type File struct {
 	Width     *int      `json:"width,omitempty" binding:"optional"`
 	Height    *int      `json:"height,omitempty" binding:"optional"`
 	// VoiceMS and VoicePeaks are a voice message's length and loudness, as
-	// members get them (core.MediaAttachment): only while messages.voice is on.
+	// members get them (core.MediaAttachment).
 	VoiceMS    *int   `json:"voice_ms,omitempty" binding:"optional"`
 	VoicePeaks []byte `json:"voice_peaks,omitempty" binding:"optional" swaggertype:"string" format:"byte"`
 }

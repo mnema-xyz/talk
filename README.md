@@ -97,6 +97,10 @@ no accounts on someone else's platform.
   back), threads, reactions, emoji, @mentions, file and image attachments,
   link cards, search, typing notices, unread and mention markers,
   per-channel notification settings and presence with a status line.
+- **Voice messages**, with the text underneath if the operator adds the optional
+  [transcriber](doc/voice-messages.md) (it runs on your server).
+- **"Who's in?"** Ask who joins in, at a time you name; those who said yes are told
+  when there are enough ([doc/whos-in.md](doc/whos-in.md)).
 - **A composer that grows** with multi-line text. Paste (Ctrl/Cmd+V), drag and
   drop or pick up to 10 files per message: they wait in a tray above the composer
   (upload progress, remove, retry) and go out only when you send. Several images
@@ -479,6 +483,7 @@ and the threat model: [doc/desktop-trusted-client.md](doc/desktop-trusted-client
 | Invites, and members creating them | [doc/invites.md](doc/invites.md) |
 | Guests without an account | [doc/guests.md](doc/guests.md) |
 | Messages with a lifetime, auto-delete, removed files | [doc/timed-messages.md](doc/timed-messages.md) |
+| Voice messages, their text and the optional transcriber; "Who's in?" | [doc/voice-messages.md](doc/voice-messages.md), [doc/whos-in.md](doc/whos-in.md) |
 | Talks and Stages, forums, events, the wiki and the layout import from a template | [doc/talks.md](doc/talks.md), [doc/forums.md](doc/forums.md), [doc/events.md](doc/events.md), [doc/wiki.md](doc/wiki.md), [doc/import.md](doc/import.md) |
 | Webhooks (incoming and outgoing) | [doc/webhooks.md](doc/webhooks.md) |
 | Bots, the bot API and gateway | [doc/bots.md](doc/bots.md) |

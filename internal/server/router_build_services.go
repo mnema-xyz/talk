@@ -14,7 +14,6 @@ import (
 	"github.com/mnema-xyz/talk/v4/internal/chat"
 	"github.com/mnema-xyz/talk/v4/internal/chat/blocks"
 	"github.com/mnema-xyz/talk/v4/internal/chat/channels"
-	"github.com/mnema-xyz/talk/v4/internal/chat/core"
 	"github.com/mnema-xyz/talk/v4/internal/chat/dm"
 	"github.com/mnema-xyz/talk/v4/internal/chat/expiry"
 	"github.com/mnema-xyz/talk/v4/internal/chat/messages"
@@ -119,14 +118,13 @@ func (c *components) newSystemNotices(pusher sysnotice.Pusher) {
 }
 
 // startRounds gives "Who's in?" (newBots builds it, for /whosin) its pushes
-// and starts its tick. The tick and the routes (mountAuthenticated) exist only
-// while messages.rounds is on. It takes the push service from newPush, so it
-// runs after it.
+// and starts its tick. It takes the push service from newPush, so it runs
+// after it.
 func (c *components) startRounds() {
 	if c.pushH.Service != nil {
 		c.rounds.Push = c.pushH.Service
 	}
-	if core.RoundsOn() && c.d.DB != nil {
+	if c.d.DB != nil {
 		safego.Go("rounds", safego.Crash, func() { c.rounds.Run(c.ctx) })
 	}
 }
