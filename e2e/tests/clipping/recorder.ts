@@ -8,7 +8,7 @@ import type { Scene, SceneContext } from './scenes'
 
 const HEALTH = '**/api/health'
 
-async function withVoice(page: Page) {
+export async function withVoice(page: Page) {
   await page.route(HEALTH, async route => {
     const response = await route.fetch()
     const health = await response.json() as { features?: string[] }
@@ -39,7 +39,7 @@ async function stop(page: Page) {
   await expect(page.locator('[data-voice-preview]')).toBeVisible()
 }
 
-async function leave({ page }: SceneContext) {
+export async function leave({ page }: SceneContext) {
   await page.locator('[data-voice-discard]').click({ timeout: 1_000 }).catch(() => undefined)
   await page.unroute(HEALTH)
 }

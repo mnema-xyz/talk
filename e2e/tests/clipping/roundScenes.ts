@@ -1,4 +1,6 @@
 import { expect } from '../fixtures'
+import { apiFetch, responseUserId } from '../helpers'
+import { leave as leaveRecorder, withVoice } from './recorder'
 import { messageMenu, openChat, type Scene, type SceneContext } from './scenes'
 import { ROUND_TEXT } from './seed'
 
@@ -36,6 +38,26 @@ const scenes: Omit<Scene, 'needs'>[] = [
       await s.page.getByTestId('round-time').fill('2020-01-01T10:00')
       await s.page.getByTestId('round-ask').click()
       await expect(s.page.getByTestId('round-problem')).toBeVisible()
+    },
+  },
+  {
+    // On a phone with the seconds to undo above the field, elsewhere the two buttons side by side.
+    name: 'who is in: the composer with the microphone', smoke: true,
+    reach: async (s) => {
+      await withVoice(s.page)
+      const user = responseUserId(await apiFetch(s.page, 'GET', '/api/auth/me'))
+      await s.page.evaluate(key => localStorage.setItem(key, JSON.stringify({ text: 'Who plays the long one tonight, until nobody can any more?', when: 'evening', needed: 12, talkId: null })), `mnema.round.v1:${user}`)
+      await openChat(s)
+      if (s.compact) {
+        await s.page.getByTestId('composer-plus').click()
+        await s.page.getByTestId('round-ask-again').click()
+        await expect(s.page.getByTestId('round-undo')).toBeVisible()
+      }
+      await expect(s.page.locator('[data-voice-record]')).toBeVisible()
+    },
+    leave: async (s) => {
+      await s.page.getByTestId('round-undo').click({ timeout: 1_000 }).catch(() => undefined)
+      await leaveRecorder(s)
     },
   },
   {

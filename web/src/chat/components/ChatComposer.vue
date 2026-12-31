@@ -131,7 +131,10 @@ const fieldFirst = useFieldFirst(row, textAreaEl)
 const leadTools = computed(() => ({ hasPlus: hasPlus.value, compact: isCompact.value, canSend: props.canSend, sending: props.sending, uploadLabel: uploadLabel.value, plusItems: plusItems.value, rounds: rounds.offered.value, roundOpen: rounds.formOpen.value, roundAgain: rounds.again.value }))
 // The form and the seconds to undo take the focus with them when they go: back to where they came from.
 watch([rounds.formOpen, rounds.waiting], () => {
-  if (document.activeElement === document.body) row.value?.querySelector<HTMLElement>('[data-round-button], [data-testid="composer-plus"]')?.focus()
+  if (document.activeElement !== document.body) return
+  // A recording or its preview stands in the place of the tools.
+  const back = voice.open.value ? '[data-voice-stop], [data-voice-listen]' : '[data-round-button], [data-testid="composer-plus"]'
+  row.value?.parentElement?.querySelector<HTMLElement>(back)?.focus()
 }, { flush: 'post' })
 const toggleRound = () => (rounds.formOpen.value ? rounds.closeForm() : rounds.openForm())
 defineExpose({ textArea: textAreaEl, tray, attachFiles, focus: () => textAreaEl.value?.focus() })
