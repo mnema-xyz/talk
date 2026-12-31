@@ -135,21 +135,25 @@ function noteClosing(context: BrowserContext): void {
 }
 
 /**
- * Adds fields to the server's answer to every GET of this address; an answer that is no JSON object passes as it is.
- * A test may end while its page still loads: a request of a context that is closing needs no answer any more. Any
- * other failure is the test's.
+ * Changes the body of the server's answer to every GET of this address. A test may end while its page still loads: a
+ * request of a context that is closing needs no answer any more. Any other failure is the test's.
  */
-async function addToAnswer(context: BrowserContext, address: string, fields: Record<string, unknown>): Promise<void> {
+export async function changeAnswer(context: BrowserContext, address: string, change: (body: string) => string): Promise<void> {
   await context.route(address, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
     try {
       const response = await route.fetch()
       const body = await response.text()
-      return await route.fulfill({ response, body: withFields(body, fields) })
+      return await route.fulfill({ response, body: change(body) })
     } catch (error) {
       if (!closing.has(context)) throw error
     }
   })
+}
+
+/** Adds fields to the server's answer to every GET of this address; an answer that is no JSON object passes as it is. */
+export function addToAnswer(context: BrowserContext, address: string, fields: Record<string, unknown>): Promise<void> {
+  return changeAnswer(context, address, body => withFields(body, fields))
 }
 
 function withFields(body: string, fields: Record<string, unknown>): string {

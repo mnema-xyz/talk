@@ -1,6 +1,6 @@
 import { deflateSync } from 'node:zlib'
 import type { Browser, Locator, Page } from '@playwright/test'
-import { test, expect } from './fixtures'
+import { test, expect, addToAnswer } from './fixtures'
 import { apiFetch, bounds, responseString, awaitSettled } from './helpers'
 
 // Timed messages on every screen (doc/timed-messages.md): with a lifetime
@@ -42,12 +42,7 @@ async function signedIn(browser: Browser, locale: string, viewport: { width: num
   const context = await browser.newContext({ locale, viewport })
   // Every spec signs in as the same administrator, whose stored language is
   // German: this page sees the account as English, without changing it.
-  const language = locale.slice(0, 2)
-  await context.route('**/api/auth/me', async route => {
-    const response = await route.fetch()
-    const json: unknown = await response.json().catch(() => null)
-    await route.fulfill(json && typeof json === 'object' ? { response, json: { ...json, locale: language } } : { response })
-  })
+  await addToAnswer(context, '**/api/auth/me', { locale: locale.slice(0, 2) })
   await context.route('**/api/users/me/locale', route => route.fulfill({ status: 409, json: { code: 'CONFLICT', message: 'kept' } }))
   const page = await context.newPage()
   await page.goto('/')
