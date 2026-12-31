@@ -5,14 +5,14 @@ import { Minus, Plus, Volume2 } from '@lucide/vue'
 import type { Channel } from '../../types/domain'
 import { clampNeeded, customProblem, customRange, customStart, ROUND_MAX_NEEDED, ROUND_MAX_TEXT, startOf, type RoundDraft, type RoundWhen } from '../lib/rounds'
 import { roundTime } from '../lib/roundText'
-import { roundNow } from '../lib/roundClock'
+import { asShown, CLOCK_MS, roundNow } from '../lib/roundClock'
 import { toLocalInputValue } from '../lib/laterTimes'
 import { timeShort } from '../../shared/lib/time'
 import { locale, t } from '../../i18n'
 
 // The fields of "Who's in?": what, when, how many, in which Talk. The start is
 // worked out here in the member's own time zone, at the moment they ask.
-defineProps({
+const props = defineProps({
   talks: { type: Array as PropType<Channel[]>, required: true },
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' }
@@ -21,7 +21,6 @@ const draft = defineModel<RoundDraft>('draft', { required: true })
 const emit = defineEmits<{ ask: [start: Date] }>()
 
 // The labels follow the clock while the form stays open.
-const CLOCK_MS = 15_000
 const now = shallowRef(roundNow())
 let clock: ReturnType<typeof setInterval> | undefined
 onMounted(() => { clock = setInterval(() => { now.value = roundNow() }, CLOCK_MS) })
@@ -56,23 +55,22 @@ const timeProblem = computed(() => (other.value ? customProblem(custom.value, no
 const textMissing = computed(() => !draft.value.text.trim())
 // Said once somebody tried: an empty field explains itself before that.
 const tried = shallowRef(false)
-const problem = computed(() => {
-  if (timeProblem.value && (custom.value || tried.value)) return t(`round.problem.${timeProblem.value}`)
-  return tried.value && textMissing.value ? t('round.problem.text') : ''
-})
+const timeSaid = computed(() => (timeProblem.value && (custom.value || tried.value) ? t(`round.problem.${timeProblem.value}`) : ''))
+// Said beside the field it is about; one thing at a time, the time first.
+const textSaid = computed(() => (!timeSaid.value && tried.value && textMissing.value ? t('round.problem.text') : ''))
+const said = computed(() => timeSaid.value || props.error)
 
 const textField = shallowRef<HTMLInputElement | null>(null)
 const timeField = shallowRef<HTMLInputElement | null>(null)
 
 function submit() {
   tried.value = true
-  const shown = now.value
+  // "Today 21:00" on the button means today, also in the moment after nine.
+  const pressed = asShown(now.value)
   now.value = roundNow()
   if (textMissing.value) return textField.value?.focus()
   if (timeProblem.value) return timeField.value?.focus()
-  // "Today 21:00" on the button means today, also in the moment after nine. A page that slept shows an older time.
-  const asShown = draft.value.when === 'evening' && now.value.getTime() - shown.getTime() <= CLOCK_MS
-  const start = other.value ? customStart(custom.value, now.value) : startOf(draft.value.when, asShown ? shown : now.value)
+  const start = other.value ? customStart(custom.value, now.value) : startOf(draft.value.when, draft.value.when === 'evening' ? pressed : now.value)
   if (!start) return
   if (other.value) draft.value.when = custom.value.slice(-5) as RoundWhen
   emit('ask', start)
@@ -108,9 +106,10 @@ const step = 'flex h-9 w-9 max-md:h-11 max-md:w-11 shrink-0 items-center justify
         autocomplete="off"
         :placeholder="$t('round.planPlaceholder')"
         :aria-invalid="tried && textMissing ? 'true' : undefined"
-        :aria-describedby="problem ? 'round-problem' : undefined"
+        :aria-describedby="textSaid ? 'round-problem' : undefined"
         :class="field"
       />
+      <p v-if="textSaid" id="round-problem" role="alert" class="mt-1.5 text-sm text-mnema-danger" data-testid="round-problem">{{ textSaid }}</p>
     </div>
 
     <div role="group" aria-labelledby="round-when">
@@ -142,8 +141,8 @@ const step = 'flex h-9 w-9 max-md:h-11 max-md:w-11 shrink-0 items-center justify
         :min="range.min"
         :max="range.max"
         :aria-label="$t('round.otherLabel')"
-        :aria-invalid="problem && timeProblem ? 'true' : undefined"
-        :aria-describedby="problem ? 'round-problem' : undefined"
+        :aria-invalid="timeSaid ? 'true' : undefined"
+        :aria-describedby="timeSaid ? 'round-problem' : undefined"
         :class="[field, 'mt-2']"
       />
     </div>
@@ -170,7 +169,7 @@ const step = 'flex h-9 w-9 max-md:h-11 max-md:w-11 shrink-0 items-center justify
       </div>
     </div>
 
-    <p v-if="problem || error" id="round-problem" role="alert" class="text-sm text-mnema-danger" data-testid="round-problem">{{ problem || error }}</p>
+    <p v-if="!textSaid && said" id="round-problem" role="alert" class="text-sm text-mnema-danger" data-testid="round-problem">{{ said }}</p>
 
     <button type="submit" class="btn btn-primary min-h-10 max-md:min-h-13 w-full text-[0.9375rem] font-semibold max-md:text-[1.0625rem]" data-testid="round-ask" :disabled="busy" :aria-busy="busy ? 'true' : undefined">{{ $t('round.ask') }}</button>
   </form>

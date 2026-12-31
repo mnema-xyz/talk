@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { startOf, type RoundChoice } from '../lib/rounds'
 import { dotted, roundTime } from '../lib/roundText'
 import { talkInList } from '../lib/roundTalks'
-import { roundNow } from '../lib/roundClock'
+import { asShown, CLOCK_MS, roundNow } from '../lib/roundClock'
 import { t } from '../../i18n'
 
 // "Like last time" at the top of the "+" menu: the last question, and one
@@ -13,7 +13,6 @@ const props = defineProps({ choice: { type: Object as PropType<RoundChoice>, req
 const emit = defineEmits<{ ask: [shownAt: Date] }>()
 
 // The line says what will be asked: its moment goes along with the press, and it moves on while the menu stays open.
-const CLOCK_MS = 15_000
 const now = shallowRef(roundNow())
 const clock = setInterval(() => { now.value = roundNow() }, CLOCK_MS)
 onBeforeUnmount(() => clearInterval(clock))
@@ -40,7 +39,7 @@ const line = computed(() => dotted(
       data-testid="round-ask-again"
       class="btn btn-primary min-h-11 max-w-full px-4 text-[0.9375rem] font-semibold"
       :aria-label="$t('round.askAgain', { summary: `${choice.text}, ${line}` })"
-      @click="emit('ask', now)"
+      @click="emit('ask', asShown(now))"
     >{{ $t('round.ask') }}</button>
   </div>
 </template>

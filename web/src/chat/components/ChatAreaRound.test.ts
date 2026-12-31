@@ -192,6 +192,8 @@ describe('the form', () => {
     expect(el('round-problem')).toBeNull()
     await press('round-ask')
     expect(el('round-problem')?.textContent).toBe('Say what the plan is.')
+    // Beside the field it is about, not below the Talk.
+    expect(el('round-problem')?.previousElementSibling?.id).toBe('round-text')
     expect(document.activeElement?.id).toBe('round-text')
     expect(asked).toEqual([])
   })
@@ -382,6 +384,17 @@ describe('like last time, from the "+" menu', () => {
     await vi.advanceTimersByTimeAsync(5_000)
     await flushPromises()
     expect(asked.map(a => a.body.start_time)).toEqual([nextMinute.toISOString()])
+  })
+
+  it('asks for the time as of now on a page that slept with the menu open', async () => {
+    await show({ phone: true, remembered: { ...last, when: clock } })
+    await press('composer-plus')
+    // No tick of the menu's clock ran: the page slept past the time it shows.
+    vi.setSystemTime(new Date(nextMinute.getTime() + 600_000))
+    await press('round-ask-again')
+    await vi.advanceTimersByTimeAsync(5_000)
+    await flushPromises()
+    expect(asked.map(a => a.body.start_time)).toEqual([new Date(nextMinute.getTime() + 24 * 3_600_000).toISOString()])
   })
 
   it('moves on to tomorrow in a menu that stays open', async () => {
