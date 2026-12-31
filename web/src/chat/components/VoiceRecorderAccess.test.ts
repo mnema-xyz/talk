@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { enableAutoUnmount } from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
 import { fixtureId } from '../../test-fixtures.fixture'
 import { clearRecordings } from '../composables/voiceCapture'
 import { recordings } from '../composables/voiceRecordings'
-import { FakeAudio } from '../../shared/voiceMessage.fixture'
+import { FakeAudio, voiceAttachment } from '../../shared/voiceMessage.fixture'
 import { installMicrophone, microphone, mountComposer, openChannel, record, removeMicrophone, settle, stop } from '../voiceRecorder.fixture'
+import MessageAttachments from './MessageAttachments.vue'
 
 const compact = vi.hoisted(() => ({ value: false }))
 vi.mock('../../shared/composables/useCompactLayout', async () => {
@@ -142,19 +143,20 @@ describe('the preview', () => {
     expect(w.get('[data-voice-line]').text()).toBe('Couldn’t play the recording.')
     expect(w.get('[data-voice-send]').attributes('disabled')).toBeUndefined()
   })
+})
 
-  it('falls silent when the next recording starts, so that it is not recorded', async () => {
-    const w = await preview()
-    await w.get('[data-voice-listen]').trigger('click')
-    const audio = FakeAudio.made[0]!
-    audio.arrive()
-    openChannel(fixtureId(6), 'other')
-    const other = mountComposer()
-    audio.paused = false
-    await record(other)
-    expect(microphone.open()).toBe(1)
-    expect(audio.paused).toBe(true)
-  })
+it('a voice message that plays falls silent when a recording starts, so that it is not recorded', async () => {
+  const chat = mount(MessageAttachments, { props: { attachments: [voiceAttachment()] } })
+  await chat.get('[data-voice-play]').trigger('click')
+  const audio = FakeAudio.made[0]!
+  audio.arrive()
+  const w = mountComposer()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(audio.paused).toBe(false)
+  await w.get('[data-voice-record]').trigger('click')
+  expect(audio.paused).toBe(true)
+  await settle()
+  expect(microphone.open()).toBe(1)
 })
 
 describe('on an iPhone that cannot record', () => {

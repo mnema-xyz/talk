@@ -228,9 +228,10 @@ describe('the microphone closes and the recording is kept', () => {
     await record(w)
     recorder().give(900)
     expect(microphone.open()).toBe(1)
-    await leave(w)
-    // At once, not only when the recorder has ended: a Talk or another app may want it now.
+    const left = leave(w)
+    // At once, in the same turn: the Talk that is joined asks for the microphone right after.
     expect(microphone.open()).toBe(0)
+    await left
     await settle()
     expect(recordings.get(HERE)?.file.size).toBeGreaterThan(800)
     expectNothingSent()
@@ -262,7 +263,11 @@ describe('the microphone closes and the recording is kept', () => {
   it('and signing out throws everything away, even what is still ending', async () => {
     const w = mountComposer()
     await record(w)
+    recorder().give(900)
+    FakeRecorder.mute = true
     openChannel(fixtureId(6), 'other')
+    await record(w, 0)
+    expect(microphone.open()).toBe(1)
     useChatStore().resetCommunityState()
     await vi.advanceTimersByTimeAsync(LAST_SLICE_MS + 100)
     expect(recordings.size).toBe(0)
@@ -288,6 +293,22 @@ describe('while the browser asks for the microphone', () => {
     grant()
     await settle()
     expect(has(w, 'recording')).toBe(true)
+  })
+
+  it('one tap asks once: its click is not a second press', async () => {
+    const w = mountComposer()
+    await vi.advanceTimersByTimeAsync(500)
+    await w.get('[data-voice-record]').trigger('pointerdown', { button: 0, isPrimary: true })
+    window.dispatchEvent(new Event('pointerup'))
+    await w.get('[data-voice-record]').trigger('click')
+    expect(microphone.asked).toHaveBeenCalledOnce()
+  })
+
+  it('a second press asks again, for a browser whose question got lost', async () => {
+    const w = mountComposer()
+    await record(w)
+    await w.get('[data-voice-record]').trigger('click')
+    expect(microphone.asked).toHaveBeenCalledTimes(2)
   })
 
   it('letting go of the button does not give it up: the finger is needed for "allow"', async () => {

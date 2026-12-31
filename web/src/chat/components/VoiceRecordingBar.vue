@@ -42,7 +42,7 @@ function stop() {
       <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-mnema-danger" aria-hidden="true" />
       <span class="shrink-0 font-mono text-[0.9375rem] font-medium tabular-nums text-mnema-text" data-voice-time>{{ formatClock(elapsedMs / 1000) }}</span>
       <!-- Too narrow for one line (large text): the bars go above and get the whole width. -->
-      <div class="flex h-8 min-w-0 flex-1 items-center justify-between overflow-hidden @max-[17rem]:-order-1 @max-[17rem]:basis-full" aria-hidden="true">
+      <div class="flex h-8 min-w-0 max-w-80 flex-1 items-center justify-between overflow-hidden @max-[17rem]:-order-1 @max-[17rem]:max-w-none @max-[17rem]:basis-full" aria-hidden="true">
         <span v-for="(height, i) in bars" :key="i" class="w-[3px] shrink-0 rounded-sm bg-mnema-danger" :style="{ height: `${height}px` }" />
       </div>
       <button

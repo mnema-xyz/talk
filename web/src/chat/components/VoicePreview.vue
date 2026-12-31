@@ -49,7 +49,7 @@ const line = computed(() => {
         <Play v-else class="h-5 w-5" aria-hidden="true" />
       </button>
       <VoiceSeekBar
-        class="min-w-0 flex-1 @max-[21rem]:-order-1 @max-[21rem]:basis-full"
+        class="min-w-0 max-w-80 flex-1 @max-[21rem]:-order-1 @max-[21rem]:max-w-none @max-[21rem]:basis-full"
         :bars="recordingBars(recording)"
         :position="position"
         :duration="duration"
@@ -77,7 +77,7 @@ const line = computed(() => {
         :aria-label="$t('chat.send')"
         v-tooltip="$t('chat.send')"
         data-voice-send
-        @click="sending || emit('send')"
+        @click="emit('send')"
       >
         <LoaderCircle v-if="sending" class="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
         <ArrowUp v-else class="h-5 w-5" aria-hidden="true" />
