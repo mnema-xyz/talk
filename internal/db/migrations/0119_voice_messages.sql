@@ -1,6 +1,5 @@
 -- Voice messages (plan C) and the table their text will use (plan D).
--- The feature stays shut: no route serves a voice message until messages.voice
--- is turned on, and nothing here rewrites a stored file.
+-- Nothing here rewrites a stored file.
 --
 -- media.voice_ms and media.voice_peaks are added with no default, so the
 -- table is not rewritten. The check is NOT VALID, the same way 0106 adds

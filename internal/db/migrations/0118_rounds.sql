@@ -1,6 +1,5 @@
 -- "Who's in?" rounds (internal/round): a member asks who joins at a time,
--- others say yes. A round hangs on a message, like a poll. No route creates
--- one yet.
+-- others say yes. A round hangs on a message, like a poll.
 --
 -- rounds.message_id: the card. NULL once the message was deleted, by whoever
 --   or whatever: the round is then called off. channel_id: NULL once the
