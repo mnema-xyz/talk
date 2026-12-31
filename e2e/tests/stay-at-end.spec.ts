@@ -2,6 +2,8 @@ import { test, expect } from './fixtures'
 import type { Locator, Page } from '@playwright/test'
 import { apiFetch, awaitSettled, responseString } from './helpers'
 import { signInApi } from './clipping/seed'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 // A list that is read at its end stays there while a message in it grows, and a
 // reader who scrolled up is left where they are. Growth is made by an edit.
@@ -17,6 +19,7 @@ async function post(page: Page, channel: string, content: string, parent?: strin
 }
 
 async function grows(page: Page, list: Locator, channel: string, message: string) {
+  expect(await list.evaluate(el => el.scrollHeight - el.clientHeight), 'a list that scrolls').toBeGreaterThan(300)
   const edit = async (content: string) => {
     expect((await apiFetch(page, 'PUT', `/api/channels/${channel}/messages/${message}`, { content })).status).toBe(200)
     await expect(list.getByText(content.split('\n').at(-1)!, { exact: false }).last()).toBeAttached()
@@ -50,4 +53,47 @@ test('the channel and the thread stay at their end while a message in them grows
   const replies = page.locator('aside [data-reply-id]').last().locator('xpath=..')
   await expect(page.getByText('the last reply')).toBeInViewport()
   await grows(page, replies, channel, lastReply)
+})
+
+// The server under test has no transcriber: it says it has one, and the answer to "Show text" is made here.
+const RECORDING = [...readFileSync(fileURLToPath(new URL('../../internal/voicefile/testdata/chromium.webm', import.meta.url)))]
+const SPOKEN = `Here is where it starts. ${'And then there is still more to say about the evening. '.repeat(20)}`
+
+test('the text of a long voice message opens at its first line on a phone', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 700 } })
+  const page = await context.newPage()
+  try {
+    await signInApi(page)
+    const channel = responseString(await apiFetch(page, 'POST', '/api/admin/channels', { name: `long-text-${Date.now().toString(36)}`, type: 'text' }), 'id')
+    for (let i = 0; i < 12; i++) await post(page, channel, `before ${i}`)
+    const status = await page.evaluate(async ({ channel, bytes }) => {
+      const form = new FormData()
+      form.append('peaks', btoa(String.fromCharCode(...new Uint8Array(64))))
+      form.append('file', new Blob([new Uint8Array(bytes)], { type: 'audio/webm' }), 'voice.webm')
+      return (await fetch(`/api/channels/${channel}/voice-messages`, { method: 'POST', body: form })).status
+    }, { channel, bytes: RECORDING })
+    expect(status).toBe(201)
+    await page.route('**/api/health', async route => {
+      const response = await route.fetch()
+      const health = await response.json() as { features: string[] }
+      await route.fulfill({ response, json: { ...health, features: [...health.features, 'messages.voice_text'] } })
+    })
+    await page.route('**/api/media/*/voice-text', route => route.fulfill({ json: { state: 'done', text: SPOKEN } }))
+
+    await page.goto(`/c/${channel}`)
+    const list = page.locator('.msg-list')
+    await expect.poll(() => fromEnd(list)).toBeLessThanOrEqual(4)
+    await page.locator('[data-voice-text-show]').click()
+    const words = page.locator('[data-voice-words]')
+    await expect(words).toBeVisible()
+    await awaitSettled(page)
+    const view = await list.boundingBox()
+    const text = await words.boundingBox()
+    expect(text!.height, 'a text of twenty lines and more').toBeGreaterThan(20 * 16)
+    // Its first line is inside the list, and the list went on towards the end.
+    expect(text!.y).toBeGreaterThanOrEqual(view!.y - 1)
+    expect(text!.y + 20).toBeLessThanOrEqual(view!.y + view!.height)
+  } finally {
+    await context.close()
+  }
 })

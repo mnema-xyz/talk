@@ -15,6 +15,7 @@ import { usePermissionsStore } from '../../stores/permissions'
 import { stageAttachment } from '../lib/attachmentsApi'
 import { setLocale, t } from '../../i18n'
 import { closeViewer, viewerState } from '../../shared/composables/useMediaViewer'
+import { fakeLayout } from '../../shared/composables/useStayAtEnd.fixture'
 
 vi.mock('../../forum/lib/forumApi', () => ({
   updateForumPost: vi.fn(),
@@ -712,5 +713,21 @@ describe('ThreadSidebar closing', () => {
     dialog.remove()
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     expect(chat.activeThread).toBeNull()
+  })
+})
+
+describe('ThreadSidebar at its end', () => {
+  it('stays there while a reply grows', async () => {
+    const layout = fakeLayout()
+    setup()
+    await flushPromises()
+    const list = w.find<HTMLElement>('.overflow-y-auto').element
+    const page = layout.lay(list)
+    const last = page.rows().find(row => row.querySelector('[data-reply-id="r3"]') || row.matches('[data-reply-id="r3"]'))!
+    page.set(last, 800)
+    layout.measure()
+    page.scrollTo(list.scrollHeight)
+    page.grow(last, 90)
+    expect(page.fromEnd()).toBe(0)
   })
 })
