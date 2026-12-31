@@ -23,7 +23,7 @@ const line = computed(() => dotted(
   <div role="presentation" class="mb-1.5 flex max-w-[calc(100vw-2.5rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-mnema-accent/35 bg-mnema-accent-subtle py-2.5 pl-3 pr-2.5" data-testid="round-again">
     <div class="min-w-32 flex-1" aria-hidden="true">
       <div class="text-[0.8125rem] text-mnema-muted">{{ $t('round.again') }}</div>
-      <div class="line-clamp-2 wrap-anywhere text-base font-semibold text-mnema-text">{{ choice.text }}</div>
+      <div v-full-text class="line-clamp-2 wrap-anywhere text-base font-semibold text-mnema-text">{{ choice.text }}</div>
       <div class="wrap-anywhere text-sm text-mnema-muted">{{ line }}</div>
     </div>
     <button

@@ -284,7 +284,12 @@ export async function seedWorld(browser: Browser, baseURL: string, outputDir: st
   await post(other.page, chat.id, 'A message from a blocked member')
   await ok(admin, 'PUT', `/api/me/blocks/${other.id}`)
   const elsewhere = await seedElsewhere(admin, member.page, other.id, adminId, suffix, run)
-  const rounds = await seedRounds(admin, member.page, chat.id, elsewhere.talk.id)
+  // A sweep that failed seeds anew, and a member may ask three rounds in ten minutes: the rest of that red run goes without them.
+  const rounds = await seedRounds(admin, member.page, chat.id, elsewhere.talk.id).catch((err: unknown) => {
+    if (!String(err).includes('RATE_LIMITED')) throw err
+    console.log('[clip] no "Who\'s in?" scenes: seeded too often within ten minutes')
+    return false
+  })
   const lastMessageText = `The last message ${suffix}`
   const last = await post(admin, chat.id, lastMessageText)
   await ok(admin, 'PUT', `/api/me/saved/${last}`)
