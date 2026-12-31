@@ -50,6 +50,8 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
       dropAnsweredReply(recording, replyToId)
       told.sent(recording)
     } catch (error) {
+      // The session ended while it was on its way: the recording is gone, and nothing is said about it to who is here now.
+      if (!draftSessionAlive()) return
       // An earlier try had arrived, and the message was deleted since: there is nothing left to send.
       if (isApiError(error) && error.code === 'MESSAGE_DELETED') drop(recording)
       else if (!isRefusal(error) && !maybeSent.has(nonce)) maybeSent.set(nonce, startedAt)

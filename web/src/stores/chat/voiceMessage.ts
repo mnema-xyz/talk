@@ -1,6 +1,7 @@
 import type { Message } from '../../types/domain'
 import { decodeMessage } from '../../types/domain'
 import { api, isApiError } from '../../shared/lib/api'
+import { draftSessionAlive } from '../../chat/lib/drafts'
 import { useServerFeaturesStore } from '../serverFeatures'
 import { assertCommunity, type Cx } from './state'
 import { landSent, postWithReplyFallback } from './messagePost'
@@ -33,6 +34,8 @@ function voiceForm(send: VoiceSend, replyToId: string | null): FormData {
 
 /** One try. A line that went silent ends it; one that is only slow does not. */
 async function post(send: VoiceSend, replyToId: string | null): Promise<Message> {
+  // Asked before every try: another account may have signed in since the first, and the cookie is theirs then.
+  if (!draftSessionAlive()) throw new Error('the session of this tab has ended')
   const abort = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const alive = () => {

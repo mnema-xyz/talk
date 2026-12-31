@@ -300,6 +300,16 @@ describe('a recording and another account in the same browser', () => {
     expect(kept(w)).toBe(false)
   })
 
+  it('is not tried again without its reply once the account changed while it was on its way', async () => {
+    beginDraftSession(ME)
+    upload.mockImplementationOnce(async () => { signedInElsewhere(); return refuses(400, 'INVALID_INPUT', 'message to reply to not found') })
+    const w = await recorded(mountComposer({ replyingTo: { id: fixtureId(9) } }))
+    await send(w)
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(maybeSent.size).toBe(0)
+    expect(toasts()).toEqual([])
+  })
+
   it('is dropped as soon as the tab hears of it', async () => {
     beginDraftSession(ME)
     const w = await recorded(mountComposer())
