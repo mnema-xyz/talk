@@ -3,10 +3,10 @@ import type { PropType } from 'vue'
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { Minus, Plus, Volume2 } from '@lucide/vue'
 import type { Channel } from '../../types/domain'
-import { clampNeeded, customProblem, customRange, ROUND_MAX_NEEDED, ROUND_MAX_TEXT, startOf, type RoundDraft, type RoundWhen } from '../lib/rounds'
+import { clampNeeded, customProblem, customRange, customStart, ROUND_MAX_NEEDED, ROUND_MAX_TEXT, startOf, type RoundDraft, type RoundWhen } from '../lib/rounds'
 import { roundTime } from '../lib/roundText'
 import { roundNow } from '../lib/roundClock'
-import { fromLocalInputValue, toLocalInputValue } from '../lib/laterTimes'
+import { toLocalInputValue } from '../lib/laterTimes'
 import { timeShort } from '../../shared/lib/time'
 import { locale, t } from '../../i18n'
 
@@ -72,7 +72,7 @@ function submit() {
   if (timeProblem.value) return timeField.value?.focus()
   // "Today 21:00" on the button means today, also in the moment after nine. A page that slept shows an older time.
   const asShown = draft.value.when === 'evening' && now.value.getTime() - shown.getTime() <= CLOCK_MS
-  const start = other.value ? fromLocalInputValue(custom.value) : startOf(draft.value.when, asShown ? shown : now.value)
+  const start = other.value ? customStart(custom.value, now.value) : startOf(draft.value.when, asShown ? shown : now.value)
   if (!start) return
   if (other.value) draft.value.when = custom.value.slice(-5) as RoundWhen
   emit('ask', start)

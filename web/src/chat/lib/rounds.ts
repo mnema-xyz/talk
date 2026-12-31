@@ -56,11 +56,28 @@ export function clampNeeded(needed: number): number {
   return Math.max(1, Math.min(ROUND_MAX_NEEDED, needed))
 }
 
+/** The second turn of a clock time that the change to winter time brings round twice; else the moment itself. */
+function secondTurn(first: Date): Date {
+  const shift = new Date(first.getTime() + DAY).getTimezoneOffset() - first.getTimezoneOffset()
+  const later = new Date(first.getTime() + shift * MINUTE)
+  return toLocalInputValue(later) === toLocalInputValue(first) ? later : first
+}
+
+/** The turn of a clock time that is still to come at `from`. */
+const comingTurn = (first: Date, from: number) => (first.getTime() > from ? first : secondTurn(first))
+
+/** The moment the "Other time" field stands for, or null when its value names none. */
+export function customStart(value: string, now: Date): Date | null {
+  const first = fromLocalInputValue(value)
+  // The field has no seconds: the minute that is running is still now.
+  return first && comingTurn(first, now.getTime() - MINUTE)
+}
+
 /** The next time the member's clock shows `clock`: today, or tomorrow once it has passed. */
 function nextAt(clock: string, now: Date): Date {
   const [hour, minute] = clock.split(':').map(Number) as [number, number]
   const on = (day: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, hour, minute, 0, 0)
-  const today = on(0)
+  const today = comingTurn(on(0), now.getTime())
   return today.getTime() > now.getTime() ? today : on(1)
 }
 
@@ -81,7 +98,7 @@ export type StartProblem = 'time' | 'skipped' | null
 /** What is wrong with the value of the "Other time" field; `skipped` is a clock time that the change to summer time leaves out. */
 export function customProblem(value: string, now: Date): StartProblem {
   if (!value) return 'time'
-  const start = fromLocalInputValue(value)
+  const start = customStart(value, now)
   if (!start) return 'skipped'
   const ahead = start.getTime() - now.getTime()
   // The field has no seconds: the minute that is running is still now.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { customProblem, customRange, places, readChoice, roundRequest, roundView, startOf, startsIn, type RoundChoice } from './rounds'
+import { customProblem, customRange, customStart, places, readChoice, roundRequest, roundView, startOf, startsIn, type RoundChoice } from './rounds'
 import { fixtureId } from '../../test-fixtures.fixture'
 import type { ChatRound } from './roundTypes'
 
@@ -59,6 +59,23 @@ describe('another time', () => {
     process.env.TZ = 'Europe/Berlin'
     expect(customProblem('2026-03-29T02:30', now)).toBe('skipped')
     expect(customProblem('2026-03-29T03:00', now)).toBeNull()
+  })
+})
+
+describe('the hour that comes twice in autumn', () => {
+  // 02:30 in Berlin on 25 October 2026 is 00:30 UTC and, an hour later, again 01:30 UTC.
+  const between = '2026-10-25T01:00:00Z'
+
+  it('takes the second turn of a clock time once the first has passed', () => {
+    expect(start('Europe/Berlin', '02:30', between)).toBe('2026-10-25T01:30:00.000Z')
+    expect(customProblem('2026-10-25T02:30', new Date(between))).toBeNull()
+    expect(customStart('2026-10-25T02:30', new Date(between))?.toISOString()).toBe('2026-10-25T01:30:00.000Z')
+  })
+
+  it('keeps the first turn while that is still ahead, and tomorrow once both are over', () => {
+    expect(customStart('2026-10-25T02:30', new Date('2026-10-25T00:00:00Z'))?.toISOString()).toBe('2026-10-25T00:30:00.000Z')
+    expect(start('Europe/Berlin', '02:30', '2026-10-25T01:40:00Z')).toBe('2026-10-26T01:30:00.000Z')
+    expect(customProblem('2026-10-25T02:30', new Date('2026-10-25T01:40:00Z'))).toBe('time')
   })
 })
 
