@@ -72,6 +72,18 @@ describe('the microphone in the composer', () => {
     expect(w.get('button.btn-primary').attributes('disabled')).toBeDefined()
   })
 
+  it('waits while the page is not where its address leads, and records for that place once it is', async () => {
+    const w = mountComposer({ held: true })
+    await ready()
+    expect(has(w, 'record')).toBe(false)
+    openChannel(fixtureId(6), 'conversation')
+    await w.setProps({ held: false })
+    await record(w)
+    await stop(w)
+    expect(recordings.get(fixtureId(6))).toBeDefined()
+    expect(recordings.get(HERE)).toBeUndefined()
+  })
+
   it.each([['write', { canSend: false }], ['attach files', { canAttach: false }]])('is not there for a member who may not %s', (_, props) => {
     expect(has(mountComposer(props), 'record')).toBe(false)
   })
