@@ -222,6 +222,32 @@ describe('the rest of a double click', () => {
   })
 })
 
+describe('a page that hung', () => {
+  /** A click that was made `after` the buttons changed and gets to the page only when the moment is long over. */
+  async function late(after: number) {
+    const w = mountComposer()
+    await record(w)
+    await press(w, 'stop')
+    const changed = performance.now()
+    await vi.advanceTimersByTimeAsync(SWAP_MS + 300)
+    expect(looksReady(w, 'send')).toBe(true)
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
+    Object.defineProperty(click, 'timeStamp', { value: changed + after })
+    button(w, 'send').element.dispatchEvent(click)
+    await settle()
+  }
+
+  it.each([-200, 0, 350, SWAP_MS - 1])('takes no press that was made too early (%i ms after the change)', async after => {
+    await late(after)
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  it('takes one that was made after the moment', async () => {
+    await late(SWAP_MS)
+    expect(upload).toHaveBeenCalledOnce()
+  })
+})
+
 describe('a calm person', () => {
   it('can press the microphone as soon as the page shows it', async () => {
     const w = mountComposer()
