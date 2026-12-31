@@ -40,6 +40,7 @@ export const ROWS: readonly SentenceRow[] = [
   ['invalid messageID', 'invalidId', [], { what: 'message' }],
   ['invalid modalID', 'srvInvalidModalId'],
   ['invalid multipart form', 'fileUnreadable', []],
+  ['invalid nonce', 'invalidId', [], { what: 'message' }],
   ['invalid noteID', 'invalidId', [], { what: 'note' }],
   ['invalid number', 'srvInvalidNumber'],
   ['invalid or expired code', 'codeWrong', []],

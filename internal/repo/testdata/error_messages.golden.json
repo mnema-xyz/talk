@@ -273,6 +273,7 @@
   "invalid messageID",
   "invalid modalID",
   "invalid multipart form",
+  "invalid nonce",
   "invalid noteID",
   "invalid number",
   "invalid or expired code",

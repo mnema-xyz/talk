@@ -160,7 +160,7 @@ func (h *Handler) validateTarget(ctx context.Context, chID uuid.UUID, fields map
 	if t.lifetime, err = uploadLifetime(fields["lifetime_seconds"]); err != nil {
 		return nil, err
 	}
-	for name, dst := range map[string]**uuid.UUID{"parent_id": &t.parentID, "reply_to_id": &t.replyToID, "nonce": &t.nonce} {
+	for name, dst := range map[string]**uuid.UUID{"parent_id": &t.parentID, "reply_to_id": &t.replyToID} {
 		raw := fields[name]
 		if raw == "" {
 			continue

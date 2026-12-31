@@ -23,7 +23,6 @@ export interface VoiceSend {
 function voiceForm(send: VoiceSend, replyToId: string | null): FormData {
   const form = new FormData()
   form.append('peaks', send.peaks)
-  form.append('nonce', send.nonce)
   if (send.parentId) form.append('parent_id', send.parentId)
   if (replyToId) form.append('reply_to_id', replyToId)
   // Only a server that lists messages.lifetime has such messages.
@@ -42,7 +41,8 @@ async function post(send: VoiceSend, replyToId: string | null): Promise<Message>
   }
   alive()
   try {
-    return await api(`/api/channels/${send.channelId}/voice-messages`, {
+    // The nonce stands in the address: the server looks for it before it reads or refuses anything.
+    return await api(`/api/channels/${send.channelId}/voice-messages?nonce=${send.nonce}`, {
       method: 'POST', form: voiceForm(send, replyToId), decode: decodeMessage, signal: abort.signal, onUploadProgress: alive
     })
   } finally {
@@ -51,7 +51,7 @@ async function post(send: VoiceSend, replyToId: string | null): Promise<Message>
 }
 
 /** The server itself said no; anything else (no answer, an error of a proxy) says nothing about what it stored. */
-const isRefusal = (error: unknown) => isApiError(error) && error.status >= 400 && error.status < 500
+export const isRefusal = (error: unknown) => isApiError(error) && error.status >= 400 && error.status < 500
 
 /** Sends a recording. When the answer was lost but the server already announced the message, it is sent. */
 export async function sendVoiceMessage(cx: Cx, send: VoiceSend): Promise<Message> {

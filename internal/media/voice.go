@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -55,9 +56,23 @@ func (h *Handler) postVoiceMessage(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
+	// The client's id of this send stands in the address, not in the form: it
+	// is needed before the body is read.
+	nonce, err := queryUUID(r, "nonce")
+	if err != nil {
+		return err
+	}
+	// Before every other check: a repeat of a stored message is no new upload.
+	if replayed, err := h.replayVoice(w, r, chID, nonce); replayed || err != nil {
+		return err
+	}
 	if err := h.voiceAllowed(r, chID); err != nil {
 		return err
 	}
+	return h.receiveVoice(w, r, chID, nonce)
+}
+
+func (h *Handler) receiveVoice(w http.ResponseWriter, r *http.Request, chID uuid.UUID, nonce *uuid.UUID) error {
 	user := auth.UserFrom(r.Context())
 	release, err := h.ReserveUpload(r.Context(), user.ID, AnnouncedSize(r, VoiceBodyLimit()))
 	if err != nil {
@@ -81,10 +96,7 @@ func (h *Handler) postVoiceMessage(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	target.content = ""
-	if replayed, err := h.replayVoice(w, r.WithContext(ctx), chID, user, target); replayed || err != nil {
-		return err
-	}
+	target.content, target.nonce = "", nonce
 	mp4, ms, err := repackVoice(ctx, raw)
 	if err != nil {
 		return err
@@ -126,7 +138,7 @@ func (h *Handler) finishVoice(w http.ResponseWriter, r *http.Request, chID uuid.
 	msg, err := h.insertVoice(ctx, chID, user, in, target, ms, peaks)
 	if messages.IsNonceConflict(err) {
 		// The same send came twice at once and the other one was stored.
-		_, err = h.replayVoice(w, r, chID, user, target)
+		_, err = h.replayVoice(w, r, chID, target.nonce)
 		return err
 	}
 	if err != nil {
@@ -139,16 +151,33 @@ func (h *Handler) finishVoice(w http.ResponseWriter, r *http.Request, chID uuid.
 // replayVoice answers a send whose nonce was used before with the message it
 // stored: the page sends a recording again when the first answer was lost,
 // and it must not be posted twice.
-func (h *Handler) replayVoice(w http.ResponseWriter, r *http.Request, chID uuid.UUID, user *auth.User, target *uploadTarget) (bool, error) {
-	if target.nonce == nil {
+func (h *Handler) replayVoice(w http.ResponseWriter, r *http.Request, chID uuid.UUID, nonce *uuid.UUID) (bool, error) {
+	if nonce == nil {
 		return false, nil
 	}
-	posted, err := messages.ReplaySend(r.Context(), h.DB, user.ID, chID, *target.nonce)
+	posts := messages.Service{DB: h.DB, Perms: h.Perms}
+	posted, err := posts.Replay(r.Context(), messages.MemberActor(auth.UserFrom(r.Context())), chID, *nonce)
 	if posted == nil || err != nil {
 		return false, err
 	}
+	// The recording comes along again. Unread, the connection could break
+	// before the page has the answer; the route's limit bounds what is read.
+	_, _ = io.Copy(io.Discard, r.Body)
 	messages.WritePosted(w, posted)
 	return true, nil
+}
+
+// queryUUID is the id a request names in its address, nil without one.
+func queryUUID(r *http.Request, name string) (*uuid.UUID, error) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil, httpx.ErrInvalidInput("invalid " + name)
+	}
+	return &id, nil
 }
 
 func voiceStorageKey(id uuid.UUID) string {
