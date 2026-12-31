@@ -149,6 +149,8 @@ describe('locale files', () => {
       for (const [k, v] of entries(fe)) expect(v, k).not.toMatch(/\bplease\b/i)
       for (const [k, v] of entries(fd)) {
         if (k.startsWith('legal.')) continue
+        // "Ihr seid genug." speaks to everybody who is in at once, like the push about it.
+        if (k === 'round.enough') continue
         expect(v, k).not.toMatch(/\b(euch|Euch|Ihr|Ihnen|Ihre[mnrs]?|Vergleicht)\b/)
       }
     })
