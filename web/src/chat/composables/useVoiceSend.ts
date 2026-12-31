@@ -8,7 +8,7 @@ import { useChatStore } from '../../stores/chat'
 import { useLifetimeStore } from '../../stores/lifetime'
 import { useToastStore } from '../../stores/toast'
 import { t } from '../../i18n'
-import { channelDraftKey, getDraft, setDraft, threadDraftKey } from '../lib/drafts'
+import { channelDraftKey, draftSessionAlive, getDraft, setDraft, threadDraftKey } from '../lib/drafts'
 import { isRefusal } from '../../stores/chat/voiceMessage'
 import { dropRecording, maybeSent, recordings, sending, type VoiceRecording } from './voiceRecordings'
 
@@ -33,7 +33,8 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
 
   async function send(recording: VoiceRecording, replyToId: string | null) {
     const { slot, channelId, parentId, file, peaks, nonce } = recording
-    if (sending.has(nonce)) return
+    // Asked here too, for a tab that has not heard yet: it drops the recording (voiceCapture.ts).
+    if (sending.has(nonce) || !draftSessionAlive()) return
     sending.add(nonce)
     try {
       await chat.sendVoiceMessage({ channelId, parentId, replyToId, file, peaks, nonce, lifetimeSeconds: lifetimes.forChannel(slot) })

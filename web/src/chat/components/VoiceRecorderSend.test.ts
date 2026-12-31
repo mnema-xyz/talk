@@ -12,7 +12,7 @@ import { useToastStore } from '../../stores/toast'
 import { channelFixture, fixtureId, messageFixture, userFixture } from '../../test-fixtures.fixture'
 import { clearRecordings } from '../composables/voiceCapture'
 import { maybeSent, recordings } from '../composables/voiceRecordings'
-import { channelDraftKey, getDraft, setDraft } from '../lib/drafts'
+import { beginDraftSession, channelDraftKey, DRAFT_SESSION_KEY, getDraft, setDraft } from '../lib/drafts'
 import { installMicrophone, mountComposer, openChannel, record, removeMicrophone, settle, stop } from '../voiceRecorder.fixture'
 import ChatArea from './ChatArea.vue'
 import ThreadComposer from './ThreadComposer.vue'
@@ -266,6 +266,31 @@ describe('a voice message that may have arrived although no answer came', () => 
     await send(w)
     await w.setProps(held)
     expect(w.get('[data-voice-send]').attributes('disabled')).toBeDefined()
+  })
+})
+
+describe('a recording and another account in the same browser', () => {
+  // What signing in as somebody else in a second tab leaves behind: the cookie and the draft session are theirs.
+  const signedInElsewhere = () => localStorage.setItem(DRAFT_SESSION_KEY, `${fixtureId(2)}:other`)
+
+  it('is not sent under the other account, and is gone from the tab it was made in', async () => {
+    beginDraftSession(ME)
+    const w = await recorded(mountComposer())
+    signedInElsewhere()
+    await send(w)
+    expect(upload).not.toHaveBeenCalled()
+    expect(recordings.size).toBe(0)
+    expect(kept(w)).toBe(false)
+  })
+
+  it('is dropped as soon as the tab hears of it', async () => {
+    beginDraftSession(ME)
+    const w = await recorded(mountComposer())
+    signedInElsewhere()
+    window.dispatchEvent(new StorageEvent('storage', { key: DRAFT_SESSION_KEY, newValue: localStorage.getItem(DRAFT_SESSION_KEY) }))
+    await settle()
+    expect(recordings.size).toBe(0)
+    expect(kept(w)).toBe(false)
   })
 })
 
