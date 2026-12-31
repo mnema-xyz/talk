@@ -377,7 +377,7 @@ const groupedIds = computed(() => {
       :can-send="canSend"
       :can-attach="canAttach"
       :placeholder="placeholder"
-      :sending="isSending"
+      :sending="isSending" :held="!draftSlot()"
       :typing-text="typingText"
       :limit="limits.hint.value"
       @send="handleSend"

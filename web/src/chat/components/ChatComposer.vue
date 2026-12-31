@@ -52,6 +52,8 @@ const props = defineProps({
   canAttach: { type: Boolean, default: false },
   placeholder: { type: String, default: '' },
   sending: { type: Boolean, default: false },
+  // The channel on screen is not the one the page's address names yet: the member can type, and nothing goes anywhere.
+  held: { type: Boolean, default: false },
   typingText: { type: String, default: '' },
   // What limits writing right now (slow mode wait, message length); null when nothing does.
   limit: { type: Object as PropType<ComposerHint | null>, default: null }
@@ -59,10 +61,13 @@ const props = defineProps({
 const emit = defineEmits<{ 'update:modelValue': [text: string]; send: []; 'cancel-reply': []; 'arrow-up': [event: KeyboardEvent]; posted: [channelId?: string, slow?: SlowRule]; refused: [error: unknown] }>()
 
 const chatStore = useChatStore()
+// Where everything of this composer goes: files, recordings, commands, polls, rounds. Null while there is no such place.
+const place = computed(() => (props.held ? null : chatStore.activeChannel))
+const busy = computed(() => props.sending || props.held)
 const features = useServerFeaturesStore()
 // The lifetime chosen for this conversation; the line under the composer says what it does and what it does not.
 const lifetimes = useLifetimeStore()
-const lifetime = computed(() => lifetimes.forChannel(chatStore.activeChannel?.id))
+const lifetime = computed(() => lifetimes.forChannel(place.value?.id))
 const permissions = usePermissionsStore()
 // The upload limit is told before a file is picked, not after it was refused.
 const uploadLabel = computed(() => (isCompact.value ? t('chat.moreActions') : permissions.maxUploadMb ? t('chat.uploadMax', { size: permissions.maxUploadMb }) : t('chat.upload')))
@@ -73,11 +78,11 @@ const textAreaEl = ref<HTMLTextAreaElement | null>(null)
 const assist = useComposerAssist(textAreaEl, text)
 const { multiline } = useAutoGrow(textAreaEl, text)
 // Files wait in the tray and go out with the message; nothing is sent by attaching.
-const tray = useAttachmentTray(() => (chatStore.activeChannel ? { slot: chatStore.activeChannel.id, channelId: chatStore.activeChannel.id } : null))
-const { attachFiles, onPaste, onPick } = useComposerFiles({ add: tray.add, canAttach: () => props.canAttach, busy: () => props.sending })
+const tray = useAttachmentTray(() => (place.value ? { slot: place.value.id, channelId: place.value.id } : null))
+const { attachFiles, onPaste, onPick } = useComposerFiles({ add: tray.add, canAttach: () => props.canAttach, busy: () => busy.value })
 // A voice message is recorded where the field is, and only while nothing is typed or attached.
 const voice = useVoiceRecorder(
-  () => (chatStore.activeChannel ? { slot: chatStore.activeChannel.id, channelId: chatStore.activeChannel.id, parentId: null } : null),
+  () => (place.value ? { slot: place.value.id, channelId: place.value.id, parentId: null } : null),
   () => props.canSend && props.canAttach
 )
 const nothingToSend = computed(() => !messageText(text.value) && !tray.count.value)
@@ -92,8 +97,8 @@ function onVoiceSent() {
   if (chatStore.hasMoreAfter) void chatStore.jumpToLatest()
 }
 const pollOpen = ref(false)
-const rounds = useRoundAsk({ channel: () => chatStore.activeChannel, canSend: () => props.canSend, onAsked: (id, slow) => emit('posted', id, slow) })
-const slash = useSlashCommands(text, () => chatStore.activeChannel?.id, command => { if (command.name === 'whosin') rounds.openForm(); else pollOpen.value = true })
+const rounds = useRoundAsk({ channel: () => place.value, canSend: () => props.canSend, onAsked: (id, slow) => emit('posted', id, slow) })
+const slash = useSlashCommands(text, () => place.value?.id, command => { if (command.name === 'whosin') rounds.openForm(); else pollOpen.value = true })
 // "Send later" sits in a small menu next to the send button.
 const laterButton = ref<HTMLElement | null>(null)
 const laterMenuOpen = ref(false)
@@ -102,7 +107,7 @@ const laterItem = computed<ContextMenuItem>(() => ({
   label: t('later.sendLater'),
   icon: CalendarClock,
   action: () => {
-    const channel = chatStore.activeChannel
+    const channel = place.value
     if (!channel || !messageText(text.value)) return
     openLater({
       kind: 'schedule', channelId: channel.id, content: messageText(text.value), replyToId: props.replyingTo?.id ?? null,
@@ -118,10 +123,10 @@ const canScheduleLater = computed(() => !!messageText(text.value) && !tray.count
 // share the one "+" button instead of three buttons of their own.
 const { isCompact } = useCompactLayout()
 const plusItems = computed<ContextMenuItem[]>(() => [
-  ...(rounds.offered.value ? [{ label: t('round.title'), icon: Users, disabled: props.sending, action: rounds.openForm }] : []),
-  ...(props.canAttach ? [{ label: t('chat.upload'), icon: Paperclip, disabled: props.sending, action: () => fileInput.value?.click() }] : []),
-  ...(props.canSend ? [{ label: t('poll.create'), icon: ChartNoAxesColumn, disabled: props.sending, action: () => { pollOpen.value = true } }] : []),
-  ...(laterEnabled.value ? [{ ...laterItem.value, disabled: !canScheduleLater.value || props.sending }] : []),
+  ...(rounds.offered.value ? [{ label: t('round.title'), icon: Users, disabled: busy.value, action: rounds.openForm }] : []),
+  ...(props.canAttach ? [{ label: t('chat.upload'), icon: Paperclip, disabled: busy.value, action: () => fileInput.value?.click() }] : []),
+  ...(props.canSend ? [{ label: t('poll.create'), icon: ChartNoAxesColumn, disabled: busy.value, action: () => { pollOpen.value = true } }] : []),
+  ...(laterEnabled.value ? [{ ...laterItem.value, disabled: !canScheduleLater.value || busy.value }] : []),
   ...(voice.needsNewerIos.value ? [{ label: t('voiceRecorder.needsNewerIos'), icon: Mic, disabled: true, note: true }] : [])
 ])
 // One combobox, two lists: the textarea points at whichever is open.
@@ -133,7 +138,7 @@ const hasPlus = computed(() => (isCompact.value ? plusItems.value.length > 0 : p
 // "+" and poll then follow the field in the DOM too.
 const row = ref<HTMLElement | null>(null)
 const fieldFirst = useFieldFirst(row, textAreaEl)
-const leadTools = computed(() => ({ hasPlus: hasPlus.value, compact: isCompact.value, canSend: props.canSend, sending: props.sending, uploadLabel: uploadLabel.value, plusItems: plusItems.value, rounds: rounds.offered.value, roundOpen: rounds.formOpen.value, roundAgain: rounds.again.value }))
+const leadTools = computed(() => ({ hasPlus: hasPlus.value, compact: isCompact.value, canSend: props.canSend, sending: busy.value, uploadLabel: uploadLabel.value, plusItems: plusItems.value, rounds: rounds.offered.value, roundOpen: rounds.formOpen.value, roundAgain: rounds.again.value }))
 // The form and the seconds to undo take the focus with them when they go: back to where they came from.
 watch([rounds.formOpen, rounds.waiting], () => {
   if (document.activeElement !== document.body) return
@@ -145,7 +150,7 @@ const toggleRound = () => (rounds.formOpen.value ? rounds.closeForm() : rounds.o
 defineExpose({ textArea: textAreaEl, tray, attachFiles, focus: () => textAreaEl.value?.focus() })
 
 function handleComposerInput() {
-  if (text.value.trim()) chatStore.sendTyping(chatStore.activeChannel?.id)
+  if (place.value && text.value.trim()) chatStore.sendTyping(place.value.id)
 }
 
 function handleKeyDown(e: KeyboardEvent) {
@@ -170,12 +175,12 @@ function handleKeyDown(e: KeyboardEvent) {
     <ReplyComposerBar v-if="replyingTo" :target="replyingTo" @cancel="emit('cancel-reply')" />
     <AttachmentTray :items="tray.items.value" @remove="tray.remove" @retry="tray.retry" @view="tray.view" />
     <ComposerVoice
-      v-if="chatStore.activeChannel && (voice.offered.value || voice.open.value)"
+      v-if="place && (voice.offered.value || voice.open.value)"
       v-bind="voice.guards.value"
       :class="swapping"
       :waiting="!voice.settled.value"
       :joined="!!replyingTo || tray.count.value > 0"
-      :slot-key="chatStore.activeChannel.id"
+      :slot-key="place.id"
       :reply-to-id="replyingTo?.id ?? null"
       :locked="canSend && canAttach ? '' : canSend ? $t('chat.noAttach') : placeholder"
       :hold="!!limit?.blocks"
@@ -254,9 +259,9 @@ function handleKeyDown(e: KeyboardEvent) {
 
       <MarkdownHelp :disabled="!canSend" @insert="assist.insertText" />
 
-      <EmojiButton :disabled="sending || !canSend" @pick="assist.insertText" />
+      <EmojiButton :disabled="busy || !canSend" @pick="assist.insertText" />
 
-      <LifetimeButton v-if="chatStore.activeChannel && canSend" :memory-key="chatStore.activeChannel.id" :disabled="sending" />
+      <LifetimeButton v-if="place && canSend" :memory-key="place.id" :disabled="busy" />
 
       <!-- With nothing to send, the microphone; else the send button -->
       <VoiceRecordButton
@@ -273,7 +278,7 @@ function handleKeyDown(e: KeyboardEvent) {
       <button
         v-else
         @click="emit('send')"
-        :disabled="!canSend || nothingToSend || sending || !!limit?.blocks"
+        :disabled="!canSend || nothingToSend || busy || !!limit?.blocks"
         class="btn btn-primary focus-ring w-8 h-8 max-md:w-11 max-md:h-11 @max-[32rem]:ml-auto flex items-center justify-center shrink-0 disabled:bg-mnema-surface disabled:text-mnema-tertiary p-0"
         v-tooltip="$t('chat.send')"
       >
@@ -286,7 +291,7 @@ function handleKeyDown(e: KeyboardEvent) {
           ref="laterButton"
           type="button"
           data-testid="send-later-button"
-          :disabled="!canScheduleLater || sending"
+          :disabled="!canScheduleLater || busy"
           class="focus-ring -ml-1 w-5 h-8 flex items-center justify-center shrink-0 rounded-md text-mnema-tertiary hover:text-mnema-text hover:bg-mnema-surface transition disabled:opacity-50"
           aria-haspopup="menu"
           :aria-expanded="laterMenuOpen ? 'true' : 'false'"
@@ -301,8 +306,8 @@ function handleKeyDown(e: KeyboardEvent) {
     </div>
 
     <PollDialog
-      v-if="pollOpen && chatStore.activeChannel"
-      :channel-id="chatStore.activeChannel.id"
+      v-if="pollOpen && place"
+      :channel-id="place.id"
       @posted="emit('posted')"
       @close="pollOpen = false; textAreaEl?.focus()"
     />

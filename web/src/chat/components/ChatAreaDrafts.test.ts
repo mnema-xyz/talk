@@ -4,12 +4,16 @@ import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import ChatArea from './ChatArea.vue'
 import ReplyComposerBar from './ReplyComposerBar.vue'
+import ComposerLeadTools from './ComposerLeadTools.vue'
+import FileDropOverlay from './FileDropOverlay.vue'
 import { useChatStore } from '../../stores/chat'
 import { useAuthStore } from '../../stores/auth'
 import { getDraft, channelDraftKey } from '../lib/drafts'
 import { currentRoute, parseRoute } from '../../shared/lib/router'
 import { dmFixture, dmMemberFixture } from '../../dm.fixture'
 import { useOnboardingStore } from '../../stores/onboarding'
+import { useServerFeaturesStore } from '../../stores/serverFeatures'
+import { itemsOf } from '../composables/attachmentTrayState'
 import { channelFixture, messageFixture, onboardingStateFixture, userFixture } from '../../test-fixtures.fixture'
 
 enableAutoUnmount(afterEach)
@@ -132,6 +136,36 @@ describe('text typed before the page is where its address leads', () => {
     vi.advanceTimersByTime(500)
     expect(getDraft('me', channelDraftKey('dm1'))?.text).toBe('for Anna only')
     expect(getDraft('me', channelDraftKey('ch1'))).toBeNull()
+  })
+
+  it('takes files, commands, polls, rounds, scheduling and the typing notice along: none has the first channel as its place', async () => {
+    useServerFeaturesStore().list = ['messages.scheduled', 'messages.rounds', 'dm']
+    const { chat, view } = openOn('/dm/anna')
+    const typing = vi.spyOn(chat, 'sendTyping').mockImplementation(() => {})
+    const drop = () => view.getComponent(FileDropOverlay).vm.$emit('files', [new File(['x'], 'private.txt', { type: 'text/plain' })])
+    const asked = () => vi.mocked(fetch).mock.calls.map(call => String(call[0])).filter(url => url.includes('/ch1/commands'))
+    const later = () => view.get('[data-testid="send-later-button"]').attributes('disabled')
+
+    drop()
+    await box(view).setValue('/')
+    await box(view).setValue('for Anna only')
+    expect(itemsOf('ch1')).toHaveLength(0)
+    expect(asked()).toEqual([])
+    expect(typing).not.toHaveBeenCalled()
+    expect(later()).toBeDefined()
+    expect(view.getComponent(ComposerLeadTools).props()).toMatchObject({ sending: true, rounds: false })
+    expect(view.get('[data-testid="poll-button"]').attributes('disabled')).toBeDefined()
+
+    chat.dms = [dm]
+    chat.activeChannel = channelFixture({ id: 'dm1', name: '', type: 'text' })
+    await nextTick()
+    expect(later()).toBeUndefined()
+    expect(view.get('[data-testid="poll-button"]').attributes('disabled')).toBeUndefined()
+    drop()
+    await box(view).setValue('for Anna only!')
+    expect(itemsOf('ch1')).toHaveLength(0)
+    expect(itemsOf('dm1')).toHaveLength(1)
+    expect(typing.mock.calls).toEqual([['dm1']])
   })
 
   it('goes when the conversation does not open and the page moves to a channel, which then takes messages', async () => {
