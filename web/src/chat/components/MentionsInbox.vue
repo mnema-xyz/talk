@@ -14,6 +14,7 @@ import HeaderPopover from '../../shared/components/HeaderPopover.vue'
 import StatePanel from '../../shared/components/StatePanel.vue'
 import { shownName } from '../../shared/lib/deletedUser'
 import { previewText } from '../lib/replies'
+import { wordlessOf } from '../../shared/lib/wordless'
 import PopTransition from '../../shared/components/PopTransition.vue'
 
 // The mentions inbox in the channel header: a button with the number of
@@ -91,7 +92,7 @@ const when = (iso: string) => dateTime(iso, locale.value)
               <span class="ml-auto shrink-0 text-xs text-mnema-tertiary">{{ when(msg.created_at) }}</span>
               <ArrowUpRight class="-ml-1 h-3.5 w-3.5 shrink-0 text-mnema-tertiary opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-visible/row:opacity-100" aria-hidden="true" />
             </span>
-            <span v-full-text class="line-clamp-2 wrap-break-word text-sm text-mnema-muted">{{ previewText(msg.content) }}</span>
+            <span v-full-text class="line-clamp-2 wrap-break-word text-sm text-mnema-muted">{{ previewText(msg.content) || wordlessOf(msg) }}</span>
           </span>
         </button>
         <p v-if="inbox.loadMoreFailed.value" role="alert" data-testid="mentions-inbox-more-failed" class="px-3 py-2 text-sm text-mnema-muted">{{ $t('mentions.moreFailed') }}</p>

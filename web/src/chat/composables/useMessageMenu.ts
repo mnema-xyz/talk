@@ -31,7 +31,7 @@ import { boxOf, type AnchorBox } from '../../shared/lib/floatingPosition'
 import { buildAuthorModerationItems } from './useNavMenus'
 import { guestMessageItems } from '../../shared/lib/guestMenu'
 import { clampChars } from '../../shared/lib/textLength'
-import { hasVoice, wordlessName } from '../../shared/lib/wordless'
+import { hasVoice, wordlessName, wordlessOf } from '../../shared/lib/wordless'
 
 export { toggleSavedMessage }
 
@@ -163,7 +163,7 @@ function deleteItems(msg: Message, channelId: string, moderator: boolean, action
     { label: t('chat.delete'), icon: Trash2, danger: true, action: () => actions.deleteMessage(msg) }
   ]
   if (moderator && !actions.isOwn(msg)) {
-    const excerpt = clampChars(previewText(msg.content), 160)
+    const excerpt = clampChars(previewText(msg.content), 160) || wordlessOf(msg)
     items.push({
       label: t('moderation.deleteWithReason'), icon: Trash2, danger: true,
       action: () => { void moderateMessages({ kind: 'delete', channelId, messageId: msg.id, excerpt }) }

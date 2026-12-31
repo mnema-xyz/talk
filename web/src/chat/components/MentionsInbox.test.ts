@@ -6,7 +6,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import MentionsInbox from './MentionsInbox.vue'
 import { useChatStore } from '../../stores/chat'
 import { dateTime } from '../../shared/lib/time'
-import { locale } from '../../i18n'
+import { locale, t } from '../../i18n'
+import { voiceAttachment } from '../../shared/voiceMessage.fixture'
 import { channelFixture, fixtureId, messageFixture, readStateFixture } from '../../test-fixtures.fixture'
 
 const apiMock = vi.fn<(path: string, options?: ApiOptions) => Promise<unknown>>()
@@ -67,6 +68,14 @@ describe('MentionsInbox', () => {
     expect(text).not.toContain('secret')
     expect(text).not.toContain('**')
     expect(text).not.toContain('<:')
+  })
+
+  it('calls a voice message without words by its name', async () => {
+    apiMock.mockResolvedValue({ messages: [messageFixture({ id: fixtureId(34), content: '', channel_id: fixtureId(2), attachments: [voiceAttachment()] })], has_more: false })
+    const w = mountInbox()
+    await w.find('[data-testid="mentions-inbox-button"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="mentions-inbox-item"]').text()).toContain(t('voiceMessage.name'))
   })
 
   it('shows the empty and failed states, and loads more', async () => {

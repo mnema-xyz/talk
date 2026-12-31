@@ -41,7 +41,7 @@ describe('a link in a message', () => {
     await asked
   })
 
-  it('that lost its address asks about nothing rather than failing', async () => {
+  it('that lost its address is asked about with none rather than failing', async () => {
     const asked = openConfirmedLink(document.createElement('a'))
     expect(pendingConfirm.value?.excerpt).toBe('')
     pendingConfirm.value?.resolve(false)
