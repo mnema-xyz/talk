@@ -309,6 +309,10 @@ func TestVoiceTextExistsOnlyWithTheProgram(t *testing.T) {
 			}
 		}
 	}
+	noStorage := newAppWithDeps(t, false, func(c *config.Config) { c.TranscribeURL, c.TranscribeToken = a.program.URL, programToken }, func(d *Deps) { d.Store = nil })
+	if slices.Contains(features(noStorage), "messages.voice_text") {
+		t.Error("no storage to read recordings from: listed")
+	}
 }
 
 func TestOnlyWhoSeesTheMessageAsksForItsText(t *testing.T) {

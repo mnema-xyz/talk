@@ -29,7 +29,7 @@ func TestOneMemberHasABoundedNumberOfUploadsInFlight(t *testing.T) {
 	}
 	id := uuid.NewString()
 	for _, route := range []string{
-		"POST /api/channels/" + general + "/upload", "POST /api/channels/" + general + "/attachments", "POST /api/users/me/avatar", "PUT /api/users/me/banner",
+		"POST /api/channels/" + general + "/upload", "POST /api/channels/" + general + "/attachments", "POST /api/channels/" + general + "/voice-messages", "POST /api/users/me/avatar", "PUT /api/users/me/banner",
 		"POST /api/wiki/images", "POST /api/events/" + id + "/cover", "POST /api/admin/webhooks/" + id + "/avatar", "POST /api/admin/bots/" + id + "/avatar", "PUT /api/admin/community/icon",
 	} {
 		method, path, _ := strings.Cut(route, " ")

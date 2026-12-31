@@ -68,6 +68,28 @@ func roundOf(t *testing.T, what string, res response) core.Round {
 	return r
 }
 
+// The tick looks every ten seconds: the round of a deleted message ends by itself.
+func TestTheServerKeepsTheClockOfTheRounds(t *testing.T) {
+	f := newRoundFixture(t, false)
+	m := askRound(t, f.alice, f.ch, "Among Us?", nil)
+	wantStatus(t, "delete the message", f.alice.delete("/api/channels/"+f.ch.String()+"/messages/"+m.ID.String()), http.StatusNoContent)
+	deadline := time.After(30 * time.Second)
+	for {
+		var ended bool
+		if err := f.a.db.QueryRow(t.Context(), `SELECT ended_at IS NOT NULL FROM rounds`).Scan(&ended); err != nil {
+			t.Fatal(err)
+		}
+		if ended {
+			return
+		}
+		select {
+		case <-deadline:
+			t.Fatal("the round never ended: nothing looks at the rounds")
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
 func TestARoundIsAskedAnsweredAndCalledOff(t *testing.T) {
 	f := newRoundFixture(t, false)
 	talk := f.a.createChannel(f.owner, "lounge", "voice")

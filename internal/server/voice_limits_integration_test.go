@@ -53,6 +53,19 @@ func TestTheUploadLimitHoldsForVoiceMessages(t *testing.T) {
 	wantStatus(t, "under the limit", alice.voice(ch, recording(t)), http.StatusCreated)
 }
 
+func TestVoiceMessagesCountAgainstTheUploadRate(t *testing.T) {
+	a, admin, ch := voiceApp(t, nil)
+	alice := a.register(admin, "alice")
+	// What is refused as no recording counts too, so that the rate is soon spent.
+	for i := range 60 {
+		if res := alice.voice(ch, []byte("no recording")); res.status != http.StatusUnsupportedMediaType {
+			t.Fatalf("attempt %d: %d %s", i+1, res.status, res.body)
+		}
+	}
+	wantStatus(t, "the 61st voice message of the minute", alice.voice(ch, []byte("no recording")), http.StatusTooManyRequests)
+	wantStatus(t, "a file after them", alice.uploadParts("/api/channels/"+ch.String()+"/upload", pngFile(1<<10)), http.StatusTooManyRequests)
+}
+
 func TestAVoiceMessageWithoutFileStorageIsUnavailable(t *testing.T) {
 	a := newAppWithDeps(t, false, nil, func(d *Deps) { d.Store = nil })
 	admin := a.seedAdmin()
