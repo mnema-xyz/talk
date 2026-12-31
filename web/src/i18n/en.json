@@ -122,7 +122,7 @@
     "busy": "Another app is using the microphone. Close it and try again.",
     "failed": "Couldn’t start recording. Try again.",
     "empty": "Nothing was recorded. Try again.",
-    "needsNewerIos": "Recording needs iOS 18.4 or newer."
+    "needsNewerIos": "Recording voice messages needs iOS 18.4 or newer."
   },
   "voiceMessage": {
     "name": "Voice message",

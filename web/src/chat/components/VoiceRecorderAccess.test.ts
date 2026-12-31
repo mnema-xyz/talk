@@ -181,7 +181,7 @@ describe('on an iPhone that cannot record', () => {
     await settle()
     return [...document.body.querySelectorAll('[role="menuitem"]')].map(el => el.textContent?.trim())
   }
-  const SENTENCE = 'Recording needs iOS 18.4 or newer.'
+  const SENTENCE = 'Recording voice messages needs iOS 18.4 or newer.'
 
   beforeEach(() => {
     compact.value = true

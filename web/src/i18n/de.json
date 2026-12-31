@@ -122,7 +122,7 @@
     "busy": "Das Mikrofon wird gerade von einer anderen App benutzt. Schließ sie und versuche es noch einmal.",
     "failed": "Die Aufnahme konnte nicht starten. Versuche es noch einmal.",
     "empty": "Es wurde nichts aufgenommen. Versuche es noch einmal.",
-    "needsNewerIos": "Zum Aufnehmen brauchst du iOS 18.4 oder neuer."
+    "needsNewerIos": "Sprachnachrichten aufnehmen geht ab iOS 18.4."
   },
   "voiceMessage": {
     "name": "Sprachnachricht",
