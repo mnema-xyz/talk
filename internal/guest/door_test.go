@@ -34,6 +34,11 @@ func TestASolvedChallengeOpensOnce(t *testing.T) {
 	for wrong[7] = 0; solves(c, 7, wrong[7]); wrong[7]++ {
 	}
 	foreign := newProofs().challenge()
+	// Another first sign, whatever the challenge begins with.
+	altered := "A" + c[1:]
+	if altered == c {
+		altered = "B" + c[1:]
+	}
 	for name, tc := range map[string]struct {
 		challenge string
 		solution  []uint32
@@ -46,7 +51,7 @@ func TestASolvedChallengeOpensOnce(t *testing.T) {
 		"of another server start":    {foreign, solve(foreign)},
 		"a sign more":                {c + "A", good},
 		"the solution of another":    {p.challenge(), good},
-		"with another end, unsigned": {"A" + c[1:], solve("A" + c[1:])},
+		"with another end, unsigned": {altered, solve(altered)},
 	} {
 		if p.accept(tc.challenge, tc.solution) {
 			t.Errorf("%s was accepted", name)
