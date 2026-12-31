@@ -9,7 +9,7 @@ declare module 'virtual:guest-voice-locales' {
   export const enGuestVoice: import('../guest/lib/guestI18n').GuestMessageTree
 }
 
-/** The sentences of the call (`voice` and one of `audio`), for a guest in a Talk. */
+/** The sentences of the call (`voice` and three of `audio`), for a guest in a Talk. */
 declare module 'virtual:guest-call-locales' {
   export const deCall: import('../i18n').MessageTree
   export const enCall: import('../i18n').MessageTree
