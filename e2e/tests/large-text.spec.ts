@@ -79,6 +79,8 @@ test('at 100 % the channel topic keeps clear of the header buttons, and the foru
   await expect(page.locator(HEADER).first()).toBeVisible()
   await awaitSettled(page)
   expect(await crowding(page, HEADER), 'text header at 100 %').toEqual([])
+  const title = page.getByRole('region', { name: 'Benachrichtigungen' }).locator('p > span').first()
+  expect(await title.evaluate(el => el.getClientRects().length), 'the banner title stays on one line').toBe(1)
   await page.goto(`/c/${await channel(page, 'forum')}`)
   await expect(page.getByTestId('forum-toolbar')).toBeVisible()
   await largeText(page)

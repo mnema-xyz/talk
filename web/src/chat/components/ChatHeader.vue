@@ -279,7 +279,7 @@ function openNotificationMenu(e: MouseEvent) {
        and where even that does not fit it scrolls: the composer stays on screen. -->
   <div
     v-if="showNotifHint"
-    class="px-4 py-2 border-b border-mnema-hairline bg-mnema-raised flex flex-wrap items-center gap-3 text-sm min-h-0 overflow-y-auto"
+    class="px-4 py-2 border-b border-mnema-hairline bg-mnema-raised flex flex-wrap items-center gap-3 [@media(max-height:40rem)]:gap-2 text-sm min-h-0 overflow-y-auto"
     role="region"
     :aria-label="$t('notifications.hintTitle')"
   >
@@ -289,7 +289,7 @@ function openNotificationMenu(e: MouseEvent) {
       <span class="ml-1 [@media(max-height:40rem)]:hidden">{{ $t(notifHintBody) }}</span>
     </p>
     <!-- Together, so that both move below the text where it has no room beside them -->
-    <div class="ml-auto flex shrink-0 items-center gap-3">
+    <div class="ml-auto flex shrink-0 items-center gap-3 [@media(max-height:40rem)]:gap-1">
       <button
         type="button"
         class="btn btn-primary btn-sm"
