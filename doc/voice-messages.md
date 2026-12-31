@@ -42,7 +42,10 @@ post.
 
 ## Storage
 
-A voice message is an attachment like any other: it lies in the object storage,
+A voice message is stored like a file and is **not end-to-end encrypted**: unlike
+what is said in a Talk, the operator of the server could listen to it.
+
+It is an attachment like any other: it lies in the object storage,
 counts against the quota, is removed with its message, by auto-delete or by
 `MEDIA_RETENTION_DAYS`, and is part of its author's data export. Five minutes of
 speech are about 1.3 MB.
@@ -83,6 +86,11 @@ checkout of the release it runs (the build downloads the speech model, about
 
 3. `docker compose build transcriber`, then `docker compose up -d`. The app
    restarts once, because it joins the new network.
+
+**After an update of the server, build it again**: check out the new release,
+then `docker compose build transcriber && docker compose up -d`. `docker compose
+pull` skips this container. If you set `TRANSCRIBE_IMAGE` to an image in a
+registry of your own, pull that one by hand.
 
 `GET /api/health` lists `messages.voice_text` while the app has both the address
 and the token. `TRANSCRIBE_URL` is set by the compose file.

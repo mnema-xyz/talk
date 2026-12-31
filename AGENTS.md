@@ -97,7 +97,7 @@ mnema-talk/
 │   ├── slash/               # Built-in slash commands: the registry and the Builtin interface (doc/bots.md)
 │   ├── slashcmd/            # The built-ins besides /poll: /me, /shrug, /tableflip, /unflip, /spoiler, /nick, /thread, /msg, /timeout, /ban, /kick
 │   ├── poll/                # Polls and the /poll command
-│   ├── round/               # "Who's in?" rounds: a member asks, others say yes, announced once when enough are in, reminded of and ended by a tick (off: messages.rounds)
+│   ├── round/               # "Who's in?" rounds: a member asks, others say yes, announced once when enough are in, reminded of and ended by a tick (feature messages.rounds)
 │   ├── gateway/             # Bot gateway (Discord-style opcodes, intents, resume)
 │   ├── sfu/                 # Pion WebRTC SFU (audio/video/screenshare forwarding); one cohesive package on purpose, not split by file count
 │   ├── update/              # GitHub release check + client for the optional updater sidecar

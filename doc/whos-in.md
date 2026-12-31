@@ -12,22 +12,23 @@ there are enough, those who are in are told.
 - The form asks for the plan, the time, how many more people are needed (3
   unless changed) and, if wanted, the Talk. *Like last time* asks the last
   question again; the device remembers it until the member signs out.
-- A question sent from the menu waits 5 seconds and can be undone.
+- A question sent with *Like last time* waits 5 seconds and can be undone.
 - The question is a message with a card under it: who is in, how many are
   missing, and the buttons *I'm in*, *Not after all* and, for who asked, *Go
   ahead* and *Call it off*.
 - When the round has enough people, those who are in and who asked get a push and
-  a notice. Who said yes is reminded 15 minutes before a planned start and told
-  when it is called off; after the start, a round that already had enough ends
-  without a word. Too few at the end: those who are in and who asked hear of it.
-  Deleting the message calls the round off.
+  a notice. 15 minutes before a planned start, those who said yes are reminded if
+  there are enough; with too few, only who asked is told how many are missing.
+  Those who said yes are told when it is called off; after the start, a round
+  that already had enough ends without a word. Too few at the end: those who are
+  in and who asked hear of it. Deleting the message calls the round off.
 
 ## Permissions
 
 There is no new one. Asking needs what sending a message needs (*Send
 messages*; slow mode, waiting times and automod apply). Answering needs *View
-channels* and *Add reactions*. Calling off needs *View channels*, also in a
-timeout.
+channels* and *Add reactions*; *Go ahead* needs both too. Calling off needs *View channels*,
+also in a timeout.
 
 ## Limits
 

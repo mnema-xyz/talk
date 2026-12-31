@@ -2,7 +2,8 @@
 # Mnema Talk - text for voice messages (optional, off by default)
 # ==========================================================
 # A program beside the server that turns a voice message into text when a member
-# asks for it. Nothing leaves the server. It is a file of its own, so a server
+# asks for it. As set up here nothing leaves the server (a TRANSCRIBE_URL of your
+# own sends the recordings to that address). It is a file of its own, so a server
 # that does not want it never has to touch its docker-compose.yml.
 # No image is published: it is built from a checkout of the repository
 # (doc/voice-messages.md).
@@ -21,6 +22,8 @@ services:
       context: .
       dockerfile: deploy/transcriber/Dockerfile
     image: ${TRANSCRIBE_IMAGE:-mnema-talk-transcriber:local}
+    # Built here, never in a registry: without this "docker compose pull" fails.
+    pull_policy: never
     container_name: mnema-transcriber
     restart: unless-stopped
     profiles:

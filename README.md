@@ -34,7 +34,8 @@ no accounts on someone else's platform.
 - **Media is end-to-end encrypted.** Microphone, camera and screen are sealed
   in the browser with MLS-derived keys, so an honest server that relays them
   cannot read them. Text messages are *not* end-to-end encrypted and stay
-  readable by the server, by design.
+  readable by the server, by design. So are voice messages: stored like files,
+  not end-to-end encrypted, and the operator could listen.
 - **Screen sharing built for quality.** Share the source, built for up to 4K at 60 FPS
   (hardware encoding in the browser, so the result depends on your machine and
   network). Each viewer picks a quality layer or leaves it on Auto, and
