@@ -370,7 +370,7 @@ describe('like last time, from the "+" menu', () => {
 
   // The minute after the one the test starts in, on the member's clock.
   const nextMinute = new Date(Date.parse(NOW) + 60_000)
-  const clock = `${String(nextMinute.getHours()).padStart(2, '0')}:${String(nextMinute.getMinutes()).padStart(2, '0')}` as const
+  const clock = `${String(nextMinute.getHours()).padStart(2, '0')}:${String(nextMinute.getMinutes()).padStart(2, '0')}` as RoundChoice['when']
 
   it('asks for the time the menu showed, though the clock passed it before the press', async () => {
     await show({ phone: true, remembered: { ...last, when: clock } })
