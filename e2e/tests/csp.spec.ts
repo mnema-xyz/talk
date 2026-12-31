@@ -43,6 +43,8 @@ test('the policy requires Trusted Types: a plain string at an HTML sink is refus
   expect(response?.headers()['content-security-policy-report-only']).toBeUndefined()
 
   provokeCspViolation(/require-trusted-types-for .*mnema-probe|TrustedHTML/)
+  // Firefox names neither in its console, but where the script came from: "debugger eval code" is page.evaluate, never the app.
+  provokeCspViolation(/^console: .*blocked assigning to an injection sink .*require-trusted-types-for .script.*debugger eval code/)
   const outcome = await page.evaluate(() => {
     if (!('trustedTypes' in window)) return 'no Trusted Types'
     try {

@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { apiFetch, audioDecodedIn, awaitApiBudget, expectTalkLive, leaveAndClose, responseString, suiteMember } from './helpers'
-import { test, expect } from './fixtures'
+import { test, expect, changeAnswer } from './fixtures'
 
 // Chromium holds the object that opens and seals a line's frames only weakly until it is attached to the line. A garbage
 // collection of the frame worker in that moment left every line of an offer connected and silent, in both directions, for
@@ -36,10 +36,7 @@ async function twoMembers(newContext: () => Promise<BrowserContext>, extra: stri
     pages.push(await context.newPage())
   }
   const [owner, member] = pages as [Page, Page]
-  await member.context().route('**/assets/mediaFrameWorker*', async (route) => {
-    const response = await route.fetch()
-    await route.fulfill({ response, body: `${extra}\n${await response.text()}` })
-  })
+  await changeAnswer(member.context(), '**/assets/mediaFrameWorker*', body => `${extra}\n${body}`)
   await owner.goto('/')
   expect((await apiFetch(owner, 'POST', '/api/auth/login', { username: ADMIN_USER, password: ADMIN_PASSWORD })).status).toBe(200)
   await awaitApiBudget(owner)
