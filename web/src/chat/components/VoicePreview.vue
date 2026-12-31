@@ -18,7 +18,9 @@ const props = defineProps({
   // Slow mode: the line under the composer counts down.
   hold: { type: Boolean, default: false },
   // It may have arrived already: asking again is allowed even then.
-  repeat: { type: Boolean, default: false }
+  repeat: { type: Boolean, default: false },
+  // The buttons do not count yet.
+  waiting: { type: Boolean, default: false }
 })
 const emit = defineEmits<{ send: []; discard: [] }>()
 
@@ -42,6 +44,7 @@ const line = computed(() => {
       <button
         type="button"
         class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mnema-surface text-mnema-text hover:bg-mnema-hover focus-ring"
+        :aria-disabled="waiting || undefined"
         :aria-label="running ? $t('voiceRecorder.pause') : $t('voiceRecorder.listen')"
         v-tooltip="running ? $t('voiceRecorder.pause') : $t('voiceRecorder.listen')"
         data-voice-listen
@@ -63,7 +66,7 @@ const line = computed(() => {
       <button
         type="button"
         class="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mnema-surface text-mnema-body-ink hover:bg-mnema-hover hover:text-mnema-text focus-ring aria-disabled:opacity-50"
-        :aria-disabled="sending || undefined"
+        :aria-disabled="sending || waiting || undefined"
         :aria-label="$t('voiceRecorder.delete')"
         v-tooltip="$t('voiceRecorder.delete')"
         data-voice-discard
@@ -75,7 +78,7 @@ const line = computed(() => {
         type="button"
         class="btn btn-primary focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-full p-0 disabled:bg-mnema-surface disabled:text-mnema-tertiary"
         :disabled="!repeat && (hold || !!locked)"
-        :aria-disabled="sending || undefined"
+        :aria-disabled="sending || waiting || undefined"
         :aria-label="$t('chat.send')"
         v-tooltip="$t('chat.send')"
         data-voice-send

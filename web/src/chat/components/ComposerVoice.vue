@@ -22,7 +22,9 @@ const props = defineProps({
   // Slow mode is counting down.
   hold: { type: Boolean, default: false },
   // A reply or files sit right on top of it.
-  joined: { type: Boolean, default: false }
+  joined: { type: Boolean, default: false },
+  // The buttons took each other's place just now and do not count yet: they are dimmed, and a screen reader is told here.
+  waiting: { type: Boolean, default: false }
 })
 const emit = defineEmits<{ sent: []; refused: [error: unknown] }>()
 
@@ -59,7 +61,7 @@ watch(() => [props.slotKey, stage.value] as const, ([slot, now], [before]) => {
 <template>
   <div ref="root" @keydown="ignoreHeldKey">
     <p class="sr-only" role="status" data-voice-status>{{ spoken }}</p>
-    <VoiceRecordingBar v-if="running" :class="corners" :elapsed-ms="running.elapsedMs" :left="running.left" :bars="running.bars" @stop="finishCapture" @discard="discardCapture" />
+    <VoiceRecordingBar v-if="running" :class="corners" :elapsed-ms="running.elapsedMs" :left="running.left" :bars="running.bars" :waiting="waiting" @stop="finishCapture" @discard="discardCapture" />
     <VoicePreview
       v-else-if="kept"
       :key="kept.nonce"
@@ -69,6 +71,7 @@ watch(() => [props.slotKey, stage.value] as const, ([slot, now], [before]) => {
       :locked="locked"
       :hold="hold"
       :repeat="maybeSent.has(kept.nonce)"
+      :waiting="waiting"
       @send="send(kept, replyToId)"
       @discard="dropRecording(slotKey)"
     />

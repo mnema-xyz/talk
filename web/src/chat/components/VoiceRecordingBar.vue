@@ -12,7 +12,9 @@ const props = defineProps({
   elapsedMs: { type: Number, required: true },
   // Seconds until it ends by itself.
   left: { type: Number, required: true },
-  bars: { type: Array as PropType<number[]>, required: true }
+  bars: { type: Array as PropType<number[]>, required: true },
+  // The buttons do not count yet.
+  waiting: { type: Boolean, default: false }
 })
 const emit = defineEmits<{ stop: []; discard: [] }>()
 
@@ -26,6 +28,7 @@ const warning = computed(() => (props.left <= RECORDING_WARN_SECONDS ? t('voiceR
       <button
         type="button"
         class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mnema-surface text-mnema-body-ink hover:bg-mnema-hover hover:text-mnema-text focus-ring"
+        :aria-disabled="waiting || undefined"
         :aria-label="$t('voiceRecorder.delete')"
         v-tooltip="$t('voiceRecorder.delete')"
         data-voice-discard
@@ -42,6 +45,7 @@ const warning = computed(() => (props.left <= RECORDING_WARN_SECONDS ? t('voiceR
       <button
         type="button"
         class="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-mnema-danger text-mnema-accent-ink hover:brightness-110 focus-ring"
+        :aria-disabled="waiting || undefined"
         :aria-label="$t('voiceRecorder.stop')"
         v-tooltip="$t('voiceRecorder.stop')"
         data-voice-stop

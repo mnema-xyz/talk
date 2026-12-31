@@ -106,9 +106,110 @@ describe('the rest of a double click', () => {
     await press(w, 'record')
     expect(microphone.asked).not.toHaveBeenCalled()
     expect(looksReady(w, 'record')).toBe(false)
+    expect(button(w, 'record').attributes('aria-disabled')).toBe('true')
     await ready()
+    expect(button(w, 'record').attributes('aria-disabled')).toBeUndefined()
     await press(w, 'record')
     expect(microphone.asked).toHaveBeenCalledOnce()
+  })
+
+  describe('that is held down', () => {
+    const down = (w: Shown, part: string) => button(w, part).trigger('pointerdown', { button: 0, isPrimary: true })
+    /** Lets go: the click follows. */
+    async function letGo(w: Shown, part: string, end = 'pointerup') {
+      window.dispatchEvent(new Event(end))
+      if (end === 'pointerup') await button(w, part).trigger('click', { detail: 1 })
+      await settle()
+    }
+
+    async function pressedTooEarly(first: string, then: string, held: number) {
+      clearRecordings()
+      const w = mountComposer()
+      await record(w)
+      await press(w, first)
+      await vi.advanceTimersByTimeAsync(150)
+      microphone.asked.mockClear()
+      await down(w, then)
+      await vi.advanceTimersByTimeAsync(held)
+      return w
+    }
+
+    // It counts by when it began.
+    it.each([500, 700, 3000])('sends nothing and records nothing, however late it is let go (%i ms)', async held => {
+      for (const [first, then] of [['stop', 'send'], ['discard', 'record']] as const) {
+        const w = await pressedTooEarly(first, then, held)
+        // It must not light up under a finger whose press will not count.
+        expect(looksReady(w, then)).toBe(false)
+        await letGo(w, then)
+        await vi.advanceTimersByTimeAsync(100)
+        expect(upload).not.toHaveBeenCalled()
+        expect(microphone.asked).not.toHaveBeenCalled()
+        await ready()
+        expect(looksReady(w, then)).toBe(true)
+        w.unmount()
+      }
+    })
+
+    it('and began in time on "stop", when the clock ends the recording under the finger, sends nothing', async () => {
+      const w = mountComposer()
+      await record(w, RECORDING_LIMIT_MS - 200)
+      await down(w, 'stop')
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(has(w, 'preview')).toBe(true)
+      expect(looksReady(w, 'send')).toBe(false)
+      // A touch screen gives the click to what lies under the finger by then.
+      await letGo(w, 'send')
+      expect(upload).not.toHaveBeenCalled()
+      await ready()
+      await press(w, 'send')
+      expect(upload).toHaveBeenCalledOnce()
+    })
+
+    it('counts, however slow it is, when the buttons did not change meanwhile', async () => {
+      const w = await preview()
+      await down(w, 'send')
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(looksReady(w, 'send')).toBe(true)
+      await letGo(w, 'send')
+      expect(upload).toHaveBeenCalledOnce()
+    })
+
+    it.each(['pointerup', 'pointercancel', 'blur'])('is over with %s, and the next press works', async end => {
+      const w = await pressedTooEarly('stop', 'send', 1000)
+      await letGo(w, 'send', end)
+      await ready()
+      await press(w, 'send')
+      expect(upload).toHaveBeenCalledOnce()
+    })
+
+    it('does not block for good when its end never comes: the next press or key ends it', async () => {
+      for (const next of ['pointerdown', 'keydown']) {
+        const w = await pressedTooEarly('stop', 'send', 5000)
+        if (next === 'keydown') await button(w, 'listen').trigger('keydown', { key: 'Enter' })
+        else await press(w, 'send')
+        await ready()
+        expect(looksReady(w, 'send')).toBe(true)
+        w.unmount()
+      }
+    })
+
+    it('is nothing to wait for with the right button, whose end the browser may keep', async () => {
+      const w = mountComposer()
+      await record(w)
+      await press(w, 'stop')
+      await button(w, 'send').trigger('pointerdown', { button: 2, isPrimary: true })
+      await ready()
+      expect(looksReady(w, 'send')).toBe(true)
+    })
+
+    it('stays too early when the buttons change once more under it', async () => {
+      const w = await pressedTooEarly('stop', 'discard', 100)
+      clearRecordings()
+      await vi.advanceTimersByTimeAsync(SWAP_MS + 100)
+      expect(looksReady(w, 'record')).toBe(false)
+      await letGo(w, 'record')
+      expect(microphone.asked).not.toHaveBeenCalled()
+    })
   })
 
   it('made just when the clock ends the recording sends nothing', async () => {
@@ -220,4 +321,23 @@ it('a hold still ends in the preview, whatever lies under the finger then', asyn
   expect(FakeRecorder.made).toHaveLength(1)
   expect(recordings.size).toBe(1)
   expect(upload).not.toHaveBeenCalled()
+})
+
+it('tells a screen reader which buttons do not count yet, and nothing more', async () => {
+  const w = mountComposer()
+  const waiting = (...parts: string[]) => parts.map(part => button(w, part).attributes('aria-disabled'))
+  await record(w, 0)
+  expect(waiting('stop', 'discard')).toEqual(['true', 'true'])
+  await ready()
+  expect(waiting('stop', 'discard')).toEqual([undefined, undefined])
+  await press(w, 'stop')
+  const said = button(w, 'status').text()
+  expect(waiting('listen', 'discard', 'send')).toEqual(['true', 'true', 'true'])
+  await ready()
+  expect(waiting('listen', 'discard', 'send')).toEqual([undefined, undefined, undefined])
+  expect(button(w, 'status').text()).toBe(said)
+  await press(w, 'discard')
+  expect(waiting('record')).toEqual(['true'])
+  await ready()
+  expect(waiting('record')).toEqual([undefined])
 })
