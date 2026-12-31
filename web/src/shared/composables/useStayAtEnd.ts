@@ -30,6 +30,23 @@ function towardsEnd(box: HTMLElement, grown: Grown[]) {
   box.scrollTop += stop
 }
 
+/** Notes how tall the rows are now, and says which of them grew. */
+function noteHeights(entries: ResizeObserverEntry[], heights: WeakMap<Element, number>) {
+  const grown: Grown[] = []
+  for (const { target } of entries) {
+    const height = target.getBoundingClientRect().height
+    const before = heights.get(target)
+    heights.set(target, height)
+    if (before !== undefined && height > before) grown.push({ row: target, before })
+  }
+  return grown
+}
+
+/** Whether a row has changed its height and the observer has not told of it yet; it does in the same frame. */
+function resizing(content: HTMLElement | null, heights: WeakMap<Element, number>) {
+  return [...(content?.children ?? [])].some(row => heights.has(row) && heights.get(row) !== row.getBoundingClientRect().height)
+}
+
 /** `rows` is the element whose children are the rows, where that is not the list itself. */
 export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boolean = () => false, rows: Ref<HTMLElement | null> = list) {
   // As the reader left it. Only their own scrolling and ours change it: the browser
@@ -52,7 +69,13 @@ export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boole
   const look = () => judge(element?.scrollHeight ?? 0)
   // A scroll is told a frame late, and more may have grown by then: our own move, or the browser
   // pulling the list back when a row got shorter. So it is held against the height seen before.
-  const scrolled = () => judge(known)
+  // While a row has another height than the one last seen, the list may have been moved without the
+  // reader: a button that goes makes the row shorter for a moment, and the browser pulls the list back.
+  const scrolled = () => {
+    const keep = atEnd && element?.scrollHeight !== known && resizing(rows.value, heights)
+    judge(known)
+    if (keep) atEnd = true
+  }
   const hold = () => { held = true }
   const release = (e: Event) => {
     if (e.type.startsWith('pointer') && (e as PointerEvent).pointerType === 'touch') return
@@ -60,13 +83,7 @@ export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boole
   }
 
   function resized(entries: ResizeObserverEntry[]) {
-    const grown: Grown[] = []
-    for (const { target } of entries) {
-      const height = target.getBoundingClientRect().height
-      const before = heights.get(target)
-      heights.set(target, height)
-      if (before !== undefined && height > before) grown.push({ row: target, before })
-    }
+    const grown = noteHeights(entries, heights)
     if (element) known = element.scrollHeight
     if (!grown.length || !element || !atEnd || partial()) return
     // Left where it is, it is no longer at the end, and the next growth must not catch up with a jump.

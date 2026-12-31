@@ -75,6 +75,18 @@ describe('a list read at its end', () => {
     expect(l.fromEnd()).toBe(0)
   })
 
+  it('stays there when a row was shorter for a moment, and the list was pulled back, before it grew', async () => {
+    const l = await list([500, 400])
+    l.scrollTo(300)
+    // The row is 16 px taller now; on the way there it was 21 px shorter than before.
+    l.set(l.el.children[1]!, 416)
+    l.scrollTo(279)
+    layout.measure()
+    expect(l.fromEnd()).toBe(0)
+    l.grow(1, 69)
+    expect(l.fromEnd()).toBe(0)
+  })
+
   it('shows a row that outgrows the list from its beginning', async () => {
     const l = await list([500, 400])
     l.scrollTo(300)
