@@ -2,6 +2,7 @@
 import { markdownToPlain } from '../../shared/lib/markdown'
 import { markdownSnippet } from '../../shared/lib/markdown/snippet'
 import type { Message, ReplyPreview } from '../../types/domain'
+import { hasVoice } from '../../shared/lib/wordless'
 
 export const REPLY_PREVIEW_LEN = 200
 
@@ -52,6 +53,7 @@ export function markPreviewEdited(lists: Array<Array<Pick<Message, 'reply_to' | 
     if (typeof original.content === 'string') preview.content = markdownSnippet(original.content)
     if (!Array.isArray(files)) return
     preview.has_attachments = files.length > 0
+    preview.has_voice = hasVoice(files)
     preview.attachments_removed = files.length > 0 && files.every(file => file.is_deleted)
   })
 }

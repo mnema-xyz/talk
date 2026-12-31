@@ -110,6 +110,8 @@ type DMLastMessage struct {
 	Text          string `json:"text"`
 	HasAttachment bool   `json:"has_attachment"`
 	HasPoll       bool   `json:"has_poll"`
+	// HasVoice says the message carries a voice message; absent otherwise.
+	HasVoice bool `json:"has_voice,omitempty" binding:"optional"`
 	// Call is "invite" when the message is the card of a call and "missed"
 	// when it records a call nobody answered; absent for any other message.
 	Call string `json:"call,omitempty" binding:"optional" enums:"invite,missed"`
@@ -140,7 +142,7 @@ const DmSelect = `
 	       u.unread, u.mentions,
 	       cr.last_read_at, COALESCE(cr.notify_level, 'inherit'), cr.muted_until, NOW(),
 	       me.hidden_at IS NOT NULL, me.favourite_pos, usr.dm_mute_all,
-	       lm.user_id, COALESCE(lm.text, ''), COALESCE(lm.has_media, FALSE), COALESCE(lm.has_poll, FALSE), COALESCE(lm.call_kind, '')
+	       lm.user_id, COALESCE(lm.text, ''), COALESCE(lm.has_media, FALSE), COALESCE(lm.has_poll, FALSE), COALESCE(lm.call_kind, ''), COALESCE(lm.has_voice, FALSE)
 	FROM channels c
 	JOIN dm_members me ON me.channel_id = c.id AND me.user_id = $1
 	JOIN users usr ON usr.id = me.user_id
@@ -148,6 +150,7 @@ const DmSelect = `
 	LEFT JOIN LATERAL (
 	    SELECT m.user_id, m.content AS text,
 	           COALESCE((SELECT TRUE FROM media md WHERE md.message_id = m.id LIMIT 1), FALSE) AS has_media,
+	           COALESCE((SELECT TRUE FROM media md WHERE md.message_id = m.id AND md.voice_ms IS NOT NULL LIMIT 1), FALSE) AS has_voice,
 	           COALESCE((SELECT TRUE FROM polls pl WHERE pl.message_id = m.id LIMIT 1), FALSE) AS has_poll,
 	           CASE WHEN m.embeds->0->>'call' = 'missed' THEN 'missed' WHEN m.embeds->0->>'talk_id' IS NOT NULL THEN 'invite' END AS call_kind
 	    FROM messages m
@@ -189,7 +192,7 @@ func scanDM(row pgx.CollectableRow) (DirectMessage, error) {
 	var lastUser *uuid.UUID
 	err := row.Scan(&d.ID, &d.Group, &d.CreatedAt, &d.LastMessageAt, &d.UnreadCount, &d.MentionCount,
 		&d.LastReadAt, &level.Level, &level.MutedUntil, &now, &d.Hidden, &pos, &muteAll,
-		&lastUser, &last.Text, &last.HasAttachment, &last.HasPoll, &last.Call)
+		&lastUser, &last.Text, &last.HasAttachment, &last.HasPoll, &last.Call, &last.HasVoice)
 	server := readstate.NotifySetting{}
 	if muteAll {
 		server.Level = readstate.NotifyMute

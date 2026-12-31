@@ -124,6 +124,7 @@
     "needsNewerIos": "Recording needs iOS 18.4 or newer."
   },
   "voiceMessage": {
+    "name": "Voice message",
     "label": "Voice message, {length}",
     "play": "Play voice message",
     "pause": "Pause voice message",
@@ -1303,6 +1304,7 @@
     "message": "Message",
     "originalDeleted": "The original message was deleted",
     "seeAttachment": "Click to see the attachment",
+    "seeVoiceMessage": "Click to hear the voice message",
     "deleteTitle": "Delete message?",
     "deleteBody": "The message disappears for everyone. This can’t be undone.",
     "messageNotFound": "Message not found",
@@ -1429,7 +1431,8 @@
       "link": "Link",
       "embed": "Embed",
       "poll": "Poll",
-      "edit": "Edited"
+      "edit": "Edited",
+      "voice": "Voice message"
     },
     "filterAuthorKinds": {
       "member": "Member",

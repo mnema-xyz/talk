@@ -17,6 +17,7 @@ import { t, locale } from '../../i18n'
 import { caughtErrorMessage } from '../../shared/lib/api'
 import { clockTimeOptions } from '../../shared/lib/time'
 import { clampChars, messageText } from '../../shared/lib/textLength'
+import { wordlessOf } from '../../shared/lib/wordless'
 
 export function formatTime(dateStr: string | null | undefined) {
   if (!dateStr) return ''
@@ -31,7 +32,7 @@ function confirmDelete(msg: Message, titleKey: string) {
   return confirm({
     title: t(titleKey),
     body: t('chat.deleteBody'),
-    excerpt: clampChars(previewText(msg.content), 160) || (msg.attachments?.length ? t('chat.attachment') : ''),
+    excerpt: clampChars(previewText(msg.content), 160) || wordlessOf(msg),
     confirmLabel: t('common.delete'),
     danger: true
   })

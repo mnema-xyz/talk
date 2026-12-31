@@ -124,6 +124,7 @@
     "needsNewerIos": "Zum Aufnehmen brauchst du iOS 18.4 oder neuer."
   },
   "voiceMessage": {
+    "name": "Sprachnachricht",
     "label": "Sprachnachricht, {length}",
     "play": "Sprachnachricht abspielen",
     "pause": "Sprachnachricht anhalten",
@@ -1303,6 +1304,7 @@
     "message": "Nachricht",
     "originalDeleted": "Ursprüngliche Nachricht wurde gelöscht",
     "seeAttachment": "Klick, um den Anhang zu sehen",
+    "seeVoiceMessage": "Klick, um die Sprachnachricht zu hören",
     "deleteTitle": "Nachricht löschen?",
     "deleteBody": "Die Nachricht verschwindet für alle. Das lässt sich nicht rückgängig machen.",
     "messageNotFound": "Nachricht nicht gefunden",
@@ -1429,7 +1431,8 @@
       "link": "Link",
       "embed": "Einbettung",
       "poll": "Umfrage",
-      "edit": "Bearbeitet"
+      "edit": "Bearbeitet",
+      "voice": "Sprachnachricht"
     },
     "filterAuthorKinds": {
       "member": "Mitglied",

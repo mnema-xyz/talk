@@ -210,6 +210,8 @@ type ReplyPreview struct {
 	// (a backslash before symbols) makes it at most 996 characters long.
 	Content        string `json:"content,omitempty" binding:"optional"`
 	HasAttachments bool   `json:"has_attachments,omitempty" binding:"optional"`
+	// HasVoice says the quoted message carries a voice message; absent otherwise.
+	HasVoice bool `json:"has_voice,omitempty" binding:"optional"`
 	// AttachmentsRemoved says every file of the quoted message was removed
 	// (by a moderator, auto-delete or retention): the preview says so.
 	AttachmentsRemoved bool `json:"attachments_removed,omitempty" binding:"optional"`

@@ -14,6 +14,7 @@ import { notificationLevel } from './notifySettings'
 import { notifyShowsText } from '../../shared/lib/notifyPreview'
 import { callKindOf } from '../../dm/lib/callKind'
 import { announceInviteUnlessRung } from './dmCalls'
+import { wordlessOf } from '../../shared/lib/wordless'
 
 /** Whether msg mentions the signed-in user (@username, @all, @here) or replies to them. */
 export function messageMentionsMe(cx: Cx, msg: Message) {
@@ -65,7 +66,7 @@ export function buildNotificationBody(msg: Message): string {
   const text = replySnippet(previewText(msg.content), NOTIFICATION_BODY_LEN)
   if (text && msg.round) return t('round.quoted', { text })
   if (text) return msg.poll ? `${t('poll.title')}: ${text}` : text
-  return msg.attachments?.length ? t('chat.attachment') : ''
+  return wordlessOf(msg)
 }
 
 /**

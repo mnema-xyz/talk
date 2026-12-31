@@ -30,6 +30,7 @@ import { boxOf, type AnchorBox } from '../../shared/lib/floatingPosition'
 import { buildAuthorModerationItems } from './useNavMenus'
 import { guestMessageItems } from '../../shared/lib/guestMenu'
 import { clampChars } from '../../shared/lib/textLength'
+import { hasVoice, wordlessName } from '../../shared/lib/wordless'
 
 export { toggleSavedMessage }
 
@@ -104,12 +105,12 @@ function basicItems(msg: Message, { actions, reply, copy }: MenuDeps): ContextMe
   if (features.has('reminders')) {
     items.push({
       label: t('later.remindMenu'), icon: AlarmClock,
-      action: () => openLater({ kind: 'remind', messageId: msg.id, excerpt: previewText(msg.content) || t('chat.attachment') })
+      action: () => openLater({ kind: 'remind', messageId: msg.id, excerpt: previewText(msg.content) || wordlessName(hasVoice(msg.attachments)) })
     })
   }
   // A message with a lifetime is not forwarded: the forward would outlive it.
   if (features.has('forward') && !msg.expires_at) {
-    items.push({ label: t('forward.menu'), icon: Forward, action: () => openForward({ messageId: msg.id, excerpt: previewText(msg.content) || t('chat.attachment') }) })
+    items.push({ label: t('forward.menu'), icon: Forward, action: () => openForward({ messageId: msg.id, excerpt: previewText(msg.content) || wordlessName(hasVoice(msg.attachments)) }) })
   }
   items.push(...noVoiceTextItems(msg))
   const safety = messageSafetyItems(msg)

@@ -4,13 +4,14 @@ import { clockTimeOptions } from '../../shared/lib/time'
 import type { Message } from '../../types/domain'
 import type { ChatSearchRoot } from '../../types/rest'
 import { computed } from 'vue'
-import { Hash, Volume2, Paperclip, ArrowRight, CornerDownRight, Pin, ChartNoAxesColumn, MessageCircle, Users } from '@lucide/vue'
+import { Hash, Volume2, Mic, Paperclip, ArrowRight, CornerDownRight, Pin, ChartNoAxesColumn, MessageCircle, Users } from '@lucide/vue'
 import { locale } from '../../i18n'
 import { splitHighlight } from '../lib/searchHighlight'
 import { previewText } from '../lib/replies'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
 import { shownName } from '../../shared/lib/deletedUser'
 import BlockedFold from '../../shared/components/BlockedFold.vue'
+import { hasVoice } from '../../shared/lib/wordless'
 
 // One hit. The text is shown as plain text (no Markdown markers, spoilers hidden, emoji as :name:);
 // matches are highlighted by splitting it into nodes, never as HTML. Search
@@ -97,8 +98,14 @@ function formatDate(iso: string) {
         </p>
 
         <div v-if="msg.attachments?.length" class="mt-1.5 flex items-center gap-1 text-xs text-mnema-accent">
-          <Paperclip class="w-3 h-3" />
-          <span>{{ msg.attachments.length }} {{ $t('chat.attachment') }}</span>
+          <template v-if="hasVoice(msg.attachments)">
+            <Mic class="w-3 h-3" />
+            <span>{{ $t('voiceMessage.name') }}</span>
+          </template>
+          <template v-else>
+            <Paperclip class="w-3 h-3" />
+            <span>{{ msg.attachments.length }} {{ $t('chat.attachment') }}</span>
+          </template>
         </div>
       </BlockedFold>
     </div>
