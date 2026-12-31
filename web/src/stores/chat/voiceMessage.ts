@@ -2,6 +2,7 @@ import type { Message } from '../../types/domain'
 import { decodeMessage } from '../../types/domain'
 import { api, isApiError } from '../../shared/lib/api'
 import { draftSessionAlive } from '../../chat/lib/drafts'
+import { useAuthStore } from '../auth'
 import { useServerFeaturesStore } from '../serverFeatures'
 import { assertCommunity, type Cx } from './state'
 import { landSent, postWithReplyFallback } from './messagePost'
@@ -32,10 +33,20 @@ function voiceForm(send: VoiceSend, replyToId: string | null): FormData {
   return form
 }
 
+/**
+ * Says whether the account that is here now is still the one that pressed "send": another may have signed in, in this tab
+ * or in another one, and the cookie is theirs then.
+ */
+export function sameSender(): () => boolean {
+  const auth = useAuthStore()
+  const author = auth.user?.id
+  return () => draftSessionAlive() && auth.user?.id === author
+}
+
 /** One try. A line that went silent ends it; one that is only slow does not. */
-async function post(send: VoiceSend, replyToId: string | null): Promise<Message> {
-  // Asked before every try: another account may have signed in since the first, and the cookie is theirs then.
-  if (!draftSessionAlive()) throw new Error('the session of this tab has ended')
+async function post(send: VoiceSend, replyToId: string | null, stillTheirs: () => boolean): Promise<Message> {
+  // Asked before every try: a second one goes out long after the press.
+  if (!stillTheirs()) throw new Error('the session of the sender has ended')
   const abort = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const alive = () => {
@@ -59,9 +70,10 @@ export const isRefusal = (error: unknown) => isApiError(error) && error.status >
 /** Sends a recording. When the answer was lost but the server already announced the message, it is sent. */
 export async function sendVoiceMessage(cx: Cx, send: VoiceSend): Promise<Message> {
   const community = cx.cs.communityGeneration
+  const stillTheirs = sameSender()
   let msg: Message
   try {
-    msg = await postWithReplyFallback(send.replyToId, reply => post(send, reply))
+    msg = await postWithReplyFallback(send.replyToId, reply => post(send, reply, stillTheirs))
   } catch (error) {
     const echoed = isRefusal(error) ? undefined : echoedMessage(cx, send.nonce)
     if (!echoed) throw error

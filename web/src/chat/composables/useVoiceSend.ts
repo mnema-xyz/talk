@@ -9,7 +9,7 @@ import { useLifetimeStore } from '../../stores/lifetime'
 import { useToastStore } from '../../stores/toast'
 import { t } from '../../i18n'
 import { channelDraftKey, draftSessionAlive, getDraft, setDraft, threadDraftKey } from '../lib/drafts'
-import { isRefusal } from '../../stores/chat/voiceMessage'
+import { isRefusal, sameSender } from '../../stores/chat/voiceMessage'
 import { REPEAT_SAFE_MS } from '../../stores/chat/outboxStorage'
 import { dropRecording, maybeSent, recordings, sending, type VoiceRecording } from './voiceRecordings'
 
@@ -44,6 +44,7 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
       return
     }
     sending.add(nonce)
+    const stillTheirs = sameSender()
     try {
       await chat.sendVoiceMessage({ channelId, parentId, replyToId, file, peaks, nonce, lifetimeSeconds: lifetimes.forChannel(slot) })
       drop(recording)
@@ -51,7 +52,7 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
       told.sent(recording)
     } catch (error) {
       // The session ended while it was on its way: the recording is gone, and nothing is said about it to who is here now.
-      if (!draftSessionAlive()) return
+      if (!stillTheirs()) return
       // An earlier try had arrived, and the message was deleted since: there is nothing left to send.
       if (isApiError(error) && error.code === 'MESSAGE_DELETED') drop(recording)
       else if (!isRefusal(error) && !maybeSent.has(nonce)) maybeSent.set(nonce, startedAt)

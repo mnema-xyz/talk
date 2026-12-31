@@ -310,6 +310,19 @@ describe('a recording and another account in the same browser', () => {
     expect(toasts()).toEqual([])
   })
 
+  it('nor under an account that signed in in this very tab while it was on its way', async () => {
+    beginDraftSession(ME)
+    upload.mockImplementationOnce(async () => {
+      beginDraftSession(fixtureId(2))
+      useAuthStore().user = userFixture({ id: fixtureId(2) })
+      return refuses(400, 'INVALID_INPUT', 'message to reply to not found')
+    })
+    const w = await recorded(mountComposer({ replyingTo: { id: fixtureId(9) } }))
+    await send(w)
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(toasts()).toEqual([])
+  })
+
   it('is dropped as soon as the tab hears of it', async () => {
     beginDraftSession(ME)
     const w = await recorded(mountComposer())
