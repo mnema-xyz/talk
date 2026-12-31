@@ -103,6 +103,7 @@
     "pause": "Aufnahme anhalten",
     "position": "Stelle in der Aufnahme",
     "notSent": "Noch nicht gesendet.",
+    "signedOut": "Nicht gesendet: Du bist hier nicht mehr angemeldet. Die Aufnahme ist weg.",
     "mayHaveArrived": "Diese Aufnahme ist vielleicht schon angekommen. Schau nach, ob sie da ist, bevor du sie noch einmal sendest.",
     "sending": "Wird gesendet …",
     "playFailed": "Die Aufnahme konnte nicht abgespielt werden.",

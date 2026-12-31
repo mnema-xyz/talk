@@ -34,8 +34,13 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
 
   async function send(recording: VoiceRecording, replyToId: string | null) {
     const { slot, channelId, parentId, file, peaks, nonce } = recording
-    // Asked here too, for a tab that has not heard yet: it drops the recording (voiceCapture.ts).
-    if (sending.has(nonce) || !draftSessionAlive()) return
+    if (sending.has(nonce)) return
+    // Asked here too, for a tab that has not heard yet. It may stay on screen as it was: a recording that goes must not look sent.
+    if (!draftSessionAlive()) {
+      drop(recording)
+      toasts.error(t('voiceRecorder.signedOut'))
+      return
+    }
     const startedAt = Date.now()
     // The server has forgotten the id by now, so another try would post it a second time. Said once: the next press sends.
     if (startedAt - (maybeSent.get(nonce) ?? startedAt) > REPEAT_SAFE_MS) {
@@ -51,8 +56,11 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
       dropAnsweredReply(recording, replyToId)
       told.sent(recording)
     } catch (error) {
-      // The session ended while it was on its way: the recording is gone, and nothing is said about it to who is here now.
-      if (!stillTheirs()) return
+      // The session ended while it was on its way, and the recording is gone. Nothing is said about it to another account.
+      if (!stillTheirs()) {
+        if (!useAuthStore().user) toasts.error(t('voiceRecorder.signedOut'))
+        return
+      }
       // An earlier try had arrived, and the message was deleted since: there is nothing left to send.
       if (isApiError(error) && error.code === 'MESSAGE_DELETED') drop(recording)
       else if (!isRefusal(error) && !maybeSent.has(nonce)) maybeSent.set(nonce, startedAt)

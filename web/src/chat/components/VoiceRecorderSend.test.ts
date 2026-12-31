@@ -323,6 +323,24 @@ describe('a recording and another account in the same browser', () => {
     expect(toasts()).toEqual([])
   })
 
+  it('says so when the session was over at the press: a recording that is gone must not look sent', async () => {
+    beginDraftSession(ME)
+    upload.mockImplementationOnce(async () => { useAuthStore().user = null; clearRecordings(); return refuses(401, 'UNAUTHORIZED', 'no session') })
+    const w = await recorded(mountComposer())
+    await send(w)
+    expect(toasts()).toEqual(['Not sent: you’re no longer signed in here. The recording is gone.'])
+  })
+
+  it('does not leave a button that does nothing in a tab that goes on looking signed in', async () => {
+    beginDraftSession(ME)
+    signedInElsewhere()
+    const w = await recorded(mountComposer())
+    await send(w)
+    expect(upload).not.toHaveBeenCalled()
+    expect(kept(w)).toBe(false)
+    expect(toasts()).toEqual(['Not sent: you’re no longer signed in here. The recording is gone.'])
+  })
+
   it('is dropped as soon as the tab hears of it', async () => {
     beginDraftSession(ME)
     const w = await recorded(mountComposer())

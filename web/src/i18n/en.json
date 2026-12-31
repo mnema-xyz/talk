@@ -103,6 +103,7 @@
     "pause": "Pause the recording",
     "position": "Position in the recording",
     "notSent": "Not sent yet.",
+    "signedOut": "Not sent: you’re no longer signed in here. The recording is gone.",
     "mayHaveArrived": "This recording may have arrived already. Check whether it is there before you send it again.",
     "sending": "Sending…",
     "playFailed": "Couldn’t play the recording.",
