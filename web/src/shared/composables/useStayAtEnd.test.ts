@@ -52,6 +52,29 @@ describe('a list read at its end', () => {
     expect(l.fromEnd()).toBe(0)
   })
 
+  it('stays there when the row grows again before the list has heard of its own move', async () => {
+    const l = await list([500, 400])
+    l.scrollTo(300)
+    l.grow(1, 40)
+    l.set(l.el.children[1]!, 509)
+    l.el.dispatchEvent(new Event('scroll'))
+    layout.measure()
+    expect(l.fromEnd()).toBe(0)
+  })
+
+  it('stays there when a row gets shorter and grows again before that scroll is told', async () => {
+    const l = await list([500, 400])
+    l.scrollTo(300)
+    // "Waiting" is shorter than the button was: the browser pulls the list back.
+    l.set(l.el.children[1]!, 380)
+    layout.measure()
+    l.el.scrollTop = 280
+    l.set(l.el.children[1]!, 480)
+    l.el.dispatchEvent(new Event('scroll'))
+    layout.measure()
+    expect(l.fromEnd()).toBe(0)
+  })
+
   it('shows a row that outgrows the list from its beginning', async () => {
     const l = await list([500, 400])
     l.scrollTo(300)
@@ -64,6 +87,14 @@ describe('a list read at its end', () => {
     l.scrollTo(400)
     l.grow(0, 80)
     expect(l.fromEnd()).toBe(0)
+  })
+
+  it('keeps in view where a row grew that already began above it, as in the low chat of a Talk', async () => {
+    const l = await list([900, 100])
+    l.scrollTo(400)
+    // 500 px of the row are in view, so 1500 px more would push their place out.
+    l.grow(0, 1500)
+    expect(l.el.scrollTop).toBe(828)
   })
 
   it('does not move a reader who scrolled up, however little', async () => {

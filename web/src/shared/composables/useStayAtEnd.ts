@@ -1,7 +1,8 @@
 // A list that is read at its end stays there while what it already shows grows:
 // a voice message gets its text, a "Who's in?" gets enough people. It follows the
 // end, but never so far that the beginning of what grew leaves the view: a long
-// text is read from its start. Rows that are added are not this: whoever adds
+// text is read from its start. In a row that already begins above the view it is
+// the place where it grew that stays in view. Rows that are added are not this: whoever adds
 // them decides where the list goes.
 //
 // It never moves a reader who scrolled up, a list under a finger or a pressed
@@ -11,9 +12,23 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 
 /** How far from the end still counts as the end (zoomed pages round). */
 const END_SLACK_PX = 4
+/** How much of the old end of a row stays in view: what was added may stand where the last control was. */
+const KEEP_PX = 72
 const HOLDS = ['pointerdown', 'touchstart'] as const
 // A finger that starts to pan gets a pointercancel while it is still down: for touch only the touch events count.
 const RELEASES = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur'] as const
+
+/** A row that got taller, and how tall it was. */
+interface Grown { row: Element; before: number }
+
+/** Towards the end, but not past where the highest row that grew begins, or grew where that is out of view. */
+function towardsEnd(box: HTMLElement, grown: Grown[]) {
+  const [first] = grown.map(({ row, before }) => ({ top: row.getBoundingClientRect().top - box.getBoundingClientRect().top, before })).sort((a, b) => a.top - b.top)
+  const { top, before } = first!
+  // A row that was out of view altogether holds nothing back.
+  const stop = top >= 0 ? top : top + before > 0 ? Math.max(0, top + before - KEEP_PX) : box.scrollHeight
+  box.scrollTop += stop
+}
 
 /** `rows` is the element whose children are the rows, where that is not the list itself. */
 export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boolean = () => false, rows: Ref<HTMLElement | null> = list) {
@@ -26,31 +41,40 @@ export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boole
   let changed: MutationObserver | undefined
   let element: HTMLElement | null = null
 
-  const look = () => { if (element) atEnd = element.scrollHeight - element.scrollTop - element.clientHeight <= END_SLACK_PX }
+  /** How tall the content was when this last looked. */
+  let known = 0
+
+  function judge(height: number) {
+    if (!element) return
+    atEnd = height - element.scrollTop - element.clientHeight <= END_SLACK_PX
+    known = element.scrollHeight
+  }
+  const look = () => judge(element?.scrollHeight ?? 0)
+  // A scroll is told a frame late, and more may have grown by then: our own move, or the browser
+  // pulling the list back when a row got shorter. So it is held against the height seen before.
+  const scrolled = () => judge(known)
   const hold = () => { held = true }
   const release = (e: Event) => {
     if (e.type.startsWith('pointer') && (e as PointerEvent).pointerType === 'touch') return
     held = false
   }
 
-  /** Towards the end, but not past the beginning of the highest row that grew. */
-  function followEnd(box: HTMLElement, grown: Element[]) {
-    const top = Math.min(...grown.map(row => row.getBoundingClientRect().top)) - box.getBoundingClientRect().top
-    box.scrollTop += top >= 0 ? top : box.scrollHeight
-  }
-
   function resized(entries: ResizeObserverEntry[]) {
-    const grown: Element[] = []
+    const grown: Grown[] = []
     for (const { target } of entries) {
       const height = target.getBoundingClientRect().height
       const before = heights.get(target)
       heights.set(target, height)
-      if (before !== undefined && height > before) grown.push(target)
+      if (before !== undefined && height > before) grown.push({ row: target, before })
     }
+    if (element) known = element.scrollHeight
     if (!grown.length || !element || !atEnd || partial()) return
     // Left where it is, it is no longer at the end, and the next growth must not catch up with a jump.
     if (held) atEnd = false
-    else followEnd(element, grown)
+    else {
+      towardsEnd(element, grown)
+      look()
+    }
   }
 
   function follow(row: Node) {
@@ -61,6 +85,7 @@ export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boole
     element = list.value
     const content = rows.value
     if (!element || !content || typeof ResizeObserver === 'undefined') return
+    known = element.scrollHeight
     sizes = new ResizeObserver(resized)
     for (const row of content.children) follow(row)
     changed = new MutationObserver(changes => {
@@ -72,7 +97,7 @@ export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boole
       if (element?.clientHeight) look()
     })
     changed.observe(content, { childList: true })
-    element.addEventListener('scroll', look, { passive: true })
+    element.addEventListener('scroll', scrolled, { passive: true })
     for (const name of HOLDS) element.addEventListener(name, hold, { passive: true })
     for (const name of RELEASES) addEventListener(name, release)
   })
@@ -80,7 +105,7 @@ export function useStayAtEnd(list: Ref<HTMLElement | null>, partial: () => boole
   onBeforeUnmount(() => {
     sizes?.disconnect()
     changed?.disconnect()
-    element?.removeEventListener('scroll', look)
+    element?.removeEventListener('scroll', scrolled)
     for (const name of HOLDS) element?.removeEventListener(name, hold)
     for (const name of RELEASES) removeEventListener(name, release)
   })
