@@ -22,6 +22,14 @@ async function joinCommunity(owner: Page, member: Page) {
   suiteMember.registered = true
 }
 
+/** A member nobody else signs in as: a member asks three rounds in ten minutes, and the Owner's are spent by other specs. */
+async function joinAsAsker(owner: Page, asker: Page) {
+  await asker.goto('/')
+  const invite = await apiFetch(owner, 'POST', '/api/admin/invites', { max_uses: 1 })
+  const username = `asker_${Date.now().toString(36)}`
+  expect((await apiFetch(asker, 'POST', '/api/auth/register', { username, password: `${username}_password`, invite_code: responseString(invite, 'code') })).status).toBe(201)
+}
+
 const cardOf = (page: Page, question: string) => page.getByTestId('round').filter({ hasText: question })
 
 /** Asks for now and two more people, whatever the form remembers from the last time. */
@@ -42,19 +50,22 @@ async function ask(page: Page, channel: string, question: string) {
 test('who is in is asked, answered, dropped out of, gone ahead with, called off and deleted, live for both', async ({ browser }) => {
   const ownerCtx = await browser.newContext({ viewport: { width: 1280, height: 820 } })
   const memberCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
-  const owner = await ownerCtx.newPage()
+  const askerCtx = await browser.newContext({ viewport: { width: 1280, height: 820 } })
+  const admin = await ownerCtx.newPage()
+  const asker = await askerCtx.newPage()
   const member = await memberCtx.newPage()
   try {
-    await signIn(owner, ADMIN_USER, ADMIN_PASSWORD)
+    await signIn(admin, ADMIN_USER, ADMIN_PASSWORD)
     const name = `rounds-${SUFFIX}`
-    const channelId = responseString(await apiFetch(owner, 'POST', '/api/admin/channels', { name, type: 'text' }), 'id')
-    await joinCommunity(owner, member)
+    const channelId = responseString(await apiFetch(admin, 'POST', '/api/admin/channels', { name, type: 'text' }), 'id')
+    await joinCommunity(admin, member)
+    await joinAsAsker(admin, asker)
     await member.goto(`/c/${channelId}`)
-    await owner.goto(`/c/${channelId}`)
+    await asker.goto(`/c/${channelId}`)
 
     // Asked for now, two more needed: the other member sees the card arrive.
-    await ask(owner, name, 'Among Us?')
-    const mine = cardOf(owner, 'Among Us?')
+    await ask(asker, name, 'Among Us?')
+    const mine = cardOf(asker, 'Among Us?')
     const theirs = cardOf(member, 'Among Us?')
     await expect(theirs.getByTestId('round-status')).toHaveText('0 von 2 dabei')
     await expect(mine.getByTestId('round-status')).toHaveText('Bisher ist niemand dabei.')
@@ -74,18 +85,18 @@ test('who is in is asked, answered, dropped out of, gone ahead with, called off 
     await expect(theirs.getByTestId('round-status')).toContainText('Ihr seid genug.')
 
     await mine.getByTestId('round-call-off').click()
-    await owner.getByRole('alertdialog').getByRole('button', { name: 'Runde absagen' }).click()
+    await asker.getByRole('alertdialog').getByRole('button', { name: 'Runde absagen' }).click()
     await expect(theirs.getByTestId('round-status')).toContainText('hat die Runde abgesagt.')
     await expect(theirs.getByRole('button')).toHaveCount(0)
     await expect(mine.getByTestId('round-status')).toHaveText('Du hast die Runde abgesagt.')
 
     // Deleting the message calls the round off, and says so before.
-    await ask(owner, name, 'Schach?')
+    await ask(asker, name, 'Schach?')
     await cardOf(member, 'Schach?').getByTestId('round-answer').click()
-    await expect(cardOf(owner, 'Schach?').getByTestId('round-status')).toContainText('Es fehlt noch 1.')
-    await owner.getByRole('article').filter({ has: cardOf(owner, 'Schach?') }).click({ button: 'right', position: { x: 4, y: 4 } })
-    await owner.getByRole('menuitem', { name: 'Nachricht löschen' }).click()
-    const confirm = owner.getByRole('alertdialog')
+    await expect(cardOf(asker, 'Schach?').getByTestId('round-status')).toContainText('Es fehlt noch 1.')
+    await asker.getByRole('article').filter({ has: cardOf(asker, 'Schach?') }).click({ button: 'right', position: { x: 4, y: 4 } })
+    await asker.getByRole('menuitem', { name: 'Nachricht löschen' }).click()
+    const confirm = asker.getByRole('alertdialog')
     await expect(confirm).toContainText('Damit ist die Runde abgesagt.')
     await expect(confirm).toContainText('bekommt normalerweise Bescheid')
     await confirm.getByRole('button', { name: 'Trotzdem löschen' }).click()
@@ -99,6 +110,7 @@ test('who is in is asked, answered, dropped out of, gone ahead with, called off 
     await expect(cardOf(member, 'Among Us?')).toBeInViewport()
   } finally {
     await ownerCtx.close()
+    await askerCtx.close()
     await memberCtx.close()
   }
 })
