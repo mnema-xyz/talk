@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures'
 import type { Page } from '@playwright/test'
-import { apiFetch, responseString, suiteMember } from './helpers'
+import { apiFetch, observeFor, responseString, suiteMember } from './helpers'
 
 // "Who's in?" between two members.
 const ADMIN_USER = process.env.E2E_ADMIN_USER || 'cool_guy'
@@ -112,5 +112,67 @@ test('who is in is asked, answered, dropped out of, gone ahead with, called off 
     await ownerCtx.close()
     await askerCtx.close()
     await memberCtx.close()
+  }
+})
+
+// The last yes puts "Talk beitreten" where "Bin dabei" was: the rest of a double
+// click, a double tap or a second Enter must not join, and not take the yes back.
+test('a second press right after the last yes does nothing, by mouse, touch and keyboard', async ({ browser }) => {
+  const contexts = await Promise.all([{ width: 1280, height: 820 }, { width: 1280, height: 820 }, { width: 390, height: 844 }]
+    .map((viewport, i) => browser.newContext({ viewport, hasTouch: i === 2 })))
+  const [admin, asker, touch] = await Promise.all(contexts.map(c => c.newPage())) as [Page, Page, Page]
+  try {
+    await signIn(admin, ADMIN_USER, ADMIN_PASSWORD)
+    const stamp = `${Date.now().toString(36)}-twice`
+    const channel = responseString(await apiFetch(admin, 'POST', '/api/admin/channels', { name: stamp, type: 'text' }), 'id')
+    const talk = responseString(await apiFetch(admin, 'POST', '/api/admin/channels', { name: `talk-${stamp}`, type: 'voice' }), 'id')
+    await joinCommunity(admin, touch)
+    await joinAsAsker(admin, asker)
+    const ask = async (text: string) => {
+      const res = await apiFetch(asker, 'POST', `/api/channels/${channel}/rounds`, { text, needed: 1, talk_id: talk, start_time: new Date(Date.now() + 3 * 3_600_000).toISOString() })
+      expect(res.status).toBe(201)
+    }
+    const stillIn = async (page: Page, question: string) => {
+      const card = cardOf(page, question)
+      await expect(card.getByTestId('round-answer')).toHaveText('Doch nicht')
+      await expect(card.getByTestId('round-join'), 'not joined').toBeVisible()
+      // Long enough that a second press, had it counted, would show.
+      await observeFor(page, 1500)
+      await expect(card.getByTestId('round-answer')).toHaveText('Doch nicht')
+      await expect(card.getByTestId('round-in-talk')).toHaveCount(0)
+    }
+
+    await ask('By mouse?')
+    await admin.goto(`/c/${channel}`)
+    const spot = async (page: Page, question: string) => {
+      const button = cardOf(page, question).getByTestId('round-answer')
+      await button.scrollIntoViewIfNeeded()
+      const box = await button.boundingBox()
+      return [box!.x + box!.width / 2, box!.y + box!.height / 2] as const
+    }
+    const [x, y] = await spot(admin, 'By mouse?')
+    await admin.mouse.click(x, y)
+    // The gap of a double click is the point here: real time passes between the two presses.
+    await observeFor(admin, 150)
+    await admin.mouse.click(x, y)
+    await stillIn(admin, 'By mouse?')
+
+    await ask('By finger?')
+    await touch.goto(`/c/${channel}`)
+    const [tx, ty] = await spot(touch, 'By finger?')
+    await touch.touchscreen.tap(tx, ty)
+    await observeFor(touch, 300)
+    await touch.touchscreen.tap(tx, ty)
+    await stillIn(touch, 'By finger?')
+
+    await ask('By key?')
+    await expect(cardOf(admin, 'By key?')).toBeVisible()
+    await cardOf(admin, 'By key?').getByTestId('round-answer').focus()
+    await admin.keyboard.press('Enter')
+    await observeFor(admin, 150)
+    await admin.keyboard.press('Enter')
+    await stillIn(admin, 'By key?')
+  } finally {
+    await Promise.all(contexts.map(c => c.close()))
   }
 })

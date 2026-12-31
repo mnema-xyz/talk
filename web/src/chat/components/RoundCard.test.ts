@@ -7,6 +7,7 @@ import { useChatStore } from '../../stores/chat'
 import { usePermissionsStore } from '../../stores/permissions'
 import { useToastStore } from '../../stores/toast'
 import { useVoiceStore } from '../../stores/voice'
+import { SWAP_MS } from '../composables/useSwapGuard'
 import { PERMISSION_BITS } from '../../shared/lib/permissions'
 import { setLocale } from '../../i18n'
 import type { ChatRound } from '../../types/rest'
@@ -134,6 +135,7 @@ describe('answering', () => {
     expect(requests.at(-1)).toEqual({ url: `/api/channels/${CH}/messages/${MSG}/round/answer`, method: 'PUT', body: { in: true } })
     expect(text(w, 'round-status')).toBe('2 von 3 dabei')
     expect(text(w, 'round-answer')).toBe('Doch nicht')
+    await vi.advanceTimersByTimeAsync(SWAP_MS)
     await press(w, 'round-answer')
     expect(requests.at(-1)!.body).toEqual({ in: false })
     expect(text(w, 'round-answer')).toBe('Bin dabei')
@@ -150,6 +152,7 @@ describe('answering', () => {
     expect(requests).toHaveLength(1)
     finish(json(round({ in: [BEN, ME] })))
     await flushPromises()
+    await vi.advanceTimersByTimeAsync(SWAP_MS)
     expect(w.get('[data-testid="round-answer"]').attributes('aria-disabled')).toBeUndefined()
   })
 
@@ -219,5 +222,100 @@ describe('the card of who asked', () => {
     const { w } = show({}, mine)
     await press(w, 'round-call-off')
     expect(useToastStore().toasts.map(toast => toast.text)).toEqual(['Dieses „Wer ist dabei?“ ist vorbei.'])
+  })
+})
+
+describe('the rest of a double click on the card', () => {
+  const answers = () => requests.filter(r => r.url.endsWith('/round/answer') || r.url.endsWith('/round/go'))
+  beforeEach(() => {
+    replies['/round/answer'] = () => json(round({ needed: 2, in: (requests.at(-1)!.body as { in: boolean }).in ? [BEN, ME] : [BEN] }))
+  })
+  /** A second press of the same hand: on whatever button is there by then. */
+  const pressAll = async (w: Shown) => {
+    for (const button of w.findAll('button')) {
+      await button.trigger('pointerdown', { button: 0 })
+      await button.trigger('pointerup')
+      await button.trigger('click')
+    }
+    await flushPromises()
+  }
+
+  it.each([150, 300])('after the last yes neither joins the Talk nor takes the yes back (%i ms)', async gap => {
+    const { w } = show({ needed: 2, in: [BEN] })
+    await press(w, 'round-answer')
+    expect(buttons(w)).toEqual(['Talk beitreten', 'Doch nicht'])
+    await vi.advanceTimersByTimeAsync(gap)
+    await pressAll(w)
+    expect(joinMock).not.toHaveBeenCalled()
+    expect(answers()).toHaveLength(1)
+    expect(w.get('[data-testid="round-answer"]').attributes('aria-disabled')).toBe('true')
+    await vi.advanceTimersByTimeAsync(SWAP_MS)
+    await press(w, 'round-join')
+    expect(joinMock).toHaveBeenCalledOnce()
+  })
+
+  it.each([150, 300])('after a yes that was not the last one keeps the yes (%i ms)', async gap => {
+    const { w } = show({ needed: 3, in: [BEN] })
+    replies['/round/answer'] = () => json(round({ needed: 3, in: [BEN, ME] }))
+    await press(w, 'round-answer')
+    await vi.advanceTimersByTimeAsync(gap)
+    await pressAll(w)
+    expect(answers()).toHaveLength(1)
+    expect(text(w, 'round-answer')).toBe('Doch nicht')
+  })
+
+  it.each([150, 300])('after "go ahead" does not become a join (%i ms)', async gap => {
+    replies['/round/go'] = () => json(round({ needed: 1, in: [BEN], start_time: '2026-10-22T16:10:00Z' }))
+    const { w } = show({ needed: 3, in: [BEN], start_time: '2026-10-22T16:10:00Z' }, { user_id: ME })
+    await press(w, 'round-go')
+    expect(has(w, 'round-join')).toBe(true)
+    await vi.advanceTimersByTimeAsync(gap)
+    await pressAll(w)
+    expect(joinMock).not.toHaveBeenCalled()
+    expect(answers()).toHaveLength(1)
+  })
+
+  it.each([150, 300])('takes no press that was meant for the button before somebody else\'s yes (%i ms)', async gap => {
+    const { w, chat } = show({ needed: 1, in: [] })
+    chat.messages[0]!.round = round({ needed: 1, in: [BEN] })
+    await vi.advanceTimersByTimeAsync(gap)
+    await pressAll(w)
+    expect(answers()).toEqual([])
+    await vi.advanceTimersByTimeAsync(SWAP_MS)
+    await press(w, 'round-answer')
+    expect(answers()).toHaveLength(1)
+  })
+
+  it('takes no second Enter, pressed or held', async () => {
+    const { w } = show({ needed: 2, in: [BEN] })
+    await press(w, 'round-answer')
+    const answer = w.get('[data-testid="round-answer"]').element
+    const key = (repeat: boolean) => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true })
+      answer.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    await vi.advanceTimersByTimeAsync(150)
+    expect(key(false), 'pressed twice').toBe(true)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(key(true), 'held').toBe(true)
+  })
+
+  it.each([['round-go', { needed: 3, in: [BEN] }], ['round-call-off', { needed: 3, in: [BEN] }]])('leaves the focus on the card when %s goes away', async (id, state) => {
+    replies['/round/go'] = () => json(round({ needed: 1, in: [BEN], start_time: '2026-10-22T16:10:00Z' }))
+    replies['/round/cancel'] = () => json(round({ state: 'called_off' }))
+    const chat = useChatStore()
+    const { w } = show({ ...state, start_time: '2026-10-22T16:10:00Z' }, { user_id: ME })
+    document.body.append(w.element)
+    const button = w.get<HTMLButtonElement>(`[data-testid="${id}"]`).element
+    button.focus()
+    // Vue takes no click in the very millisecond a button came.
+    await vi.advanceTimersByTimeAsync(1)
+    button.click()
+    await flushPromises()
+    if (id === 'round-call-off') { chat.messages[0]!.round = round({ state: 'called_off' }); await flushPromises() }
+    expect(document.activeElement).toBe(w.get('[data-testid="round"]').element)
+    w.unmount()
+    w.element.remove()
   })
 })

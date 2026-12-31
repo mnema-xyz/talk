@@ -10,6 +10,7 @@ import { usePermissionsStore } from '../../stores/permissions'
 import { useToastStore } from '../../stores/toast'
 import { useVoiceStore } from '../../stores/voice'
 import { useDmCall } from '../../dm/composables/useDmCall'
+import { useSwapGuard } from './useSwapGuard'
 import { caughtErrorMessage } from '../../shared/lib/api'
 import { shownName } from '../../shared/lib/deletedUser'
 import { visibleInterval } from '../../shared/lib/pageVisibility'
@@ -84,6 +85,11 @@ export function useRoundCard(message: () => Message) {
     }
   })
 
+  const talkState = useRoundTalk(() => round.value)
+  /** Names what stands where in the row of buttons; it changes with a press, and with somebody else's yes. */
+  const buttons = computed(() => JSON.stringify([offers.value, isIn.value, view.value.enough, talkState.canJoin.value, talkState.inTalk.value]))
+  const swap = useSwapGuard(() => buttons.value)
+
   const busy = shallowRef(false)
   /** One thing at a time; a refusal says why, and the card shows what the server says meanwhile. */
   async function run(action: () => Promise<unknown>) {
@@ -101,7 +107,7 @@ export function useRoundCard(message: () => Message) {
 
   return {
     round, view, isIn, status, offers, busy, now,
-    ...useRoundPeople(message, () => round.value), ...useRoundTalk(() => round.value),
+    ...useRoundPeople(message, () => round.value), ...talkState, buttons, swap,
     answer: () => run(() => chat.answerRound(message().channel_id, message().id, !isIn.value)),
     goAhead: () => run(() => chat.goAheadWithRound(message().channel_id, message().id)),
     callOff: () => run(() => confirmCallOff(message()))

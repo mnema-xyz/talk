@@ -3161,6 +3161,7 @@
   },
   "round": {
     "title": "Wer ist dabei?",
+    "inTalk": "Du bist in diesem Talk.",
     "quoted": "Wer ist dabei? „{text}“",
     "plan": "Was habt ihr vor?",
     "planPlaceholder": "Zum Beispiel: Among Us?",

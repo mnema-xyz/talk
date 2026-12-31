@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { PropType } from 'vue'
-import { computed, useId } from 'vue'
+import { computed, useId, useTemplateRef } from 'vue'
 import { Volume2 } from '@lucide/vue'
 import type { Message } from '../../types/domain'
 import MarkdownContent from '../../shared/components/MarkdownContent.vue'
 import UserAvatar from '../../shared/components/UserAvatar.vue'
 import { useRoundCard } from '../composables/useRoundCard'
+import { ignoreHeldKey } from '../composables/useSwapGuard'
+import { useKeepFocus } from '../../shared/composables/useKeepFocus'
 import { dotted, roundTime } from '../lib/roundText'
 
 // "Who's in?": the question (the text of the message), when and where, who is
@@ -15,7 +17,11 @@ const props = defineProps({
   msg: { type: Object as PropType<Message>, required: true }
 })
 
-const { round, view, isIn, status, offers, busy, now, row, shown, spoken, talk, inTalk, canJoin, join, answer, goAhead, callOff } = useRoundCard(() => props.msg)
+const { round, view, isIn, status, offers, busy, now, row, shown, spoken, talk, inTalk, canJoin, join, answer, goAhead, callOff, buttons, swap } = useRoundCard(() => props.msg)
+const { ready: pressable, guards } = swap
+// A press on a button that then goes away leaves the focus on the card.
+const card = useTemplateRef<HTMLElement>('card')
+useKeepFocus(card, () => buttons.value)
 const statusId = useId()
 const ended = computed(() => view.value.phase !== 'open')
 const ready = computed(() => !ended.value && view.value.enough)
@@ -25,6 +31,8 @@ const button = 'btn min-h-11 px-3.5 text-[0.9375rem] whitespace-normal wrap-anyw
 
 <template>
   <div
+    ref="card"
+    tabindex="-1"
     role="group"
     data-testid="round"
     :data-state="round.state"
@@ -51,22 +59,23 @@ const button = 'btn min-h-11 px-3.5 text-[0.9375rem] whitespace-normal wrap-anyw
     <p :id="statusId" :class="['text-[0.9375rem] font-semibold', ready ? 'text-mnema-mint' : 'text-mnema-text']" data-testid="round-status">{{ status }}</p>
     <p v-if="offers.blocked" class="text-xs text-mnema-tertiary" data-testid="round-cannot-answer">{{ $t('round.cannotAnswer') }}</p>
 
-    <div v-if="offers.answer || offers.callOff" class="flex flex-wrap gap-2">
+    <!-- The buttons take each other's place: for a moment after that none of them takes a press (useSwapGuard). -->
+    <div v-if="offers.answer || offers.callOff" :class="['flex flex-wrap gap-2', pressable ? '' : 'opacity-60']" data-testid="round-buttons" v-bind="guards" @keydown="ignoreHeldKey">
       <template v-if="offers.join">
-        <button v-if="canJoin" type="button" :class="[button, 'btn-primary w-full text-base! font-semibold']" data-testid="round-join" @click="join"><Volume2 class="h-[18px] w-[18px] shrink-0" aria-hidden="true" />{{ $t('round.join') }}</button>
-        <p v-else-if="inTalk" class="w-full text-sm text-mnema-muted" data-testid="round-in-talk">{{ $t('talk.inviteIn') }}</p>
+        <button v-if="canJoin" type="button" :class="[button, 'btn-primary w-full text-base! font-semibold']" data-testid="round-join" :aria-disabled="pressable ? undefined : 'true'" @click="join"><Volume2 class="h-[18px] w-[18px] shrink-0" aria-hidden="true" />{{ $t('round.join') }}</button>
+        <p v-else-if="inTalk" class="w-full text-sm text-mnema-muted" data-testid="round-in-talk">{{ $t('round.inTalk') }}</p>
       </template>
       <button
         v-if="offers.answer"
         type="button"
         data-testid="round-answer"
         :class="[button, 'w-full', isIn ? (view.enough ? 'btn-ghost' : 'btn-secondary') : 'btn-primary text-base! font-semibold']"
-        :aria-disabled="busy ? 'true' : undefined"
+        :aria-disabled="busy || !pressable ? 'true' : undefined"
         :aria-describedby="statusId"
         @click="answer"
       >{{ isIn ? $t('round.sayOut') : $t('round.sayIn') }}</button>
-      <button v-if="offers.goAhead" type="button" :class="[button, 'btn-primary font-semibold']" data-testid="round-go" :aria-disabled="busy ? 'true' : undefined" :aria-describedby="statusId" @click="goAhead">{{ $t('round.goAhead') }}</button>
-      <button v-if="offers.callOff" type="button" :class="[button, 'btn-ghost']" data-testid="round-call-off" :aria-disabled="busy ? 'true' : undefined" @click="callOff">{{ $t('round.callOff') }}</button>
+      <button v-if="offers.goAhead" type="button" :class="[button, 'btn-primary font-semibold']" data-testid="round-go" :aria-disabled="busy || !pressable ? 'true' : undefined" :aria-describedby="statusId" @click="goAhead">{{ $t('round.goAhead') }}</button>
+      <button v-if="offers.callOff" type="button" :class="[button, 'btn-ghost']" data-testid="round-call-off" :aria-disabled="busy || !pressable ? 'true' : undefined" @click="callOff">{{ $t('round.callOff') }}</button>
     </div>
   </div>
 </template>
