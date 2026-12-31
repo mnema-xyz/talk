@@ -95,6 +95,18 @@ it('starts slow mode once the question is out', async () => {
   expect(onAsked).toHaveBeenCalledOnce()
 })
 
+it('asks for the nine o’clock that stood on the button, though its seconds to undo ran past it', async () => {
+  const post = posted()
+  vi.setSystemTime(new Date(2026, 9, 22, 20, 59, 57))
+  rememberChoice(ME, { text: 'Among Us?', when: 'evening', needed: 3, talkId: TALK })
+  scope.stop()
+  scope = effectScope()
+  ask = scope.run(() => useRoundAsk({ channel: () => channel.value, canSend: () => true, onAsked }))!
+  ask.askAgain()
+  await vi.advanceTimersByTimeAsync(UNDO_MS)
+  expect(post.mock.calls[0]?.[1].start_time).toBe(new Date(2026, 9, 22, 21, 0).toISOString())
+})
+
 it('keeps the question somebody started elsewhere while the first went out', async () => {
   let finish: (message: Message) => void = () => undefined
   vi.spyOn(useChatStore(), 'askRound').mockImplementation(() => new Promise(resolve => { finish = resolve }))

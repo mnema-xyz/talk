@@ -27,7 +27,7 @@ function takesRounds(channel: Channel | null): boolean {
 }
 
 /** The seconds before a question goes out. */
-function useUndoWindow(send: (to: Channel, choice: RoundChoice) => void) {
+function useUndoWindow(send: (to: Channel, choice: RoundChoice, pressed: Date) => void) {
   const waiting = shallowRef<RoundChoice | null>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -39,11 +39,13 @@ function useUndoWindow(send: (to: Channel, choice: RoundChoice) => void) {
   function start(to: Channel, choice: RoundChoice) {
     cancel()
     waiting.value = choice
+    // A clock time is counted from the press: "today 21:00" stays today's, though these seconds run past it.
+    const pressed = roundNow()
     const due = Date.now() + UNDO_MS
     timer = setTimeout(() => {
       cancel()
       if (Date.now() - due > LATE_MS) useToastStore().info(t('round.slept'))
-      else send(to, choice)
+      else send(to, choice, pressed)
     }, UNDO_MS)
   }
 
@@ -113,8 +115,10 @@ export function useRoundAsk({ channel, canSend, onAsked }: AskOptions) {
     onAsked(to.id, slow)
   }
 
-  const undo = useUndoWindow((to, choice) => {
-    post(to, choice, startOf(choice.when, roundNow())).catch(err => toasts.error(whyNot(err)))
+  const undo = useUndoWindow((to, choice, pressed) => {
+    // "Now" and "in 1 hour" count from the moment it goes out.
+    const from = choice.when === 'now' || choice.when === 'in1h' ? roundNow() : pressed
+    post(to, choice, startOf(choice.when, from)).catch(err => toasts.error(whyNot(err)))
   })
 
   function openForm() {

@@ -159,6 +159,17 @@ describe('the form', () => {
     expect(asked[0]?.body['start_time']).toBe('2026-10-22T16:10:10.000Z')
   })
 
+  it('asks for today’s nine o’clock when that is what the button still says', async () => {
+    vi.setSystemTime(new Date(2026, 9, 22, 20, 59, 50))
+    await show()
+    await press('round-button')
+    await type('#round-text', 'x')
+    await press('round-when-evening')
+    await vi.advanceTimersByTimeAsync(12_000)
+    await press('round-ask')
+    expect(asked[0]?.body['start_time']).toBe(new Date(2026, 9, 22, 21, 0).toISOString())
+  })
+
   it('takes another time and refuses one that cannot be', async () => {
     await show()
     await press('round-button')
