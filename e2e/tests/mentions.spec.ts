@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures'
 import type { Page } from '@playwright/test'
-import { apiFetch, responseString, responseUserId, suiteMember } from './helpers'
+import { tell, watchField } from './typed-probe'
+import { apiFetch, observeFor, responseString, responseUserId, suiteMember } from './helpers'
 
 const ADMIN_USER = process.env.E2E_ADMIN_USER || 'cool_guy'
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? ''
@@ -28,6 +29,7 @@ test('a role mention reaches its members, shows as a pill and lands in the inbox
   const owner = await ownerCtx.newPage()
   const member = await memberCtx.newPage()
   try {
+    if (process.env.PROBE_LOG === '1') await watchField(owner)
     await signIn(owner, ADMIN_USER, ADMIN_PASSWORD)
     const channel = await apiFetch(owner, 'POST', '/api/admin/channels', { name: CHANNEL, type: 'text' })
     expect(channel.status).toBe(201)
@@ -60,6 +62,8 @@ test('a role mention reaches its members, shows as a pill and lands in the inbox
     await owner.goto(`/c/${channelId}`)
     const composer = owner.getByRole('textbox', { name: `Nachricht an #${CHANNEL}` })
     await composer.fill(`@${ROLE.slice(0, 5)}`)
+    await observeFor(owner, 400)
+    await tell(owner, await composer.inputValue(), 'order')
     await owner.locator(`[data-mention-option="${ROLE}"]`).click()
     await expect(composer).toHaveValue(`@${ROLE} `)
     await composer.pressSequentially('please read')

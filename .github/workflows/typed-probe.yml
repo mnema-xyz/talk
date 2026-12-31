@@ -1,0 +1,54 @@
+name: Probe (typed text, WebKit)
+# Diagnosis only, never merged: says in its summary whether words typed into a fresh page stay. Started by a push to this branch alone.
+on:
+  push:
+    branches: [probe/typed-text]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: probe (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: order, with log
+            log: "1"
+            only: "a11y.spec.ts account-delete.spec.ts active-members.spec.ts audit.spec.ts bot-install-layout.spec.ts bot-members.spec.ts bot-platform.spec.ts bots.spec.ts browser-sealing.spec.ts clipping-auditor.spec.ts context-cleanup.spec.ts drafts.spec.ts tests/layout.spec.ts mentions.spec.ts"
+          - name: order, plain
+            log: "0"
+            only: "a11y.spec.ts account-delete.spec.ts active-members.spec.ts audit.spec.ts bot-install-layout.spec.ts bot-members.spec.ts bot-platform.spec.ts bots.spec.ts browser-sealing.spec.ts clipping-auditor.spec.ts context-cleanup.spec.ts drafts.spec.ts tests/layout.spec.ts mentions.spec.ts"
+          - name: alone, with log
+            log: "1"
+            only: typed-probe.spec.ts
+          - name: alone, plain
+            log: "0"
+            only: typed-probe.spec.ts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+      - name: Install browser system dependencies
+        timeout-minutes: 10
+        run: e2e/ci-install-deps.sh webkit
+      - name: Probe
+        env:
+          PROBE_LOG: ${{ matrix.log }}
+          E2E_INSTALL_BROWSER: "1"
+          E2E_BROWSERS: webkit
+          E2E_ONLY: --project=webkit --retries=0 ${{ matrix.only }}
+        run: |
+          e2e/run.sh > probe.log 2>&1 || true
+          { echo '```'; grep -aE '\[typed\]|✘|[0-9]+ (passed|failed)' probe.log | cut -c1-900; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
