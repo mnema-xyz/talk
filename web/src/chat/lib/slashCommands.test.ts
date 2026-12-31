@@ -32,9 +32,9 @@ describe('filterCommands', () => {
     const mixed = [builtin('poll'), { ...command('ping'), bot_name: 'other' }, builtin('pin'), command('pong')]
     expect(filterCommands(mixed, 'p').map(c => `${c.builtin ? '' : c.bot_name}/${c.name}`)).toEqual(['/poll', '/pin', 'other/ping', 'helper/pong'])
   })
-  it('shows at most eight', () => {
+  it('shows at most nine', () => {
     const many = Array.from({ length: 12 }, (_, i) => command(`c${i}`))
-    expect(filterCommands(many, 'c')).toHaveLength(8)
+    expect(filterCommands(many, 'c')).toHaveLength(9)
   })
 })
 
