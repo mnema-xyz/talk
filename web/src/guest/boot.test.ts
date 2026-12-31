@@ -27,6 +27,8 @@ describe('standalone guest entry (boot.ts)', () => {
     expect(boot.createApp).toHaveBeenCalledOnce()
     expect(boot.app.use).toHaveBeenCalledTimes(1)
     expect(boot.app.directive).toHaveBeenCalledWith('tooltip', expect.anything())
+    // Cut headings are read in full with it, by keyboard and by touch.
+    expect(boot.app.directive).toHaveBeenCalledWith('fullText', expect.anything())
     expect(boot.app.mount).toHaveBeenCalledWith('#app')
   })
 })
