@@ -117,11 +117,33 @@ describe('"Show text" under a voice message', () => {
     expect(useVoiceTextStore().entries.size).toBe(0)
   })
 
-  it('counts a message that left the page as no longer loaded', async () => {
+  // The server sends voice_text only to who sees the channel: what left the page cannot be kept up to date.
+  it('does not bring back a text removed while the reader had lost the channel', async () => {
     const w = await withText('words')
     w.unmount()
-    await useVoiceTextStore().resync()
-    expect(useVoiceTextStore().entries.size).toBe(0)
+    const back = show()
+    expect(back.text()).not.toContain('words')
+    apiMock.mockResolvedValueOnce({ state: 'none' })
+    await press(back)
+    expect(status(back)).toBe('There is no text for this message. Listen to it instead.')
+  })
+
+  it('does not wait for ever for a text made while the reader had lost the channel', async () => {
+    const w = show()
+    await press(w)
+    w.unmount()
+    const back = show()
+    apiMock.mockResolvedValueOnce({ state: 'done', text: 'made meanwhile' })
+    await press(back)
+    expect(back.get('[data-voice-words]').text()).toBe('made meanwhile')
+  })
+
+  it('keeps the text while another place still shows the file', async () => {
+    const first = await withText('words')
+    const second = show()
+    first.unmount()
+    await flushPromises()
+    expect(second.get('[data-voice-words]').text()).toBe('words')
   })
 
   it('keeps the focus on the message when the button has done its job', async () => {
