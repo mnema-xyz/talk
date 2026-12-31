@@ -3,9 +3,13 @@
 package server
 
 import (
+	"errors"
+	"io"
 	"net/http"
+	"os"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/mnema-xyz/talk/v4/internal/chat/core"
@@ -156,5 +160,52 @@ func TestAVoiceMessageSentAgainStaysHiddenWithItsChannel(t *testing.T) {
 	wantStatus(t, "hidden", hidden, http.StatusNotFound)
 	if string(hidden.body) != string(missing.body) {
 		t.Fatalf("a hidden channel answers %s, a missing one %s", hidden.body, missing.body)
+	}
+}
+
+// The server knows its answer to a repeat before the recording has arrived. A
+// browser that is still sending when the answer comes can lose it and then
+// says that there is no connection, so the recording is read first. (What is
+// left of a short one, up to 256 KB, net/http reads by itself.)
+func TestTheAnswerToARepeatWaitsForTheWholeRecording(t *testing.T) {
+	for name, tc := range map[string]struct {
+		deleted bool
+		answer  string
+	}{
+		"the message is there":         {false, "HTTP/1.1 200"},
+		"the message is deleted since": {true, "HTTP/1.1 410"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, admin, ch := voiceApp(t, nil)
+			alice := a.register(admin, "alice")
+			nonce := uuid.NewString()
+			var first core.Message
+			res := alice.voiceOnce(ch, recording(t), nonce)
+			wantStatus(t, "first", res, http.StatusCreated)
+			res.decode(t, &first)
+			if tc.deleted {
+				wantStatus(t, "delete", alice.delete("/api/channels/"+ch.String()+"/messages/"+first.ID.String()), http.StatusNoContent)
+			}
+
+			long := append(recording(t), make([]byte, 1<<20)...)
+			conn, rest := alice.halfVoice(voiceURL(ch)+"?nonce="+nonce, long)
+			if err := conn.SetReadDeadline(time.Now().Add(500 * time.Millisecond)); err != nil {
+				t.Fatal(err)
+			}
+			early := make([]byte, 12)
+			if n, err := conn.Read(early); !errors.Is(err, os.ErrDeadlineExceeded) {
+				t.Fatalf("answered %q after half of the recording (%v)", early[:n], err)
+			}
+			if _, err := conn.Write(rest); err != nil {
+				t.Fatal(err)
+			}
+			if err := conn.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			answer := make([]byte, len(tc.answer))
+			if _, err := io.ReadFull(conn, answer); err != nil || string(answer) != tc.answer {
+				t.Fatalf("answered %q, %v, want %s", answer, err, tc.answer)
+			}
+		})
 	}
 }

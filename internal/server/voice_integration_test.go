@@ -356,15 +356,23 @@ func TestAVoiceMessageWaitsFiveSecondsForAPlace(t *testing.T) {
 
 // stalledVoice sends the form up to the middle of the file and then nothing.
 func (c *client) stalledVoice(ch uuid.UUID) net.Conn {
+	c.a.t.Helper()
+	conn, _ := c.halfVoice(voiceURL(ch), recording(c.a.t))
+	return conn
+}
+
+// halfVoice is stalledVoice with this file at this address. It also returns
+// what is still to be sent.
+func (c *client) halfVoice(address string, data []byte) (net.Conn, []byte) {
 	t := c.a.t
 	t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	_ = mw.WriteField("peaks", voicePeaks)
 	part, _ := mw.CreateFormFile("file", "x.webm")
-	_, _ = part.Write(recording(t))
+	_, _ = part.Write(data)
 	_ = mw.Close()
-	req, err := http.NewRequest(http.MethodPost, c.a.srv.URL+voiceURL(ch), io.NopCloser(bytes.NewReader(buf.Bytes())))
+	req, err := http.NewRequest(http.MethodPost, c.a.srv.URL+address, io.NopCloser(bytes.NewReader(buf.Bytes())))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,10 +391,11 @@ func (c *client) stalledVoice(ch uuid.UUID) net.Conn {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	if _, err := conn.Write(raw.Bytes()[:raw.Len()-buf.Len()/2]); err != nil {
+	half := raw.Len() - buf.Len()/2
+	if _, err := conn.Write(raw.Bytes()[:half]); err != nil {
 		t.Fatal(err)
 	}
-	return conn
+	return conn, raw.Bytes()[half:]
 }
 
 func TestAClientThatStopsHalfWayHoldsNoPlaceAndLeavesNothing(t *testing.T) {
