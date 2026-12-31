@@ -132,8 +132,8 @@ function openNotificationMenu(e: MouseEvent) {
   <header
     ref="headerEl"
     :class="[
-      '@container px-4 max-md:pl-1 max-md:pr-2 border-b border-mnema-hairline bg-mnema-canvas flex items-center justify-between gap-3 shrink-0 z-10',
-      panel ? 'h-10' : 'h-12'
+      'narrow-header @container px-4 max-md:pl-1 max-md:pr-2 border-b border-mnema-hairline bg-mnema-canvas flex items-center justify-between gap-3 shrink-0 z-10',
+      panel ? 'min-h-10' : 'min-h-12'
     ]"
   >
     <!-- Left: Channel name & topic -->

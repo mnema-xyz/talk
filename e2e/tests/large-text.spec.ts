@@ -3,14 +3,27 @@ import { test, expect } from './fixtures'
 import { apiFetch, awaitSettled, responseString } from './helpers'
 import { signInApi } from './clipping/seed'
 
-// A small phone with the text at 200 %: what has to be pressed stays inside the window.
+// A small phone with the text at 200 %: what has to be pressed stays inside the window and beside its neighbours.
 
 const PHONE = { width: 320, height: 568 }
+
+/** The header of the page shown: the one with the button for the channel list. */
+const HEADER = 'header:has([data-testid="open-nav"])'
 
 async function largeText(page: Page) {
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
   await awaitSettled(page)
 }
+
+/** Buttons of the elements that match, those that leave the window and pairs that cover each other. */
+const crowding = (page: Page, selector: string) => page.locator(selector).first().evaluate(root => {
+  const boxes = [...root.querySelectorAll('button')].map(b => ({ name: b.getAttribute('data-testid') ?? b.getAttribute('aria-label') ?? b.textContent.trim(), r: b.getBoundingClientRect() })).filter(b => b.r.width > 1)
+  const outside = boxes.filter(b => b.r.left < -1 || b.r.right > innerWidth + 1 || b.r.top < -1 || b.r.bottom > innerHeight + 1).map(b => `${b.name} leaves the window`)
+  const covered = boxes.flatMap((a, i) => boxes.slice(i + 1)
+    .filter(b => Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1)
+    .map(b => `${a.name} covers ${b.name}`))
+  return [...outside, ...covered]
+})
 
 /** A phone's page, signed in, in German, where notifications have not been asked for yet: the banner that offers them is shown. */
 async function phone(browser: Browser) {
@@ -36,5 +49,26 @@ test('the composer stays on screen under the notification banner on a phone with
   await expect(page.getByRole('region', { name: 'Benachrichtigungen' })).toBeVisible()
   const composer = await page.getByTestId('chat-composer').boundingBox()
   expect(composer!.y + composer!.height, 'the composer ends on screen under the banner').toBeLessThanOrEqual(PHONE.height + 1)
+  await context.close()
+})
+
+test('headers and the "+" menu fit a phone with large text', async ({ browser }) => {
+  const { context, page } = await phone(browser)
+  for (const type of ['text', 'voice', 'forum']) {
+    await page.goto(`/c/${await channel(page, type)}`)
+    await expect(page.locator(HEADER).first()).toBeVisible()
+    await largeText(page)
+    expect(await crowding(page, HEADER), `${type} header`).toEqual([])
+  }
+  await page.goto(`/c/${await channel(page, 'text')}`)
+  const plus = page.getByTestId('composer-plus')
+  await expect(plus).toBeVisible()
+  await largeText(page)
+  await plus.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await awaitSettled(page)
+  const menu = await page.getByRole('menu').boundingBox()
+  expect(menu!.x, 'the menu starts in the window').toBeGreaterThanOrEqual(0)
+  expect(menu!.x + menu!.width, 'the menu ends in the window').toBeLessThanOrEqual(PHONE.width)
   await context.close()
 })

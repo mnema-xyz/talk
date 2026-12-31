@@ -105,7 +105,7 @@ function role(item: ContextMenuItem) {
     :disabled="item.disabled && !item.disabledReason && !item.note"
     :class="[
       'w-full px-3 flex items-center justify-between gap-3 rounded-md text-left transition-colors font-normal',
-      item.subtitle || item.note ? 'min-h-9 py-2' : 'h-9',
+      item.subtitle || item.note ? 'min-h-9 py-2' : 'min-h-9 py-1',
       item.note ? 'cursor-default text-mnema-muted' : item.disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer',
       item.danger
         ? 'text-mnema-danger hover:bg-mnema-danger/10 hover:text-mnema-danger'
@@ -120,8 +120,8 @@ function role(item: ContextMenuItem) {
     <div class="flex items-center gap-2 min-w-0">
       <component :is="item.icon" v-if="item.icon" class="w-4 h-4 shrink-0 opacity-80" />
       <span class="flex flex-col min-w-0">
-        <span :class="item.note ? 'max-w-56 text-wrap' : 'truncate'">{{ item.label }}</span>
-        <span v-if="item.subtitle" class="truncate text-xs text-mnema-tertiary">{{ item.subtitle }}</span>
+        <span :class="item.note ? 'max-w-56 text-wrap' : 'wrap-break-word hyphens-auto'">{{ item.label }}</span>
+        <span v-if="item.subtitle" class="wrap-break-word text-xs text-mnema-tertiary">{{ item.subtitle }}</span>
       </span>
     </div>
 
