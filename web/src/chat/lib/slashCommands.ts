@@ -7,8 +7,8 @@ import { t } from '../../i18n'
 /** Option types, with Discord's numbers. */
 export const OPTION = { string: 3, integer: 4, boolean: 5, user: 6, channel: 7 } as const
 
-// Nine: the built-ins up to /nick, which the server lists before the rarer ones.
-const MAX_SUGGESTIONS = 9
+// Ten: every built-in a member without special permissions is offered (a test of the server holds that).
+const MAX_SUGGESTIONS = 10
 
 /** What follows a leading "/" while the first word is still being typed; null
  * when the text is no command (it has to start with "/", have no space yet). */

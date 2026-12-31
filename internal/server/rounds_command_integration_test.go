@@ -4,7 +4,10 @@ package server
 
 import (
 	"net/http"
+	"os"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -133,4 +136,22 @@ func TestARoundNoticeLeadsToItsMessage(t *testing.T) {
 	leads("seen again", true)
 	wantStatus(t, "delete", f.alice.delete("/api/channels/"+f.ch.String()+"/messages/"+m.ID.String()), http.StatusNoContent)
 	leads("after the message was deleted", false)
+}
+
+// The "/" menu shows so many and no more: a member without special permissions
+// is offered every one of the built-ins that are for everybody.
+func TestTheMenuHasRoomForEveryCommandOfAMember(t *testing.T) {
+	source, err := os.ReadFile("../../web/src/chat/lib/slashCommands.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := regexp.MustCompile(`const MAX_SUGGESTIONS = (\d+)`).FindSubmatch(source)
+	if found == nil {
+		t.Fatal("MAX_SUGGESTIONS is not where this test looks for it")
+	}
+	room, _ := strconv.Atoi(string(found[1]))
+	f := newRoundFixture(t, false)
+	if offered := pollCommands(t, f.alice, f.ch); len(offered) > room {
+		t.Errorf("a member is offered %d commands, the menu shows %d", len(offered), room)
+	}
 }
