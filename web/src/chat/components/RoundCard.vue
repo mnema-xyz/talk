@@ -20,7 +20,7 @@ const statusId = useId()
 const ended = computed(() => view.value.phase !== 'open')
 const ready = computed(() => !ended.value && view.value.enough)
 const line = computed(() => dotted(roundTime(round.value.start_time, now.value), talk.value?.name))
-const button = 'btn min-h-11 px-3.5 text-[0.9375rem] whitespace-normal wrap-anywhere'
+const button = 'btn min-h-11 px-3.5 text-[0.9375rem] whitespace-normal wrap-anywhere hyphens-auto'
 </script>
 
 <template>
