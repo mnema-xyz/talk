@@ -114,7 +114,11 @@ describe('text typed before the page is where its address leads', () => {
     currentRoute.value = parseRoute(path)
     const chat = useChatStore()
     const send = vi.spyOn(chat, 'sendMessage').mockResolvedValue(null)
-    return { chat, send, view: open() }
+    // A page that loads has no channel at first.
+    chat.activeChannel = null
+    const view = open()
+    chat.activeChannel = general
+    return { chat, send, view }
   }
 
   async function typeAndEnter(view: ReturnType<typeof open>, text: string) {
@@ -166,6 +170,55 @@ describe('text typed before the page is where its address leads', () => {
     expect(itemsOf('ch1')).toHaveLength(0)
     expect(itemsOf('dm1')).toHaveLength(1)
     expect(typing.mock.calls).toEqual([['dm1']])
+  })
+
+  it('does not open the own last message of the first channel for editing with arrow up', async () => {
+    const { chat, view } = openOn('/dm/anna')
+    chat.messages = [messageFixture({ id: 'mine', channel_id: 'ch1', user_id: 'me', username: 'me', content: 'mine', attachments: [], reactions: [] })]
+    await nextTick()
+    await box(view).trigger('keydown', { key: 'ArrowUp' })
+    expect(view.findAll('textarea')).toHaveLength(1)
+    currentRoute.value = parseRoute('/c/ch1')
+    await nextTick()
+    await box(view).trigger('keydown', { key: 'ArrowUp' })
+    expect(view.findAll('textarea')).toHaveLength(2)
+  })
+
+  it('is not sent to the first channel when the address names a Talk that is gone', async () => {
+    const { send, view } = openOn('/v/gone/chat')
+    await typeAndEnter(view, 'for the Talk')
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('does not hold back a member who opened a conversation while the address still names a forum', async () => {
+    currentRoute.value = parseRoute('/c/a-forum')
+    const chat = useChatStore()
+    const send = vi.spyOn(chat, 'sendMessage').mockResolvedValue(null)
+    chat.dms = [dm]
+    chat.activeChannel = channelFixture({ id: 'dm1', name: '', type: 'text' })
+    const view = open()
+    await typeAndEnter(view, 'for Anna only')
+    expect(send.mock.calls.map(call => call[0])).toEqual(['for Anna only'])
+  })
+
+  it('is not held back again when the address changes before the channel on screen does', async () => {
+    const { send, view } = openOn('/c/ch1')
+    currentRoute.value = parseRoute('/dm/anna')
+    await nextTick()
+    await typeAndEnter(view, 'hello lobby')
+    expect(send.mock.calls.map(call => call[0])).toEqual(['hello lobby'])
+  })
+
+  it('is sent from the chat beside a Talk whatever the address names', async () => {
+    currentRoute.value = parseRoute('/dm/anna')
+    const chat = useChatStore()
+    const send = vi.spyOn(chat, 'sendMessage').mockResolvedValue(null)
+    chat.activeChannel = null
+    const view = mount(ChatArea, { attachTo: document.body, props: { panel: true } })
+    chat.activeChannel = general
+    await nextTick()
+    await typeAndEnter(view, 'hello Talk')
+    expect(send.mock.calls.map(call => call[0])).toEqual(['hello Talk'])
   })
 
   it('goes when the conversation does not open and the page moves to a channel, which then takes messages', async () => {

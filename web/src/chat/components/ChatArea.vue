@@ -382,7 +382,7 @@ const groupedIds = computed(() => {
       :limit="limits.hint.value"
       @send="handleSend"
       @cancel-reply="cancelReply"
-      @arrow-up="ownNav.fromComposerKey($event, inputMessage)"
+      @arrow-up="draftSlot() && ownNav.fromComposerKey($event, inputMessage)"
       @posted="(id, slow) => limits.sent(id ?? chatStore.activeChannel?.id, slow)" @refused="limits.refused(chatStore.activeChannel?.id, $event)"
     />
 

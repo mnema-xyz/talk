@@ -18,11 +18,13 @@ function useArrival(elsewhere: () => void) {
   const chat = useChatStore()
   const auth = useAuthStore()
   const asked = currentRoute.value
-  const arrived = ref(false)
+  // Only while the page loads is there no channel yet. Later the channel on screen may be ahead of the address (a click
+  // while a forum still loads), and the address may never follow: that must not hold the member back.
+  const arrived = ref(!!chat.activeChannel)
 
   /** Whether the open channel is the one this address names. An address that names none fits every channel. */
   function fits(route: Route) {
-    if (route.view !== 'chat' && route.view !== 'dm') return true
+    if (route.view !== 'chat' && route.view !== 'voice' && route.view !== 'dm') return true
     const target = targetOf(route, { channels: chat.allChannels, dms: pathDms(chat.dms, auth.user?.id) })
     return !!target && 'channelId' in target && target.channelId === chat.activeChannel?.id
   }
