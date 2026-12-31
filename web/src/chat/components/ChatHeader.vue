@@ -137,7 +137,7 @@ function openNotificationMenu(e: MouseEvent) {
     ]"
   >
     <!-- Left: Channel name & topic -->
-    <div class="flex items-center gap-2 min-w-0 flex-1">
+    <div class="flex items-center gap-2 max-md:gap-1 min-w-0 flex-1">
       <NavDrawerButton v-if="!panel" />
       <DmHeaderTitle v-if="richDm && dm" :dm="dm" @members="showInfo = true" />
       <component :is="channelIcon" v-if="!richDm" class="w-5 h-5 max-md:hidden text-mnema-tertiary shrink-0" />

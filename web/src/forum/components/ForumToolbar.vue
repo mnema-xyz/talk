@@ -18,8 +18,9 @@ function pick(id: string) {
 
 <template>
   <section class="shrink-0 space-y-2 border-b border-mnema-hairline/80 bg-mnema-canvas px-4 py-2.5 max-sm:px-3" data-testid="forum-toolbar">
-    <div class="flex items-center gap-2">
-      <div class="relative min-w-0 flex-1">
+    <!-- With large text the sort control takes a line of its own: the search field keeps at least 8rem. -->
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative min-w-0 flex-[1_1_8rem]">
         <Search class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mnema-tertiary" />
         <input
           v-model="search"
