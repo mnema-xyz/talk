@@ -256,6 +256,17 @@ describe('the form', () => {
     expect(el<HTMLInputElement>('round-time')?.value).toBe('2026-10-26T20:00')
   })
 
+  it('keeps the picked day through a look at two other starts', async () => {
+    await show()
+    await press('round-button')
+    await press('round-when-other')
+    await type('[data-testid="round-time"]', '2026-10-25T19:30')
+    await press('round-when-now')
+    await press('round-when-in1h')
+    await press('round-when-other')
+    expect(el<HTMLInputElement>('round-time')?.value).toBe('2026-10-25T19:30')
+  })
+
   it('starts slow mode in the channel the question went to, not in the one on screen', async () => {
     let finish: (r: Response) => void = () => undefined
     reply = () => new Promise(resolve => { finish = resolve })

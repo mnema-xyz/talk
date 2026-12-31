@@ -41,7 +41,7 @@ function presetLabel(preset: typeof PRESETS[number]): string {
 }
 
 function pickPreset(preset: typeof PRESETS[number]) {
-  picked = custom.value
+  picked = custom.value || picked
   draft.value.custom = null
   draft.value.when = preset
 }
