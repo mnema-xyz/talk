@@ -1845,19 +1845,19 @@
       "talkNoticesPurpose": "Bei welchen Talks Sie Bescheid bekommen möchten und wann zuletzt, Ihre Ruhezeit, und ob andere über Sie informiert werden dürfen. Nicht gespeichert wird, wer über wen informiert wurde.",
       "talkNoticesRetention": "Wird mit Ihrem Konto gelöscht",
       "voiceMessages": "Sprachnachrichten",
-      "voiceMessagesPurpose": "Was Sie aufnehmen, wird erst gesendet, wenn Sie auf Senden drücken. Der Server speichert die Aufnahme, ihre Länge und einen groben Verlauf ihrer Lautstärke. Wer die Nachricht sehen kann, kann sie hören, auch Gäste und Bots an diesem Ort",
+      "voiceMessagesPurpose": "Was Sie aufnehmen, wird erst gesendet, wenn Sie auf Senden drücken. Der Server speichert die Aufnahme, ihre Länge und einen groben Verlauf ihrer Lautstärke. Wer die Nachricht sehen kann, kann sie hören, auch Gäste und Bots an diesem Ort. Sie wird wie eine Datei gespeichert und ist nicht Ende-zu-Ende-verschlüsselt: Der Betreiber dieses Servers könnte sie anhören",
       "voiceText": "Text zu Sprachnachrichten",
       "voiceTextPurpose": "Nur wenn der Betreiber es eingerichtet hat: Fragt ein Mitglied, das eine Sprachnachricht sehen kann, danach, schreibt ein Programm, das der Betreiber für diesen Server betreibt, das Gesagte auf. Ein fremder Spracherkennungsdienst wird nicht genutzt. Mitglieder, die die Nachricht sehen, können den Text lesen. Solange ein Text aussteht, merkt sich der Server, wer gefragt hat",
-      "voiceTextRetention": "So lange wie die Aufnahme. Wer sie gesendet hat, kann den Text endgültig entfernen",
+      "voiceTextRetention": "So lange wie die Aufnahme. Wer sie gesendet hat, kann den Text endgültig entfernen, solange die Nachricht für diese Person sichtbar ist; ältere Sicherungen können ihn noch enthalten",
       "rounds": "„Wer ist dabei?“",
-      "roundsPurpose": "Die Frage, die Uhrzeit, wie viele nötig sind, der Talk und wer zugesagt hat, sichtbar für alle, die die Nachricht sehen. Ihr Gerät merkt sich Ihre letzte Frage, bis Sie sich abmelden",
-      "roundsRetention": "So lange wie die Nachricht; wird sie gelöscht, noch 7 Tage nach Ende der Runde. Ihre Runden und Zusagen werden mit Ihrem Konto gelöscht",
+      "roundsPurpose": "Die Frage, die Uhrzeit, wie viele nötig sind, der Talk und wer zugesagt hat, sichtbar für Mitglieder und Bots, die die Nachricht sehen; Gäste sehen nur die Frage. Ihr Gerät merkt sich Ihre letzte Frage, bis Sie sich abmelden",
+      "roundsRetention": "So lange wie die Nachricht. Wird die Nachricht gelöscht, wird die Runde entfernt, sobald ihr Ende 7 Tage zurückliegt. Ihre Runden und Zusagen werden mit Ihrem Konto gelöscht",
       "sharesTitle": "Protokoll zur Bildschirmübertragung: ",
-      "shares": "Für die Bildschirmübertragung, die Sie senden, und für die, die Sie ansehen, schreibt der Server höchstens einmal pro Minute ins Protokoll, wie sie läuft (technische Werte wie Codec, Bildgröße, Bilder pro Sekunde, Datenrate und Aussetzer, nicht das Bild), mit der Kennung Ihrer Verbindung, über die der Betreiber sie Ihnen zuordnen kann; bei Gästen wird diese Zeile nicht geschrieben."
+      "shares": "Für die Bildschirmübertragung, die Sie senden, und für die, die Sie ansehen, schreibt der Server höchstens einmal pro Minute je Verbindung und Richtung ins Protokoll, wie sie läuft (technische Werte wie Codec, Bildgröße, Bilder pro Sekunde, Datenrate und Aussetzer, nicht das Bild), mit der Kennung Ihrer Verbindung, über die der Betreiber sie Ihnen zuordnen kann; bei Gästen wird diese Zeile nicht geschrieben."
     },
     "cookies": {
       "heading": "3. Cookies & lokaler Speicher",
-      "body": "Mnema Talk verzichtet vollständig auf Marketing-, Tracking- und Drittanbieter-Cookies. Gemäß § 25 Abs. 2 TDDDG werden ausschließlich technisch zwingend notwendige Sitzungsdaten (Anmelde-Cookie) sowie lokale Einstellungen (z. B. Audio-Mikrofonpegel, Noise-Gate-Schwellenwerte) in Ihrem Browser gespeichert. Ein Cookie-Banner ist daher rechtlich nicht erforderlich."
+      "body": "Mnema Talk verzichtet vollständig auf Marketing-, Tracking- und Drittanbieter-Cookies. Gemäß § 25 Abs. 2 TDDDG werden ausschließlich technisch zwingend notwendige Sitzungsdaten (Anmelde-Cookie) sowie lokale Einstellungen (z. B. Audio-Mikrofonpegel, Noise-Gate-Schwellenwerte, sowie Ihre letzte Frage bei „Wer ist dabei?“, bis Sie sich abmelden) in Ihrem Browser gespeichert. Ein Cookie-Banner ist daher rechtlich nicht erforderlich."
     },
     "terms": {
       "heading": "4. Nutzungsbedingungen",

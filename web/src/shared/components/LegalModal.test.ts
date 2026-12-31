@@ -78,8 +78,8 @@ describe('LegalModal', () => {
       await flushPromises()
       const text = wrapper.text()
       for (const said of locale === 'en'
-        ? ['Voice messages', 'Text of voice messages', 'No outside speech service', '“Who’s in?”', '7 days after the round ended']
-        : ['Sprachnachrichten', 'Text zu Sprachnachrichten', 'Ein fremder Spracherkennungsdienst wird nicht genutzt', '„Wer ist dabei?“', 'noch 7 Tage nach Ende der Runde']) expect(text).toContain(said)
+        ? ['Voice messages', 'Text of voice messages', 'No outside speech service', '“Who’s in?”', 'over for 7 days', 'not end-to-end encrypted', 'guests see only the question']
+        : ['Sprachnachrichten', 'Text zu Sprachnachrichten', 'Ein fremder Spracherkennungsdienst wird nicht genutzt', '„Wer ist dabei?“', 'sobald ihr Ende 7 Tage zurückliegt', 'nicht Ende-zu-Ende-verschlüsselt', 'Gäste sehen nur die Frage']) expect(text).toContain(said)
       expect(wrapper.find('[data-testid="legal-shares"]').text()).toMatch(locale === 'en' ? /at most once a minute/ : /höchstens einmal pro Minute/)
       wrapper.unmount()
     }

@@ -1845,19 +1845,19 @@
       "talkNoticesPurpose": "Which Talks you want to hear about and when you last did, your quiet hours, and whether others may be told about you. It is not stored who was told about whom.",
       "talkNoticesRetention": "Gone when your account is deleted",
       "voiceMessages": "Voice messages",
-      "voiceMessagesPurpose": "What you record is sent only when you press Send. The server keeps the recording, its length and a rough curve of its loudness. Whoever can see the message can hear it, guests and bots of that place included",
+      "voiceMessagesPurpose": "What you record is sent only when you press Send. The server keeps the recording, its length and a rough curve of its loudness. Whoever can see the message can hear it, guests and bots of that place included. It is stored like a file and is not end-to-end encrypted: the operator of this server could listen to it",
       "voiceText": "Text of voice messages",
       "voiceTextPurpose": "Only if the operator has set it up: when a member who can see a voice message asks, a program the operator runs for this server writes down what is said. No outside speech service is used. Members who can see the message can read it. While a text is waited for, the server remembers who asked",
-      "voiceTextRetention": "As long as the recording. Its author can remove it for good",
+      "voiceTextRetention": "As long as the recording. Its author can remove it for good while they can still see the message; older backups may still hold it",
       "rounds": "“Who’s in?”",
-      "roundsPurpose": "The question, the time, how many are needed, the Talk and who said yes, shown to those who can see the message. Your device keeps the last one you asked, until you sign out",
-      "roundsRetention": "As long as the message; after it is deleted, 7 days after the round ended. Your rounds and answers go when your account is deleted",
+      "roundsPurpose": "The question, the time, how many are needed, the Talk and who said yes, shown to members and bots who can see the message; guests see only the question. Your device keeps the last one you asked, until you sign out",
+      "roundsRetention": "As long as the message. Once the message is deleted, the round is removed as soon as it has been over for 7 days. Your rounds and answers go when your account is deleted",
       "sharesTitle": "Screen sharing log: ",
-      "shares": "For the screen share you send and the one you watch, the server logs at most once a minute how each is doing (technical values such as codec, picture size, frames, bit rate and freezes, not the picture), with the ID of your connection, by which the operator can tell that it is yours; for guests this line is not written."
+      "shares": "For the screen share you send and the one you watch, the server logs at most once a minute per connection and direction how each is doing (technical values such as codec, picture size, frames, bit rate and freezes, not the picture), with the ID of your connection, by which the operator can tell that it is yours; for guests this line is not written."
     },
     "cookies": {
       "heading": "3. Cookies & local storage",
-      "body": "Mnema Talk does not use marketing, tracking or third-party cookies. In line with § 25(2) TDDDG, only strictly necessary session data (the sign-in cookie) and local settings (for example microphone level and noise gate thresholds) are stored in your browser. A cookie banner is therefore not legally required."
+      "body": "Mnema Talk does not use marketing, tracking or third-party cookies. In line with § 25(2) TDDDG, only strictly necessary session data (the sign-in cookie) and local settings (for example microphone level and noise gate thresholds, and your last “Who’s in?” question until you sign out) are stored in your browser. A cookie banner is therefore not legally required."
     },
     "terms": {
       "heading": "4. Terms of use",
