@@ -4,8 +4,8 @@ A member records a short message, listens to it and sends it. Everybody who can
 see the message can play it. With an optional program beside the server
 ([below](#text-under-a-voice-message)), a reader can also ask for its text.
 
-**Not tried on real phones, nor in the Mac app.** An iPhone or iPad needs iOS
-18.4 or newer to record; older ones can play.
+**Not tried on real phones, nor in the Mac app.** Recording on an iPhone or iPad
+needs iOS 18.4 or newer; playing needs iOS 17 or newer.
 
 ## What members see
 
