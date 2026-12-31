@@ -122,6 +122,17 @@ describe('the voice_text event', () => {
     expect(store.entries.get('a')?.state).toBe('removed')
   })
 
+  it('writes nothing when the removal is answered after sign-out', async () => {
+    const store = useVoiceTextStore()
+    await store.ask('a', 'msg-a')
+    const answer = later()
+    const removing = store.remove('a', 'msg-a')
+    store.reset()
+    answer(null)
+    await removing
+    expect(store.entries.size).toBe(0)
+  })
+
   it('keeps the text when the removal is refused', async () => {
     const store = useVoiceTextStore()
     apiMock.mockResolvedValueOnce({ state: 'done', text: 'kept' })
@@ -135,8 +146,8 @@ describe('the voice_text event', () => {
 describe('after a reconnect', () => {
   async function seeded() {
     const store = useVoiceTextStore()
-    for (const id of ['wait', 'done', 'none', 'unloaded', 'wait2']) store.show(id)
-    for (const id of ['wait', 'done', 'none', 'unloaded', 'wait2']) {
+    for (const id of ['wait', 'done', 'none', 'wait2']) store.show(id)
+    for (const id of ['wait', 'done', 'none', 'wait2']) {
       apiMock.mockResolvedValueOnce(id === 'done' ? { state: 'done', text: 'old' } : id === 'none' ? { state: 'none' } : WAITING)
       await store.ask(id, `msg-${id}`)
     }
@@ -144,14 +155,8 @@ describe('after a reconnect', () => {
     return store
   }
 
-  it('asks again, one after the other, for what loaded messages show as waiting or as text, and forgets the rest', async () => {
-    const store = useVoiceTextStore()
-    const leave = store.show('unloaded')
-    await seeded()
-    leave()
-    // The message with this file is no longer on the page.
-    store.show('unloaded')()
-    leave()
+  it('asks again, one after the other, for what is shown as waiting or as text', async () => {
+    const store = await seeded()
     const first = later()
     const running = store.resync()
     expect(asked()).toEqual(['/api/media/wait/voice-text'])
@@ -159,7 +164,6 @@ describe('after a reconnect', () => {
     await running
     expect(asked()).toEqual(['/api/media/wait/voice-text', '/api/media/done/voice-text', '/api/media/wait2/voice-text'])
     expect(store.entries.get('wait')).toMatchObject({ state: 'done', text: 'missed' })
-    expect(store.entries.has('unloaded')).toBe(false)
   })
 
   it('keeps what is shown when asking again fails, and drops a text its author removed meanwhile', async () => {

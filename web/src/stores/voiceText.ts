@@ -33,14 +33,15 @@ function decodeAnswer(value: unknown): Answer {
 const url = (mediaId: string) => `/api/media/${mediaId}/voice-text`
 const post = (mediaId: string) => api(url(mediaId), { method: 'POST', decode: decodeAnswer })
 
-/** A message with this file is on the page until the returned function is called. */
-function counted(shown: Map<string, number>) {
+/** A message with this file is on the page until the returned function is called; `left` hears when the last one went. */
+function counted(shown: Map<string, number>, left: (mediaId: string) => void) {
   return (mediaId: string): (() => void) => {
     shown.set(mediaId, (shown.get(mediaId) ?? 0) + 1)
     return () => {
-      const left = (shown.get(mediaId) ?? 1) - 1
-      if (left) shown.set(mediaId, left)
-      else shown.delete(mediaId)
+      const rest = (shown.get(mediaId) ?? 1) - 1
+      if (rest) return void shown.set(mediaId, rest)
+      shown.delete(mediaId)
+      left(mediaId)
     }
   }
 }
@@ -49,7 +50,8 @@ export const useVoiceTextStore = defineStore('voiceText', () => {
   const entries = ref(new Map<string, VoiceTextEntry>())
   // How many places show each file: those are the loaded messages.
   const shown = new Map<string, number>()
-  const show = counted(shown)
+  // Off the page it is forgotten: events stop when the reader may no longer see the channel.
+  const show = counted(shown, drop)
   let stamp = 0
   let round = 0
 
@@ -81,11 +83,10 @@ export const useVoiceTextStore = defineStore('voiceText', () => {
   /**
    * After a reconnect, events may be missing. What a loaded message shows as
    * waiting is asked for again, and so is a shown text (its author may have
-   * removed it meanwhile), one after the other. The rest is forgotten.
+   * removed it meanwhile), one after the other.
    */
   async function resync() {
     const mine = ++round
-    for (const id of [...entries.value.keys()]) if (!shown.has(id)) entries.value.delete(id)
     const open = [...entries.value].filter(([, entry]) => entry.state === 'waiting' || entry.state === 'done')
     for (const [id] of open) if (mine === round) await refresh(id)
   }
@@ -101,7 +102,8 @@ export const useVoiceTextStore = defineStore('voiceText', () => {
   /** The author takes the text away for ever. Throws when the server refuses. */
   async function remove(mediaId: string, messageId: string) {
     await api(url(mediaId), { method: 'DELETE' })
-    set(mediaId, messageId, 'removed')
+    // Signed out, or the message went meanwhile.
+    if (entries.value.has(mediaId)) set(mediaId, messageId, 'removed')
   }
 
   function drop(mediaId: string) {
