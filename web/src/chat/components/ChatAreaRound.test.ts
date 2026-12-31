@@ -256,6 +256,12 @@ describe('like last time, from the "+" menu', () => {
     expect([...document.querySelectorAll('[role="menuitem"]')].map(i => i.textContent?.trim())).toEqual(['Ask', 'Who’s in?', 'Upload a file or image', 'Create a poll'])
   })
 
+  it('says now for now, and names no Talk when there was none', async () => {
+    await show({ phone: true, remembered: { ...last, when: 'now', needed: 1, talkId: null } })
+    await press('composer-plus')
+    expect(el('round-ask-again')?.getAttribute('aria-label')).toBe('Ask: Among Us?, Now · 1 person')
+  })
+
   it('is not there before the first question', async () => {
     await show({ phone: true })
     await press('composer-plus')
