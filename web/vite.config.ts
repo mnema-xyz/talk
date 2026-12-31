@@ -61,12 +61,15 @@ function shipLicenses(): Plugin {
   }
 }
 
+// What the call can tell a guest besides voice.*: the notices about their sound. They have no AI filter, and see no buttons.
+const GUEST_AUDIO_NOTICES = ['engineStalled', 'noAudioDetectedToast', 'micHardwareMutedToast']
+
 // The parts of i18n/{de,en}.json that the guests' page (/j/{code}) needs, so that
 // de.json / en.json stay the single source while the ~545 kB of the members' app
 // stay out of it: its own texts at the door, those of the call in a Talk.
 const GUEST_LOCALES: Readonly<Record<string, (tree: Record<string, unknown>) => unknown>> = {
   'virtual:guest-locales': tree => tree['guest'] ?? {},
-  'virtual:guest-call-locales': tree => ({ voice: tree['voice'] ?? {}, audio: { engineStalled: (tree['audio'] as Record<string, unknown> | undefined)?.['engineStalled'] ?? '' } }),
+  'virtual:guest-call-locales': tree => ({ voice: tree['voice'] ?? {}, audio: Object.fromEntries(GUEST_AUDIO_NOTICES.map(key => [key, (tree['audio'] as Record<string, unknown> | undefined)?.[key] ?? ''])) }),
   // The words of the voice message player, loaded with it.
   'virtual:guest-voice-locales': tree => ({ voiceMessage: tree['voiceMessage'] ?? {}, media: { retry: (tree['media'] as Record<string, unknown> | undefined)?.['retry'] ?? '' } })
 }

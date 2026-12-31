@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakePC, GROUP, grantMic, installHarness, installRecordingCall, micRequests } from '../../talk/composables/useWebRTC.harness.fixture'
+import { deCall, enCall } from 'virtual:guest-call-locales'
 import { present } from '../../media-test.fixture'
 import { save as saveNote, STORAGE_KEY } from '../../talk/lib/voiceSession'
 import type { GuestMe } from '../../types/rest'
@@ -330,4 +331,10 @@ describe('a guest in a Talk', () => {
     window.dispatchEvent(new Event('pagehide'))
     expect(JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? 'null')).toMatchObject({ channelId: TALK, user: ME.id, muted: true })
   })
+})
+
+it('has the words for a silent microphone in both languages, not their keys', () => {
+  for (const words of [deCall, enCall]) {
+    expect(words['audio']).toEqual({ engineStalled: expect.stringMatching(/ /), noAudioDetectedToast: expect.stringMatching(/ /), micHardwareMutedToast: expect.stringMatching(/ /) })
+  }
 })
