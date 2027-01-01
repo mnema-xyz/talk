@@ -140,7 +140,8 @@ while ! health && migrating; do   # never decide while a migration still runs
   [ "$waited" -lt "$MIGRATION_WAIT" ] || { echo "still migrating after ${MIGRATION_WAIT}s, not rolling back: check by hand" >&2; exit 1; }
   echo "a migration is still running, waiting"; waited=$((waited + HEALTH_WAIT))
 done
-health && exit 0                  # after a migration, the health check gets HEALTH_WAIT once more
+# After a migration, the health check gets HEALTH_WAIT once more. A healthy old app is no success.
+health && [ "$(docker inspect -f '{{.Image}}' mnema-talk)" = "$new" ] && exit 0
 echo "new version not healthy, going back" >&2
 echo "$new" > "$bad"; rollback; docker compose up -d
 health && exit 0
