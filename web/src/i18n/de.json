@@ -341,7 +341,7 @@
       "emojiImageType": "Ein Emoji muss ein PNG-, GIF- oder WebP-Bild sein.",
       "emojiSize": "Das Emoji-Bild darf höchstens {size} KiB groß sein.",
       "emojiPixels": "Das Emoji-Bild darf an jeder Kante höchstens {size} Pixel haben.",
-      "fileRequired": "Wähle zuerst eine Datei.",
+      "fileRequired": "Die Datei ist nicht angekommen. Wähle sie noch einmal aus.",
       "fileUnreadable": "Die Datei konnte nicht gelesen werden.",
       "storageOff": "Auf diesem Server ist kein Dateispeicher eingerichtet.",
       "exportNone": "Es gibt keinen Export zum Herunterladen.",

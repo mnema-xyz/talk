@@ -4,6 +4,7 @@
 import { noteServerTime } from './serverTime'
 import { t } from '../../i18n'
 import { formatDetailMessage } from './errorDetails'
+import { sendForm } from './formFiles'
 import { xhrUpload } from './xhrUpload'
 import { isRecord, type Decoder } from '../../types/validation'
 import './compat/olderServers'
@@ -282,7 +283,7 @@ export function createApiClient(transport: ApiTransport): ApiClient {
 }
 
 const browserTransport: ApiTransport = async (path, { method, json, form, signal, keepalive, onUploadProgress }) => {
-  if (form && json === undefined && onUploadProgress) return xhrUpload(path, method, form, onUploadProgress, signal)
+  if (form && json === undefined && onUploadProgress) return sendForm(form, sent => xhrUpload(path, method, sent, onUploadProgress, signal))
   const headers: Record<string, string> = {}
   const init: RequestInit = { method, credentials: 'same-origin', headers }
   if (signal !== undefined) init.signal = signal
@@ -294,10 +295,8 @@ const browserTransport: ApiTransport = async (path, { method, json, form, signal
     } catch (error: unknown) {
       throw new BrowserPreparationFailure(error)
     }
-  } else if (form) {
-    init.body = form
   }
-  const response = await fetch(path, init)
+  const response = await (form && json === undefined ? sendForm(form, body => fetch(path, { ...init, body })) : fetch(path, init))
   // The server's Date header (whole seconds, so never ahead) keeps the clock that ends messages with a lifetime fresh.
   noteServerTime(response.headers?.get?.('Date'))
   return {
