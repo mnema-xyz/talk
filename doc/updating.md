@@ -103,7 +103,7 @@ set -uo pipefail
 exec 9>/run/mnema-auto-update.lock; flock -n 9 || exit 0   # never two runs at once
 cd /opt/mnema-talk || exit 1                               # your deployment folder
 backups=/var/backups/mnema-talk      # where this script's backups go
-bad=/var/lib/mnema-bad-image         # id of a release that failed its health check
+bad=/var/lib/mnema-bad-image         # id of a release that did not take over
 halted=/var/lib/mnema-update-halted  # written when a rollback fails: no updates until you remove it
 HEALTH_WAIT=${HEALTH_WAIT:-180}         # seconds, at least 5
 MIGRATION_WAIT=${MIGRATION_WAIT:-3600}  # longest wait while the new version still migrates
@@ -161,10 +161,11 @@ Run it hourly from `/etc/cron.d/mnema-auto-update`
 (`10 * * * * root /usr/local/sbin/mnema-auto-update >> /var/log/mnema-auto-update.log 2>&1`)
 and keep it clear of the nightly backup slot. Nothing alerts you: the log file
 is the only report, so read it now and then (or add a mail or webhook call at the
-`echo` lines). A release that failed its health check is remembered in
-`/var/lib/mnema-bad-image` and not retried until a newer image appears; a failed
-backup is retried at the next run. If `old` is empty (the app container was
-missing) the script cannot roll back and only reports it.
+`echo` lines). A release that did not take over (unhealthy or never started) is
+remembered in `/var/lib/mnema-bad-image` and not retried until a newer image
+appears; a failed backup is retried at the next run. If `old` is empty (the app
+container was missing) the script cannot roll back: when the new version does not
+become healthy, it stops the app and halts updates (step 4 below).
 
 When the new version does not become healthy, the script goes back in steps:
 
