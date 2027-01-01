@@ -82,7 +82,7 @@ const assist = useComposerAssist(textAreaEl, text)
 const { multiline } = useAutoGrow(textAreaEl, text)
 // Files wait in the tray and go out with the message; nothing is sent by attaching.
 const tray = useAttachmentTray(() => (place.value ? { slot: place.value.id, channelId: place.value.id } : null))
-const { attachFiles, onPaste, onPick, takeWaiting } = useComposerFiles({ add: tray.add, canAttach: () => props.canAttach, busy: () => props.sending, held: () => props.held })
+const { attachFiles, onPaste, onPick, takeWaiting } = useComposerFiles({ add: tray.add, canAttach: () => props.canAttach, held: () => props.held })
 // A voice message is recorded where the field is, and only while nothing is typed or attached.
 const voice = useVoiceRecorder(
   () => (place.value ? { slot: place.value.id, channelId: place.value.id, parentId: null } : null),

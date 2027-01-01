@@ -11,7 +11,7 @@ import { usePermissionsStore } from '../../stores/permissions'
 import { useToastStore } from '../../stores/toast'
 import { t } from '../../i18n'
 import { openViewer } from '../../shared/composables/useMediaViewer'
-import { aborts, clearSlot, itemsOf, release } from './attachmentTrayState'
+import { aborts, dropSent, itemsOf, release } from './attachmentTrayState'
 
 export interface TrayTarget {
   /** Where the tray lives: a channel id, or `thread:<id>`. */
@@ -84,9 +84,11 @@ async function settle(slot: string) {
  * Gets a tray ready to send: files staged long ago (the server would have
  * dropped them) upload again, running uploads are awaited, and the ids come
  * back in tray order. Null when a file failed; its card shows the error.
+ * `taken` are the files this message goes with: not one added or removed since.
  */
-async function prepareSlot(slot: string): Promise<string[] | null> {
-  const items = itemsOf(slot)
+async function prepareSlot(slot: string, taken: readonly TrayItem[]): Promise<string[] | null> {
+  const here = () => taken.filter(item => itemsOf(slot).includes(item))
+  const items = here()
   if (!items.length) return []
   const now = Date.now()
   for (const item of items) {
@@ -98,7 +100,7 @@ async function prepareSlot(slot: string): Promise<string[] | null> {
   }
   pump(slot)
   await settle(slot)
-  const ids = items.map(i => (i.status === 'ready' ? i.attachmentId : null))
+  const ids = here().map(i => (i.status === 'ready' ? i.attachmentId : null))
   if (ids.every((id): id is string => id !== null)) return ids
   useToastStore().error(t('chat.attachFailedSend'))
   return null
@@ -130,6 +132,12 @@ function viewImages(items: readonly TrayItem[], key: string) {
 export interface HeldTray {
   prepare: () => Promise<string[] | null>
   clear: () => void
+}
+
+/** The files that are in a tray now, for the message being sent. */
+function heldTray(slot: string): HeldTray {
+  const taken = [...itemsOf(slot)]
+  return { prepare: () => prepareSlot(slot, taken), clear: () => dropSent(slot, taken) }
 }
 
 export function useAttachmentTray(target: () => TrayTarget | null) {
@@ -207,7 +215,7 @@ export function useAttachmentTray(target: () => TrayTarget | null) {
   /** Pins the tray of the conversation that is open now. */
   function hold(): HeldTray | null {
     const tg = target()
-    return tg ? { prepare: () => prepareSlot(tg.slot), clear: () => clearSlot(tg.slot) } : null
+    return tg ? heldTray(tg.slot) : null
   }
 
   return { items, count, uploading, failed, add, remove, retry, discardAll, hold, view, onKeydown }

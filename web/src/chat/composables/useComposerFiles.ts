@@ -10,7 +10,7 @@ import { t } from '../../i18n'
  * While the page is not yet where its address leads (`held`) they wait here, as
  * typed words do, and are staged once it is.
  */
-export function useComposerFiles(opts: { add: (files: readonly File[]) => void; canAttach: () => boolean; busy: () => boolean; held?: () => boolean }) {
+export function useComposerFiles(opts: { add: (files: readonly File[]) => void; canAttach: () => boolean; held?: () => boolean }) {
   const toasts = useToastStore()
   const auth = useAuthStore()
   const held = () => opts.held?.() ?? false
@@ -39,7 +39,6 @@ export function useComposerFiles(opts: { add: (files: readonly File[]) => void; 
       toasts.error(t('chat.noAttach'))
       return
     }
-    if (opts.busy()) return
     opts.add(files)
   }
 
