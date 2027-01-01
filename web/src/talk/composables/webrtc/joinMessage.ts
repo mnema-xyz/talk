@@ -76,6 +76,8 @@ export function sendResume(cx: Cx, channelId: string, group: Enter) {
   } else setupPeerConnection(cx)
   // resume: the server refuses it when another device took the call over meanwhile.
   sendJoin(cx, channelId, group, keep ? { resume: true, keep_media: true } : { resume: true })
+  // The server took my ring down when the socket went: the next tick says again that I speak, if I still do.
+  st.speakingAnnounced = false
 }
 
 /** webrtc_kept: my media connection goes on. What I switched while the socket was away the server does not know yet. */

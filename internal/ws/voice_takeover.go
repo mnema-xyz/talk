@@ -102,6 +102,7 @@ func (h *Hub) evictSiblingConnections(c *Client, chID uuid.UUID, mine uint64, re
 		if reason == kickTakenOver {
 			h.taken.mark(voiceKey{o.User.ID, chID}, o.tabID())
 		}
+		h.endSpeaking(o, chID)
 		o.setVoice(nil)
 		o.SendEvent(wire.VoiceKicked{ChannelID: chID, Reason: reason})
 	}
