@@ -7,14 +7,16 @@ import { computed, shallowRef, triggerRef, watch } from 'vue'
 import { onVisibilityChange, pageHidden } from '../../shared/lib/pageVisibility'
 import { newNonce } from '../../stores/chat/messagePost'
 import { useVoiceStore } from '../../stores/voice'
-import { onDraftSessionEnd } from '../lib/drafts'
+import { useToastStore } from '../../stores/toast'
+import { t } from '../../i18n'
+import { DRAFT_SESSION_KEY, onDraftSessionEnd } from '../lib/drafts'
 import {
   RECORDING_BITS_PER_SECOND, RECORDING_LIMIT_MS, RECORDING_SLICE_MS, RECORDING_TYPE, recordingEnd, recordingProblem, type RecordingProblem
 } from '../lib/voiceRecording'
 import { encodePeaks, liveBars } from '../lib/voiceLevels'
 import { withLength } from '../lib/webmLength'
 import { openVoiceMeter, type VoiceMeter } from '../lib/voiceMeter'
-import { dropRecording, keepRecording, recordings } from './voiceRecordings'
+import { dropRecording, keepRecording, maybeSent, recordings, sending } from './voiceRecordings'
 
 const TICK_MS = 100
 /** How long a stopped recorder may take to hand over its last sound; then what is there counts. */
@@ -135,8 +137,22 @@ export function clearRecordings() {
   for (const slot of [...recordings.keys()]) dropRecording(slot)
 }
 
+/** Whether somebody signed in anew in another tab. A sign-out there leaves no session behind. */
+function replacedElsewhere(): boolean {
+  try { return localStorage.getItem(DRAFT_SESSION_KEY) !== null } catch { return false }
+}
+
 // Signed out in another tab, or another account signed in there: the cookie is no longer the one it was recorded under.
-onDraftSessionEnd(clearRecordings)
+// After a sign-in there this tab may go on as it was, where a recording that is gone looks like one that was sent.
+// One on its way answers for itself (useVoiceSend).
+onDraftSessionEnd(() => {
+  const waiting = [...recordings.values()].filter(r => !sending.has(r.nonce))
+  const unsent = current.value?.phase === 'recording' || ending.size > 0 || waiting.some(r => !maybeSent.has(r.nonce))
+  const unknown = waiting.some(r => maybeSent.has(r.nonce))
+  clearRecordings()
+  if ((!unsent && !unknown) || !replacedElsewhere()) return
+  useToastStore().error(t(unsent ? 'voiceRecorder.signedOut' : 'voiceRecorder.signedOutUnknown'))
+})
 
 /** Reactive: a recording runs or waits to be sent; both are lost with the page. */
 export function anyRecordingHeld(): boolean {
