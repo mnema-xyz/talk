@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.1](https://github.com/mnema-xyz/talk/compare/v4.1.0...v4.1.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* the microphone after a reload, and install templates for 4.1 ([#1096](https://github.com/mnema-xyz/talk/issues/1096)) ([eb3b2ad](https://github.com/mnema-xyz/talk/commit/eb3b2adf71e80dde28308bd8193e4cce74914291))
+
 ## [4.1.0](https://github.com/mnema-xyz/talk/compare/v4.0.2...v4.1.0) (2027-01-01)
 
 
