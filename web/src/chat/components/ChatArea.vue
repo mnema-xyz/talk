@@ -30,7 +30,7 @@ import { useUnreadDivider } from '../composables/useUnreadDivider'
 import { useRovingMessages } from '../composables/useRovingMessages'
 import { useFirstUnreadJump } from '../composables/useFirstUnreadJump'
 import { handleMessageKeydown } from '../composables/useMessageKeyboard'
-import { useChannelDraft } from '../composables/useChannelDraft'
+import { replacedSignIn, useChannelDraft } from '../composables/useChannelDraft'
 import { channelDraftKey, setDraft, type DraftReply } from '../lib/drafts'
 import { useEscapeMarksRead } from '../composables/useComposerKeys'
 import { continuationIds } from '../lib/messageGrouping'
@@ -182,7 +182,7 @@ const stillIn = (channelId: string | undefined) => chatStore.activeChannel?.id =
 const lifetimes = useLifetimeStore()
 async function handleSend() {
   const text = messageText(inputMessage.value)
-  if (isSendBlocked(text)) return
+  if (isSendBlocked(text) || replacedSignIn()) return
 
   isSending.value = true
   const sentIn = chatStore.activeChannel?.id

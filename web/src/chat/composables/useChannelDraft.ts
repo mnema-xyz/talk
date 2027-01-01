@@ -5,7 +5,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useToastStore } from '../../stores/toast'
 import { t } from '../../i18n'
-import { channelDraftKey, type DraftReply } from '../lib/drafts'
+import { channelDraftKey, draftSessionAlive, type DraftReply } from '../lib/drafts'
 import { useDraftSlot } from './useDraftSlot'
 
 /**
@@ -14,7 +14,8 @@ import { useDraftSlot } from './useDraftSlot'
  * it is neither that channel's draft nor sent there. Returns whether the open
  * channel is the one the address names; once it was, it stays so. `elsewhere`
  * runs when the page ends up in another place than the address first named (a
- * conversation that is gone, or that did not load in time).
+ * conversation that is gone, or that did not load in time), or under another
+ * sign-in than the one it was typed in.
  */
 function useArrival(elsewhere: () => void) {
   const chat = useChatStore()
@@ -33,10 +34,21 @@ function useArrival(elsewhere: () => void) {
 
   watch(() => !!chat.activeChannel && fits(currentRoute.value), there => {
     if (!there || arrived.value) return
-    if (!fits(asked)) elsewhere()
+    // Nor does it go anywhere once another sign-in replaced this tab's: it would be uploaded and sent as theirs.
+    if (!fits(asked) || !draftSessionAlive()) elsewhere()
     arrived.value = true
   }, { immediate: true, flush: 'sync' })
   return () => arrived.value
+}
+
+/**
+ * Whether another sign-in replaced this tab's, which may not show it yet: a
+ * message sent now would be posted as theirs. Says so where it is the case.
+ */
+export function replacedSignIn(): boolean {
+  if (draftSessionAlive()) return false
+  useToastStore().error(t('chat.signedOutHere'))
+  return true
 }
 
 /** As much of the dropped words as a notice can show. */

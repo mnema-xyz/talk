@@ -9,7 +9,7 @@ import ComposerLeadTools from './ComposerLeadTools.vue'
 import FileDropOverlay from './FileDropOverlay.vue'
 import { useChatStore } from '../../stores/chat'
 import { useAuthStore } from '../../stores/auth'
-import { getDraft, channelDraftKey } from '../lib/drafts'
+import { getDraft, channelDraftKey, beginDraftSession, clearAllDrafts, DRAFT_SESSION_KEY } from '../lib/drafts'
 import { currentRoute, parseRoute } from '../../shared/lib/router'
 import { dmFixture, dmMemberFixture } from '../../dm.fixture'
 import { useOnboardingStore } from '../../stores/onboarding'
@@ -253,6 +253,39 @@ describe('text typed before the page is where its address leads', () => {
     await nextTick()
     expect(box(view).attributes('disabled')).toBeUndefined()
     expect(itemsOf('ch2')).toHaveLength(0)
+  })
+
+  // Another account signed in in a second tab; this one has not changed to it yet.
+  function replacedElsewhere() {
+    localStorage.setItem(DRAFT_SESSION_KEY, 'other:1')
+    onTestFinished(clearAllDrafts)
+  }
+
+  it('names words and a file to their author, and hands on neither, when another sign-in came while the page opened', async () => {
+    beginDraftSession('me')
+    const { chat, send, view } = openOn('/c/ch2')
+    await box(view).setValue('words of mine')
+    dropFile(view, 'mine.txt')
+    replacedElsewhere()
+    chat.activeChannel = random
+    await nextTick()
+    await box(view).trigger('keydown', { key: 'Enter' })
+    expect(useToastStore().toasts.map(toast => toast.detail)).toContain('words of mine\nmine.txt')
+    expect(box(view).element.value).toBe('')
+    expect(itemsOf('ch2')).toHaveLength(0)
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('posts nothing for a tab whose sign-in another one replaced, says so, and keeps the words', async () => {
+    setLocale('en')
+    onTestFinished(() => { setLocale('de') })
+    beginDraftSession('me')
+    const { send, view } = openOn('/c/ch1')
+    replacedElsewhere()
+    await typeAndEnter(view, 'still mine')
+    expect(send).not.toHaveBeenCalled()
+    expect(box(view).element.value).toBe('still mine')
+    expect(useToastStore().toasts.map(toast => toast.text)).toContain('Not sent: you’re no longer signed in here.')
   })
 
   it('does not open the own last message of the first channel for editing with arrow up', async () => {
