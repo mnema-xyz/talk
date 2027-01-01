@@ -8,6 +8,7 @@ import { micErrorKey, requestMicrophone, setupMicPipeline, teardownMicPipeline }
 import { startMicTest } from './micTest'
 import { aiModel } from './audioMath'
 import { noticeOnce, withAudioSettings } from './audioNotice'
+import { mediaUnprotected } from './mediaRoom'
 import { retryBlockedAudio } from './remoteAudio'
 import { activeAudioTrack, applyQos } from './senders'
 import { startSpeakingDetection, stopSpeakingDetection } from './voiceAudio'
@@ -191,26 +192,47 @@ async function swapMicrophone(cx: Cx) {
   await installSwappedTrack(cx, sendStream)
 }
 
-/**
- * The microphone of a join that went in without it (MIC_WAIT_MS in session.ts). The page says that it waits, and the
- * microphone goes onto the call as soon as the browser gives it; the lines of the call are there without it.
- */
-export async function attachLateMicrophone(cx: Cx, capture: Promise<MediaStream | null | false>) {
-  const { voice, st } = cx
+/** Says that the call waits for its microphone, once it has waited for `quietMs`; the answer takes the notice down. */
+function waitingNotice(quietMs: number): () => void {
   const toasts = useToastStore()
-  const notice = toasts.info(t('voice.micPending'), { duration: 0 })
-  st.micNotice = notice
+  let notice: number | null = null
+  const show = () => { notice = toasts.info(t('voice.micPending'), { duration: 0 }) }
+  const timer = quietMs > 0 ? setTimeout(show, quietMs) : undefined
+  if (timer === undefined) show()
+  return () => {
+    clearTimeout(timer)
+    if (notice !== null) toasts.dismiss(notice)
+  }
+}
+
+/**
+ * The microphone of a join that went in without it (MIC_WAIT_MS in joinMicrophone.ts, or micHandover.ts). The page says
+ * that it waits, and the microphone goes onto the call as soon as the browser gives it; the lines of the call are there
+ * without it.
+ */
+export async function attachLateMicrophone(cx: Cx, capture: Promise<MediaStream | null | false>, quietMs = 0) {
+  const { voice, st } = cx
+  const arrived = waitingNotice(quietMs)
+  st.micAwaited.value = arrived
   try {
     const stream = await capture
     // Nothing came, or the member left meanwhile and the capture has been let go.
     if (!stream) return
+    // The member was told that it stays off.
+    if (mediaUnprotected()) {
+      stopMediaTracks(stream)
+      closeMicrophone(cx)
+      return
+    }
     await installSwappedTrack(cx, stream)
     st.pushToTalk.attach(voice)
     retryBlockedAudio(voice)
   } catch (err) {
     console.warn('The microphone could not be set up:', err)
-    toasts.error(t(micErrorKey(err)), withAudioSettings('input-device'))
+    useToastStore().error(t(micErrorKey(err)), withAudioSettings('input-device'))
   } finally {
-    if (notice !== null) toasts.dismiss(notice)
+    arrived()
+    // Another join may wait for its own by now.
+    if (st.micAwaited.value === arrived) st.micAwaited.value = null
   }
 }

@@ -3,6 +3,7 @@
 // finished text (in the member's language), so nothing here is translated.
 
 import { readDeviceAccount, type DeviceAccount } from '../shared/lib/deviceAccount.ts'
+import { isWebKit } from '../shared/lib/webkit.ts'
 
 /** What the server sends (see internal/push/payload.go); unknown fields are ignored. */
 export interface PushMessage {
@@ -165,10 +166,7 @@ async function updateBadge(scope: PushScope): Promise<void> {
 }
 
 /** WebKit (Safari, every iOS browser) revokes a subscription whose pushes show nothing. */
-function isWebKit(scope: PushScope): boolean {
-  const ua = scope.navigator?.userAgent ?? ''
-  return ua.includes('AppleWebKit') && !/Chrome\/|Chromium|Edg\/|OPR\//.test(ua)
-}
+const revokesSilentPush = (scope: PushScope) => isWebKit(scope.navigator?.userAgent ?? '')
 
 /** Says that there is something, and nothing about it. */
 const NEUTRAL = { title: 'Mnema Talk', options: { body: '', tag: 'mnema', renotify: true, icon: '/pwa-icon-192.png', badge: '/pwa-badge-96.png', data: null } }
@@ -203,7 +201,7 @@ async function signedInHere(scope: PushScope): Promise<DeviceAccount | undefined
 
 /** A push for somebody who is not signed in here: nothing of it is shown. Where no push belongs to who is (or nobody is), the subscription is a leftover and ends. */
 async function dropPush(scope: PushScope, reader: DeviceAccount | undefined): Promise<void> {
-  if (isWebKit(scope)) await showAndTakeBack(scope, NEUTRAL.title, NEUTRAL.options)
+  if (revokesSilentPush(scope)) await showAndTakeBack(scope, NEUTRAL.title, NEUTRAL.options)
   if (reader && !reader.push) await (await scope.registration.pushManager.getSubscription())?.unsubscribe()
 }
 
@@ -219,7 +217,7 @@ export async function onPush(scope: PushScope, event: PushEventLike): Promise<vo
   if (!reader?.id || (message?.userId && message.userId !== reader.id)) return dropPush(scope, reader)
   const { title, options } = message?.userId ? { title: message.title, options: { ...notificationOptions(message), tag: message.tag } } : NEUTRAL
   if (message?.type === 'message' && await appIsOnScreen(scope)) {
-    if (!isWebKit(scope)) return
+    if (!revokesSilentPush(scope)) return
     await showAndTakeBack(scope, title, options)
   } else await scope.registration.showNotification(title, options)
   await updateBadge(scope)

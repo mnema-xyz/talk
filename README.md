@@ -154,7 +154,7 @@ no accounts on someone else's platform.
   when they fall due: a reminder never shows a message you can no longer see,
   and a scheduled message that the channel's rules refuse at that time stays
   as a draft instead of being posted.
-- **Slash commands.** `/poll`, `/me`, `/shrug`, `/tableflip`, `/unflip`,
+- **Slash commands.** `/poll`, `/whosin`, `/me`, `/shrug`, `/tableflip`, `/unflip`,
   `/spoiler`, `/nick`, `/thread` and `/msg` (it needs *Send direct messages*)
   for members; `/timeout`, `/ban` and `/kick` need the matching permission. Bots can add their own
   ([doc/bots.md](doc/bots.md#built-in-commands-and-polls)).

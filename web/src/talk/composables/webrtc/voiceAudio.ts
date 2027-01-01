@@ -1,7 +1,6 @@
 import { micWanted, setMicTrackEnabled } from '../../lib/micEnable'
 import { createVoiceGate } from '../../lib/levelMeter'
 import { gamingMicLease } from '../../lib/gamingMicLease'
-import { useToastStore } from '../../../stores/toast'
 import { useVoiceStore } from '../../../stores/voice'
 import type { Cx, RtcState } from './state'
 import { calculateRMSLevel, setNodeGain } from './audioMath'
@@ -159,7 +158,7 @@ export function cleanupVoiceAudio(cx: Cx) {
 
   teardownMicPipeline(cx)
   voice.currentInputLevel = 0
-  if (st.micNotice !== null) useToastStore().dismiss(st.micNotice)
-  st.micNotice = null
+  st.micAwaited.value?.()
+  st.micAwaited.value = null
 }
 

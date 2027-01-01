@@ -11,7 +11,7 @@ import { channelFixture, userFixture, voiceUserFixture } from '../../test-fixtur
 import * as voiceSession from '../lib/voiceSession'
 import { fakeTrack, grantMic, installHarness, negotiate, permissiveMediaCall, remoteStreamFor, setup, joinOf } from './useWebRTC.harness.fixture'
 import { SEAL_WAIT_MS } from './webrtc/sealing'
-import { MIC_WAIT_MS } from './webrtc/session'
+import { MIC_WAIT_MS } from './webrtc/joinMicrophone'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
 vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
@@ -71,6 +71,7 @@ describe('a join while the browser holds the microphone back', () => {
     const { voice, sent } = await joinedWithoutMicrophone()
     expect(sent.filter(e => e.type === 'voice_join')).toEqual([joinOf('patient')])
     expect(voice.localAudioStream).toBeNull()
+    expect(waitingNotices()).toHaveLength(1)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(waitingNotices()).toHaveLength(1)
   })

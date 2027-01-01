@@ -660,7 +660,7 @@ details and the limits.
   a session whose token was revoked. Slash commands are run only by members
   who may send in the channel, only for bots that can view and send there,
   and an admin can switch any command off; ephemeral replies are never stored.
-  Built-in commands (`/poll`, `/me`, `/shrug`, `/tableflip`, `/unflip`,
+  Built-in commands (`/poll`, `/whosin`, `/me`, `/shrug`, `/tableflip`, `/unflip`,
   `/spoiler`, `/nick`, `/thread`, `/msg`, `/timeout`, `/ban` and `/kick`) run on the server behind the
   same checks: the right to send in the channel, a rate limit and options
   validated against the command's definition. The moderation commands check the

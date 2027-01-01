@@ -2,7 +2,7 @@ import { effectScope, watch } from 'vue'
 import { mediaCall } from '../../../lib/media/api'
 import type { ClientEventPayloads } from '../../../types/events'
 import { applyOutput, applyOutputToRemote, followOutputDevice, updateRemoteVolume } from './remoteAudio'
-import { announcePaused } from './mediaRoom'
+import { announcePaused, microphoneStaysOff, sayUnprotected } from './mediaRoom'
 import type { Cx } from './state'
 import { setNodeGain } from './audioMath'
 import { applyAudioSettings } from './audioSettings'
@@ -83,6 +83,13 @@ function installAudioWatchers(cx: Cx) {
   watch(() => voice.layersWanted, () => { void syncLayers(cx) })
   // The same for the camera's layers.
   watch(() => voice.cameraLayersWanted, () => { void syncCameraLayers(cx) })
+
+  // In a Talk this browser cannot protect there is no microphone to unmute: the button goes back, and the notice says why.
+  watch(() => voice.isMuted, (muted) => {
+    if (muted || !microphoneStaysOff()) return
+    voice.isMuted = true
+    sayUnprotected()
+  }, { flush: 'sync' })
 
   // Everyone sees whether I am muted or deafened.
   watch(() => [voice.isMuted, voice.isDeafened], () => sendMuteState(cx))

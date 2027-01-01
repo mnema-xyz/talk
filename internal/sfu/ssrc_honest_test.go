@@ -168,6 +168,14 @@ func TestSubscriptionTogglesMakeQuietStreams(t *testing.T) {
 	if peer.PC.ConnectionState() != webrtc.PeerConnectionStateConnected {
 		t.Fatal("the toggling viewer was disconnected")
 	}
+	// Whatever the CPU did: no stopped track is still listed as sent.
+	peer.rtcp.mu.Lock()
+	stillSent := len(peer.rtcp.sent)
+	peer.rtcp.mu.Unlock()
+	if now := len(sentSSRCs(peer.PC)); stillSent > now {
+		t.Fatalf("%d SSRCs are listed as sent after %d toggles, the connection sends %d", stillSent, toggles, now)
+	}
+	t.Logf("%d listed as sent", stillSent)
 	// Every stopped SSRC reported on has a stream, none counts as unknown,
 	// and all but a stray few keep nothing. The viewer's own client reports
 	// too: once in a while one of its reports names a sender in a moment when

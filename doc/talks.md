@@ -64,6 +64,15 @@ microphone the browser has not handed over after 5 seconds (its question is stil
 the noise filter is still loading) does not hold the member back: they are in the Talk and hear the others, a notice says
 that the microphone is awaited, and it goes onto the running call as soon as it is there.
 
+In WebKit (Safari, every browser on iOS, the desktop app on a Mac) a page that comes back into its Talk leaves the
+microphone alone until 1.5 seconds after the page before it in this tab went away (`HANDOVER_MS` in
+`web/src/talk/composables/webrtc/micHandover.ts`). In automated tests, which use the test microphone built into WebKit, a
+microphone opened sooner was sometimes silent for as long as it stayed open, although the old page stops its tracks as it
+leaves; opened after that time it never was. Why is not fully known, nor whether a real microphone does the same. Only
+the microphone waits: the member is in the Talk at once, and who mutes themselves
+meanwhile is muted when it comes. Nothing is said about this short wait. The moment comes from the note described below,
+so a page that is loaded again while it still waits counts from there, and other browsers and first joins never wait.
+
 A tab comes back into a Talk by itself only if this very tab was in it, went away less than 30 seconds ago (a reload, or
 a closed tab that is opened again) and is still signed in as the same member. It comes back as it was: who was muted is
 muted, who was deafened is deafened, both before the page asks for the microphone, and with push to talk the microphone

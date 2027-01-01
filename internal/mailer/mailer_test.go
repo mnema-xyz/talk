@@ -100,9 +100,11 @@ func (s *smtpServer) accept() {
 	}
 }
 
+// hostPort is the address the server really listens on. "localhost" is ::1 as
+// well, and another program may hold the same port there.
 func (s *smtpServer) hostPort() (string, int) {
 	addr := s.ln.Addr().(*net.TCPAddr)
-	return "localhost", addr.Port
+	return addr.IP.String(), addr.Port
 }
 
 func (s *smtpServer) serve(conn net.Conn) {

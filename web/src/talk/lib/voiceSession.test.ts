@@ -72,6 +72,26 @@ describe('the note a page leaves for its own tab', () => {
   })
 })
 
+describe('the next call of this tab', () => {
+  it('learns when the page before it went away with its call', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(50_000)
+    expect(track('ch-1', () => open)).toBeNull()
+    pageGoesAway()
+    vi.advanceTimersByTime(700)
+    expect(track('ch-2', () => open)).toBe(50_000)
+  })
+
+  it('learns nothing of a call that had ended, or from a note it cannot read', () => {
+    track('ch-1', () => open)
+    forget()
+    pageGoesAway()
+    expect(track('ch-2', () => open)).toBeNull()
+    sessionStorage.setItem(STORAGE_KEY, '{"ts":1}')
+    expect(track('ch-3', () => open)).toBeNull()
+  })
+})
+
 describe('the note of a tab the member has moved on from', () => {
   const closedTab = () => {
     track('ch-1', () => open)
