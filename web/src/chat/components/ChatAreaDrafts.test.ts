@@ -13,6 +13,7 @@ import { getDraft, channelDraftKey } from '../lib/drafts'
 import { currentRoute, parseRoute } from '../../shared/lib/router'
 import { dmFixture, dmMemberFixture } from '../../dm.fixture'
 import { useOnboardingStore } from '../../stores/onboarding'
+import { useToastStore } from '../../stores/toast'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { itemsOf } from '../composables/attachmentTrayState'
 import { channelFixture, messageFixture, onboardingStateFixture, userFixture } from '../../test-fixtures.fixture'
@@ -215,6 +216,34 @@ describe('text typed before the page is where its address leads', () => {
     expect(line()).toBe('')
   })
 
+  const notices = () => useToastStore().toasts.map(toast => toast.detail)
+  const dropFile = (view: ReturnType<typeof open>, name: string) => view.getComponent(FileDropOverlay).vm.$emit('files', [new File(['x'], name, { type: 'text/plain' })])
+
+  it('stages no file kept while waiting in another place than the address named, and says so', async () => {
+    const { view } = openOn('/dm/anna')
+    await box(view).setValue('with the plan')
+    dropFile(view, 'plan.txt')
+    currentRoute.value = parseRoute('/c/ch1')
+    await nextTick()
+    expect(itemsOf('ch1')).toHaveLength(0)
+    expect(notices()).toEqual(['with the plan\nplan.txt'])
+  })
+
+  it('says what was not sent when the chat leaves the screen before it got there', async () => {
+    const { view } = openOn('/dm/anna')
+    await box(view).setValue('x'.repeat(301))
+    view.unmount()
+    expect(notices()).toEqual([`${'x'.repeat(300)}…`])
+  })
+
+  it('shows another account nothing of what was typed while waiting', async () => {
+    const { view } = openOn('/dm/anna')
+    await box(view).setValue('for Anna only')
+    useAuthStore().user = userFixture({ id: 'other' })
+    view.unmount()
+    expect(notices()).toEqual([])
+  })
+
   it('does not open the own last message of the first channel for editing with arrow up', async () => {
     const { chat, view } = openOn('/dm/anna')
     chat.messages = [messageFixture({ id: 'mine', channel_id: 'ch1', user_id: 'me', username: 'me', content: 'mine', attachments: [], reactions: [] })]
@@ -271,6 +300,7 @@ describe('text typed before the page is where its address leads', () => {
     await nextTick()
     expect(box(view).element.value).toBe('')
     expect(getDraft('me', channelDraftKey('ch1'))).toBeNull()
+    expect(notices()).toEqual(['for Anna only'])
     await typeAndEnter(view, 'hello lobby')
     expect(send.mock.calls.map(call => call[0])).toEqual(['hello lobby'])
   })

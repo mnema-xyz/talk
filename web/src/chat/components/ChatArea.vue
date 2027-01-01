@@ -75,7 +75,7 @@ const isSending = ref(false)
 const replyingTo = ref<DraftReply | null>(null)
 const limits = useChannelLimits(() => inputMessage.value)
 // Text and reply target stay with their channel; null while the page is not where its address leads.
-const draftSlot = useChannelDraft(props.panel, inputMessage, replyingTo)
+const draftSlot = useChannelDraft(props.panel, inputMessage, replyingTo, () => composer.value?.takeWaitingFiles() ?? [])
 
 // Editing, deleting and reactions
 const actions = useMessageActions({ container: messageContainer })

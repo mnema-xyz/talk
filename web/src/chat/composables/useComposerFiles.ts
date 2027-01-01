@@ -10,9 +10,10 @@ import { t } from '../../i18n'
  * While the page is not yet where its address leads (`held`) they wait here, as
  * typed words do, and are staged once it is.
  */
-export function useComposerFiles(opts: { add: (files: readonly File[]) => void; canAttach: () => boolean; busy: () => boolean; held: () => boolean }) {
+export function useComposerFiles(opts: { add: (files: readonly File[]) => void; canAttach: () => boolean; busy: () => boolean; held?: () => boolean }) {
   const toasts = useToastStore()
   const auth = useAuthStore()
+  const held = () => opts.held?.() ?? false
   let waiting: File[] = []
   // Whose files wait: another account that signs in meanwhile never gets them.
   let owner: string | undefined
@@ -24,11 +25,11 @@ export function useComposerFiles(opts: { add: (files: readonly File[]) => void; 
     return files
   }
 
-  watch(() => opts.held(), held => { if (!held) attachFiles(takeWaiting()) })
+  watch(held, is => { if (!is) attachFiles(takeWaiting()) })
 
   function attachFiles(files: readonly File[]) {
     if (!files.length) return
-    if (opts.held()) {
+    if (held()) {
       if (owner !== auth.user?.id) waiting = []
       owner = auth.user?.id
       waiting.push(...files)

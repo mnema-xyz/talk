@@ -1263,6 +1263,7 @@
     "close": "Close"
   },
   "chat": {
+    "notTakenAlong": "What you typed or added while the page was opening was not sent.",
     "cannotSendYet": "You can’t send yet.",
     "selectChannel": "Choose a channel",
     "welcome": "Welcome to #{channel}",
@@ -2961,6 +2962,7 @@
     "takenInBy": "Taken in by {name}"
   },
   "nav": {
+    "dmsNotLoaded": "Your direct messages haven’t loaded yet.",
     "channelNotFound": "That channel doesn’t exist anymore.",
     "voiceNotFound": "That Talk doesn’t exist anymore.",
     "noAccess": "You don’t have access to that page.",

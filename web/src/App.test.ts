@@ -530,4 +530,17 @@ describe('App routing and session lifecycle: mount, unmount and stale loads', ()
     expect(w.find('[data-testid^="guest-"]').exists()).toBe(false)
     expect(w.find('.guest-surface').exists()).toBe(false)
   })
+
+  it('waits longer than a moment for a conversation the address names, instead of calling it gone', async () => {
+    useServerFeaturesStore().list = ['dm']
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { chat, toasts } = await mountApp({ path: '/dm/anna' })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(window.location.pathname).toBe('/dm/anna')
+    expect(toasts.toasts).toEqual([])
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(chat.dmsLoaded).toBe(false)
+    expect(window.location.pathname).toBe('/c/ch1')
+  })
 })

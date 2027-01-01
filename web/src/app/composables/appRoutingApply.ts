@@ -14,6 +14,7 @@ import { pathDms } from '../../dm/lib/dm'
 import { channelPath, postPath, postShortId, isUuid, textPath, talkPath } from '../../shared/lib/routePaths'
 import { fetchForumPosts } from '../../forum/lib/forumApi'
 import { voiceChatOpenFor } from '../../talk/lib/voiceChatPanel'
+import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { t } from '../../i18n'
 
 /** Everything the route applier reads and writes, owned by useAppRouting. */
@@ -250,7 +251,9 @@ function channelOf(ctx: RoutingContext, id: string): ChannelLike {
 function handleRouteRedirect(ctx: RoutingContext, route: Route): boolean {
   const fix = resolveRoute(route, { isAdmin: ctx.permissions.canOpenAdmin, ...routeLookups(ctx) })
   if (!fix) return false
-  if (fix.reason) ctx.toasts.error(t(`nav.${fix.reason}`))
+  // A conversation that is not in a list nobody has read yet is not gone.
+  const unread = route.view === 'dm' && useServerFeaturesStore().dm && !ctx.chatStore.dmsLoaded
+  if (fix.reason) ctx.toasts.error(t(unread ? 'nav.dmsNotLoaded' : `nav.${fix.reason}`))
   navigate(fix.redirect, { replace: true })
   return true
 }

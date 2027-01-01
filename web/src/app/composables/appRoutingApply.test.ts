@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useServerFeaturesStore } from '../../stores/serverFeatures'
+import { t } from '../../i18n'
 import { applyRoute, type RoutingContext } from './appRoutingApply'
 import { parseRoute } from '../../shared/lib/router'
 import { settingsTab } from '../../shared/lib/settingsDialog'
@@ -54,6 +57,7 @@ function makeCtx() {
 }
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   navigate.mockReset()
   fetchForumPosts.mockReset()
 })
@@ -86,6 +90,16 @@ describe('applying a speaking address', () => {
     expect(chatStore.selectChannel).toHaveBeenLastCalledWith(expect.objectContaining({ id: DM }))
     await applyRoute(ctx, parseRoute('/dm/nobody'))
     expect(navigate).toHaveBeenLastCalledWith('/', { replace: true })
+  })
+
+  it('does not call a conversation gone while the list of conversations has not been read', async () => {
+    useServerFeaturesStore().list = ['dm']
+    const { ctx, chatStore, toasts } = makeCtx()
+    await applyRoute(ctx, parseRoute('/dm/nobody'))
+    expect(toasts.error).toHaveBeenLastCalledWith(t('nav.dmsNotLoaded'))
+    Object.assign(chatStore, { dmsLoaded: true })
+    await applyRoute(ctx, parseRoute('/dm/nobody'))
+    expect(toasts.error).toHaveBeenLastCalledWith(t('nav.channelNotFound'))
   })
 
   it('opens a Talk by slug as a preview', async () => {
