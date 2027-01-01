@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.4](https://github.com/mnema-xyz/talk/compare/v4.1.3...v4.1.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* files from Safari and the Mac app, full browser storage, and small repairs ([#1106](https://github.com/mnema-xyz/talk/issues/1106)) ([1870c6c](https://github.com/mnema-xyz/talk/commit/1870c6cf4e69b2e99baa8b87b6a416d6bc670c54))
+
 ## [4.1.3](https://github.com/mnema-xyz/talk/compare/v4.1.2...v4.1.3) (2027-01-01)
 
 
