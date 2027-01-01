@@ -69,6 +69,15 @@ export function draftSessionAlive(): boolean {
   return sessionAlive()
 }
 
+/**
+ * Whether another account signed in in this browser since. A new sign-in of the
+ * same account, a cleared or a full storage is none: that member may go on sending.
+ */
+export function otherAccountSignedIn(uid: string | undefined): boolean {
+  const stored = storedSession()
+  return !!uid && !!stored && !stored.startsWith(`${uid}:`)
+}
+
 // The account whose session ran out (not ended): its drafts stay in storage for its next sign-in.
 let suspendedFor: string | null = null
 const expiredListeners = new Set<() => void>()
@@ -296,6 +305,8 @@ export function beginDraftSession(uid: string) {
   try {
     const existing = localStorage.getItem(DRAFT_SESSION_KEY)
     session = existing?.startsWith(uid + ':') ? existing : newToken(uid)
+    // Another account's token goes first: a full storage could keep it from being written over, and it would name them.
+    if (session !== existing) localStorage.removeItem(DRAFT_SESSION_KEY)
     localStorage.setItem(DRAFT_SESSION_KEY, session)
   } catch {
     session = newToken(uid)

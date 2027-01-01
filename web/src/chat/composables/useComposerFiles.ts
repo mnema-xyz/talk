@@ -3,6 +3,7 @@ import { pastedFiles } from '../lib/composerFiles'
 import { useAuthStore } from '../../stores/auth'
 import { useToastStore } from '../../stores/toast'
 import { t } from '../../i18n'
+import { replacedSignIn } from './useChannelDraft'
 
 /**
  * Pasted, dropped and picked files are staged in the composer's attachment
@@ -39,6 +40,7 @@ export function useComposerFiles(opts: { add: (files: readonly File[]) => void; 
       toasts.error(t('chat.noAttach'))
       return
     }
+    if (replacedSignIn()) return
     opts.add(files)
   }
 

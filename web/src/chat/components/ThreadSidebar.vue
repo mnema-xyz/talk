@@ -19,6 +19,7 @@ import { useBlocksStore } from '../../stores/blocks'
 import { useDmChat } from '../../dm/composables/useDmChat'
 import ThreadComposer from './ThreadComposer.vue'
 import FileDropOverlay from './FileDropOverlay.vue'
+import { replacedSignIn } from '../composables/useChannelDraft'
 import { useOwnMessageNav } from '../composables/useOwnMessageNav'
 import { useMessageActions } from '../composables/useMessageActions'
 import { handleMessageKeydown } from '../composables/useMessageKeyboard'
@@ -192,7 +193,7 @@ function isReplyBlocked(text: string): boolean {
 const lifetimes = useLifetimeStore()
 async function handleSendReply() {
   const text = messageText(replyInput.value)
-  if (isReplyBlocked(text)) return
+  if (isReplyBlocked(text) || replacedSignIn()) return
 
   // The thread and target of this send: the reader may be elsewhere or typing on when it lands.
   const thread = chatStore.activeThread

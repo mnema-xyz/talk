@@ -288,6 +288,51 @@ describe('text typed before the page is where its address leads', () => {
     expect(useToastStore().toasts.map(toast => toast.text)).toContain('Not sent: you’re no longer signed in here.')
   })
 
+  // What can happen to the stored sign-in of a member who is the same one all along.
+  // A stand-in for the global: a spy on Storage.prototype does not reach the test window's storage.
+  function failing(call: 'getItem' | 'setItem') {
+    const real = window.localStorage
+    const answer = <T>(name: string, key: string, then: () => T): T => {
+      if (name === call && key === DRAFT_SESSION_KEY) throw new Error('blocked')
+      return then()
+    }
+    vi.stubGlobal('localStorage', {
+      get length() { return real.length },
+      key: (i: number) => real.key(i),
+      getItem: (k: string) => answer('getItem', k, () => real.getItem(k)),
+      setItem: (k: string, v: string) => answer('setItem', k, () => real.setItem(k, v)),
+      removeItem: (k: string) => real.removeItem(k),
+      clear: () => real.clear()
+    })
+  }
+  const full = () => failing('setItem')
+  it.each([
+    ['whose full browser storage took no sign-in', () => { full(); beginDraftSession('me') }],
+    ['whose full browser storage still held the sign-in of the account before', () => { localStorage.setItem(DRAFT_SESSION_KEY, 'other:1'); full(); beginDraftSession('me') }],
+    ['whose browser storage was cleared under the open page', () => { beginDraftSession('me'); localStorage.clear() }],
+    ['who signed out and in again in a second tab', () => { beginDraftSession('me'); localStorage.setItem(DRAFT_SESSION_KEY, 'me:2') }],
+    ['whose browser storage cannot be read', () => { beginDraftSession('me'); failing('getItem') }]
+  ])('sends for a member %s', async (_, happens) => {
+    onTestFinished(() => { vi.unstubAllGlobals(); clearAllDrafts() })
+    const { send, view } = openOn('/c/ch1')
+    happens()
+    await typeAndEnter(view, 'still me')
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps words and a file for the member who signed out and in again in a second tab while the page opened', async () => {
+    onTestFinished(clearAllDrafts)
+    beginDraftSession('me')
+    const { chat, view } = openOn('/c/ch2')
+    await box(view).setValue('words of mine')
+    dropFile(view, 'mine.txt')
+    localStorage.setItem(DRAFT_SESSION_KEY, 'me:2')
+    chat.activeChannel = random
+    await nextTick()
+    expect(box(view).element.value).toBe('words of mine')
+    expect(itemsOf('ch2')).toHaveLength(1)
+  })
+
   it('does not open the own last message of the first channel for editing with arrow up', async () => {
     const { chat, view } = openOn('/dm/anna')
     chat.messages = [messageFixture({ id: 'mine', channel_id: 'ch1', user_id: 'me', username: 'me', content: 'mine', attachments: [], reactions: [] })]
