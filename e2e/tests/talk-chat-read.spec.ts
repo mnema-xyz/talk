@@ -80,6 +80,15 @@ test('read and write a Talk chat from its row, then join from the header', async
   await expect.poll(async () => (await bounds(first)).y - (await bounds(panel)).y).toBeGreaterThanOrEqual(0)
   await composer.fill('')
 
+  // Dragged as low as it goes, there is still room for one whole command, inside the panel and above the field.
+  await panel.getByRole('separator').press('Home')
+  await composer.fill('/')
+  await expect.poll(async () => {
+    const [outer, menu, row, field] = await Promise.all([panel, page.getByTestId('slash-suggestions'), first, composer].map(bounds))
+    return row!.y >= menu!.y && row!.y + row!.height <= menu!.y + menu!.height && menu!.y >= outer!.y && menu!.y + menu!.height <= field!.y
+  }).toBe(true)
+  await composer.fill('')
+
   // Join from the header.
   await page.getByTestId('talk-header-join').click()
   await expect(page.getByRole('button', { name: 'Verlassen' }).first()).toBeVisible()
