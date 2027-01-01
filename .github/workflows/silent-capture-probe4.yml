@@ -1,10 +1,10 @@
-name: Probe 3 (silent microphone, macOS WebKit)
+name: Probe 4 (silent microphone, macOS WebKit)
 # Diagnosis only, never merged: one macOS job of at most 10 minutes, started by a push to this branch
 # alone. It is green whatever it finds, also when a step breaks or hangs: the numbers, or why there are none, are in
 # the log and the summary.
 on:
   push:
-    branches: [probe/silent-microphone-3]
+    branches: [probe/silent-microphone-4]
 permissions:
   contents: read
 jobs:
@@ -45,7 +45,7 @@ jobs:
           E2E_NO_DOCKER: "1"
           E2E_INSTALL_BROWSER: "1"
           E2E_BROWSERS: webkit
-          E2E_ONLY: "--project=webkit --retries=0 silent-capture-probe3.spec.ts"
+          E2E_ONLY: "--project=webkit --retries=0 silent-capture-probe4.spec.ts"
           # Seconds after the start of the job at which the run is ended, so that the job never meets its own limit.
           PROBE_END_S: "530"
         run: |
@@ -59,7 +59,7 @@ jobs:
           run_pid=$!
           (
             sleep "$left"
-            echo "[probe3] ENDED by the watchdog after $left s" >> probe.log
+            echo "[probe4] ENDED by the watchdog after $left s" >> probe.log
             kill -TERM -- "-$run_pid"; sleep 5; kill -KILL -- "-$run_pid"
           ) > /dev/null 2>&1 &
           watchdog_pid=$!
@@ -69,17 +69,17 @@ jobs:
           {
             echo "e2e/run.sh ended with $status, $(($(date +%s) - started)) s after the start of the job (this job is green either way)"
             echo '```'
-            grep -E '\[probe3\] (TOTAL|VERDICT)' probe.log || echo 'NO RESULT'
+            grep -E '\[probe4\] (TOTAL|VERDICT)' probe.log || echo 'NO RESULT'
             echo
-            grep -E '\[probe3\]|✘|[0-9]+ (passed|failed|did not run)' probe.log | grep -vE '\[probe3\] (TOTAL|VERDICT)' || true
-            if ! grep -q '\[probe3\] TOTAL' probe.log; then echo 'The end of the log:'; tail -n 40 probe.log; fi
+            grep -E '\[probe4\]|✘|[0-9]+ (passed|failed|did not run)' probe.log | grep -vE '\[probe4\] (TOTAL|VERDICT)' || true
+            if ! grep -q '\[probe4\] TOTAL' probe.log; then echo 'The end of the log:'; tail -n 40 probe.log; fi
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         continue-on-error: true
         with:
-          name: silent-microphone-probe-3
+          name: silent-microphone-probe-4
           path: |
             probe.log
             e2e/server.log
