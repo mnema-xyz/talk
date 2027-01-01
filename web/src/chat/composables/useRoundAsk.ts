@@ -74,7 +74,7 @@ function useRoundDraft() {
 /** Why a question was not posted, as far as the page knows: without an answer the server may still have it. */
 function whyNot(error: unknown): string {
   // The plain network toast would also be held back while the connection banner is up.
-  return isApiError(error) && error.status === 0 ? t('round.unanswered') : caughtErrorMessage(error, t('round.askFailed'))
+  return isApiError(error) && error.code === 'NETWORK' ? t('round.unanswered') : caughtErrorMessage(error, t('round.askFailed'))
 }
 
 interface AskOptions {
