@@ -465,6 +465,7 @@ host:
   only for web bundles >= 1.1.0; older bundles keep the old policy).
 * **`/api/...`**: forwarded to the instance origin with a fixed `reqwest`
   client (system TLS, no redirects, no proxy, timeouts, and bodies buffered in memory up to 128 MiB: the webview protocol cannot stream, so a larger answer is refused up front from its declared length; audio and video arrive in `Range` pieces).
+  Files of a form reach the host only through `fetch`, where the page script of the macOS and Windows shells reads them first; the web app never sends one by `XMLHttpRequest` there, because its body arrives empty.
   Only `/api/` paths, no dot segments, are forwarded. The host sets `Origin`
   to the instance origin itself, so the server's CSRF check sees exactly
   what a browser on that instance would send. It drops any `Origin`,

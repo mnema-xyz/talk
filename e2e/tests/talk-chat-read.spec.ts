@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import { apiFetch, responseString, leaveTalks, leaveAndClose } from './helpers'
+import { apiFetch, responseString, leaveTalks, leaveAndClose, bounds } from './helpers'
 import { test, expect } from './fixtures'
 
 // A failed attempt must not leave its members in the Talk: the retry signs in as the same members and its join would meet the "take over the Talk here?" dialog.
@@ -72,6 +72,22 @@ test('read and write a Talk chat from its row, then join from the header', async
   await expect(panel.getByText(text)).toBeVisible()
   await expect(page.locator('[data-voice-user]')).toHaveCount(0)
   expect(await mediaRequests(page)).toBe(0)
+
+  // The panel is 300 px high and clips: the "/" menu stays inside it, its first command included.
+  await composer.fill('/')
+  const first = page.getByTestId('slash-suggestions').getByRole('option').first()
+  await expect(first).toBeVisible()
+  await expect.poll(async () => (await bounds(first)).y - (await bounds(panel)).y).toBeGreaterThanOrEqual(0)
+  await composer.fill('')
+
+  // Dragged as low as it goes, there is still room for one whole command, inside the panel and above the field.
+  await panel.getByRole('separator').press('Home')
+  await composer.fill('/')
+  await expect.poll(async () => {
+    const [outer, menu, row, field] = await Promise.all([panel, page.getByTestId('slash-suggestions'), first, composer].map(bounds))
+    return row!.y >= menu!.y && row!.y + row!.height <= menu!.y + menu!.height && menu!.y >= outer!.y && menu!.y + menu!.height <= field!.y
+  }).toBe(true)
+  await composer.fill('')
 
   // Join from the header.
   await page.getByTestId('talk-header-join').click()

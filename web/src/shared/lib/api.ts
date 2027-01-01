@@ -4,6 +4,8 @@
 import { noteServerTime } from './serverTime'
 import { t } from '../../i18n'
 import { formatDetailMessage } from './errorDetails'
+import { sendForm } from './formFiles'
+import { platform } from './platform'
 import { xhrUpload } from './xhrUpload'
 import { isRecord, type Decoder } from '../../types/validation'
 import './compat/olderServers'
@@ -210,6 +212,13 @@ function notifyRefusal(status: number, error: ApiError, rules: Handlers, unavail
   for (const { handler } of [...(targets ?? [])]) handler()
 }
 
+let writeRefusal: (path: string) => string | null = () => null
+
+/** Asked before every request that writes: the words why it must not go out, or null. */
+export function refuseWrites(why: (path: string) => string | null) {
+  writeRefusal = why
+}
+
 /** Construct once per session owner. Transport is immutable and every
  * client owns its listeners; choosing a profile never replaces global fetch. */
 export function createApiClient(transport: ApiTransport): ApiClient {
@@ -238,6 +247,8 @@ export function createApiClient(transport: ApiTransport): ApiClient {
     const { decode, shouldNotifyUnauthorized } = options
     const requestUnauthorizedHandlers = [...unauthorizedHandlers]
     const operation = buildApiRequest(options)
+    const refusal = operation.method === 'GET' ? null : writeRefusal(path)
+    if (refusal) throw new ApiError(0, 'ACCOUNT_CHANGED', refusal)
     const response = await send(path, operation, options.dedupe === true)
     if (response.status === 204) return decode ? decode(null) : null
     const body = response.body
@@ -273,7 +284,8 @@ export function createApiClient(transport: ApiTransport): ApiClient {
 }
 
 const browserTransport: ApiTransport = async (path, { method, json, form, signal, keepalive, onUploadProgress }) => {
-  if (form && json === undefined && onUploadProgress) return xhrUpload(path, method, form, onUploadProgress, signal)
+  // The desktop app gets the files of a form only from fetch, where its page script reads them first; by XHR they arrive empty.
+  if (form && json === undefined && onUploadProgress && !platform.isTrustedDesktop()) return sendForm(form, sent => xhrUpload(path, method, sent, onUploadProgress, signal))
   const headers: Record<string, string> = {}
   const init: RequestInit = { method, credentials: 'same-origin', headers }
   if (signal !== undefined) init.signal = signal
@@ -285,10 +297,8 @@ const browserTransport: ApiTransport = async (path, { method, json, form, signal
     } catch (error: unknown) {
       throw new BrowserPreparationFailure(error)
     }
-  } else if (form) {
-    init.body = form
   }
-  const response = await fetch(path, init)
+  const response = await (form && json === undefined ? sendForm(form, body => fetch(path, { ...init, body })) : fetch(path, init))
   // The server's Date header (whole seconds, so never ahead) keeps the clock that ends messages with a lifetime fresh.
   noteServerTime(response.headers?.get?.('Date'))
   return {

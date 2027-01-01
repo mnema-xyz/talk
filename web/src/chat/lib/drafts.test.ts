@@ -179,6 +179,8 @@ describe('drafts', () => {
       const stale = await openTab()
       stale.beginDraftSession('u1')
       clearAllDrafts()
+      // The browser tells the other tab of the sign-out.
+      window.dispatchEvent(new StorageEvent('storage', { key: DRAFT_SESSION_KEY, newValue: '' }))
       beginDraftSession('u1')
       stale.setDraft('u1', 'c:c1', { text: 'late', reply: null })
       expect(localStorage.getItem(`${DRAFT_KEY_PREFIX}u1`)).toBeNull()
@@ -193,9 +195,49 @@ describe('drafts', () => {
       other.beginDraftSession('u1')
       other.setDraft('u1', 'c:c1', { text: 'unsent', reply: null })
       expect(other.hasDraft('u1', 'c:c1')).toBe(true)
-      localStorage.removeItem(DRAFT_SESSION_KEY)
-      window.dispatchEvent(new StorageEvent('storage', { key: DRAFT_SESSION_KEY, newValue: null }))
+      localStorage.setItem(DRAFT_SESSION_KEY, '')
+      window.dispatchEvent(new StorageEvent('storage', { key: DRAFT_SESSION_KEY, newValue: '' }))
       expect(other.hasDraft('u1', 'c:c1')).toBe(false)
+    })
+
+    it('takes a cleared storage for no sign-out', async () => {
+      const other = await openTab()
+      other.beginDraftSession('u1')
+      localStorage.clear()
+      window.dispatchEvent(new StorageEvent('storage', { key: DRAFT_SESSION_KEY, newValue: null }))
+      expect(other.draftSessionAlive()).toBe(true)
+    })
+
+    it('goes on in a tab whose account signed in anew after the storage was cleared', async () => {
+      const other = await openTab()
+      other.beginDraftSession('u1')
+      localStorage.clear()
+      beginDraftSession('u1')
+      window.dispatchEvent(new StorageEvent('storage', { key: DRAFT_SESSION_KEY, newValue: localStorage.getItem(DRAFT_SESSION_KEY) }))
+      expect(other.draftSessionAlive()).toBe(true)
+    })
+
+    it('goes on when another tab announces an end and the storage holds nothing', async () => {
+      const other = await openTab()
+      other.beginDraftSession('u1')
+      localStorage.clear()
+      const heard = new Promise<void>(resolve => {
+        const ear = new BroadcastChannel('mnema.drafts')
+        ear.onmessage = () => { ear.close(); resolve() }
+      })
+      const voice = new BroadcastChannel('mnema.drafts')
+      voice.postMessage('end')
+      voice.close()
+      await heard
+      expect(other.draftSessionAlive()).toBe(true)
+    })
+
+    it('leaves no token behind where a full storage takes no mark of the sign-out', () => {
+      beginDraftSession('u1')
+      failStorage('setItem')
+      clearAllDrafts()
+      vi.unstubAllGlobals()
+      expect(localStorage.getItem(DRAFT_SESSION_KEY)).toBeNull()
     })
 
     // A tab that sees the token gone takes it for a sign-out, and says nothing about a recording that is lost with it.

@@ -174,3 +174,46 @@ test('the slow mode wait can be read on a phone with large text', async ({ brows
   await context.close()
   await owner.context.close()
 })
+
+/** Puts a notice on the page through the app's own store. */
+async function notice(page: Page, text: string, action?: string) {
+  await page.evaluate(({ text, action }) => {
+    type Toasts = { push: (toast: object) => void }
+    const app = (document.querySelector('#app') as unknown as { __vue_app__: { config: { globalProperties: { $pinia: { _s: Map<string, Toasts> } } } } }).__vue_app__
+    app.config.globalProperties.$pinia._s.get('toast')!.push({ type: 'error', text, action: action ? { label: action, onClick: () => {} } : null })
+  }, { text, action })
+}
+
+/** The words of an element that are broken over more than one line. */
+const brokenWords = (el: Element) => [...el.textContent.matchAll(/\S+/g)].filter(word => {
+  const range = document.createRange()
+  range.setStart(el.firstChild!, word.index)
+  range.setEnd(el.firstChild!, word.index + word[0].length)
+  return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size > 1
+}).map(word => word[0])
+
+test('notices on a phone with large text keep their words whole, stay on screen and can be closed', async ({ browser }) => {
+  const { context, page } = await phone(browser)
+  await page.goto(`/c/${await channel(page, 'text')}`)
+  await expect(page.getByTestId('composer-plus')).toBeVisible()
+  await largeText(page)
+  const first = 'Nicht gesendet: Du bist hier nicht mehr angemeldet. Lade die Seite neu.'
+  await notice(page, first)
+  await notice(page, 'Aus deinen gespeicherten Nachrichten entfernt.', 'Rückgängig')
+  const notices = page.locator('[data-toast]')
+  await expect(notices).toHaveCount(2)
+  await awaitSettled(page)
+  for (const toast of await notices.all()) {
+    const box = (await toast.boundingBox())!
+    expect(box.y + box.height, 'the notice ends on screen').toBeLessThanOrEqual(PHONE.height)
+    const text = toast.locator('.text-mnema-text').first()
+    expect((await text.boundingBox())!.width, 'the text has the width of the box').toBeGreaterThan(box.width - 48)
+    expect(await text.evaluate(brokenWords)).toEqual([])
+    const close = (await toast.getByRole('button', { name: 'Schließen' }).boundingBox())!
+    expect(Math.min(close.width, close.height), 'the X can be touched').toBeGreaterThanOrEqual(44)
+  }
+  await notices.filter({ hasText: first }).getByRole('button', { name: 'Schließen' }).click()
+  await notices.getByRole('button', { name: 'Schließen' }).click()
+  await expect(notices).toHaveCount(0)
+  await context.close()
+})

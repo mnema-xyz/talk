@@ -341,7 +341,7 @@
       "emojiImageType": "Ein Emoji muss ein PNG-, GIF- oder WebP-Bild sein.",
       "emojiSize": "Das Emoji-Bild darf höchstens {size} KiB groß sein.",
       "emojiPixels": "Das Emoji-Bild darf an jeder Kante höchstens {size} Pixel haben.",
-      "fileRequired": "Wähle zuerst eine Datei.",
+      "fileRequired": "Die Datei ist nicht angekommen. Wähle sie noch einmal aus.",
       "fileUnreadable": "Die Datei konnte nicht gelesen werden.",
       "storageOff": "Auf diesem Server ist kein Dateispeicher eingerichtet.",
       "exportNone": "Es gibt keinen Export zum Herunterladen.",
@@ -1264,7 +1264,7 @@
   },
   "chat": {
     "notTakenAlong": "Was du beim Öffnen der Seite getippt oder angehängt hast, wurde nicht gesendet.",
-    "signedOutHere": "Nicht gesendet: Du bist hier nicht mehr angemeldet.",
+    "signedOutHere": "Nicht gesendet: Du bist hier nicht mehr angemeldet. Lade die Seite neu.",
     "cannotSendYet": "Noch nicht bereit.",
     "selectChannel": "Kanal auswählen",
     "welcome": "Willkommen in #{channel}",

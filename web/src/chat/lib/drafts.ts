@@ -11,10 +11,11 @@ import { clearOtherAccountsOutbox } from '../../stores/chat/outboxStorage'
 // account's next sign-in (suspendDrafts). Every storage access tolerates blocked or full storage.
 //
 // Tabs agree on when a session ends: signing in stores a session token next to
-// the drafts, signing out removes it and tells the other tabs (BroadcastChannel,
-// with the storage event as fallback). A tab whose token is gone or replaced
-// stops writing and forgets its drafts, so a stale tab cannot bring a draft
-// back after sign-out.
+// the drafts; signing out leaves an empty mark there and tells the other tabs
+// (BroadcastChannel, with the storage event as fallback). A tab that sees the
+// mark, or a token that names another account, stops writing and forgets its
+// drafts, so a stale tab cannot bring a draft back after sign-out. A missing
+// token is a cleared or a full storage and ends nothing.
 
 /** Who a draft replies to: just enough to show the "Replying to" strip and send the id. */
 export interface DraftReply { id: string; display_name?: string | undefined; username?: string | undefined; is_guest?: boolean | undefined }
@@ -48,11 +49,19 @@ function storedSession(): string | null | undefined {
   try { return localStorage.getItem(DRAFT_SESSION_KEY) } catch { return undefined }
 }
 
+/** What a sign-out leaves in storage. Nothing there at all is a cleared or a full storage, which ends nobody's session. */
+const SIGNED_OUT = ''
+
+/** Whether what storage holds says that this tab's sign-in is over: signed out, or another account's token. */
+function endedBy(stored: string | null | undefined): boolean {
+  if (typeof stored !== 'string') return false
+  return session === null ? stored !== SIGNED_OUT : !stored.startsWith(session.slice(0, session.indexOf(':') + 1))
+}
+
 /** False once the session this tab belongs to was ended or replaced elsewhere. */
 function sessionAlive(): boolean {
   if (ended) return false
-  const stored = storedSession()
-  if (stored !== undefined && stored !== (session ?? null)) endSession()
+  if (endedBy(storedSession())) endSession()
   return !ended
 }
 
@@ -135,12 +144,11 @@ function announceEnd() {
 function listen() {
   if (typeof window === 'undefined') return
   window.addEventListener('storage', event => {
-    if (event.key === DRAFT_SESSION_KEY && session !== null && event.newValue !== session) endSession()
+    if (event.key === DRAFT_SESSION_KEY && session !== null && endedBy(event.newValue)) endSession()
   })
   try {
     new BroadcastChannel(CHANNEL_NAME).addEventListener('message', () => {
-      const stored = storedSession()
-      if (session !== null && stored !== undefined && stored !== session) endSession()
+      if (session !== null && endedBy(storedSession())) endSession()
     })
   } catch {
     // No BroadcastChannel: the storage event is enough.
@@ -308,8 +316,7 @@ export function beginDraftSession(uid: string) {
     try {
       localStorage.setItem(DRAFT_SESSION_KEY, session)
     } catch {
-      // A full storage: another account's token must not stay, it would name them. Only then, for a tab that sees
-      // the token gone takes it for a sign-out and says nothing about a recording that is lost (voiceCapture.ts).
+      // A full storage: another account's token must not stay, it would name them.
       if (session !== existing) localStorage.removeItem(DRAFT_SESSION_KEY)
       localStorage.setItem(DRAFT_SESSION_KEY, session)
     }
@@ -361,8 +368,9 @@ export function clearAllDrafts() {
   const hadSession = session !== null || !!storedSession()
   session = null
   ended = false
+  // The other tabs tell a sign-out from a cleared storage by this mark. A storage that takes none loses the token.
+  try { if (hadSession) localStorage.setItem(DRAFT_SESSION_KEY, SIGNED_OUT) } catch { try { localStorage.removeItem(DRAFT_SESSION_KEY) } catch { /* blocked: nothing was kept */ } }
   try {
-    localStorage.removeItem(DRAFT_SESSION_KEY)
     localStorage.removeItem(DRAFT_SUSPENDED_KEY)
     const stale: string[] = []
     for (let i = 0; i < localStorage.length; i++) {

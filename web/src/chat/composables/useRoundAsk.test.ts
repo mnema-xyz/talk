@@ -6,6 +6,8 @@ import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { rememberChoice } from '../lib/roundMemory'
+import { ApiError } from '../../shared/lib/api'
+import { t } from '../../i18n'
 import type { Channel, Message } from '../../types/domain'
 import { categoryFixture, channelFixture, fixtureId, messageFixture, userFixture } from '../../test-fixtures.fixture'
 import { UNDO_MS, useRoundAsk, type RoundAsk } from './useRoundAsk'
@@ -119,4 +121,15 @@ it('keeps the question somebody started elsewhere while the first went out', asy
   await asking
   expect(ask.draft.text).toBe('Chess?')
   expect(ask.formOpen.value).toBe(true)
+})
+
+it.each([
+  ['the server did not answer', new ApiError(0, 'NETWORK', 'offline'), () => t('round.unanswered')],
+  ['another account signed in here, and nothing went out', new ApiError(0, 'ACCOUNT_CHANGED', 'refused here'), () => 'refused here']
+])('says why a question was not posted: %s', async (_, error, words) => {
+  vi.spyOn(useChatStore(), 'askRound').mockRejectedValue(error)
+  ask.openForm()
+  await ask.submit(new Date())
+  await flushPromises()
+  expect(ask.error.value).toBe(words())
 })

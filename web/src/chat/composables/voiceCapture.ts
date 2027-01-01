@@ -139,7 +139,7 @@ export function clearRecordings() {
 
 /** Whether somebody signed in anew in another tab. A sign-out there leaves no session behind. */
 function replacedElsewhere(): boolean {
-  try { return localStorage.getItem(DRAFT_SESSION_KEY) !== null } catch { return false }
+  try { return !!localStorage.getItem(DRAFT_SESSION_KEY) } catch { return false }
 }
 
 // Signed out in another tab, or another account signed in there: the cookie is no longer the one it was recorded under.

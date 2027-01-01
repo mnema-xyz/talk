@@ -6,6 +6,8 @@ import { useToastStore } from '../../../stores/toast'
 
 let unprotectedAnnounced = false
 let connectionAnnounced = false
+// The notice given was to load the page anew. Kept: the file may arrive late, and the member's choice stays theirs.
+let toldToReload = false
 let releaseUnprotected: () => void = () => {}
 
 /** What to stop when the call turns out to carry media unprotected. */
@@ -20,7 +22,7 @@ export function mediaUnprotected() {
 
 /** True when the member was told that the microphone stays off in this call, and not to load the page anew. */
 export function microphoneStaysOff() {
-  return unprotectedAnnounced && !frameWorkerDidNotLoad()
+  return unprotectedAnnounced && !toldToReload
 }
 
 /** A new call, or the end of one, starts the warnings over. */
@@ -33,6 +35,7 @@ export function resetMediaAnnouncements() {
 export function announceMediaUnprotected() {
   if (unprotectedAnnounced) return
   unprotectedAnnounced = true
+  toldToReload = frameWorkerDidNotLoad()
   releaseUnprotected()
   sayUnprotected()
 }
