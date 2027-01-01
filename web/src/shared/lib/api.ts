@@ -210,6 +210,13 @@ function notifyRefusal(status: number, error: ApiError, rules: Handlers, unavail
   for (const { handler } of [...(targets ?? [])]) handler()
 }
 
+let writeRefusal: (path: string) => string | null = () => null
+
+/** Asked before every request that writes: the words why it must not go out, or null. */
+export function refuseWrites(why: (path: string) => string | null) {
+  writeRefusal = why
+}
+
 /** Construct once per session owner. Transport is immutable and every
  * client owns its listeners; choosing a profile never replaces global fetch. */
 export function createApiClient(transport: ApiTransport): ApiClient {
@@ -238,6 +245,8 @@ export function createApiClient(transport: ApiTransport): ApiClient {
     const { decode, shouldNotifyUnauthorized } = options
     const requestUnauthorizedHandlers = [...unauthorizedHandlers]
     const operation = buildApiRequest(options)
+    const refusal = operation.method === 'GET' ? null : writeRefusal(path)
+    if (refusal) throw new ApiError(0, 'ACCOUNT_CHANGED', refusal)
     const response = await send(path, operation, options.dedupe === true)
     if (response.status === 204) return decode ? decode(null) : null
     const body = response.body

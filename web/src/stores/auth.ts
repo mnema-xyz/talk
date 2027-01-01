@@ -1,10 +1,22 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import { api } from '../shared/lib/api'
+import { ref, computed, type Ref } from 'vue'
+import { api, refuseWrites } from '../shared/lib/api'
+import { otherAccountSignedIn } from '../chat/lib/drafts'
+import { t } from '../i18n'
 import { decodeUser, type User } from '../types/domain'
 import { createSessionCore } from './auth/session'
 import { createAccountLocale } from './auth/locale'
 import { createAuthActions } from './auth/credentials'
+
+const SAYS_WHO = /^\/api\/auth\/(login|register|logout)(\/|$)/
+
+/**
+ * The one place where the page learns that it belongs to another account now: whatever it writes would count as theirs.
+ * Signing in, registering and signing out stay open: they say who they are themselves.
+ */
+function guardWrites(user: Ref<User | null>) {
+  refuseWrites(path => !SAYS_WHO.test(path) && otherAccountSignedIn(user.value?.id) ? t('chat.signedOutHere') : null)
+}
 
 // The session is an HttpOnly cookie set by the server; this store only keeps
 // the current user. Nothing secret is ever stored in localStorage.
@@ -14,6 +26,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() => user.value?.role === 'admin')
 
   const core = createSessionCore(user)
+  guardWrites(user)
   const { applyAccountLocale, changeLocale } = createAccountLocale(core, user)
   const actions = createAuthActions({ core, user, applyAccountLocale })
 
