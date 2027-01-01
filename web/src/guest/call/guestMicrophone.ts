@@ -4,7 +4,7 @@ import type { VoiceStore } from '../../stores/voice'
 import type { visitorCall } from '../../talk/composables/visitorCall'
 import { isInAppWithoutMic, type GuestMicState } from '../lib/guestCall'
 
-type Engine = Pick<ReturnType<typeof visitorCall>, 'askMicrophone' | 'changeMicrophone'>
+type Engine = Pick<ReturnType<typeof visitorCall>, 'askMicrophone' | 'awaitsMicrophone' | 'changeMicrophone'>
 
 const stop = (stream: MediaStream | null) => stream?.getTracks().forEach(track => track.stop())
 
@@ -26,7 +26,8 @@ export function guestMicrophone(voice: VoiceStore, engine: Engine, before: { mut
 
   const state = computed<GuestMicState>(() => {
     if (voice.localAudioStream || offered.value) return 'granted'
-    return choice.value === 'granted' ? 'listen_only' : choice.value
+    // Given and on its way after a reload: it is muted and unmuted as if it were there.
+    return choice.value === 'granted' && !engine.awaitsMicrophone() ? 'listen_only' : choice.value
   })
 
   async function ask(): Promise<GuestMicState> {

@@ -1,0 +1,189 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { toRaw } from 'vue'
+import { present } from '../../media-test.fixture'
+import { t } from '../../i18n'
+import { useToastStore } from '../../stores/toast'
+import * as voiceSession from '../lib/voiceSession'
+import { FakePC, grantMic, installHarness, joinOf, micRequests, setup, SFU_OFFER } from './useWebRTC.harness.fixture'
+import { MIC_WAIT_MS } from './webrtc/joinMicrophone'
+import { HANDOVER_MS } from './webrtc/micHandover'
+
+vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
+vi.mock('../lib/soundEffects', () => ({ playSoundEffect: vi.fn() }))
+
+const SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
+const CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+const FIREFOX = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0'
+
+installHarness()
+
+// Every test is a page of its own, hours after the one before.
+let today = Date.UTC(2026, 0, 1)
+beforeEach(() => {
+  today += 3_600_000
+  vi.useFakeTimers()
+  vi.setSystemTime(today)
+  sessionStorage.clear()
+})
+
+const runs = (userAgent: string) => vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+const joins = (sent: { type: string }[]) => sent.filter(event => event.type === 'voice_join')
+const waitingNotices = () => useToastStore().toasts.filter(toast => toast.text === t('voice.micPending'))
+const micOf = (voice: { localAudioStream: MediaStream | null }) => present(present(toRaw(voice.localAudioStream)).getAudioTracks()[0])
+
+/** The page loads, and finds the note of the one before it. */
+function loads() {
+  const call = setup()
+  vi.spyOn(call.chat, 'isVoiceChannel').mockReturnValue(true)
+  return { ...call, back: call.rtc.resumeVoiceSession() }
+}
+
+/** The page that was in the Talk went away `ago` ms before this one comes back into it. */
+async function comesBack(ago: number, userAgent = SAFARI) {
+  runs(userAgent)
+  voiceSession.save('talk', { user: null, muted: false, deafened: false }, null, Date.now() - ago)
+  const call = loads()
+  await pass(0)
+  return call
+}
+
+describe('a page that comes back into its call after a reload in WebKit', () => {
+  it('is in the Talk at once and opens the microphone only when the page before it has let go of it', async () => {
+    const { voice, sent } = await comesBack(300)
+    expect(joins(sent)).toEqual([joinOf('talk')])
+    await pass(HANDOVER_MS - 300 - 1)
+    expect(micRequests).toHaveLength(0)
+    await pass(1)
+    expect(micRequests).toHaveLength(1)
+    await grantMic()
+    await pass(0)
+    expect(voice.localAudioStream).not.toBeNull()
+  })
+
+  it('puts it onto the lines that are there by then', async () => {
+    const { chat, voice } = await comesBack(300)
+    chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: SFU_OFFER } })
+    await pass(100)
+    const pc = present(FakePC.instances.at(-1))
+    expect(micRequests).toHaveLength(0)
+    await pass(HANDOVER_MS)
+    await grantMic()
+    await pass(0)
+    expect(present(pc.senders[0]).replaceTrack).toHaveBeenLastCalledWith(micOf(voice))
+  })
+
+  it('asks at once when the page was gone for long enough', async () => {
+    const { sent, back } = await comesBack(HANDOVER_MS)
+    expect(micRequests).toHaveLength(1)
+    // As always, the join takes the microphone with it.
+    expect(joins(sent)).toHaveLength(0)
+    await grantMic()
+    await back
+    expect(joins(sent)).toHaveLength(1)
+  })
+
+  it('says nothing about the short wait, but does when the browser then holds the microphone back', async () => {
+    await comesBack(0)
+    await pass(MIC_WAIT_MS - 1)
+    expect(waitingNotices()).toHaveLength(0)
+    await pass(1)
+    expect(waitingNotices()).toHaveLength(1)
+    await grantMic()
+    await pass(0)
+    expect(waitingNotices()).toHaveLength(0)
+  })
+
+  it('says nothing later either when the microphone came', async () => {
+    await comesBack(0)
+    await pass(HANDOVER_MS)
+    await grantMic()
+    await pass(MIC_WAIT_MS)
+    expect(waitingNotices()).toHaveLength(0)
+  })
+
+  it('brings the microphone closed for a member who muted themselves meanwhile', async () => {
+    const { voice } = await comesBack(0)
+    expect(voice.isMuted).toBe(false)
+    voice.toggleMute()
+    await pass(HANDOVER_MS)
+    await grantMic()
+    await pass(100)
+    expect(micOf(voice).enabled).toBe(false)
+    voice.toggleMute()
+    expect(micOf(voice).enabled).toBe(true)
+  })
+
+  it('brings it closed with push to talk, until the key is pressed', async () => {
+    const { voice } = await comesBack(0)
+    voice.inputMode = 'ptt'
+    voice.pttKey = 'KeyV'
+    await pass(HANDOVER_MS)
+    await grantMic()
+    await pass(100)
+    expect(micOf(voice).enabled).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' }))
+    await pass(100)
+    expect(micOf(voice).enabled).toBe(true)
+  })
+
+  it('opens nothing for a member who leaves meanwhile', async () => {
+    const { rtc } = await comesBack(0)
+    await pass(500)
+    rtc.leaveVoiceChannel()
+    await pass(MIC_WAIT_MS)
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+    expect(waitingNotices()).toHaveLength(0)
+  })
+
+  it('waits as well, and opens one microphone, when they hop into another Talk meanwhile', async () => {
+    const { rtc, voice } = await comesBack(0)
+    await pass(500)
+    void rtc.joinVoiceChannel('other')
+    await pass(HANDOVER_MS - 500 - 1)
+    expect(micRequests).toHaveLength(0)
+    await pass(1)
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+    await grantMic()
+    await pass(0)
+    expect(voice.currentChannelId).toBe('other')
+    expect(voice.localAudioStream).not.toBeNull()
+  })
+
+  it('counts from the last page when it is loaded again while it waits', async () => {
+    const first = await comesBack(0)
+    await pass(900)
+    window.dispatchEvent(new Event('pagehide'))
+    const note = present(sessionStorage.getItem(voiceSession.STORAGE_KEY))
+    first.rtc.leaveVoiceChannel()
+    sessionStorage.setItem(voiceSession.STORAGE_KEY, note)
+    void loads().back
+    await pass(HANDOVER_MS - 1)
+    expect(micRequests).toHaveLength(0)
+    await pass(1)
+    expect(micRequests).toHaveLength(1)
+  })
+
+  it('never waits longer than the whole time, also when the clock is set back', async () => {
+    const { rtc } = await comesBack(0)
+    rtc.leaveVoiceChannel()
+    vi.setSystemTime(today - 60_000)
+    void rtc.joinVoiceChannel('talk')
+    await pass(HANDOVER_MS)
+    expect(micRequests).toHaveLength(1)
+  })
+})
+
+describe('a join that takes no microphone over', () => {
+  it.each([['Chrome', CHROME], ['Firefox', FIREFOX]])('asks for it at once after a reload in %s', async (_, userAgent) => {
+    await comesBack(0, userAgent)
+    expect(micRequests).toHaveLength(1)
+  })
+
+  it('asks for it at once in WebKit when no page of this tab was in a call', async () => {
+    runs(SAFARI)
+    void setup().rtc.joinVoiceChannel('talk')
+    await pass(0)
+    expect(micRequests).toHaveLength(1)
+  })
+})

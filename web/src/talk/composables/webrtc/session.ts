@@ -1,6 +1,5 @@
 import * as voiceSession from '../../lib/voiceSession'
 import { micWanted, setMicTrackEnabled } from '../../lib/micEnable'
-import { preloadNoiseSuppressor } from '../../lib/noiseSuppressor'
 import { useToastStore } from '../../../stores/toast'
 import { useTalkNoticesStore } from '../../../stores/talkNotices'
 import { myUserId } from '../../../stores/voice/state'
@@ -11,16 +10,15 @@ import { t } from '../../../i18n'
 import { within } from '../../../shared/lib/within'
 import type { ServerEventPayloads } from '../../../types/events'
 import { iceServersExpired, loadIceServersWithin } from './iceServers'
-import { withAudioSettings } from './audioNotice'
 import { attachLateMicrophone, closeMicrophone, closedFromHere } from './audioSettings'
 import { cancelPendingLobby, isLobby, joinViaLobby, lobbyMoved, lobbyRefused } from './lobby'
 import { resumeRemoteAudio as resumeRemotePlayback } from './remoteAudio'
 import { mediaConnectionAnnounced, resetMediaAnnouncements } from './mediaRoom'
 import type { Cx } from './state'
 import { announceTakenOver, askTakeover } from './takeover'
-import { aiModel } from './audioMath'
 import { stopCamera } from './camera'
-import { micErrorKey, refreshAudioDevices, requestMicrophone, setupMicPipeline } from './micPipeline'
+import { MIC_WAIT_MS, prepareAudioPipeline, stopStreams, type Superseded } from './joinMicrophone'
+import { expectHandover, handoverLeft } from './micHandover'
 import { stopMicTest } from './micTest'
 import { sealingRefusal } from './sealing'
 import { cleanupPeerConnection, handleRemoteCandidate, handleRemoteOffer, setupPeerConnection } from './peer'
@@ -51,23 +49,6 @@ function registerSignalingHandlers(cx: Cx) {
   })
 }
 
-async function captureMicrophone(cx: Cx): Promise<MediaStream | null> {
-  const model = aiModel(cx.voice.noiseMode)
-  if (model) preloadNoiseSuppressor(model)
-  try {
-    return await requestMicrophone(cx)
-  } catch (err) {
-    console.warn('Microphone access denied or unavailable:', err)
-    // The join goes on listen-only; say why instead of leaving the user mute.
-    useToastStore().error(t(micErrorKey(err)), withAudioSettings('input-device'))
-    return null
-  } finally {
-    // Only the settings and the device menus show the list, so no join waits for it: Firefox answers enumerateDevices only
-    // while its window is in front, and a page that reloaded behind another window lost its seat waiting for that.
-    void refreshAudioDevices(cx)
-  }
-}
-
 function canJoinVoiceChannel(cx: Cx, channelId: string): boolean {
   if (!usePermissionsStore().canIn(channelId, 'connect')) {
     useToastStore().error(t('talk.noConnect'))
@@ -76,38 +57,7 @@ function canJoinVoiceChannel(cx: Cx, channelId: string): boolean {
   return !(channelId === cx.voice.currentChannelId && cx.st.localAudioStream.value)
 }
 
-function stopStreams(...streams: (MediaStream | null | undefined)[]) {
-  for (const s of streams) {
-    s?.getTracks().forEach(t => t.stop())
-  }
-}
-
-/**
- * How long a join waits for the microphone, its noise filter included, before it goes in without it. A question of the
- * browser may stay unanswered for as long as the member is elsewhere, and the seat of a reloaded page is held for 30 s.
- */
-export const MIC_WAIT_MS = 5000
 const CHANNELS_WAIT_MS = 10_000
-
-/** Whether the join that started as `me` (generation `gen`) was replaced, ended, or its account signed out or changed. */
-type Superseded = () => boolean
-
-/** `given`: a microphone the page asked for itself; null: this join listens only, and no microphone is opened. */
-async function prepareAudioPipeline(cx: Cx, superseded: Superseded, closed: () => boolean, given?: MediaStream | null): Promise<MediaStream | null | false> {
-  const stream = given === undefined ? await captureMicrophone(cx) : given
-  if (superseded()) {
-    stopStreams(stream)
-    return false
-  }
-  // Closed while the browser was still opening it: the join goes on without.
-  if (closed()) { stopStreams(stream); return null }
-  const sendStream = stream ? await setupMicPipeline(cx, stream) : null
-  if (superseded()) {
-    stopStreams(sendStream, stream)
-    return false
-  }
-  return sendStream
-}
 
 /**
  * auto: a rejoin the user did not ask for (after a reload), never asks to take
@@ -178,15 +128,17 @@ async function runJoin(cx: Cx, channelId: string, { takeover, handed, micClosed 
   const { voice, st } = cx
   voice.setChannel(channelId)
   mediaCall().start(channelId, useAuthStore().user?.id ?? '')
-  voiceSession.track(channelId, () => ({ user: myUserId(), muted: voice.isMuted, deafened: voice.isDeafened }))
+  expectHandover(st, voiceSession.track(channelId, () => ({ user: myUserId(), muted: voice.isMuted, deafened: voice.isDeafened })))
   await loadIceServersWithin()
   if (superseded()) return
 
   handed.taken = true
+  // A microphone that is still with the page before this one holds nothing up: the join goes in at once, and it follows.
+  const handover = handoverLeft(st) > 0
   const capture = prepareAudioPipeline(cx, superseded, micClosed, handed.microphone)
-  const ready = await within(capture, MIC_WAIT_MS, 'late' as const)
+  const ready = handover ? 'late' as const : await within(capture, MIC_WAIT_MS, 'late' as const)
   if (ready === false) return
-  if (ready === 'late') void attachLateMicrophone(cx, capture)
+  if (ready === 'late') void attachLateMicrophone(cx, capture, handover ? MIC_WAIT_MS : 0)
   const sendStream = ready === 'late' ? null : ready
 
   const group = await enterMediaGroup(cx, superseded, began => settledReturn(cx, channelId, began, true))
@@ -268,7 +220,7 @@ async function resumeCall(cx: Cx, channelId: string) {
 
 /** A microphone that is open, or still on its way: it would open by itself when it arrives. */
 function micLive(cx: Cx): boolean {
-  return !!cx.st.localAudioStream.value || cx.st.micNotice !== null
+  return !!cx.st.localAudioStream.value || cx.st.micAwaited.value !== null
 }
 
 /** False when the gap is too long: the call has been ended and a notice with Join stays. Camera and screen share only survive a short gap. */

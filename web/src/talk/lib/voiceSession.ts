@@ -105,14 +105,19 @@ export function recent(now = Date.now(), windowMs = RESUME_WINDOW_MS): CallNote 
 
 let onPageHide: (() => void) | null = null
 
-/** From now on this page is in channelId: it leaves the note when it goes away. `self` is asked at that moment. */
-export function track(channelId: string, self: () => CallSelf) {
+/**
+ * From now on this page is in channelId: it leaves the note when it goes away. `self` is asked at that moment. Returns
+ * when the page before it in this tab went away during a call, null when none did or when it is not known.
+ */
+export function track(channelId: string, self: () => CallSelf): number | null {
+  const leftAt = noteFields(readNote())?.ts ?? null
   forget()
   const join = noteJoin()
   onPageHide = () => save(channelId, self(), join)
   window.addEventListener('pagehide', onPageHide)
   // Back from the browser's back/forward cache the call runs on, and the note would keep an old choice: a crash later must not find it.
   window.addEventListener('pageshow', clear)
+  return leftAt
 }
 
 /** The call ended: nothing brings this tab back into it. */
