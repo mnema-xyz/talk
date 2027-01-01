@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FakePC, GROUP, grantMic, installHarness, installRecordingCall, micRequests } from '../../talk/composables/useWebRTC.harness.fixture'
+import { FakePC, GROUP, grantMic, installHarness, installRecordingCall, micRequests, SFU_OFFER } from '../../talk/composables/useWebRTC.harness.fixture'
+import { t } from '../../i18n'
 import { deCall, enCall } from 'virtual:guest-call-locales'
 import { present } from '../../media-test.fixture'
 import { useVoiceStore } from '../../stores/voice'
@@ -395,6 +396,30 @@ describe('a guest in a Talk', () => {
       await grantMic()
       expect(await asked).toBe('granted')
     })
+
+    it('opens nothing for a guest who asks for it and leaves before it may be opened', async () => {
+      const talk = await back(true)
+      void talk.call.requestMicrophone()
+      talk.call.leave()
+      await vi.advanceTimersByTimeAsync(HANDOVER_MS)
+      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+    })
+  })
+
+  it('goes on listening in a Talk their browser cannot protect, also when they ask for the microphone', async () => {
+    installRecordingCall(false)
+    const talk = visit()
+    talk.call.chooseListenOnly()
+    talk.live.joinTalk()
+    await joined()
+    socket().tell('webrtc_offer', { type: 'offer', sdp: SFU_OFFER })
+    await vi.waitFor(() => expect(talk.call.state.notice).toBe(t('voice.mediaUnprotected')))
+    const asked = talk.call.requestMicrophone()
+    const mic = await grantMic()
+    await asked
+    expect(present(mic.getAudioTracks()[0]).stop).toHaveBeenCalled()
+    expect(useVoiceStore().localAudioStream).toBeNull()
+    expect(talk.call.state).toMatchObject({ micState: 'listen_only', muted: true })
   })
 
   it('leaves the way back into the Talk for the page after a sign-up', () => {

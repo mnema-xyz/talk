@@ -8,6 +8,7 @@ import { micErrorKey, requestMicrophone, setupMicPipeline, teardownMicPipeline }
 import { startMicTest } from './micTest'
 import { aiModel } from './audioMath'
 import { noticeOnce, withAudioSettings } from './audioNotice'
+import { mediaUnprotected } from './mediaRoom'
 import { retryBlockedAudio } from './remoteAudio'
 import { activeAudioTrack, applyQos } from './senders'
 import { startSpeakingDetection, stopSpeakingDetection } from './voiceAudio'
@@ -217,6 +218,12 @@ export async function attachLateMicrophone(cx: Cx, capture: Promise<MediaStream 
     const stream = await capture
     // Nothing came, or the member left meanwhile and the capture has been let go.
     if (!stream) return
+    // The member was told that it stays off.
+    if (mediaUnprotected()) {
+      stopMediaTracks(stream)
+      closeMicrophone(cx)
+      return
+    }
     await installSwappedTrack(cx, stream)
     st.pushToTalk.attach(voice)
     retryBlockedAudio(voice)

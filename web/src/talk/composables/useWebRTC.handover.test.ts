@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toRaw } from 'vue'
 import { present } from '../../media-test.fixture'
 import { t } from '../../i18n'
+import { frameWorkerSource, markFrameWorkerFailed, resetKeptFrameWorker } from '../../lib/media/frameWorkerKeep'
 import { useToastStore } from '../../stores/toast'
 import * as voiceSession from '../lib/voiceSession'
-import { FakePC, grantMic, installHarness, joinOf, micRequests, setup, SFU_OFFER } from './useWebRTC.harness.fixture'
+import { FakePC, grantMic, installHarness, installRecordingCall, joinOf, micRequests, setup, SFU_OFFER } from './useWebRTC.harness.fixture'
 import { MIC_WAIT_MS } from './webrtc/joinMicrophone'
 import { HANDOVER_MS } from './webrtc/micHandover'
 
@@ -171,6 +172,58 @@ describe('a page that comes back into its call after a reload in WebKit', () => 
     void rtc.joinVoiceChannel('talk')
     await pass(HANDOVER_MS)
     expect(micRequests).toHaveLength(1)
+  })
+})
+
+describe('a Talk that turns out to be unprotected while the microphone is on its way', () => {
+  const offers = async (chat: ReturnType<typeof setup>['chat']) => {
+    chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: SFU_OFFER } })
+    await pass(100)
+  }
+  afterEach(resetKeptFrameWorker)
+  const told = () => useToastStore().toasts.map(toast => toast.text)
+
+  it('opens no microphone after the notice that it stays off, and shows it as off', async () => {
+    installRecordingCall(false)
+    const { chat, voice } = await comesBack(0)
+    await offers(chat)
+    expect(told()).toEqual([t('voice.mediaUnprotected')])
+    expect(voice.isMuted).toBe(true)
+    await pass(MIC_WAIT_MS * 2)
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+    expect(told()).toEqual([t('voice.mediaUnprotected')])
+  })
+
+  it('closes one the browser was already asked for', async () => {
+    installRecordingCall(false)
+    const { chat, voice } = await comesBack(0)
+    await pass(HANDOVER_MS)
+    await offers(chat)
+    const mic = await grantMic()
+    await pass(100)
+    expect(present(mic.getTracks()[0]).stop).toHaveBeenCalled()
+    expect(voice.localAudioStream).toBeNull()
+  })
+
+  it('stays muted when the member unmutes, and says why again', async () => {
+    installRecordingCall(false)
+    const { chat, voice } = await comesBack(0)
+    await offers(chat)
+    useToastStore().toasts.forEach(toast => useToastStore().dismiss(toast.id))
+    voice.toggleMute()
+    expect(voice.isMuted).toBe(true)
+    expect(told()).toEqual([t('voice.mediaUnprotected')])
+  })
+
+  it('keeps the choice of a member who only has to load the page again', async () => {
+    installRecordingCall(false)
+    const { chat, voice } = await comesBack(0)
+    markFrameWorkerFailed(frameWorkerSource())
+    await offers(chat)
+    expect(told()).toEqual([t('voice.frameWorkerMissing')])
+    expect(voice.isMuted).toBe(false)
+    await pass(MIC_WAIT_MS)
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
   })
 })
 

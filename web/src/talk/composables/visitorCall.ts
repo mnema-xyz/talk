@@ -5,7 +5,7 @@ import { preloadCallMedia } from '../../lib/media/lazyCall'
 import { recent as recentCall, track as trackCall } from '../lib/voiceSession'
 import { pageCall } from './webrtc/call'
 import { iceServersFrom } from './webrtc/iceServers'
-import { handoverOver } from './webrtc/micHandover'
+import { handoverLeft, handoverOver } from './webrtc/micHandover'
 import { requestMicrophone } from './webrtc/micPipeline'
 import { changeMicrophone, joinVoiceChannel, leaveVoiceChannel, rejoinAfterReconnect, resumeRemoteAudio } from './webrtc/session'
 import type { CallChat } from './webrtc/state'
@@ -32,7 +32,14 @@ export function visitorCall(chat: CallChat, channelId: string) {
   const cx = pageCall(voice, chat)
   preloadCallMedia()
   return {
-    askMicrophone: () => handoverOver(cx.st).then(() => requestMicrophone(cx)),
+    /** Null when it is not wanted any more by the time it may be opened. */
+    askMicrophone: async (wanted: () => boolean) => {
+      if (handoverLeft(cx.st) > 0) {
+        await handoverOver(cx.st)
+        if (!wanted()) return null
+      }
+      return requestMicrophone(cx)
+    },
     /** The call has asked for its microphone and waits for it: nobody has to ask again. */
     awaitsMicrophone: () => cx.st.micAwaited.value !== null,
     /** `microphone`: one that askMicrophone gave, null to listen only, or undefined: the join opens it. auto: a guest has one Talk, nothing is moved. */

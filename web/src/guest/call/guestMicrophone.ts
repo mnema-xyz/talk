@@ -38,7 +38,7 @@ export function guestMicrophone(voice: VoiceStore, engine: Engine, before: { mut
     const mine = ++request
     choice.value = 'prompting'
     // The browser may answer after the guest gave up asking or left: that microphone must not stay open.
-    const stream = await engine.askMicrophone().catch(() => null)
+    const stream = await engine.askMicrophone(() => mine === request).catch(() => null)
     if (mine !== request) {
       stop(stream)
       return state.value

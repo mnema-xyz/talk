@@ -2,9 +2,9 @@ import type { useVoiceStore } from '../../../stores/voice'
 import { lazyBrowserMediaCall } from '../../../lib/media/lazyCall'
 import { installMediaCallFactory } from '../../../lib/media/api'
 import { onPageLeave } from '../../lib/audioHealth'
-import { recoverContext, recoverFilter } from './audioSettings'
+import { closeMicrophone, recoverContext, recoverFilter } from './audioSettings'
 import { stopCamera } from './camera'
-import { onMediaUnprotected } from './mediaRoom'
+import { microphoneStaysOff, onMediaUnprotected } from './mediaRoom'
 import { teardownMicPipeline } from './micPipeline'
 import { stopMicTest } from './micTest'
 import { stopScreenShare } from './screen'
@@ -45,7 +45,11 @@ export function pageCall(voice: ReturnType<typeof useVoiceStore>, chat: CallChat
   onMediaUnprotected(() => {
     stopScreenShare(cx)
     stopCamera(cx)
+    // Also one that is still on its way.
+    closeMicrophone(cx)
     cleanupVoiceAudio(cx)
+    // The button says what the notice says (watchers.ts keeps it so). Who only has to load the page anew keeps their choice.
+    if (microphoneStaysOff()) voice.isMuted = true
   })
   installWatchers(cx, () => more?.(cx))
   return cx

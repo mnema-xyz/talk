@@ -18,6 +18,11 @@ export function mediaUnprotected() {
   return unprotectedAnnounced
 }
 
+/** True when the member was told that the microphone stays off in this call, and not to load the page anew. */
+export function microphoneStaysOff() {
+  return unprotectedAnnounced && !frameWorkerDidNotLoad()
+}
+
 /** A new call, or the end of one, starts the warnings over. */
 export function resetMediaAnnouncements() {
   unprotectedAnnounced = false
@@ -29,6 +34,10 @@ export function announceMediaUnprotected() {
   if (unprotectedAnnounced) return
   unprotectedAnnounced = true
   releaseUnprotected()
+  sayUnprotected()
+}
+
+export function sayUnprotected() {
   // A file that did not load is not a browser that cannot protect the Talk.
   const key = frameWorkerDidNotLoad() ? 'voice.frameWorkerMissing' : 'voice.mediaUnprotected'
   useToastStore().error(t(key))

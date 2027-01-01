@@ -66,9 +66,10 @@ that the microphone is awaited, and it goes onto the running call as soon as it 
 
 In WebKit (Safari, every browser on iOS, the desktop app on a Mac) a page that comes back into its Talk leaves the
 microphone alone until 1.5 seconds after the page before it in this tab went away (`HANDOVER_MS` in
-`web/src/talk/composables/webrtc/micHandover.ts`). The old page's capture is let go only some time after that page is
-gone, although it stops its tracks as it leaves, and on some Macs a microphone opened meanwhile gives nothing but silence
-for as long as it stays open. Only the microphone waits: the member is in the Talk at once, and who mutes themselves
+`web/src/talk/composables/webrtc/micHandover.ts`). In automated tests, which use the test microphone built into WebKit, a
+microphone opened sooner was sometimes silent for as long as it stayed open, although the old page stops its tracks as it
+leaves; opened after that time it never was. Why is not fully known, nor whether a real microphone does the same. Only
+the microphone waits: the member is in the Talk at once, and who mutes themselves
 meanwhile is muted when it comes. Nothing is said about this short wait. The moment comes from the note described below,
 so a page that is loaded again while it still waits counts from there, and other browsers and first joins never wait.
 
