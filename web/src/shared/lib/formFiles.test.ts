@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
+import { platform } from './platform'
 
 const sources = import.meta.glob<string>(['../../**/*.vue', '../../**/*.ts', '!../../**/*.test.ts', '!../../**/*.fixture.ts', '!../../**/*.d.ts', '!../../third_party/**'], {
   query: '?raw', import: 'default', eager: true
@@ -38,7 +39,7 @@ function formWith(file: File): FormData {
 
 const picked = () => new File(['picture'], 'Café menu.png', { type: 'image/png', lastModified: 1_700_000_000_000 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe.each([['without progress', {}], ['with progress', { onUploadProgress: vi.fn() }]])('a form sent %s', (_name, options) => {
   it('carries each picked file in a File of its own, unchanged in name, type, date and bytes', async () => {
@@ -64,6 +65,14 @@ describe.each([['without progress', {}], ['with progress', { onUploadProgress: v
     await api('/api/x', { method: 'POST', form, ...options })
     expect(taken[1]?.get('file')).not.toBe(taken[0]?.get('file'))
     expect(taken[1]?.get('file')).not.toBe(form.get('file'))
+  })
+
+  it('hands the picked file itself to the desktop app, which gets nothing for a wrapped one on macOS', async () => {
+    vi.spyOn(platform, 'isTrustedDesktop').mockReturnValue(true)
+    const taken = takeForms()
+    const file = picked()
+    await api('/api/x', { method: 'POST', form: formWith(file), ...options })
+    expect(taken[0]?.get('file')).toBe(file)
   })
 
   it('reads no file: a large one would fill the memory', async () => {

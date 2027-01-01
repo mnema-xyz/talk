@@ -1,3 +1,5 @@
+import { platform } from './platform'
+
 /** The forms that are on their way. */
 const sending = new Set<FormData>()
 
@@ -15,6 +17,8 @@ function wrapFiles(form: FormData): FormData {
  * is held until the answer: where a request is paused first (our browser tests), WebKit sends a collected file empty.
  */
 export async function sendForm<T>(form: FormData, send: (form: FormData) => Promise<T>): Promise<T> {
+  // The desktop app on macOS takes a file by its path and gets nothing for a wrapped one; Safari's fault is not on that way.
+  if (platform.isTrustedDesktop()) return send(form)
   const wrapped = wrapFiles(form)
   sending.add(wrapped)
   try {
