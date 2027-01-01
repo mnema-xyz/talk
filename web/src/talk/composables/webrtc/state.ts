@@ -1,4 +1,4 @@
-import { effectScope, ref } from 'vue'
+import { effectScope, ref, shallowRef } from 'vue'
 import type { useVoiceStore } from '../../../stores/voice'
 import type { useChatStore } from '../../../stores/chat'
 import type { FilterNode } from '../../lib/dfn/dfnNode'
@@ -36,8 +36,10 @@ export interface RtcState {
   meteringTrack: MediaStreamTrack | null
   /** With AI noise suppression the captured mic stream only feeds the model; localAudioStream is then the processed stream that is sent, gated and muted. */
   rawMicStream: MediaStream | null
-  /** The notice that the call still waits for its microphone (attachLateMicrophone), while it is up. */
-  micNotice: number | null
+  /** The call goes on and its microphone is still on its way (attachLateMicrophone): takes the notice about it down. */
+  micAwaited: ReturnType<typeof shallowRef<(() => void) | null>>
+  /** No microphone is opened before this moment (Date.now, micHandover.ts). */
+  micFrom: number
   suppressorNode: FilterNode | null
   micPipelineController: AbortController | null
   micTestController: AbortController | null
@@ -180,7 +182,7 @@ export function createRtcState(): RtcState {
     audioContext: null,
     analyser: null,
     meteringTrack: null,
-    rawMicStream: null, micNotice: null,
+    rawMicStream: null, micAwaited: shallowRef<(() => void) | null>(null), micFrom: 0,
     suppressorNode: null,
     micPipelineController: null,
     micTestController: null,

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakePC, GROUP, grantMic, installHarness, installRecordingCall, micRequests } from '../../talk/composables/useWebRTC.harness.fixture'
 import { deCall, enCall } from 'virtual:guest-call-locales'
 import { present } from '../../media-test.fixture'
+import { useVoiceStore } from '../../stores/voice'
+import { HANDOVER_MS } from '../../talk/composables/webrtc/micHandover'
 import { save as saveNote, STORAGE_KEY } from '../../talk/lib/voiceSession'
 import type { GuestMe } from '../../types/rest'
 import { setGuestLocale } from '../lib/guestI18n'
@@ -324,6 +326,75 @@ describe('a guest in a Talk', () => {
     expect(present(mic.getAudioTracks()[0]).stop).toHaveBeenCalled()
     expect(present(FakePC.instances[0]).senders.filter(sender => sender.track?.kind === 'audio')).toHaveLength(0)
     expect(talk.call.state).toMatchObject({ micState: 'listen_only', muted: true })
+  })
+
+  describe('whose page loaded again a moment ago in WebKit', () => {
+    // Every test is a page of its own, hours after the one before.
+    let today = Date.UTC(2026, 0, 1)
+    beforeEach(() => {
+      today += 3_600_000
+      vi.useFakeTimers()
+      vi.setSystemTime(today)
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
+    })
+
+    async function back(muted = false) {
+      saveNote(TALK, { user: ME.id, muted, deafened: false })
+      const talk = visit()
+      talk.call.detectEnvironment()
+      talk.live.joinTalk()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(socket().types()).toContain('voice_join')
+      return talk
+    }
+
+    it('is in the Talk at once, mutes and unmutes while the microphone is on its way, and is asked for it once', async () => {
+      const talk = await back()
+      expect(talk.call.state).toMatchObject({ micState: 'granted', muted: false })
+      talk.call.toggleMute()
+      expect(talk.call.state).toMatchObject({ micState: 'granted', muted: true })
+      await vi.advanceTimersByTimeAsync(HANDOVER_MS - 1)
+      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await grantMic()
+      await vi.advanceTimersByTimeAsync(100)
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+      expect(present(present(useVoiceStore().localAudioStream).getAudioTracks()[0]).enabled).toBe(false)
+      expect(talk.call.state).toMatchObject({ micState: 'granted', muted: true })
+    })
+
+    it('has no microphone on its way any more once they left the Talk', async () => {
+      const talk = await back()
+      talk.live.leaveTalk()
+      expect(talk.call.state.micState).toBe('listen_only')
+    })
+
+    it('listens only when the browser gives no microphone in the end', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValue(new DOMException('no', 'NotAllowedError'))
+      const talk = await back()
+      await vi.advanceTimersByTimeAsync(HANDOVER_MS)
+      expect(talk.call.state).toMatchObject({ micState: 'listen_only', muted: true })
+    })
+
+    it('opens nothing for a guest who chooses to listen only meanwhile', async () => {
+      const talk = await back()
+      talk.call.chooseListenOnly()
+      expect(talk.call.state).toMatchObject({ micState: 'listen_only', muted: true })
+      await vi.advanceTimersByTimeAsync(HANDOVER_MS)
+      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+    })
+
+    it('opens the microphone of a guest who came back without it, and asks for it at once, not too early either', async () => {
+      const talk = await back(true)
+      expect(talk.call.state).toMatchObject({ micState: 'listen_only', muted: true })
+      const asked = talk.call.requestMicrophone()
+      await vi.advanceTimersByTimeAsync(HANDOVER_MS - 1)
+      expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await grantMic()
+      expect(await asked).toBe('granted')
+    })
   })
 
   it('leaves the way back into the Talk for the page after a sign-up', () => {

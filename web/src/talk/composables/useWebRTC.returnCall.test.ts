@@ -6,7 +6,7 @@ import { pingAnswered, useSocketStore } from '../../stores/socket'
 import { useToastStore } from '../../stores/toast'
 import { channelFixture } from '../../test-fixtures.fixture'
 import { comesBack, fakeStream, grantMic, installHarness, joined, joinOf, setup } from './useWebRTC.harness.fixture'
-import { MIC_WAIT_MS } from './webrtc/session'
+import { MIC_WAIT_MS } from './webrtc/joinMicrophone'
 import { AS_IT_WAS_MS, TAKE_UP_MS } from './webrtc/returnCall'
 import type { useVoiceStore } from '../../stores/voice'
 import type { useWebRTC } from './useWebRTC'
@@ -168,6 +168,25 @@ describe('a call that comes back by itself', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(voice.isMuted).toBe(true)
     expect(of(sent, 'voice_join').some(event => (event.payload as { resume?: boolean }).resume)).toBe(true)
+  })
+})
+
+describe('a microphone that is still on its way', () => {
+  it('is muted after a few minutes, also when the one of the call before came meanwhile', async () => {
+    vi.useFakeTimers()
+    const { rtc, voice } = setup()
+    for (const talk of ['ch-1', 'ch-2']) {
+      const join = rtc.joinVoiceChannel(talk)
+      await vi.advanceTimersByTimeAsync(MIC_WAIT_MS)
+      await join
+    }
+    await grantMic()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(voice.localAudioStream).toBeNull()
+    heardAgo(5 * 60_000)
+    rtc.rejoinAfterReconnect()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(voice.isMuted).toBe(true)
   })
 })
 
