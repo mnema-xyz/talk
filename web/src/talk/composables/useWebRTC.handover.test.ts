@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { toRaw } from 'vue'
+import { ref, toRaw } from 'vue'
 import { present } from '../../media-test.fixture'
 import { t } from '../../i18n'
 import { frameWorkerSource, markFrameWorkerFailed, resetKeptFrameWorker } from '../../lib/media/frameWorkerKeep'
+import { usePermissionsStore } from '../../stores/permissions'
 import { useToastStore } from '../../stores/toast'
 import * as voiceSession from '../lib/voiceSession'
 import { FakePC, grantMic, installHarness, installRecordingCall, joinOf, micRequests, setup, SFU_OFFER } from './useWebRTC.harness.fixture'
@@ -277,6 +278,19 @@ describe('the choice of a member after a Talk that could not be protected', () =
     meanwhile(call.voice)
     expect(reloadNote().muted).toBe(true)
     await nextTalk(call)
+    expect(call.voice.isMuted).toBe(true)
+    expect(micOf(call.voice).enabled).toBe(false)
+  })
+
+  it('stays muted for a member who lost the right to speak there, also once it is given back', async () => {
+    const may = ref(true)
+    vi.spyOn(usePermissionsStore(), 'canIn').mockImplementation((_, permission) => permission !== 'speak' || may.value)
+    const call = await unprotected()
+    may.value = false
+    await pass(100)
+    await nextTalk(call)
+    may.value = true
+    await pass(100)
     expect(call.voice.isMuted).toBe(true)
     expect(micOf(call.voice).enabled).toBe(false)
   })

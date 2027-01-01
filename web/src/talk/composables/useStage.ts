@@ -44,6 +44,7 @@ export function useStage(channelId: () => string | null) {
   function muteWhenSilenced(connected: () => boolean) {
     watch(() => connected() && !canSpeak.value, silent => {
       if (silent && !voice.isMuted) voice.toggleMute()
+      if (silent) voice.mutedByCall = false // or a mute the call made would be undone, and they would be live without asking
     }, { immediate: true })
   }
 
