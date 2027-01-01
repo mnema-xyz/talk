@@ -305,6 +305,23 @@ describe('the choice of a member after a Talk that could not be protected', () =
   })
 })
 
+describe('the file that was told to be loaded anew arrives late', () => {
+  afterEach(resetKeptFrameWorker)
+
+  it('leaves the button the member\'s own, and says nothing about the browser', async () => {
+    installRecordingCall(false)
+    const { chat, voice } = await comesBack(0)
+    markFrameWorkerFailed(frameWorkerSource())
+    chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: SFU_OFFER } })
+    await pass(100)
+    resetKeptFrameWorker()
+    voice.toggleMute()
+    voice.toggleMute()
+    expect(voice.isMuted).toBe(false)
+    expect(useToastStore().toasts.map(toast => toast.text)).toEqual([t('voice.frameWorkerMissing')])
+  })
+})
+
 describe('a join that takes no microphone over', () => {
   it.each([['Chrome', CHROME], ['Firefox', FIREFOX]])('asks for it at once after a reload in %s', async (_, userAgent) => {
     await comesBack(0, userAgent)
