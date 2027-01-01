@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- diagnosis only, never merged: it measures over real time on purpose */
 import type { Browser, Page } from '@playwright/test'
 import { expectCallConnected, leaveAndClose } from './helpers'
 import { test } from './fixtures'

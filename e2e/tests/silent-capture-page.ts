@@ -17,7 +17,7 @@ export function watchMicrophone(options: Options) {
   const devices = navigator.mediaDevices
   if (!devices) return
   const KEY = 'probe_old_page'
-  let old: Watch['old'] = null
+  let old: Watch['old']
   try {
     old = JSON.parse(sessionStorage.getItem(KEY) ?? 'null')
     sessionStorage.removeItem(KEY)
