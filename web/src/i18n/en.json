@@ -1263,6 +1263,7 @@
     "close": "Close"
   },
   "chat": {
+    "cannotSendYet": "You can’t send yet.",
     "selectChannel": "Choose a channel",
     "welcome": "Welcome to #{channel}",
     "beginning": "This is the start of #{channel}.",

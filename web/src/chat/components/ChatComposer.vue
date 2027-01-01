@@ -37,6 +37,7 @@ import { useDraftModel } from '../composables/useDraftModel'
 import { useAutoGrow } from '../composables/useAutoGrow'
 import { useFieldFirst } from '../composables/useFieldFirst'
 import { useComposerFiles } from '../composables/useComposerFiles'
+import { useLateHold } from '../composables/useLateHold'
 import { useAttachmentTray } from '../composables/useAttachmentTray'
 import { useComposerAssist } from '../composables/useComposerAssist'
 import { useSlashCommands } from '../composables/useSlashCommands'
@@ -64,6 +65,8 @@ const chatStore = useChatStore()
 // Where everything of this composer goes: files, recordings, commands, polls, rounds. Null while there is no such place.
 const place = computed(() => (props.held ? null : chatStore.activeChannel))
 const busy = computed(() => props.sending || props.held)
+// Enter does nothing while the field waits: after a moment the line under it says so.
+const waitsLong = useLateHold(() => props.held)
 const features = useServerFeaturesStore()
 // The lifetime chosen for this conversation; the line under the composer says what it does and what it does not.
 const lifetimes = useLifetimeStore()
@@ -320,7 +323,7 @@ function handleKeyDown(e: KeyboardEvent) {
     <p v-if="lifetime" class="px-1 pt-1 text-xs text-mnema-tertiary" data-testid="lifetime-help">{{ $t('lifetime.help', { time: lifetimeLabel(lifetime) }) }}</p>
     <!-- Who is typing (keeps its height so the layout doesn't jump) -->
     <div class="min-h-5 px-1 pt-0.5 flex flex-wrap items-center justify-between gap-x-3 text-xs text-mnema-tertiary">
-      <span class="truncate" role="status" aria-live="polite" data-testid="typing-indicator">{{ typingText }}</span>
+      <span class="truncate" role="status" aria-live="polite" data-testid="typing-indicator">{{ waitsLong ? $t('chat.cannotSendYet') : typingText }}</span>
       <span
         v-if="limit"
         :class="['ml-auto min-w-0 wrap-break-word text-right tabular-nums', limit.tone === 'warn' ? 'text-mnema-danger' : 'text-mnema-muted']"

@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { setLocale } from '../../i18n'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
@@ -196,6 +197,22 @@ describe('text typed before the page is where its address leads', () => {
     chat.activeChannel = channelFixture({ id: 'dm1', name: '', type: 'text' })
     await nextTick()
     expect(itemsOf('dm1')).toHaveLength(0)
+  })
+
+  it('says after a second that nothing can be sent yet, and stops saying it once the conversation is there', async () => {
+    setLocale('en')
+    onTestFinished(() => { setLocale('de') })
+    const { chat, view } = openOn('/dm/anna')
+    const line = () => view.get('[data-testid="typing-indicator"]').text()
+    await vi.advanceTimersByTimeAsync(999)
+    expect(line()).toBe('')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(line()).toBe('You can’t send yet.')
+
+    chat.dms = [dm]
+    chat.activeChannel = channelFixture({ id: 'dm1', name: '', type: 'text' })
+    await nextTick()
+    expect(line()).toBe('')
   })
 
   it('does not open the own last message of the first channel for editing with arrow up', async () => {
