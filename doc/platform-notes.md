@@ -127,7 +127,8 @@ Apps works. Make every secret below on the Unraid terminal with
 5. **Autostart.** In the Docker tab, turn on autostart for all three in the
    order postgresql18, SeaweedFS-Mnema, Mnema Talk, with a wait of 10 seconds
    after the first two: Talk exits when the database is not up yet when it
-   starts.
+   starts. Set *Settings > Docker > Docker Stop Timeout* to 60: the media store
+   can need 20 to 25 seconds to stop, and Unraid kills it after 10 by default.
 
 **Backups.** Copying the PostgreSQL appdata folder while the database runs is
 no backup. Use
@@ -142,9 +143,9 @@ throwaway container and reports the result in Admin > Status through the
 Compose stack only.
 
 **Updates.** The templates install a released image and have no "Update now"
-button. The tag `4.0` follows every 4.0.x release through the Docker tab's
-update check; for a new minor release (4.1) edit the container once and change
-the tag in *Repository*. The app's admin page tells you when a new release is
+button. The tag `4.1` follows every 4.1.x release through the Docker tab's
+update check; for a new minor release (4.2) back up first, edit the container
+once and change the tag in *Repository*. The app's admin page tells you when a new release is
 out. Keep PostgreSQL on major version 18 when you update it.
 
 **Moving a Compose install to the templates.** Keep the Compose stack until

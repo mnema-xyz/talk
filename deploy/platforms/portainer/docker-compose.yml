@@ -20,7 +20,7 @@ x-logging: &default-logging
 
 services:
   app:
-    image: ${MNEMA_IMAGE:-ghcr.io/mnema-xyz/mnema-talk:4.0}
+    image: ${MNEMA_IMAGE:-ghcr.io/mnema-xyz/mnema-talk:4.1}
     restart: unless-stopped
     # A clean stop writes voice times and last-seen and lets transfers and jobs
     # end; its limits add up to about 50 s (internal/server). Docker's default of

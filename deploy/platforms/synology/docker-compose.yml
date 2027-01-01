@@ -18,7 +18,7 @@ x-logging: &default-logging
 
 services:
   app:
-    image: ${MNEMA_IMAGE:-ghcr.io/mnema-xyz/mnema-talk:4.0}
+    image: ${MNEMA_IMAGE:-ghcr.io/mnema-xyz/mnema-talk:4.1}
     container_name: mnema-talk
     restart: unless-stopped
     # A clean stop writes voice times and last-seen and lets transfers and jobs
