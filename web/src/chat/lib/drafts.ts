@@ -305,9 +305,14 @@ export function beginDraftSession(uid: string) {
   try {
     const existing = localStorage.getItem(DRAFT_SESSION_KEY)
     session = existing?.startsWith(uid + ':') ? existing : newToken(uid)
-    // Another account's token goes first: a full storage could keep it from being written over, and it would name them.
-    if (session !== existing) localStorage.removeItem(DRAFT_SESSION_KEY)
-    localStorage.setItem(DRAFT_SESSION_KEY, session)
+    try {
+      localStorage.setItem(DRAFT_SESSION_KEY, session)
+    } catch {
+      // A full storage: another account's token must not stay, it would name them. Only then, for a tab that sees
+      // the token gone takes it for a sign-out and says nothing about a recording that is lost (voiceCapture.ts).
+      if (session !== existing) localStorage.removeItem(DRAFT_SESSION_KEY)
+      localStorage.setItem(DRAFT_SESSION_KEY, session)
+    }
   } catch {
     session = newToken(uid)
   }

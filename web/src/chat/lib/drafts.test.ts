@@ -198,6 +198,24 @@ describe('drafts', () => {
       expect(other.hasDraft('u1', 'c:c1')).toBe(false)
     })
 
+    // A tab that sees the token gone takes it for a sign-out, and says nothing about a recording that is lost with it.
+    it('another account signing in over this one never looks like a sign-out to the other tabs', () => {
+      beginDraftSession('u1')
+      const real = window.localStorage
+      const steps: string[] = []
+      vi.stubGlobal('localStorage', {
+        get length() { return real.length },
+        key: (i: number) => real.key(i),
+        getItem: (k: string) => real.getItem(k),
+        setItem: (k: string, v: string) => { if (k === DRAFT_SESSION_KEY) steps.push('set'); real.setItem(k, v) },
+        removeItem: (k: string) => { if (k === DRAFT_SESSION_KEY) steps.push('removed'); real.removeItem(k) }
+      })
+      beginDraftSession('u2')
+      vi.unstubAllGlobals()
+      expect(steps).toEqual(['set'])
+      expect(localStorage.getItem(DRAFT_SESSION_KEY)).toMatch(/^u2:/)
+    })
+
     it('tabs of one session share their drafts', async () => {
       beginDraftSession('u1')
       const other = await openTab()
