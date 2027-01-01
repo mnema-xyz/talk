@@ -129,8 +129,9 @@ describe('text typed before the page is where its address leads', () => {
     vi.advanceTimersByTime(500)
   }
 
-  it('waits for the conversation, and is neither sent to the first channel nor kept there', async () => {
-    const { chat, send, view } = openOn('/dm/anna')
+  // A notification and an old link name a conversation by its id, like a channel.
+  it.each(['/dm/anna', '/c/dm1'])('waits for the conversation behind %s, and is neither sent to the first channel nor kept there', async path => {
+    const { chat, send, view } = openOn(path)
     await typeAndEnter(view, 'for Anna only')
     expect(send).not.toHaveBeenCalled()
     expect(getDraft('me', channelDraftKey('ch1'))).toBeNull()
