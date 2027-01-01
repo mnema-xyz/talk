@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0](https://github.com/mnema-xyz/talk/compare/v4.0.2...v4.1.0) (2027-01-01)
+
+
+### Features
+
+* voice messages, and "Who's in?" to gather people ([#1089](https://github.com/mnema-xyz/talk/issues/1089)) ([643960b](https://github.com/mnema-xyz/talk/commit/643960bdf72feff9411848c0f416458bf26a0402))
+
 ## [4.0.2](https://github.com/mnema-xyz/talk/compare/v4.0.1...v4.0.2) (2026-12-30)
 
 
