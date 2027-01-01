@@ -201,7 +201,7 @@ describe('text typed before the page is where its address leads', () => {
     expect(itemsOf('dm1')).toHaveLength(0)
   })
 
-  it('says after a second that nothing can be sent yet, and stops saying it once the conversation is there', async () => {
+  it('says after a second that the field is not ready yet, and stops saying it once the conversation is there', async () => {
     setLocale('en')
     onTestFinished(() => { setLocale('de') })
     const { chat, view } = openOn('/dm/anna')
@@ -209,7 +209,7 @@ describe('text typed before the page is where its address leads', () => {
     await vi.advanceTimersByTimeAsync(999)
     expect(line()).toBe('')
     await vi.advanceTimersByTimeAsync(1)
-    expect(line()).toBe('You can’t send yet.')
+    expect(line()).toBe('Not ready yet.')
 
     chat.dms = [dm]
     chat.activeChannel = channelFixture({ id: 'dm1', name: '', type: 'text' })

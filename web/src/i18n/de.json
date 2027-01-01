@@ -1264,7 +1264,7 @@
   },
   "chat": {
     "notTakenAlong": "Was du beim Öffnen der Seite getippt oder angehängt hast, wurde nicht gesendet.",
-    "cannotSendYet": "Senden geht noch nicht.",
+    "cannotSendYet": "Noch nicht bereit.",
     "selectChannel": "Kanal auswählen",
     "welcome": "Willkommen in #{channel}",
     "beginning": "Das ist der Anfang von #{channel}.",
