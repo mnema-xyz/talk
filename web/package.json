@@ -22,7 +22,7 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "@lucide/vue": "^1.93.0",
+    "@lucide/vue": "^1.96.0",
     "@noble/ciphers": "2.4.0",
     "@noble/curves": "2.4.0",
     "@noble/hashes": "2.4.0",
@@ -35,7 +35,7 @@
     "qrcode-generator": "2.0.4",
     "swagger-ui-dist": "^5.36.0",
     "ts-mls": "2.0.0",
-    "vue": "^3.5.47"
+    "vue": "^3.5.48"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
