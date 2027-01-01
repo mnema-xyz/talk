@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.2](https://github.com/mnema-xyz/talk/compare/v4.1.1...v4.1.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* nothing you write, add or record disappears without a word ([#1098](https://github.com/mnema-xyz/talk/issues/1098)) ([a571ce9](https://github.com/mnema-xyz/talk/commit/a571ce985e6068cc6ac6a3db506dd17b1c3ad86f))
+
 ## [4.1.1](https://github.com/mnema-xyz/talk/compare/v4.1.0...v4.1.1) (2027-01-01)
 
 
