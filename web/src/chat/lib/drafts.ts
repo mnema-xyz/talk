@@ -11,10 +11,11 @@ import { clearOtherAccountsOutbox } from '../../stores/chat/outboxStorage'
 // account's next sign-in (suspendDrafts). Every storage access tolerates blocked or full storage.
 //
 // Tabs agree on when a session ends: signing in stores a session token next to
-// the drafts, signing out removes it and tells the other tabs (BroadcastChannel,
-// with the storage event as fallback). A tab whose token is gone or replaced
-// stops writing and forgets its drafts, so a stale tab cannot bring a draft
-// back after sign-out.
+// the drafts; signing out leaves an empty mark there and tells the other tabs
+// (BroadcastChannel, with the storage event as fallback). A tab that sees the
+// mark, or a token that names another account, stops writing and forgets its
+// drafts, so a stale tab cannot bring a draft back after sign-out. A missing
+// token is a cleared or a full storage and ends nothing.
 
 /** Who a draft replies to: just enough to show the "Replying to" strip and send the id. */
 export interface DraftReply { id: string; display_name?: string | undefined; username?: string | undefined; is_guest?: boolean | undefined }
