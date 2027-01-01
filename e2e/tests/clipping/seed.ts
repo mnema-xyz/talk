@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { deflateSync } from 'node:zlib'
 import type { Browser, Page } from '@playwright/test'
 import { apiFetch, responseString, responseUserId } from '../helpers'
+import { uploadInPage } from '../pageUpload'
 
 // The world the clipping sweep looks at: one of each kind of content, every
 // text as long as the server allows where length is the risk. Seeded once per
@@ -92,15 +93,7 @@ export async function signInApi(page: Page, username = ADMIN_USER, password = AD
 
 /** Posts a message with one attachment: the upload itself creates the message. */
 async function upload(page: Page, channelId: string, content: string, name: string, type: string, bytes: Buffer): Promise<string> {
-  const body = [...bytes]
-  const result = await page.evaluate(async ({ channelId, content, name, type, body }) => {
-    const form = new FormData()
-    // The fields come before the file: the server reads the form as a stream.
-    form.append('content', content)
-    form.append('file', new Blob([new Uint8Array(body)], { type }), name)
-    const res = await fetch(`/api/channels/${channelId}/upload`, { method: 'POST', body: form, credentials: 'same-origin' })
-    return { status: res.status, text: await res.text() }
-  }, { channelId, content, name, type, body })
+  const result = await uploadInPage(page, `/api/channels/${channelId}/upload`, { fields: { content }, name, type, bytes })
   if (result.status !== 201) throw new Error(`upload answered ${result.status}: ${result.text.slice(0, 200)}`)
   const id: unknown = (JSON.parse(result.text) as Record<string, unknown>)['id']
   if (typeof id !== 'string') throw new Error('upload without id')

@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures'
 import type { Browser, Locator, Page } from '@playwright/test'
 import { apiFetch, awaitSettled, responseString } from './helpers'
+import { uploadInPage } from './pageUpload'
 import { signInApi } from './clipping/seed'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -56,7 +57,7 @@ test('the channel and the thread stay at their end while a message in them grows
 })
 
 // The server under test has no transcriber: it says it has one, and the answer to "Show text" is made here.
-const RECORDING = [...readFileSync(fileURLToPath(new URL('../../internal/voicefile/testdata/chromium.webm', import.meta.url)))]
+const RECORDING = readFileSync(fileURLToPath(new URL('../../internal/voicefile/testdata/chromium.webm', import.meta.url)))
 const SPOKEN = `Here is where it starts. ${'And then there is still more to say about the evening. '.repeat(20)}`
 
 /** A phone's page at the end of a channel whose newest message is a voice message; "Show text" answers at once with `words`. */
@@ -66,13 +67,10 @@ async function atAVoiceMessage(browser: Browser, words: string, height = 700, af
   await signInApi(page)
   const channel = responseString(await apiFetch(page, 'POST', '/api/admin/channels', { name: `long-text-${Date.now().toString(36)}`, type: 'text' }), 'id')
   for (let i = 0; i < 12; i++) await post(page, channel, `before ${i}`)
-  const status = await page.evaluate(async ({ channel, bytes }) => {
-    const form = new FormData()
-    form.append('peaks', btoa(String.fromCharCode(...new Uint8Array(64))))
-    form.append('file', new Blob([new Uint8Array(bytes)], { type: 'audio/webm' }), 'voice.webm')
-    return (await fetch(`/api/channels/${channel}/voice-messages`, { method: 'POST', body: form })).status
-  }, { channel, bytes: RECORDING })
-  expect(status).toBe(201)
+  const sent = await uploadInPage(page, `/api/channels/${channel}/voice-messages`, {
+    fields: { peaks: Buffer.alloc(64).toString('base64') }, name: 'voice.webm', type: 'audio/webm', bytes: RECORDING
+  })
+  expect(sent.status, sent.text).toBe(201)
   await page.route('**/api/health', async route => {
     const response = await route.fetch()
     const health = await response.json() as { features: string[] }

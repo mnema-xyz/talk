@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures'
 import type { Page } from '@playwright/test'
 import { apiFetch, responseString, suiteMember } from './helpers'
+import { uploadInPage } from './pageUpload'
 
 const ADMIN_USER = process.env.E2E_ADMIN_USER || 'cool_guy'
 const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? ''
@@ -56,17 +57,15 @@ test('the Owner lowers the upload limit and a member\'s large file is refused wi
     await expect(b.getByText('Datei ist zu groß (max. 1 MB).').first()).toBeVisible()
 
     // The server enforces it too, whatever the client does.
-    const direct = await b.evaluate(async (channelName: string) => {
+    const id = await b.evaluate(async (channelName: string) => {
       const channels = await (await fetch('/api/channels')).json() as { channels?: { id: string; name: string }[] } | { id: string; name: string }[]
       const flat = Array.isArray(channels) ? channels : (channels.channels ?? [])
-      const id = flat.find(c => c.name === channelName)?.id
-      const form = new FormData()
-      form.append('file', new Blob([new Uint8Array(3 * 1024 * 1024)], { type: 'image/png' }), 'big.png')
-      // The server may close the connection once it has refused, before the whole body is sent;
-      // Chromium and WebKit still read the refusal, Firefox reports a network error instead (0).
-      return fetch(`/api/channels/${id}/upload`, { method: 'POST', body: form }).then(res => res.status, () => 0)
+      return flat.find(c => c.name === channelName)?.id
     }, CHANNEL)
-    expect([0, 400, 413]).toContain(direct)
+    const direct = await uploadInPage(b, `/api/channels/${id}/upload`, { name: 'big.png', type: 'image/png', bytes: Buffer.alloc(3 * 1024 * 1024) })
+    // The server may close the connection once it has refused, before the whole body is sent;
+    // Chromium and WebKit still read the refusal, Firefox reports a network error instead (0).
+    expect([0, 400, 413]).toContain(direct.status)
   } finally {
     // Back to the server maximum for the other specs.
     await apiFetch(a, 'PUT', '/api/admin/upload-limit', { max_upload_mb: null })

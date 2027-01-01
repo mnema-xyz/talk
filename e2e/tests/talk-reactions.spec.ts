@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { apiFetch, awaitApiBudget, responseString, suiteMember, expectTalkLive, leaveTalks, leaveAndClose, readyEmojiPicker } from './helpers'
+import { uploadInPage } from './pageUpload'
 import { test, expect } from './fixtures'
 
 // A failed attempt must not leave its members in the Talk: the retry signs in as the same members and its join would meet the "take over the Talk here?" dialog.
@@ -30,18 +31,15 @@ async function signIn(page: Page, username: string, password: string) {
 
 // A 32x32 PNG drawn in the page, uploaded as a custom emoji of the community.
 async function uploadEmoji(page: Page, name: string): Promise<number> {
-  return page.evaluate(async name => {
+  const bytes = await page.evaluate(async () => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 32
     const ctx = canvas.getContext('2d')
     if (ctx) { ctx.fillStyle = '#e91e63'; ctx.fillRect(0, 0, 32, 32) }
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
-    if (!blob) return 0
-    const form = new FormData()
-    form.append('name', name)
-    form.append('file', blob, `${name}.png`)
-    return (await fetch('/api/admin/emoji', { method: 'POST', body: form, credentials: 'same-origin' })).status
-  }, name)
+    return blob ? [...new Uint8Array(await blob.arrayBuffer())] : []
+  })
+  return (await uploadInPage(page, '/api/admin/emoji', { fields: { name }, name: `${name}.png`, type: 'image/png', bytes: Uint8Array.from(bytes) })).status
 }
 
 test('every quick reaction and the picker reach the other member of a Talk', async ({ browser }) => {

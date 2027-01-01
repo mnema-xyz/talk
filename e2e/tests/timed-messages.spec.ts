@@ -2,6 +2,7 @@ import { deflateSync } from 'node:zlib'
 import type { Browser, Locator, Page } from '@playwright/test'
 import { test, expect, addToAnswer } from './fixtures'
 import { apiFetch, bounds, responseString, awaitSettled } from './helpers'
+import { uploadInPage } from './pageUpload'
 
 // Timed messages on every screen (doc/timed-messages.md): with a lifetime
 // chosen, the fields of the channel and of the thread stay wide enough to
@@ -51,7 +52,7 @@ async function signedIn(browser: Browser, locale: string, viewport: { width: num
 }
 
 // A solid PNG of the given size, drawn here so the test needs no files.
-function png(width: number, height: number): number[] {
+function png(width: number, height: number): Buffer {
   const table = Array.from({ length: 256 }, (_, n) => {
     let c = n
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
@@ -77,18 +78,13 @@ function png(width: number, height: number): number[] {
   header.writeUInt32BE(height, 4)
   header[8] = 8
   header[9] = 2
-  return [...Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])]
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
 }
 
 async function uploadPicture(page: Page, name: string, width: number, height: number): Promise<{ message: string; media: string }> {
-  const result = await page.evaluate(async ({ id, bytes, name }) => {
-    const form = new FormData()
-    form.append('file', new Blob([new Uint8Array(bytes)], { type: 'image/png' }), name)
-    const res = await fetch(`/api/channels/${id}/upload`, { method: 'POST', body: form, credentials: 'same-origin' })
-    return { status: res.status, body: await res.text() }
-  }, { id: channelId, bytes: png(width, height), name })
-  expect(result.status, result.body.slice(0, 300)).toBe(201)
-  const msg = JSON.parse(result.body) as { id: string; attachments: { id: string }[] }
+  const result = await uploadInPage(page, `/api/channels/${channelId}/upload`, { name, type: 'image/png', bytes: png(width, height) })
+  expect(result.status, result.text.slice(0, 300)).toBe(201)
+  const msg = JSON.parse(result.text) as { id: string; attachments: { id: string }[] }
   return { message: msg.id, media: msg.attachments[0]?.id ?? '' }
 }
 

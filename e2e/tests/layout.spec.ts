@@ -2,6 +2,7 @@ import { deflateSync } from 'node:zlib'
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { apiFetch, bounds, responseString } from './helpers'
+import { uploadInPage } from './pageUpload'
 
 // Layout guards for the desktop: the channel title, the admin console shell and
 // the message list when an image arrives late. The phone counterparts live in
@@ -127,16 +128,11 @@ test('a channel with an image opens at the newest message even when the image lo
   await signIn(page)
   const id = await makeChannel(page, IMAGE_CHANNEL)
   for (let i = 1; i <= 4; i++) expect((await apiFetch(page, 'POST', `/api/channels/${id}/messages`, { content: `Text ${i}` })).status).toBe(201)
-  const png = [...gradientPng(900, 600)]
-  const uploaded = await page.evaluate(async ({ id, png }) => {
-    const form = new FormData()
-    form.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'bild.png')
-    const res = await fetch(`/api/channels/${id}/upload`, { method: 'POST', body: form, credentials: 'same-origin' })
-    return { status: res.status, body: (await res.text()).slice(0, 500) }
-  }, { id, png })
+  const uploaded = await uploadInPage(page, `/api/channels/${id}/upload`, { name: 'bild.png', type: 'image/png', bytes: gradientPng(900, 600) })
+  const answer = uploaded.text.slice(0, 500)
   // A refused upload says why in the report instead of only "400 != 201".
-  await test.info().attach('upload-response', { body: `${uploaded.status} ${uploaded.body}`, contentType: 'text/plain' })
-  expect(uploaded.status, `upload answered: ${uploaded.body}`).toBe(201)
+  await test.info().attach('upload-response', { body: `${uploaded.status} ${answer}`, contentType: 'text/plain' })
+  expect(uploaded.status, `upload answered: ${answer}`).toBe(201)
   expect((await apiFetch(page, 'POST', `/api/channels/${id}/messages`, { content: 'Das Letzte' })).status).toBe(201)
 
   // The picture arrives a second after the list was first laid out.
