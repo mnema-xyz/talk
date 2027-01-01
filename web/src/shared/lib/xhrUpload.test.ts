@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
+import { platform } from './platform'
 import { xhrUpload } from './xhrUpload'
 
 /** An XHR that lets the test play the server. */
@@ -25,7 +26,10 @@ class FakeXhr {
   reply(status: number, body: unknown) { this.status = status; this.responseText = body === null ? '' : JSON.stringify(body); this.onload?.() }
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe('xhrUpload', () => {
   it('reports progress and resolves with the status and JSON body', async () => {
@@ -79,6 +83,17 @@ describe('xhrUpload', () => {
     await expect(call).rejects.toMatchObject({ status: 413, code: 'PAYLOAD_TOO_LARGE' })
     expect(progress).toHaveBeenCalledWith(1, 2)
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('leaves a form with a progress callback to fetch in the desktop app, where a form sent by XHR arrives empty', async () => {
+    vi.spyOn(platform, 'isTrustedDesktop').mockReturnValue(true)
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ id: 'a' }), { status: 201 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    vi.stubGlobal('XMLHttpRequest', undefined)
+    const form = new FormData()
+    const { signal } = new AbortController()
+    await expect(api('/api/channels/c/attachments', { method: 'POST', form, signal, onUploadProgress: vi.fn() })).resolves.toEqual({ id: 'a' })
+    expect(fetchSpy).toHaveBeenCalledExactlyOnceWith('/api/channels/c/attachments', expect.objectContaining({ method: 'POST', body: form, signal }))
   })
 
   it('uses fetch for a form without a progress callback', async () => {

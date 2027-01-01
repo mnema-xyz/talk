@@ -1,6 +1,7 @@
 import type { Message } from '../../types/domain'
 import { decodeMessage } from '../../types/domain'
 import { api, isApiError } from '../../shared/lib/api'
+import { platform } from '../../shared/lib/platform'
 import { draftSessionAlive } from '../../chat/lib/drafts'
 import { useAuthStore } from '../auth'
 import { useServerFeaturesStore } from '../serverFeatures'
@@ -10,6 +11,8 @@ import { echoedMessage } from './outbox'
 
 /** An upload, or the server's answer to it, may stand still for this long before the try counts as failed. */
 export const VOICE_STALL_MS = 30_000
+/** The desktop app hears nothing between the press and the answer, so there the limit is for the whole upload. */
+export const VOICE_DESKTOP_MS = 120_000
 
 export interface VoiceSend {
   channelId: string
@@ -48,10 +51,11 @@ async function post(send: VoiceSend, replyToId: string | null, stillTheirs: () =
   // Asked before every try: a second one goes out long after the press.
   if (!stillTheirs()) throw new Error('the session of the sender has ended')
   const abort = new AbortController()
+  const limit = platform.isTrustedDesktop() ? VOICE_DESKTOP_MS : VOICE_STALL_MS
   let timer: ReturnType<typeof setTimeout> | undefined
   const alive = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => abort.abort(), VOICE_STALL_MS)
+    timer = setTimeout(() => abort.abort(), limit)
   }
   alive()
   try {

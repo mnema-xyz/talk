@@ -5,6 +5,7 @@ import { noteServerTime } from './serverTime'
 import { t } from '../../i18n'
 import { formatDetailMessage } from './errorDetails'
 import { sendForm } from './formFiles'
+import { platform } from './platform'
 import { xhrUpload } from './xhrUpload'
 import { isRecord, type Decoder } from '../../types/validation'
 import './compat/olderServers'
@@ -283,7 +284,8 @@ export function createApiClient(transport: ApiTransport): ApiClient {
 }
 
 const browserTransport: ApiTransport = async (path, { method, json, form, signal, keepalive, onUploadProgress }) => {
-  if (form && json === undefined && onUploadProgress) return sendForm(form, sent => xhrUpload(path, method, sent, onUploadProgress, signal))
+  // The desktop app gets the files of a form only from fetch, where its page script reads them first; by XHR they arrive empty.
+  if (form && json === undefined && onUploadProgress && !platform.isTrustedDesktop()) return sendForm(form, sent => xhrUpload(path, method, sent, onUploadProgress, signal))
   const headers: Record<string, string> = {}
   const init: RequestInit = { method, credentials: 'same-origin', headers }
   if (signal !== undefined) init.signal = signal

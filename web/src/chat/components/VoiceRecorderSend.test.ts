@@ -1,11 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { setLocale } from '../../i18n'
+import { platform } from '../../shared/lib/platform'
 import type { XhrReply } from '../../shared/lib/xhrUpload'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
-import { VOICE_STALL_MS } from '../../stores/chat/voiceMessage'
+import { VOICE_DESKTOP_MS, VOICE_STALL_MS } from '../../stores/chat/voiceMessage'
 import { useLifetimeStore } from '../../stores/lifetime'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
 import { useToastStore } from '../../stores/toast'
@@ -188,6 +189,22 @@ describe('a voice message that was refused', () => {
     await vi.advanceTimersByTimeAsync(VOICE_STALL_MS)
     expect(w.get('[data-voice-line]').text()).toBe('Not sent yet.')
     expect(toasts()).toHaveLength(1)
+  })
+
+  it('has more time in the desktop app, where nothing is heard of an upload until the answer', async () => {
+    const desktop = vi.spyOn(platform, 'isTrustedDesktop').mockReturnValue(true)
+    onTestFinished(() => desktop.mockRestore())
+    const line = vi.fn<typeof fetch>((_, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+    }))
+    vi.stubGlobal('fetch', line)
+    const w = await recorded(mountComposer())
+    await send(w)
+    expect(line).toHaveBeenCalledWith(expect.stringContaining('/voice-messages?nonce='), expect.objectContaining({ body: expect.any(FormData) }))
+    await vi.advanceTimersByTimeAsync(VOICE_DESKTOP_MS - 1000)
+    expect(w.get('[data-voice-line]').text()).toBe('Sending…')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(w.get('[data-voice-line]').text()).toBe('Not sent yet.')
   })
 
   it.each<[string, () => XhrReply]>([
