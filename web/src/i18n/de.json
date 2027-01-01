@@ -1264,7 +1264,7 @@
   },
   "chat": {
     "notTakenAlong": "Was du beim Öffnen der Seite getippt oder angehängt hast, wurde nicht gesendet.",
-    "signedOutHere": "Nicht gesendet: Du bist hier nicht mehr angemeldet.",
+    "signedOutHere": "Nicht gesendet: Du bist hier nicht mehr angemeldet. Lade die Seite neu.",
     "cannotSendYet": "Noch nicht bereit.",
     "selectChannel": "Kanal auswählen",
     "welcome": "Willkommen in #{channel}",

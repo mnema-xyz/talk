@@ -1264,7 +1264,7 @@
   },
   "chat": {
     "notTakenAlong": "What you typed or added while the page was opening was not sent.",
-    "signedOutHere": "Not sent: you’re no longer signed in here.",
+    "signedOutHere": "Not sent: you’re no longer signed in here. Reload the page.",
     "cannotSendYet": "Not ready yet.",
     "selectChannel": "Choose a channel",
     "welcome": "Welcome to #{channel}",

@@ -285,7 +285,7 @@ describe('text typed before the page is where its address leads', () => {
     await typeAndEnter(view, 'still mine')
     expect(send).not.toHaveBeenCalled()
     expect(box(view).element.value).toBe('still mine')
-    expect(useToastStore().toasts.map(toast => toast.text)).toContain('Not sent: you’re no longer signed in here.')
+    expect(useToastStore().toasts.map(toast => toast.text)).toContain('Not sent: you’re no longer signed in here. Reload the page.')
   })
 
   // What can happen to the stored sign-in of a member who is the same one all along.

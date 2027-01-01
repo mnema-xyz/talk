@@ -32,7 +32,7 @@ describe('a tab whose sign-in another account replaced', () => {
     ['DELETE', '/api/users/me/avatar'],
     ['PUT', '/api/auth/password']
   ])('writes nothing: %s %s', async (method, path) => {
-    await expect(api(path, { method })).rejects.toThrow('Not sent: you’re no longer signed in here.')
+    await expect(api(path, { method })).rejects.toThrow('Not sent: you’re no longer signed in here. Reload the page.')
     expect(sent).not.toHaveBeenCalled()
   })
 
