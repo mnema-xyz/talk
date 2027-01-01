@@ -4,6 +4,8 @@ import { useAuthStore } from './auth'
 import { api } from '../shared/lib/api'
 import { clearAllDrafts, DRAFT_SESSION_KEY } from '../chat/lib/drafts'
 import { setLocale } from '../i18n'
+import { useAttachmentTray } from '../chat/composables/useAttachmentTray'
+import { clearAllTrays, itemsOf } from '../chat/composables/attachmentTrayState'
 import { userFixture } from '../test-fixtures.fixture'
 
 const sent = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }))
@@ -46,6 +48,21 @@ describe('a tab whose sign-in another account replaced', () => {
     await api(path, { method })
     expect(sent).toHaveBeenCalledTimes(1)
   })
+})
+
+it('uploads nothing when a replaced tab tries a failed file again, and says why on its card', async () => {
+  // Uploads with a progress bar go through XMLHttpRequest, not fetch.
+  const upload = vi.fn()
+  vi.stubGlobal('XMLHttpRequest', upload)
+  localStorage.setItem(DRAFT_SESSION_KEY, 'bert:1')
+  const tray = useAttachmentTray(() => ({ slot: 'c1', channelId: 'c1' }))
+  tray.add([new File(['x'], 'mine.txt', { type: 'text/plain' })])
+  await vi.waitFor(() => expect(itemsOf('c1')[0]?.status).toBe('error'))
+  tray.retry(itemsOf('c1')[0]!.key)
+  await vi.waitFor(() => expect(itemsOf('c1')[0]?.status).toBe('error'))
+  expect(itemsOf('c1')[0]?.error).toBe('Not sent: you’re no longer signed in here. Reload the page.')
+  expect(upload).not.toHaveBeenCalled()
+  clearAllTrays()
 })
 
 it.each([['its own account', 'anna:2'], ['nobody', '']])('writes as before while the stored sign-in names %s', async (_, token) => {
