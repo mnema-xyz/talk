@@ -80,6 +80,51 @@ describe('switching the microphone in a call', () => {
     expect(toastTexts()).toContain(t('voice.micBusy'))
   })
 
+  it('takes the next change while the browser question for the one before it stays unanswered', async () => {
+    const { rtc, voice } = await joined()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let answer!: (stream: MediaStream) => void
+    let refuse!: (error: Error) => void
+    const unanswered = fakeStream()
+    const chosen = fakeStream()
+    vi.mocked(navigator.mediaDevices.getUserMedia)
+      .mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+      .mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject }))
+      .mockResolvedValueOnce(chosen)
+    const first = rtc.applyAudioSettings()
+    await vi.waitFor(() => expect(answer).toBeDefined())
+    const second = rtc.applyAudioSettings()
+    await vi.waitFor(() => expect(refuse).toBeDefined())
+    const old = voice.localAudioStream
+    await rtc.applyAudioSettings()
+    await Promise.all([first, second])
+    expect(voice.localAudioStream).not.toBe(old)
+    const inUse = voice.localAudioStream
+
+    // The old questions are answered after all: nothing of them is used or reported.
+    answer(unanswered)
+    refuse(new DOMException('no', 'NotAllowedError'))
+    await vi.waitFor(() => expect(present(unanswered.getTracks()[0]).stop).toHaveBeenCalled())
+    expect(voice.localAudioStream).toBe(inUse)
+    expect(toastTexts()).not.toContain(t('voice.micDenied'))
+  })
+
+  it('lets go of the microphone of a change that is overtaken while the model downloads', async () => {
+    const { rtc, voice } = await joined()
+    const early = fakeStream()
+    let loaded!: () => void
+    vi.spyOn(noiseSuppressor, 'preloadNoiseSuppressor').mockImplementationOnce(() => new Promise<void>(resolve => { loaded = resolve }))
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce(early).mockResolvedValueOnce(fakeStream())
+    voice.noiseMode = 'ai'
+    const first = rtc.applyAudioSettings()
+    await vi.waitFor(() => expect(loaded).toBeDefined())
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await rtc.applyAudioSettings()
+    await first
+    loaded()
+    await vi.waitFor(() => expect(present(early.getTracks()[0]).stop).toHaveBeenCalled())
+  })
+
   it('drops the dead microphone and says so when the new pipeline cannot be built', async () => {
     Reflect.set(window, '__MNEMA_GAMING_BRIDGE__', 'owned-test')
     vi.stubGlobal('location', { protocol: 'https:' })

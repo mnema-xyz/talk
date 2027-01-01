@@ -191,7 +191,7 @@ describe('screen share with audio', () => {
 
     const first = rtc.applyAudioSettings()
     const second = rtc.applyAudioSettings()
-    await grantMic()
+    // The first change is overtaken before it asks: one capture, for the newest settings.
     const lastMic = await grantMic()
     await Promise.all([first, second])
 
