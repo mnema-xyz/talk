@@ -189,7 +189,7 @@ jobs:
             echo "override_note=$(cat "$work/override-note.txt")" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         if: steps.tip.outputs.current == 'true'
         with:
@@ -302,7 +302,7 @@ jobs:
           exit 1
 
       # ... and publish it (tag + GitHub Release) in the same run.
-      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: publish
         if: steps.merge.outputs.merged == 'true'
         with:
@@ -586,7 +586,7 @@ jobs:
           [ "${#text}" -le 100 ] || { echo "::error::the Docker Hub short description is longer than 100 characters"; exit 1; }
           echo "text=$text" >> "$GITHUB_OUTPUT"
 
-      - uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+      - uses: peter-evans/dockerhub-description@19aa72802ae6730a0c3106ae5a7927a91d2177d4 # v5.0.1
         if: steps.cfg.outputs.enabled == 'true' && matrix.namespace == 'mnemaxyz'
         with:
           username: ${{ secrets.DOCKERHUB_MNEMAXYZ_USERNAME }}
