@@ -227,6 +227,70 @@ describe('a Talk that turns out to be unprotected while the microphone is on its
   })
 })
 
+describe('the choice of a member after a Talk that could not be protected', () => {
+  // The page is in Talk "talk", which turns out to be unprotected; `before` is what they did there earlier.
+  async function unprotected(before?: (voice: ReturnType<typeof setup>['voice']) => void) {
+    installRecordingCall(false)
+    const call = await comesBack(0)
+    before?.(call.voice)
+    call.chat.handleWSEvent({ type: 'webrtc_offer', payload: { type: 'offer', sdp: SFU_OFFER } })
+    await pass(100)
+    return call
+  }
+  // The next Talk sends no offer here, so nothing finds it unprotected.
+  async function nextTalk({ rtc }: Awaited<ReturnType<typeof unprotected>>) {
+    void rtc.joinVoiceChannel('other')
+    await pass(HANDOVER_MS)
+    await grantMic()
+    await pass(100)
+  }
+  const reloadNote = () => {
+    window.dispatchEvent(new Event('pagehide'))
+    return JSON.parse(present(sessionStorage.getItem(voiceSession.STORAGE_KEY))) as { muted: boolean }
+  }
+  afterEach(resetKeptFrameWorker)
+
+  it('is unmuted again in the next Talk, with an open microphone', async () => {
+    const call = await unprotected()
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled()
+    await nextTalk(call)
+    expect(call.voice.isMuted).toBe(false)
+    expect(micOf(call.voice).enabled).toBe(true)
+  })
+
+  it('is unmuted again once they have left', async () => {
+    const { rtc, voice } = await unprotected()
+    rtc.leaveVoiceChannel()
+    expect(voice.isMuted).toBe(false)
+  })
+
+  it('goes into the note for a reload as it was before', async () => {
+    await unprotected()
+    expect(reloadNote().muted).toBe(false)
+  })
+
+  it.each([
+    ['muted themselves before', (voice: ReturnType<typeof setup>['voice']) => voice.toggleMute(), () => {}],
+    ['deafened themselves while the button was off', () => {}, (voice: ReturnType<typeof setup>['voice']) => { voice.toggleDeafen(); voice.toggleDeafen() }]
+  ])('stays muted for a member who %s', async (_, before, meanwhile) => {
+    const call = await unprotected(before)
+    meanwhile(call.voice)
+    expect(reloadNote().muted).toBe(true)
+    await nextTalk(call)
+    expect(call.voice.isMuted).toBe(true)
+    expect(micOf(call.voice).enabled).toBe(false)
+  })
+
+  it('has a working push-to-talk key in the next Talk', async () => {
+    const call = await unprotected(voice => { voice.inputMode = 'ptt'; voice.pttKey = 'KeyV' })
+    await nextTalk(call)
+    expect(micOf(call.voice).enabled).toBe(false)
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' }))
+    await pass(100)
+    expect(micOf(call.voice).enabled).toBe(true)
+  })
+})
+
 describe('a join that takes no microphone over', () => {
   it.each([['Chrome', CHROME], ['Firefox', FIREFOX]])('asks for it at once after a reload in %s', async (_, userAgent) => {
     await comesBack(0, userAgent)

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { onScopeDispose } from 'vue'
 import { onVideoSeenChange, onVisibilityChange } from '../shared/lib/pageVisibility'
 import { createVoiceState, type VoiceState } from './voice/state'
-import { toggleScreenAudioMute, setScreenQuality, resetScreenQuality, openScreenShareModal, closeScreenShareModal, recordPing, setNoiseMode, toggleNoiseCancelling, toggleMute, toggleDeafen } from './voice/controls'
+import { toggleScreenAudioMute, setScreenQuality, resetScreenQuality, openScreenShareModal, closeScreenShareModal, recordPing, setNoiseMode, toggleNoiseCancelling, toggleMute, toggleDeafen, restoreMute } from './voice/controls'
 import { setSubscriptionSink, isCameraHidden, isCameraOffscreen, setCameraHidden, toggleCameraHidden, setAllCamerasOff, setHideNoVideo, toggleHideNoVideo, resendSubscriptions, setVideoPaused, cameraStreamOf, canFocusCamera, focusCamera, unfocusCamera, toggleCameraFocus, setUserVideoStream, removeUserVideoStream } from './voice/cameras'
 import { setVisibleCameras, resetCameraVisibility, handleCamerasCapped, isCameraCapped, installCameraVisibility } from './voice/cameraVisibility'
 import { watchScreen, unwatchScreen, focusScreen, focusOwnScreen, setRemoteScreen, removeRemoteScreen, handleMediaState, handleScreenViewers, handleScreenLayers, setScreenFit, handleScreenQuality, handleLayersWanted, setScreenChoice, viewersOf, forgetAnnouncedMedia, dropRemoteStreams, resetRemoteMedia, settleWatches } from './voice/screens'
@@ -23,6 +23,7 @@ function exposedState(cs: VoiceState, stage: ReturnType<typeof installStage>) {
   return {
     currentChannelId: cs.currentChannelId,
     isMuted: cs.isMuted,
+    mutedByCall: cs.mutedByCall,
     isDeafened: cs.isDeafened,
     isScreenSharing: cs.isScreenSharing,
     isScreenAudioMuted: cs.isScreenAudioMuted,
@@ -151,6 +152,7 @@ function exposedActions(cs: VoiceState) {
     handleUnreadable: bind(handleUnreadable),
     toggleMute: bind(toggleMute),
     toggleDeafen: bind(toggleDeafen),
+    restoreMute: bind(restoreMute),
     setChannel: bind(setChannel),
     disconnect: bind(disconnect)
   }

@@ -9,6 +9,7 @@ import type { VoiceState } from './state'
 import { removeUserVideoStream } from './cameras'
 import { resetCameraFit } from './cameraFit'
 import { awaitSharers, handleMediaState } from './screens'
+import { restoreMute } from './controls'
 
 export function setVoiceSnapshot(cs: VoiceState, snapshot: VoiceSnapshot | null) {
   const rooms = snapshot || {}
@@ -245,5 +246,6 @@ export function disconnect(cs: VoiceState) {
   cs.talkReactions.value = []
   cs.subscriptionSink = null
   cs.activeView.value = 'chat'
+  restoreMute(cs)
 }
 

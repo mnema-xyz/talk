@@ -101,9 +101,10 @@ async function tryJoin(cx: Cx, channelId: string, opts: JoinOptions, handed: Han
   cancelPendingLobby(cx)
   const refusal = sealingRefusal()
   if (refusal && (await refusal || ended())) return
-  const { st } = cx
+  const { voice, st } = cx
   st.joinSent = false
   resetMediaAnnouncements()
+  voice.restoreMute() // an unprotected Talk before this one muted them, not they themselves
   stopMicTest(cx)
   cleanupVoiceAudio(cx)
   registerSignalingHandlers(cx)
@@ -128,7 +129,7 @@ async function runJoin(cx: Cx, channelId: string, { takeover, handed, micClosed 
   const { voice, st } = cx
   voice.setChannel(channelId)
   mediaCall().start(channelId, useAuthStore().user?.id ?? '')
-  expectHandover(st, voiceSession.track(channelId, () => ({ user: myUserId(), muted: voice.isMuted, deafened: voice.isDeafened })))
+  expectHandover(st, voiceSession.track(channelId, () => ({ user: myUserId(), muted: voice.isMuted && !voice.mutedByCall, deafened: voice.isDeafened })))
   await loadIceServersWithin()
   if (superseded()) return
 
