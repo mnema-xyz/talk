@@ -57,3 +57,26 @@ func (h *Hub) setMuteState(c *Client, st MuteState) {
 		c.emitApplicationEvent(wire.VoiceSpeaking{ChannelID: *cur, UserID: c.User.ID, Active: false}, false, cur, uuid.Nil)
 	}
 }
+
+// endSpeaking takes c's speaking ring in chID down when c loses its place there
+// while the member stays listed: no leave tells the room. The ring stays when
+// another connection of theirs there is speaking.
+func (h *Hub) endSpeaking(c *Client, chID uuid.UUID) {
+	if !c.speakingChanged(false, time.Now()) || h.speakingIn(c.User.ID, chID) {
+		return
+	}
+	c.emitApplicationEvent(wire.VoiceSpeaking{ChannelID: chID, UserID: c.User.ID, Active: false}, false, &chID, uuid.Nil)
+}
+
+// speakingIn reports whether a connection of userID in chID is speaking.
+func (h *Hub) speakingIn(userID, chID uuid.UUID) bool {
+	for _, c := range h.clientsOf(userID) {
+		c.mu.Lock()
+		speaks := c.speaking && c.voiceCh != nil && *c.voiceCh == chID
+		c.mu.Unlock()
+		if speaks {
+			return true
+		}
+	}
+	return false
+}

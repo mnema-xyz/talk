@@ -27,6 +27,13 @@ export function toggleMute(cs: VoiceState) {
   applyMicTracks(cs)
 }
 
+/** Gives back the choice the member had before the call muted them. */
+export function restoreMute(cs: VoiceState) {
+  if (!cs.mutedByCall.value) return
+  cs.mutedByCall.value = false
+  cs.isMuted.value = false
+}
+
 function applyMicTracks(cs: VoiceState) {
   // Unmuting opens nothing by itself with push to talk: only the key does.
   const wanted = micWanted({ isMicTesting: cs.isMicTesting.value, inputMode: cs.settings.inputMode.value, isPttPressed: cs.isPttPressed.value })
@@ -39,6 +46,7 @@ export function toggleDeafen(cs: VoiceState) {
   playSoundEffect(cs.isDeafened.value ? 'deafen' : 'undeafen')
   if (cs.isDeafened.value) {
     cs.isMuted.value = true
+    cs.mutedByCall.value = false // their own choice from here on
     applyMicTracks(cs)
   }
 }

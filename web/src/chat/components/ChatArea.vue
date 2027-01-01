@@ -30,7 +30,7 @@ import { useUnreadDivider } from '../composables/useUnreadDivider'
 import { useRovingMessages } from '../composables/useRovingMessages'
 import { useFirstUnreadJump } from '../composables/useFirstUnreadJump'
 import { handleMessageKeydown } from '../composables/useMessageKeyboard'
-import { useChannelDraft } from '../composables/useChannelDraft'
+import { replacedSignIn, useChannelDraft } from '../composables/useChannelDraft'
 import { channelDraftKey, setDraft, type DraftReply } from '../lib/drafts'
 import { useEscapeMarksRead } from '../composables/useComposerKeys'
 import { continuationIds } from '../lib/messageGrouping'
@@ -75,7 +75,7 @@ const isSending = ref(false)
 const replyingTo = ref<DraftReply | null>(null)
 const limits = useChannelLimits(() => inputMessage.value)
 // Text and reply target stay with their channel; null while the page is not where its address leads.
-const draftSlot = useChannelDraft(props.panel, inputMessage, replyingTo)
+const draftSlot = useChannelDraft(props.panel, inputMessage, replyingTo, () => composer.value?.takeWaitingFiles() ?? [])
 
 // Editing, deleting and reactions
 const actions = useMessageActions({ container: messageContainer })
@@ -182,7 +182,7 @@ const stillIn = (channelId: string | undefined) => chatStore.activeChannel?.id =
 const lifetimes = useLifetimeStore()
 async function handleSend() {
   const text = messageText(inputMessage.value)
-  if (isSendBlocked(text)) return
+  if (isSendBlocked(text) || replacedSignIn()) return
 
   isSending.value = true
   const sentIn = chatStore.activeChannel?.id

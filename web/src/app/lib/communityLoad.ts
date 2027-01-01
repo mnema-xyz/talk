@@ -1,6 +1,8 @@
 import { useBlocksStore } from '../../stores/blocks'
 import { useSystemNoticesStore } from '../../stores/systemNotices'
 import type { useChatStore } from '../../stores/chat'
+import type { Channel } from '../../types/domain'
+import { targetOf, type Route } from '../../shared/lib/router'
 import { within } from '../../shared/lib/within'
 
 /**
@@ -20,4 +22,16 @@ export function loadCommunityData(chat: ReturnType<typeof useChatStore>): Promis
     chat.fetchNotificationSettings(),
     useBlocksStore().load()
   ]), COMMUNITY_WAIT_MS, undefined)
+}
+
+/** How long the start of the page waits for the conversation list when nothing asks for one of them. */
+const CONVERSATIONS_WAIT_MS = 3000
+
+/**
+ * An address that names a conversation, or a channel that is none of the known ones, can only be opened with the list:
+ * giving up early would call it gone and drop what the member typed for it.
+ */
+export function conversationWaitMs(route: Route, channels: Channel[]): number {
+  const needed = route.view === 'dm' || (route.view === 'chat' && !targetOf(route, { channels, dms: [] }))
+  return needed ? COMMUNITY_WAIT_MS : CONVERSATIONS_WAIT_MS
 }

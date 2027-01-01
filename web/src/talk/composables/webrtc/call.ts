@@ -49,7 +49,9 @@ export function pageCall(voice: ReturnType<typeof useVoiceStore>, chat: CallChat
     closeMicrophone(cx)
     cleanupVoiceAudio(cx)
     // The button says what the notice says (watchers.ts keeps it so). Who only has to load the page anew keeps their choice.
-    if (microphoneStaysOff()) voice.isMuted = true
+    if (!microphoneStaysOff() || voice.isMuted) return
+    voice.mutedByCall = true
+    voice.isMuted = true
   })
   installWatchers(cx, () => more?.(cx))
   return cx

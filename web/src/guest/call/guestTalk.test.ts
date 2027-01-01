@@ -422,6 +422,27 @@ describe('a guest in a Talk', () => {
     expect(talk.call.state).toMatchObject({ micState: 'listen_only', muted: true })
   })
 
+  it('leaves a guest unmuted for the reload when only the unprotected Talk muted them, and muted when they chose to listen', async () => {
+    installRecordingCall(false)
+    const talk = visit()
+    const asked = talk.call.requestMicrophone()
+    await grantMic()
+    await asked
+    talk.live.joinTalk()
+    await joined()
+    socket().tell('webrtc_offer', { type: 'offer', sdp: SFU_OFFER })
+    await vi.waitFor(() => expect(talk.call.state.notice).toBe(t('voice.mediaUnprotected')))
+    expect(useVoiceStore().localAudioStream).toBeNull()
+    expect(talk.call.state.muted).toBe(true)
+    const note = () => {
+      window.dispatchEvent(new Event('pagehide'))
+      return JSON.parse(present(sessionStorage.getItem(STORAGE_KEY))) as { muted: boolean }
+    }
+    expect(note().muted).toBe(false)
+    talk.call.chooseListenOnly()
+    expect(note().muted).toBe(true)
+  })
+
   it('leaves the way back into the Talk for the page after a sign-up', () => {
     handOver(ME.id, TALK, { muted: true, deafened: false })
     window.dispatchEvent(new Event('pagehide'))

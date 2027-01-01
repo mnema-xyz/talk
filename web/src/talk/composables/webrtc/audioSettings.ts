@@ -84,22 +84,31 @@ function restoreWhenRunning(cx: Cx, ctx: AudioContext) {
 // cancellation). In a call the mic is re-acquired and swapped into the
 // running connection without renegotiation; otherwise the mic test restarts.
 // Runs are serialized: two overlapping swaps would each tear down the
-// other's pipeline.
+// other's pipeline. A browser question for the microphone may never be
+// answered, so a newer change ends an earlier run's wait for it.
 export function applyAudioSettings(cx: Cx) {
   const { st } = cx
   if (!st.localAudioStream.value && !st.audioSettingsBusy) {
     return applyQos(cx).then(() => startMicTest(cx))
   }
   st.audioSettingsBusy++
-  const run = st.audioSettingsChain.then(() => swapMicrophone(cx))
+  st.audioSettingsSupersede?.()
+  let outdated = false
+  const superseded = new Promise<void>(resolve => { st.audioSettingsSupersede = () => { outdated = true; resolve() } })
+  const run = st.audioSettingsChain.then(() => swapMicrophone(cx, superseded, () => outdated))
   st.audioSettingsChain = run.catch(() => {}).finally(() => { st.audioSettingsBusy-- })
   return run
 }
 
-async function acquireMicrophone(cx: Cx): Promise<MediaStream | null> {
+async function acquireMicrophone(cx: Cx, outdated: () => boolean): Promise<MediaStream | null> {
   try {
-    return await requestMicrophone(cx)
+    const stream = await requestMicrophone(cx)
+    if (!outdated()) return stream
+    stopMediaTracks(stream)
+    return null
   } catch (err) {
+    // A late answer to a question nobody waits for any more is not news.
+    if (outdated()) return null
     console.warn('Could not switch microphone:', err)
     // The running microphone stays; the user learns the new one was not applied.
     useToastStore().error(t(micErrorKey(err)), withAudioSettings('input-device'))
@@ -163,15 +172,18 @@ function dropMicrophone(cx: Cx) {
   useToastStore().error(t('voice.micLost'), withAudioSettings('input-device'))
 }
 
-async function swapMicrophone(cx: Cx) {
+async function swapMicrophone(cx: Cx, superseded: Promise<void>, outdated: () => boolean) {
   const { voice, st } = cx
   await applyQos(cx)
-  if (!st.localAudioStream.value) return
+  if (!st.localAudioStream.value || outdated()) return
   const gen = st.joinGeneration
   // An AI model downloads before the live microphone is released, so the call
   // is not silent while it loads.
   const model = aiModel(voice.noiseMode)
-  const [stream] = await Promise.all([acquireMicrophone(cx), model ? preloadNoiseSuppressor(model) : undefined])
+  const ready = Promise.all([acquireMicrophone(cx, outdated), model ? preloadNoiseSuppressor(model) : undefined])
+  // One that arrived before its run was given up, while the model still loaded, must not stay open.
+  void ready.then(([late]) => { if (outdated()) stopMediaTracks(late) })
+  const [stream] = await Promise.race([ready, superseded.then(() => [null])])
   if (!stream) return
   if (gen !== st.joinGeneration || !st.localAudioStream.value) {
     stopMediaTracks(stream)

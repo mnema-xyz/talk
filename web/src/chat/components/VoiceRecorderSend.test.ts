@@ -307,7 +307,8 @@ describe('a recording and another account in the same browser', () => {
     await send(w)
     expect(upload).toHaveBeenCalledTimes(1)
     expect(maybeSent.size).toBe(0)
-    expect(toasts()).toEqual([])
+    // This tab still looks signed in: the recording must not seem to be sent.
+    expect(toasts()).toEqual(['You’re no longer signed in here. Whether the voice message still arrived, you’ll see once you’re signed in.'])
   })
 
   it('nor under an account that signed in in this very tab while it was on its way', async () => {
@@ -353,14 +354,61 @@ describe('a recording and another account in the same browser', () => {
     expect(toasts()).toEqual(['Not sent: you’re no longer signed in here. The recording is gone.'])
   })
 
-  it('is dropped as soon as the tab hears of it', async () => {
+  const heard = async () => {
+    window.dispatchEvent(new StorageEvent('storage', { key: DRAFT_SESSION_KEY, newValue: localStorage.getItem(DRAFT_SESSION_KEY) }))
+    await settle()
+  }
+
+  it('is dropped as soon as the tab hears of it, and that is said', async () => {
     beginDraftSession(ME)
     const w = await recorded(mountComposer())
     signedInElsewhere()
-    window.dispatchEvent(new StorageEvent('storage', { key: DRAFT_SESSION_KEY, newValue: localStorage.getItem(DRAFT_SESSION_KEY) }))
-    await settle()
+    await heard()
     expect(recordings.size).toBe(0)
     expect(kept(w)).toBe(false)
+    expect(toasts()).toEqual(['Not sent: you’re no longer signed in here. The recording is gone.'])
+  })
+
+  it('says so of one that was still being recorded', async () => {
+    beginDraftSession(ME)
+    await record(mountComposer())
+    signedInElsewhere()
+    await heard()
+    expect(toasts()).toEqual(['Not sent: you’re no longer signed in here. The recording is gone.'])
+  })
+
+  it('does not say "not sent" of one that was tried without an answer', async () => {
+    beginDraftSession(ME)
+    upload.mockImplementationOnce(async () => { throw new TypeError('network') })
+    const w = await recorded(mountComposer())
+    await send(w)
+    useToastStore().toasts.splice(0)
+    signedInElsewhere()
+    await heard()
+    expect(toasts()).toEqual(['You’re no longer signed in here. Whether the voice message still arrived, you’ll see once you’re signed in.'])
+  })
+
+  it('says nothing about a recording when the other tab signed out', async () => {
+    beginDraftSession(ME)
+    await recorded(mountComposer())
+    localStorage.removeItem(DRAFT_SESSION_KEY)
+    await heard()
+    expect(recordings.size).toBe(0)
+    expect(toasts()).toEqual([])
+  })
+
+  it('says nothing about one that is on its way until its answer is there', async () => {
+    beginDraftSession(ME)
+    let arrive!: (reply: XhrReply) => void
+    upload.mockImplementationOnce(() => new Promise(resolve => { arrive = resolve }))
+    const w = await recorded(mountComposer())
+    await send(w)
+    signedInElsewhere()
+    await heard()
+    expect(toasts()).toEqual([])
+    arrive(answers(201, stored()))
+    await settle()
+    expect(toasts()).toEqual([])
   })
 })
 

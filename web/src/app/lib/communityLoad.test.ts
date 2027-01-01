@@ -2,7 +2,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBlocksStore } from '../../stores/blocks'
 import type { useChatStore } from '../../stores/chat'
-import { COMMUNITY_WAIT_MS, loadCommunityData } from './communityLoad'
+import { COMMUNITY_WAIT_MS, conversationWaitMs, loadCommunityData } from './communityLoad'
+import { parseRoute } from '../../shared/lib/router'
+import { channelFixture } from '../../test-fixtures.fixture'
 
 describe('loading the community after sign-in', () => {
   beforeEach(() => setActivePinia(createPinia()))
@@ -38,5 +40,20 @@ describe('loading the community after sign-in', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('waiting for the conversation list', () => {
+  const channels = [channelFixture({ id: 'ch1', name: 'lobby', type: 'text' })]
+  const wait = (path: string) => conversationWaitMs(parseRoute(path), channels)
+
+  it('is as patient as the rest of the start when the address needs the list', () => {
+    expect(wait('/dm/anna')).toBe(COMMUNITY_WAIT_MS)
+    expect(wait('/c/dm1')).toBe(COMMUNITY_WAIT_MS)
+  })
+
+  it('stays short when the address names a channel or none', () => {
+    expect(wait('/c/ch1')).toBe(3000)
+    expect(wait('/')).toBe(3000)
   })
 })

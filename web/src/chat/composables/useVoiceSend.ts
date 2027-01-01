@@ -53,6 +53,7 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
       return
     }
     sending.add(nonce)
+    const author = useAuthStore().user?.id
     const stillTheirs = sameSender()
     try {
       await chat.sendVoiceMessage({ channelId, parentId, replyToId, file, peaks, nonce, lifetimeSeconds: lifetimes.forChannel(slot) })
@@ -62,7 +63,8 @@ export function useVoiceSend(told: { sent: (recording: VoiceRecording) => void; 
     } catch (error) {
       // The session ended while it was on its way, and the recording is gone. Nothing is said about it to another account.
       if (!stillTheirs()) {
-        if (!useAuthStore().user) sayGone(isRefusal(error))
+        const now = useAuthStore().user?.id
+        if (!now || now === author) sayGone(isRefusal(error))
         return
       }
       // An earlier try had arrived, and the message was deleted since: there is nothing left to send.

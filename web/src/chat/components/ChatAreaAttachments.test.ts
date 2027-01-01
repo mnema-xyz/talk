@@ -154,6 +154,26 @@ describe('ChatArea attachment tray', () => {
     expect(useToastStore().toasts.at(-1)?.text).toBe('Some files could not be uploaded. Retry or remove them to send.')
   })
 
+  it.each([['with a file', 1], ['of text only', 0]])('keeps a file dropped while a message %s is being sent, for the next one', async (_, sent) => {
+    const send = setup()
+    let arrive!: () => void
+    send.mockImplementationOnce(() => new Promise(resolve => { arrive = () => resolve(null) }))
+    if (sent) paste([image('first.png')])
+    await flushPromises()
+    await composer().setValue('here it is')
+    key({ key: 'Enter' })
+    await flushPromises()
+    paste([image('late.png')])
+    await flushPromises()
+    expect(cards().at(-1)?.text()).toContain('late.png')
+    arrive()
+    await flushPromises()
+    expect(send.mock.calls[0]?.[3]).toHaveLength(sent)
+    expect(cards()).toHaveLength(1)
+    expect(cards()[0]?.text()).toContain('late.png')
+    expect(unstageAttachment).not.toHaveBeenCalled()
+  })
+
   it('keeps the files when the send fails', async () => {
     const send = setup()
     send.mockRejectedValueOnce(new Error('server said no'))

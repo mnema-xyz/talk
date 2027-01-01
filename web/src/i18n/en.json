@@ -1263,6 +1263,9 @@
     "close": "Close"
   },
   "chat": {
+    "notTakenAlong": "What you typed or added while the page was opening was not sent.",
+    "signedOutHere": "Not sent: you’re no longer signed in here.",
+    "cannotSendYet": "Not ready yet.",
     "selectChannel": "Choose a channel",
     "welcome": "Welcome to #{channel}",
     "beginning": "This is the start of #{channel}.",
@@ -2960,6 +2963,7 @@
     "takenInBy": "Taken in by {name}"
   },
   "nav": {
+    "dmsNotLoaded": "Your direct messages haven’t loaded yet.",
     "channelNotFound": "That channel doesn’t exist anymore.",
     "voiceNotFound": "That Talk doesn’t exist anymore.",
     "noAccess": "You don’t have access to that page.",

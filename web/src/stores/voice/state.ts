@@ -82,6 +82,8 @@ export function createVoiceState() {
   const base = {
     currentChannelId: ref<string | null>(null),
     isMuted: ref(!!before && (before.muted || before.deafened)),
+    // Muted by the call and not by the member (a Talk that cannot be protected): undone when that call is over.
+    mutedByCall: ref(false),
     isDeafened: ref(!!before?.deafened),
     isScreenSharing: ref(false),
     isScreenAudioMuted: ref(false),

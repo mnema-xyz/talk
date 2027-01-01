@@ -32,7 +32,13 @@ export function release(item: TrayItem) {
   aborts.delete(item.key)
 }
 
-/** Forgets every file of a tray without touching the server: they were sent. */
+/** Forgets the files a message took with it, without touching the server; one added since stays for the next. */
+export function dropSent(slot: string, sent: readonly TrayItem[]) {
+  for (const item of sent) release(item)
+  trays.set(slot, itemsOf(slot).filter(item => !sent.includes(item)))
+}
+
+/** Forgets every file of a tray without touching the server. */
 export function clearSlot(slot: string) {
   for (const item of itemsOf(slot)) release(item)
   trays.set(slot, [])

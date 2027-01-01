@@ -4,7 +4,7 @@ import { nextTick } from 'vue'
 import { t } from '../../i18n'
 import { useToastStore } from '../../stores/toast'
 import { settingsField, settingsTab } from '../../shared/lib/settingsDialog'
-import { installHarness, FakeAudioContext, FakePC, attachedStream, audioElements, fakeStream, fakeTrack, grantMic, joined, negotiate, remoteStreamFor, setup, streamOf } from './useWebRTC.harness.fixture'
+import { installHarness, FakeAudioContext, FakePC, attachedStream, audioElements, fakeStream, fakeTrack, grantMic, joined, negotiate, remoteStreamFor, setup, streamOf, comesBack } from './useWebRTC.harness.fixture'
 import { suppressor } from './useWebRTC.noiseSuppressor.fixture'
 
 vi.mock('../lib/noiseSuppressor', async () => (await import('./useWebRTC.noiseSuppressor.fixture')).noiseSuppressorModule)
@@ -389,6 +389,21 @@ describe('voice activity, loopback and window lifecycle', () => {
     expect(track.enabled).toBe(false)
     await vi.advanceTimersByTimeAsync(60)
     expect(track.enabled).toBe(false)
+  })
+
+  // The server took the ring down when the socket went, and the new connection starts as silent.
+  it('says again that it is speaking after the socket came back', async () => {
+    const { rtc, voice, sent } = await timedCall()
+    voice.hangoverMs = 0
+    voice.autoSensitivity = false
+    voice.sensitivityThreshold = 20
+    FakeAudioContext.sample = 150
+    await vi.advanceTimersByTimeAsync(60)
+    const before = sent.length
+    await comesBack(rtc)
+    await vi.advanceTimersByTimeAsync(60)
+    const after = sent.slice(before).map(event => event.type)
+    expect(after.filter(type => type === 'voice_join' || type === 'voice_speaking')).toEqual(['voice_join', 'voice_speaking'])
   })
 
   describe('no-sound warning reads the raw capture', () => {

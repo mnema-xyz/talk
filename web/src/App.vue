@@ -28,7 +28,7 @@ import BotModalDialog from './chat/components/BotModalDialog.vue'
 import ConnectionStatsModal from './talk/components/ConnectionStatsModal.vue'
 import { openSettings } from './shared/lib/settingsDialog'
 import { installGlobalSearch } from './chat/lib/globalSearch'
-import { loadCommunityData } from './app/lib/communityLoad'
+import { conversationWaitMs, loadCommunityData } from './app/lib/communityLoad'
 import { notifyDialogOpen } from './shared/lib/notifyDialog'
 import EventsModal from './events/components/EventsModal.vue'
 import { closeEvents, eventsRequest } from './events/lib/eventsDialog'
@@ -155,7 +155,7 @@ async function initializeApp() {
   chatStore.dmsLoaded = false
   chatStore.initWebSocket()
   // The conversations are read as the socket opens; a first route into one needs them.
-  await chatStore.waitForDms(3000)
+  await chatStore.waitForDms(conversationWaitMs(currentRoute.value, chatStore.allChannels))
 }
 
 async function onAuthSuccess() {

@@ -21,6 +21,8 @@ export function guestMicrophone(voice: VoiceStore, engine: Engine, before: { mut
     stop(offered.value)
     offered.value = null
     voice.isMuted = true
+    // 'idle' is the Talk being let go; anything else is the guest's own answer, which stays.
+    if (next !== 'idle') voice.mutedByCall = false
     choice.value = next
   }
 

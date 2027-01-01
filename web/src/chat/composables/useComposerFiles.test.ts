@@ -12,9 +12,9 @@ beforeEach(() => {
   setLocale('en')
 })
 
-function setup(opts: { canAttach?: boolean; busy?: boolean } = {}) {
+function setup(opts: { canAttach?: boolean } = {}) {
   const staged: File[][] = []
-  const files = useComposerFiles({ add: f => staged.push([...f]), canAttach: () => opts.canAttach ?? true, busy: () => opts.busy ?? false })
+  const files = useComposerFiles({ add: f => staged.push([...f]), canAttach: () => opts.canAttach ?? true, held: () => false })
   return { files, staged, toasts: useToastStore() }
 }
 
@@ -65,9 +65,4 @@ describe('useComposerFiles', () => {
     expect(toasts.toasts.at(-1)).toMatchObject({ type: 'error', text: 'You can’t attach files here.' })
   })
 
-  it('ignores a drop while the message is being sent', () => {
-    const { files, staged } = setup({ busy: true })
-    files.attachFiles([png])
-    expect(staged).toEqual([])
-  })
 })

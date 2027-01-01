@@ -1263,6 +1263,9 @@
     "close": "Schließen"
   },
   "chat": {
+    "notTakenAlong": "Was du beim Öffnen der Seite getippt oder angehängt hast, wurde nicht gesendet.",
+    "signedOutHere": "Nicht gesendet: Du bist hier nicht mehr angemeldet.",
+    "cannotSendYet": "Noch nicht bereit.",
     "selectChannel": "Kanal auswählen",
     "welcome": "Willkommen in #{channel}",
     "beginning": "Das ist der Anfang von #{channel}.",
@@ -2960,6 +2963,7 @@
     "takenInBy": "Aufgenommen von {name}"
   },
   "nav": {
+    "dmsNotLoaded": "Deine Direktnachrichten sind noch nicht geladen.",
     "channelNotFound": "Diesen Kanal gibt es nicht mehr.",
     "voiceNotFound": "Diesen Talk gibt es nicht mehr.",
     "noAccess": "Dafür fehlt dir die Berechtigung.",

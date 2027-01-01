@@ -111,6 +111,8 @@ export interface RtcState {
   /** applyAudioSettings runs one at a time; busy counts queued and running ones. */
   audioSettingsChain: Promise<void>
   audioSettingsBusy: number
+  /** Gives up the wait of an earlier run for its microphone: a newer change is there. */
+  audioSettingsSupersede: (() => void) | null
   /** Offers drain one at a time, keeping only the newest waiting offer; candidates before the remote description wait in pendingCandidates. */
   signalingChain: Promise<void>
   offerDrain: Promise<void> | null
@@ -217,6 +219,7 @@ export function createRtcState(): RtcState {
     inputVolumeTimer: undefined,
     audioSettingsChain: Promise.resolve(),
     audioSettingsBusy: 0,
+    audioSettingsSupersede: null,
     signalingChain: Promise.resolve(), offerDrain: null, pendingOffer: null, activeOffer: null, pendingCandidates: [],
     joinGeneration: 0, micClosings: 0, joinAttempt: 0, joinPendingGen: null, joinSent: false, leaveUnsent: null, renewals: { count: 0, at: 0 }, dtx: null,
     pendingLobby: null,

@@ -25,6 +25,7 @@ func (h *Hub) dropVoiceForGrace(c *Client) {
 	if !kept {
 		h.endMedia(c, *ch, l)
 	}
+	h.endSpeaking(c, *ch)
 	c.setVoice(nil)
 	h.groups.Lost(*ch, group)
 	// A reconnect may already be back in the room before the old socket

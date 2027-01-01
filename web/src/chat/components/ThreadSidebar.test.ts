@@ -8,6 +8,7 @@ import { nextTick } from 'vue'
 import ThreadSidebar from './ThreadSidebar.vue'
 import { useChatStore } from '../../stores/chat'
 import { useAuthStore } from '../../stores/auth'
+import { beginDraftSession, clearAllDrafts, DRAFT_SESSION_KEY } from '../lib/drafts'
 import { useToastStore } from '../../stores/toast'
 import { useBlocksStore } from '../../stores/blocks'
 import { useServerFeaturesStore } from '../../stores/serverFeatures'
@@ -70,6 +71,37 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
+})
+
+describe('a thread in a tab where another account signed in meanwhile', () => {
+  const refused = () => t('chat.signedOutHere')
+  const signedIn = (account: string) => {
+    beginDraftSession('me')
+    localStorage.setItem(DRAFT_SESSION_KEY, `${account}:2`)
+  }
+  afterEach(() => { clearAllDrafts() })
+
+  it('sends no reply, says so, and keeps the words', async () => {
+    const send = vi.spyOn(setup(), 'sendThreadReply').mockResolvedValue(null)
+    signedIn('other')
+    const box = w.get('textarea')
+    await box.setValue('for my eyes')
+    key(box, { key: 'Enter' })
+    await flushPromises()
+    expect(send).not.toHaveBeenCalled()
+    expect(box.element.value).toBe('for my eyes')
+    expect(useToastStore().toasts.map(toast => toast.text)).toContain(refused())
+  })
+
+  it('uploads no file, and says so', async () => {
+    setup()
+    vi.mocked(stageAttachment).mockClear()
+    signedIn('other')
+    pickFiles([new File(['x'], 'mine.txt', { type: 'text/plain' })])
+    await flushPromises()
+    expect(stageAttachment).not.toHaveBeenCalled()
+    expect(useToastStore().toasts.map(toast => toast.text)).toContain(refused())
+  })
 })
 
 describe('ThreadSidebar keyboard', () => {

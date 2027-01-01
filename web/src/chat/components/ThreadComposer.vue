@@ -50,7 +50,7 @@ const chatStore = useChatStore()
 const tray = useAttachmentTray(() => (chatStore.activeThread && chatStore.activeChannel
   ? { slot: `thread:${chatStore.activeThread.id}`, channelId: chatStore.activeChannel.id }
   : null))
-const { attachFiles, onPaste, onPick } = useComposerFiles({ add: tray.add, canAttach: () => props.canAttach, busy: () => props.sending })
+const { attachFiles, onPaste, onPick } = useComposerFiles({ add: tray.add, canAttach: () => props.canAttach })
 // A voice message is recorded where the field is, and only while nothing is typed or attached.
 const voice = useVoiceRecorder(() => {
   const thread = chatStore.activeThread
