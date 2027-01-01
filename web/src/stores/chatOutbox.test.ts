@@ -693,6 +693,16 @@ describe('messages kept longer than the server remembers their nonce', () => {
 })
 
 describe('signing out in another tab', () => {
+  it('is not what a cleared storage looks like: a message written offline stays', async () => {
+    beginDraftSession(me.id)
+    const chat = setup()
+    chat.initWebSocket()
+    localStorage.clear()
+    await chat.sendMessage('written offline', null, null, [], ch.id)
+    expect(chat.outbox.map(p => p.content)).toEqual(['written offline'])
+    clearAllDrafts()
+  })
+
   it('does not let this tab write its waiting messages back, and empties them here', async () => {
     beginDraftSession(me.id)
     try {
@@ -700,9 +710,9 @@ describe('signing out in another tab', () => {
       chat.initWebSocket()
       await chat.sendMessage('before sign-out', null, null, [], ch.id)
       expect(chat.outbox).toHaveLength(1)
-      // The other tab signed out: the session token and the stored messages are gone.
-      localStorage.clear()
-      storageEvent(DRAFT_SESSION_KEY, null)
+      // The other tab signed out: the token is its mark, and the stored messages are gone.
+      localStorage.clear(); localStorage.setItem(DRAFT_SESSION_KEY, '')
+      storageEvent(DRAFT_SESSION_KEY, '')
       expect(chat.outbox).toEqual([])
       await chat.sendMessage('after sign-out', null, null, [], ch.id).catch(() => {})
       expect(Object.keys(localStorage).filter(k => k.startsWith('mnema.outbox.'))).toEqual([])

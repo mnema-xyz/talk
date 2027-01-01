@@ -290,6 +290,15 @@ describe('a recording and another account in the same browser', () => {
   // What signing in as somebody else in a second tab leaves behind: the cookie and the draft session are theirs.
   const signedInElsewhere = () => localStorage.setItem(DRAFT_SESSION_KEY, `${fixtureId(2)}:other`)
 
+  it('is sent when the browser storage was cleared under the open page', async () => {
+    beginDraftSession(ME)
+    const w = await recorded(mountComposer())
+    localStorage.clear()
+    await send(w)
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(toasts()).toEqual([])
+  })
+
   it('is not sent under the other account, and is gone from the tab it was made in', async () => {
     beginDraftSession(ME)
     const w = await recorded(mountComposer())
@@ -391,7 +400,7 @@ describe('a recording and another account in the same browser', () => {
   it('says nothing about a recording when the other tab signed out', async () => {
     beginDraftSession(ME)
     await recorded(mountComposer())
-    localStorage.removeItem(DRAFT_SESSION_KEY)
+    localStorage.setItem(DRAFT_SESSION_KEY, '')
     await heard()
     expect(recordings.size).toBe(0)
     expect(toasts()).toEqual([])

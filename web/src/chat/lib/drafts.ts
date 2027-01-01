@@ -48,11 +48,19 @@ function storedSession(): string | null | undefined {
   try { return localStorage.getItem(DRAFT_SESSION_KEY) } catch { return undefined }
 }
 
+/** What a sign-out leaves in storage. Nothing there at all is a cleared or a full storage, which ends nobody's session. */
+const SIGNED_OUT = ''
+
+/** Whether what storage holds says that this tab's sign-in is over: signed out, or another account's token. */
+function endedBy(stored: string | null | undefined): boolean {
+  if (typeof stored !== 'string') return false
+  return session === null ? stored !== SIGNED_OUT : !stored.startsWith(session.slice(0, session.indexOf(':') + 1))
+}
+
 /** False once the session this tab belongs to was ended or replaced elsewhere. */
 function sessionAlive(): boolean {
   if (ended) return false
-  const stored = storedSession()
-  if (stored !== undefined && stored !== (session ?? null)) endSession()
+  if (endedBy(storedSession())) endSession()
   return !ended
 }
 
@@ -135,12 +143,11 @@ function announceEnd() {
 function listen() {
   if (typeof window === 'undefined') return
   window.addEventListener('storage', event => {
-    if (event.key === DRAFT_SESSION_KEY && session !== null && event.newValue !== session) endSession()
+    if (event.key === DRAFT_SESSION_KEY && session !== null && endedBy(event.newValue)) endSession()
   })
   try {
     new BroadcastChannel(CHANNEL_NAME).addEventListener('message', () => {
-      const stored = storedSession()
-      if (session !== null && stored !== undefined && stored !== session) endSession()
+      if (session !== null && endedBy(storedSession())) endSession()
     })
   } catch {
     // No BroadcastChannel: the storage event is enough.
@@ -308,8 +315,7 @@ export function beginDraftSession(uid: string) {
     try {
       localStorage.setItem(DRAFT_SESSION_KEY, session)
     } catch {
-      // A full storage: another account's token must not stay, it would name them. Only then, for a tab that sees
-      // the token gone takes it for a sign-out and says nothing about a recording that is lost (voiceCapture.ts).
+      // A full storage: another account's token must not stay, it would name them.
       if (session !== existing) localStorage.removeItem(DRAFT_SESSION_KEY)
       localStorage.setItem(DRAFT_SESSION_KEY, session)
     }
@@ -361,8 +367,9 @@ export function clearAllDrafts() {
   const hadSession = session !== null || !!storedSession()
   session = null
   ended = false
+  // The other tabs tell a sign-out from a cleared storage by this mark. A storage that takes none loses the token.
+  try { if (hadSession) localStorage.setItem(DRAFT_SESSION_KEY, SIGNED_OUT) } catch { try { localStorage.removeItem(DRAFT_SESSION_KEY) } catch { /* blocked: nothing was kept */ } }
   try {
-    localStorage.removeItem(DRAFT_SESSION_KEY)
     localStorage.removeItem(DRAFT_SUSPENDED_KEY)
     const stale: string[] = []
     for (let i = 0; i < localStorage.length; i++) {
