@@ -102,8 +102,8 @@ modules are compiled into `mnema-talk`:
 | `github.com/gorilla/websocket` | v1.5.4-0.20240701034025-d67f41855da4 | BSD-2-Clause |
 | `github.com/jackc/pgpassfile` | v1.0.0 | MIT |
 | `github.com/jackc/pgservicefile` | v0.0.0-20240606120523-5a60cdf6a761 | MIT |
-| `github.com/jackc/pgx/v5` | v5.13.0 | MIT |
-| `github.com/jackc/puddle/v2` | v2.2.3 | MIT |
+| `github.com/jackc/pgx/v5` | v5.14.1 | MIT |
+| `github.com/jackc/puddle/v2` | v2.2.4 | MIT |
 | `github.com/joho/godotenv` | v1.5.1 | MIT |
 | `github.com/pion/datachannel` | v1.6.4 | MIT |
 | `github.com/pion/dtls/v3` | v3.1.16 | MIT |
