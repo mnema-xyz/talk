@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.3](https://github.com/mnema-xyz/talk/compare/v4.1.2...v4.1.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** updates of the database driver, the images and the voice library ([#1100](https://github.com/mnema-xyz/talk/issues/1100)) ([6d536cd](https://github.com/mnema-xyz/talk/commit/6d536cd17a7a61b725a6359cdd4e769f32e53242))
+
 ## [4.1.2](https://github.com/mnema-xyz/talk/compare/v4.1.1...v4.1.2) (2027-01-01)
 
 
