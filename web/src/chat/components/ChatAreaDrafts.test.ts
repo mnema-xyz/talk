@@ -245,6 +245,16 @@ describe('text typed before the page is where its address leads', () => {
     expect(notices()).toEqual([])
   })
 
+  it('does not hand a file kept while waiting to another account that may open the same channel', async () => {
+    const { chat, view } = openOn('/c/ch2')
+    dropFile(view, 'mine.txt')
+    useAuthStore().user = userFixture({ id: 'other', role: 'admin' })
+    chat.activeChannel = random
+    await nextTick()
+    expect(box(view).attributes('disabled')).toBeUndefined()
+    expect(itemsOf('ch2')).toHaveLength(0)
+  })
+
   it('does not open the own last message of the first channel for editing with arrow up', async () => {
     const { chat, view } = openOn('/dm/anna')
     chat.messages = [messageFixture({ id: 'mine', channel_id: 'ch1', user_id: 'me', username: 'me', content: 'mine', attachments: [], reactions: [] })]
