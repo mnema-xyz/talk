@@ -502,7 +502,7 @@ services:
       - mnema-updater-egress
 
   recreator:
-    image: nickfedor/watchtower:1.25.1@sha256:9d46211c4dcdb089b8a7e5245feb4be86e5c7c8ea099c13366cbd73db46106b6
+    image: nickfedor/watchtower:1.26.0@sha256:d73802645e00afd97d38318b2405879a1f6b44824f415bc72ffa03c06c8b1d05
     container_name: mnema-recreator
     restart: unless-stopped
     profiles:
