@@ -43,7 +43,7 @@ onUnmounted(() => {
   <div
     data-testid="voice-chat-panel"
     class="relative shrink-0 min-h-0 flex flex-col border-t border-mnema-hairline bg-mnema-canvas"
-    :style="{ height: `${panel ? panel.width : 300}px` }"
+    :style="{ height: `${panel ? panel.width : 300}px`, '--slash-room': `calc(${panel ? panel.width : 300}px - 9rem)` }"
   >
     <ResizeHandle v-if="panel" :panel="panel" :label="$t('resize.voiceChat')" />
     <ChatArea
