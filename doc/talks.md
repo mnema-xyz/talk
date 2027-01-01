@@ -64,6 +64,11 @@ microphone the browser has not handed over after 5 seconds (its question is stil
 the noise filter is still loading) does not hold the member back: they are in the Talk and hear the others, a notice says
 that the microphone is awaited, and it goes onto the running call as soon as it is there.
 
+A microphone that delivers nothing but digital silence for the first 3 seconds is opened again by the page, at most twice
+in a call, also when it is silent on purpose (a switch on the headset), because the page cannot tell the two apart. The
+microphone in use stays until the new one is there, the member is not told when that fails, and one that stays silent
+brings the usual notice after 15 seconds.
+
 A tab comes back into a Talk by itself only if this very tab was in it, went away less than 30 seconds ago (a reload, or
 a closed tab that is opened again) and is still signed in as the same member. It comes back as it was: who was muted is
 muted, who was deafened is deafened, both before the page asks for the microphone, and with push to talk the microphone

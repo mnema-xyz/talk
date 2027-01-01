@@ -9,7 +9,7 @@ const DIGITAL_SILENCE_PEAK = 1e-5
 const SUSTAINED_MS = 15_000
 /** How long a new capture may deliver nothing but zeros before it is opened again: a headset may need a second or two. */
 export const DEAD_CAPTURE_MS = 3000
-/** A microphone that is really silent (a switch on the headset, a virtual device) is not opened again and again. */
+/** A microphone that is meant to be silent (a switch on the headset, a virtual device) is not opened again and again. */
 export const MAX_RECAPTURES = 2
 
 /**
@@ -18,7 +18,7 @@ export const MAX_RECAPTURES = 2
  * that sends it as it is gates it, and there the metering clone is the raw tap.
  */
 export function attachRawTap(st: RtcState, ctx: AudioContext, stream: MediaStream) {
-  st.captureJudged = false
+  st.captureState = 'new'
   st.captureDeadSince = 0
   try {
     const source = ctx.createMediaStreamSource(st.meteringTrack ? new MediaStream([st.meteringTrack]) : stream)
@@ -75,17 +75,18 @@ const buffer = new Float32Array(512)
 
 /**
  * WebKit sometimes gives a page that was just reloaded a capture that looks alive (running context, track live and not
- * muted) and delivers zeros for good: the gate stays closed and nobody hears the member. A microphone that works is
- * never exactly zero, so a capture without a single sample since it was opened is opened again.
+ * muted) and delivers zeros for good: the gate stays closed and nobody hears the member. A capture without a single
+ * sample since it was opened is therefore opened again. One that is silent for a good reason looks the same from here,
+ * which is why MAX_RECAPTURES ends it.
  */
 function watchDeadCapture({ voice, st, hooks }: Cx, reading: Reading) {
-  if (st.captureJudged || voice.isMicTesting) return
-  if (reading === 'sound') { st.captureJudged = true; return }
+  if (reading === 'sound') { st.captureState = 'heard'; return }
+  if (st.captureState !== 'new' || voice.isMicTesting) return
   if (reading !== 'silence') { st.captureDeadSince = 0; return }
   st.captureDeadSince ||= Date.now()
   if (Date.now() - st.captureDeadSince < DEAD_CAPTURE_MS) return
-  // Judged until a new capture is there, however long the browser takes to open it.
-  st.captureJudged = true
+  // Asked for once, however long the browser takes to open a new one.
+  st.captureState = 'dead'
   if (st.recaptures >= MAX_RECAPTURES) return
   st.recaptures++
   hooks.captureDead()

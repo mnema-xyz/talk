@@ -71,6 +71,11 @@ export function micErrorKey(err: unknown) {
   }
 }
 
+/** Opens the microphone as the settings say, without the way back of requestMicrophone. */
+export function openMicrophone(cx: Cx): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({ audio: getAudioConstraints(cx) })
+}
+
 /**
  * Captures the microphone. A saved device that is gone (unplugged headset)
  * must not silence every later join: the capture falls back to the default
@@ -79,7 +84,7 @@ export function micErrorKey(err: unknown) {
 export async function requestMicrophone(cx: Cx): Promise<MediaStream> {
   const { voice } = cx
   try {
-    return await navigator.mediaDevices.getUserMedia({ audio: getAudioConstraints(cx) })
+    return await openMicrophone(cx)
   } catch (err) {
     const name = errorName(err)
     if (!voice.selectedInputDeviceId || (name !== 'NotFoundError' && name !== 'OverconstrainedError')) throw err

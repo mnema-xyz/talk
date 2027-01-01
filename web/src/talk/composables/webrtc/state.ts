@@ -54,8 +54,8 @@ export interface RtcState {
   callBiquad: BiquadFilterNode | null
   /** Raw capture tap for the no-sound warning, read before any processing. */
   rawAnalyser: AnalyserNode | null
-  /** Whether the capture in use has been judged (rawSilence.ts): it delivered sound, or it was given up as dead. */
-  captureJudged: boolean
+  /** What is known of the capture in use (rawSilence.ts): nothing yet, it has delivered sound, or it was given up as dead. */
+  captureState: 'new' | 'heard' | 'dead'
   /** Since when the capture in use has delivered nothing but zeros from its first sample on (0: not known yet). */
   captureDeadSince: number
   /** How often this call opened the microphone again because the capture was dead. */
@@ -200,7 +200,7 @@ export function createRtcState(): RtcState {
     loopbackCtx: null,
     callBiquad: null,
     rawAnalyser: null,
-    captureJudged: false, captureDeadSince: 0, recaptures: 0,
+    captureState: 'new', captureDeadSince: 0, recaptures: 0,
     noAudioStart: 0,
     noAudioDismissed: false,
     noAudioWarned: false,

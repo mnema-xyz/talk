@@ -4,7 +4,7 @@ import { t } from '../../../i18n'
 import { preloadNoiseSuppressor } from '../../lib/noiseSuppressor'
 import type { NoiseModel } from '../../lib/dfn/dfnTypes'
 import type { Cx } from './state'
-import { micErrorKey, requestMicrophone, setupMicPipeline, teardownMicPipeline } from './micPipeline'
+import { micErrorKey, openMicrophone, requestMicrophone, setupMicPipeline, teardownMicPipeline } from './micPipeline'
 import { startMicTest } from './micTest'
 import { aiModel } from './audioMath'
 import { noticeOnce, withAudioSettings } from './audioNotice'
@@ -79,24 +79,45 @@ function restoreWhenRunning(cx: Cx, ctx: AudioContext) {
   ctx.addEventListener('statechange', onChange)
 }
 
-/** The microphone delivers nothing but zeros since it was opened (rawSilence.ts): the call goes on with a new capture. */
-export function recoverCapture(cx: Cx) {
+/**
+ * The microphone delivers nothing but zeros since it was opened (rawSilence.ts): the call goes on with a new capture.
+ * Nobody asked for this, so a refusal is not told, and the browser is waited for outside the queue of the member's own
+ * changes: one that never answers would block them for good.
+ */
+export async function recoverCapture(cx: Cx) {
+  const { st } = cx
+  const silent = st.audioContext
   console.warn('[WebRTC] The microphone has delivered nothing since it was opened; opening it again')
-  reapplyDegradedFilter(cx, false)
+  try {
+    const stream = await openMicrophone(cx)
+    // A change under way brings a capture of its own; behind one that hangs, this capture would stay open for good.
+    if (st.audioSettingsBusy) { stopMediaTracks(stream); return }
+    await queueChange(st, async () => {
+      // The silent capture is gone (call left, microphone closed or exchanged), or it began to deliver meanwhile.
+      if (st.audioContext !== silent || st.captureState === 'heard') stopMediaTracks(stream)
+      else await exchangeMicrophone(cx, stream)
+    })
+  } catch (err) {
+    console.warn('[WebRTC] The microphone could not be opened again:', err)
+  }
 }
 
 // Applies changed input settings (device, AGC, noise suppression, echo
 // cancellation). In a call the mic is re-acquired and swapped into the
 // running connection without renegotiation; otherwise the mic test restarts.
-// Runs are serialized: two overlapping swaps would each tear down the
-// other's pipeline.
 export function applyAudioSettings(cx: Cx) {
   const { st } = cx
   if (!st.localAudioStream.value && !st.audioSettingsBusy) {
     return applyQos(cx).then(() => startMicTest(cx))
   }
+  return queueChange(st, () => swapMicrophone(cx))
+}
+
+// Changes of the microphone run one at a time: two overlapping ones would
+// each tear down the other's pipeline.
+function queueChange(st: Cx['st'], change: () => Promise<void>) {
   st.audioSettingsBusy++
-  const run = st.audioSettingsChain.then(() => swapMicrophone(cx))
+  const run = st.audioSettingsChain.then(change)
   st.audioSettingsChain = run.catch(() => {}).finally(() => { st.audioSettingsBusy-- })
   return run
 }
@@ -182,6 +203,13 @@ async function swapMicrophone(cx: Cx) {
     stopMediaTracks(stream)
     return
   }
+  await exchangeMicrophone(cx, stream)
+}
+
+/** Takes the capture in use off the call and puts `stream` in its place. */
+async function exchangeMicrophone(cx: Cx, stream: MediaStream) {
+  const { st } = cx
+  const gen = st.joinGeneration
   teardownCurrentAudio(cx)
   const sendStream = await setupMicPipeline(cx, stream)
   if (gen !== st.joinGeneration) {
