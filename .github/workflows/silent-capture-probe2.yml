@@ -1,0 +1,92 @@
+name: Probe 2 (silent microphone, macOS WebKit)
+# Diagnosis only, never merged: two macOS jobs side by side of at most 10 minutes each, started by a push to this branch
+# alone. They are green whatever they find, also when a step breaks or hangs: the numbers, or why there are none, are in
+# the log and the summary.
+on:
+  push:
+    branches: [probe/silent-microphone-2]
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: probe (${{ matrix.group }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # around: what about the call makes it dead. inside: what brings a dead one back, and the small example.
+        group: [around, inside]
+    runs-on: macos-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Note the start
+        run: date +%s > "$RUNNER_TEMP/started"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        continue-on-error: true
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        continue-on-error: true
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+      - name: Install PostgreSQL and SeaweedFS
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          brew install postgresql@18 seaweedfs || { sleep 10; brew install postgresql@18 seaweedfs; }
+          echo "E2E_PG_BIN=$(brew --prefix postgresql@18)/bin" >> "$GITHUB_ENV"
+      - name: Probe
+        continue-on-error: true
+        env:
+          E2E_GLOBAL_TIMEOUT_MS: "450000"
+          E2E_NO_DOCKER: "1"
+          E2E_INSTALL_BROWSER: "1"
+          E2E_BROWSERS: webkit
+          E2E_ONLY: "--project=webkit --retries=0 --grep=${{ matrix.group }} silent-capture-probe2.spec.ts"
+          # Seconds after the start of the job at which the run is ended, so that the job never meets its own limit.
+          PROBE_END_S: "530"
+        run: |
+          set -m
+          started=$(cat "$RUNNER_TEMP/started")
+          left=$((started + PROBE_END_S - $(date +%s)))
+          [ "$left" -gt 0 ] || left=1
+          # The variants stop by themselves a little earlier, each with its TOTAL.
+          export PROBE_DEADLINE_MS=$(((started + PROBE_END_S - 20) * 1000))
+          e2e/run.sh > probe.log 2>&1 &
+          run_pid=$!
+          (
+            sleep "$left"
+            echo "[probe2] ENDED by the watchdog after $left s" >> probe.log
+            kill -TERM -- "-$run_pid"; sleep 5; kill -KILL -- "-$run_pid"
+          ) > /dev/null 2>&1 &
+          watchdog_pid=$!
+          status=0
+          wait "$run_pid" || status=$?
+          kill -- "-$watchdog_pid" 2> /dev/null || true
+          {
+            echo "e2e/run.sh ended with $status, $(($(date +%s) - started)) s after the start of the job (this job is green either way)"
+            echo '```'
+            grep -E '\[probe2\] TOTAL' probe.log || echo 'NO RESULT'
+            echo
+            grep -E '\[probe2\]|✘|[0-9]+ (passed|failed|did not run)' probe.log | grep -v '\[probe2\] TOTAL' || true
+            if ! grep -q '\[probe2\] TOTAL' probe.log; then echo 'The end of the log:'; tail -n 40 probe.log; fi
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        continue-on-error: true
+        with:
+          name: silent-microphone-probe-2-${{ matrix.group }}
+          path: |
+            probe.log
+            e2e/server.log
+          if-no-files-found: ignore
+          retention-days: 7
