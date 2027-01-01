@@ -163,13 +163,39 @@ describe('text typed before the page is where its address leads', () => {
     chat.dms = [dm]
     chat.activeChannel = channelFixture({ id: 'dm1', name: '', type: 'text' })
     await nextTick()
+    // The file dropped while waiting is here now; a message with a file cannot be scheduled.
+    expect(itemsOf('dm1').splice(0).map(i => i.file.name)).toEqual(['private.txt'])
+    await nextTick()
     expect(later()).toBeUndefined()
     expect(view.get('[data-testid="poll-button"]').attributes('disabled')).toBeUndefined()
     drop()
     await box(view).setValue('for Anna only!')
     expect(itemsOf('ch1')).toHaveLength(0)
-    expect(itemsOf('dm1')).toHaveLength(1)
+    expect(itemsOf('dm1').map(i => i.file.name)).toEqual(['private.txt'])
     expect(typing.mock.calls).toEqual([['dm1']])
+  })
+
+  it('keeps a pasted and a dropped file until the conversation is there, and stages both for it', async () => {
+    const { chat, view } = openOn('/dm/anna')
+    await box(view).trigger('paste', { clipboardData: { files: [new File(['p'], 'pasted.png', { type: 'image/png' })], items: [], getData: () => '' } })
+    view.getComponent(FileDropOverlay).vm.$emit('files', [new File(['d'], 'dropped.txt', { type: 'text/plain' })])
+    expect(itemsOf('ch1')).toHaveLength(0)
+
+    chat.dms = [dm]
+    chat.activeChannel = channelFixture({ id: 'dm1', name: '', type: 'text' })
+    await nextTick()
+    expect(itemsOf('dm1').map(i => i.file.name)).toEqual(['pasted.png', 'dropped.txt'])
+    expect(itemsOf('ch1')).toHaveLength(0)
+  })
+
+  it('does not hand a file kept while waiting to another account', async () => {
+    const { chat, view } = openOn('/dm/anna')
+    view.getComponent(FileDropOverlay).vm.$emit('files', [new File(['x'], 'mine.txt', { type: 'text/plain' })])
+    useAuthStore().user = userFixture({ id: 'other' })
+    chat.dms = [dm]
+    chat.activeChannel = channelFixture({ id: 'dm1', name: '', type: 'text' })
+    await nextTick()
+    expect(itemsOf('dm1')).toHaveLength(0)
   })
 
   it('does not open the own last message of the first channel for editing with arrow up', async () => {

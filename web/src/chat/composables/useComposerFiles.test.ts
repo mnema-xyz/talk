@@ -14,7 +14,7 @@ beforeEach(() => {
 
 function setup(opts: { canAttach?: boolean; busy?: boolean } = {}) {
   const staged: File[][] = []
-  const files = useComposerFiles({ add: f => staged.push([...f]), canAttach: () => opts.canAttach ?? true, busy: () => opts.busy ?? false })
+  const files = useComposerFiles({ add: f => staged.push([...f]), canAttach: () => opts.canAttach ?? true, busy: () => opts.busy ?? false, held: () => false })
   return { files, staged, toasts: useToastStore() }
 }
 
